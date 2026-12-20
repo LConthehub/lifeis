@@ -12,6 +12,7 @@ import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions'
 import { TagPicker, TagWords, saveTags } from '../components/tags';
 import { SnapChoice, SnapTag } from '../components/SnapTag';
 import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies';
+import FoodNumbers from '../components/FoodNumbers';
 import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
@@ -261,10 +262,12 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   const [act, setAct] = useState(null);   // { kind: 'split' | 'move' | 'opened' | 'change', batch }
   const [error, setError] = useState('');
   const [allergy, loadAllergy] = useAllergyStatus();
+  const [numbers, setNumbers] = useState(false);
   const send = async (path, body) => {
     setError('');
     try { await axios.post(`/api/kitchen/pantry/${item.id}/${path}`, body); setAct(null); onChanged(); } catch (err) { setError(errorMessage(err, t("Couldn't save. Try again."))); }
   };
+  if (numbers) return <Sheet title={t('Nutrition')} back={() => setNumbers(false)}><FoodNumbers ingredientId={item.ingredient_id} name={item.name} adult={adult} /></Sheet>;
   if (act) {
     const props = { item, batch: act.batch, fridges, send, error, back: () => { setAct(null); setError(''); } };
     return act.kind === 'split' ? <SplitForm {...props} /> : act.kind === 'move' ? <MoveForm {...props} /> : act.kind === 'opened' ? <OpenedForm {...props} /> : <ChangeForm {...props} />;
@@ -297,7 +300,10 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
       </ul>
       {adult ? <LabelCheck ingredientId={item.ingredient_id} status={allergy} onChecked={loadAllergy} /> : <LastCheck check={allergy.foods.find((f) => f.ingredient_id === item.ingredient_id)} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      {adult && <div className="flex justify-end"><button type="button" onClick={onEdit} className={smallButton}>{t('Edit food')}</button></div>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={() => setNumbers(true)} className={smallButton} data-food-numbers-open>{t('Nutrition')}</button>
+        {adult && <button type="button" onClick={onEdit} className={smallButton}>{t('Edit food')}</button>}
+      </div>
     </div>
   );
 }

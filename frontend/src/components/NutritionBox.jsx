@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
+import FoodPicker, { BigTwo, LABELS, Rows, shown, UP_FRONT } from './FoodPicker';
 import { PaidInline, useFeatureGate } from './PaidGate';
 import { plural, t } from '../lang.js';
 
@@ -10,30 +11,11 @@ import { plural, t } from '../lang.js';
  *
  * Protein and calories first, then fat, carbs and fiber; the rest behind "More numbers" (owner, Dec 19, 2026).
  * "Your portion" works out a plate by servings or by weight. "Check the matches" shows which food each line was
- * counted as, and lets an adult pick another, say none fits, or leave a food out of this recipe.
+ * counted as, and lets an adult pick another food, one of their recipes or the food's label, say none fits, or
+ * leave a food out of this recipe. A recipe used inside this one is counted from its own lines.
  * Part of the unlock: once a trial has ended, the box says so instead.
  */
 
-/** The label and unit of each number, in the order they are listed. */
-const LABELS = () => ({
-  kcal: [t('Calories'), ''], protein: [t('Protein'), 'g'], fat: [t('Fat'), 'g'], carbs: [t('Carbs'), 'g'], fiber: [t('Fiber'), 'g'],
-  sugar: [t('Sugar'), 'g'], sodium: [t('Sodium'), 'mg'], sat_fat: [t('Saturated fat'), 'g'], trans_fat: [t('Trans fat'), 'g'],
-  mono_fat: [t('Monounsaturated fat'), 'g'], poly_fat: [t('Polyunsaturated fat'), 'g'], cholesterol: [t('Cholesterol'), 'mg'],
-  calcium: [t('Calcium'), 'mg'], iron: [t('Iron'), 'mg'], potassium: [t('Potassium'), 'mg'], magnesium: [t('Magnesium'), 'mg'],
-  phosphorus: [t('Phosphorus'), 'mg'], zinc: [t('Zinc'), 'mg'], copper: [t('Copper'), 'mg'], selenium: [t('Selenium'), 'µg'],
-  vit_a: [t('Vitamin A'), 'µg'], vit_c: [t('Vitamin C'), 'mg'], vit_d: [t('Vitamin D'), 'µg'], vit_e: [t('Vitamin E'), 'mg'],
-  vit_k: [t('Vitamin K'), 'µg'], thiamin: [t('Thiamin (B1)'), 'mg'], riboflavin: [t('Riboflavin (B2)'), 'mg'], niacin: [t('Niacin (B3)'), 'mg'],
-  vit_b6: [t('Vitamin B6'), 'mg'], folate: [t('Folate'), 'µg'], vit_b12: [t('Vitamin B12'), 'µg'], choline: [t('Choline'), 'mg'],
-  caffeine: [t('Caffeine'), 'mg'], alcohol: [t('Alcohol'), 'g'],
-});
-const UP_FRONT = ['fat', 'carbs', 'fiber'];
-
-/** A number as a label shows it: whole calories and milligrams, grams to one place under 10. */
-function shown(value, unit) {
-  if (value == null) return '';
-  const n = unit === 'g' && value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
-  return `${n.toLocaleString()}${unit ? ` ${unit}` : ''}`;
-}
 const times = (numbers, by) => Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, v * by]));
 
 export default function NutritionBox({ recipe, adult }) {
@@ -62,10 +44,7 @@ export default function NutritionBox({ recipe, adult }) {
         <p className="text-sm text-gray-700 dark:text-life-100">{t('No ingredients could be counted yet. Check the matches to pick a food for each line.')}</p>
       ) : (
         <>
-          <div className="mb-2 flex gap-2">
-            <div className="flex-1 rounded-xl bg-life-50 px-3 py-2 dark:bg-life-700" data-big="protein"><b className="block text-2xl leading-tight text-gray-900 dark:text-life-50">{shown(per.protein, 'g')}</b><span className="text-xs text-gray-600 dark:text-life-200">{t('protein')}</span></div>
-            <div className="flex-1 rounded-xl bg-life-50 px-3 py-2 dark:bg-life-700" data-big="kcal"><b className="block text-2xl leading-tight text-gray-900 dark:text-life-50">{shown(per.kcal, '')}</b><span className="text-xs text-gray-600 dark:text-life-200">{t('calories')}</span></div>
-          </div>
+          <div className="mb-2"><BigTwo numbers={per} /></div>
           <Rows keys={more ? [...UP_FRONT, ...rest] : UP_FRONT} numbers={per} labels={labels} />
         </>
       )}
@@ -86,18 +65,6 @@ export default function NutritionBox({ recipe, adult }) {
       {sheet === 'portion' && <Portion n={n} labels={labels} onClose={() => setSheet(null)} />}
       {sheet === 'matches' && <Matches n={n} adult={adult} onChanged={setN} onClose={() => { setSheet(null); load(); }} />}
     </section>
-  );
-}
-
-function Rows({ keys, numbers, labels }) {
-  return (
-    <dl className="text-sm">
-      {keys.filter((k) => numbers[k] != null).map((k) => (
-        <div key={k} className="flex justify-between gap-3 border-t border-life-100 py-1.5 first:border-t-0 dark:border-life-700">
-          <dt className="text-gray-700 dark:text-life-100">{labels[k][0]}</dt><dd className="text-gray-900 dark:text-life-50">{shown(numbers[k], labels[k][1])}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -148,18 +115,25 @@ function Portion({ n, labels, onClose }) {
 const WHY = () => ({
   'no amount': t('No amount, so not counted.'), 'no weight': t("Its measure couldn't be weighed, so not counted."),
   'no match': t('No food picked, so not counted.'), 'left out': t('Left out of this recipe.'),
+  'needs size': t('Say how much the recipe makes to count cups or pieces of it.'),
 });
 
 /** Which food each line was counted as. An adult picks another, says none fits, or leaves a food out of this recipe. */
 function Matches({ n, adult, onChanged, onClose }) {
-  const [finding, setFinding] = useState(null);
+  const [finding, setFinding] = useState(null);   // { line, start }
   const [error, setError] = useState('');
   const why = WHY();
+  const reload = async () => { const { data } = await axios.get(`/api/kitchen/nutrition/recipes/${n.recipe_id}`); onChanged(data); setFinding(null); };
   const act = async (go) => {
     setError('');
-    try { await go(); const { data } = await axios.get(`/api/kitchen/nutrition/recipes/${n.recipe_id}`); onChanged(data); setFinding(null); } catch (err) { setError(errorMessage(err, t("That couldn't be saved. Try again."))); }
+    try { await go(); await reload(); } catch (err) { setError(errorMessage(err, t("That couldn't be saved. Try again."))); }
   };
-  const match = (line, usda) => act(() => axios.put(`/api/kitchen/nutrition/matches/${line.ingredient_id}`, { usda_id: usda }));
+  const said = (l) => {
+    if (!l.usda_name || l.why === 'left out') return null;
+    if (l.from === 'label') return t('Counted as {food}, from your label', { food: l.usda_name });
+    if (l.from === 'recipe') return t('Counted as your recipe {food}', { food: l.usda_name });
+    return t('Counted as {food}', { food: l.usda_name });
+  };
   return (
     <Modal title={t('Check the matches')} onClose={onClose}>
       <p className="mb-2 text-sm text-gray-600 dark:text-life-200">{t('A food you change is changed in every recipe that uses it.')}</p>
@@ -169,48 +143,27 @@ function Matches({ n, adult, onChanged, onClose }) {
           <li key={l.id} className="border-t border-life-100 py-2.5 first:border-t-0 dark:border-life-700" data-match={l.from}>
             <p className="text-sm text-gray-900 dark:text-life-50">{l.text}</p>
             <p className="mt-0.5 text-xs text-gray-600 dark:text-life-200">
-              {l.usda_name && l.why !== 'left out' && <>{t('Counted as {food}', { food: l.usda_name })}{l.grams != null && `, ${t('about {g} g', { g: l.grams })}`}</>}
+              {said(l)}{said(l) && l.grams != null && `, ${t('about {g} g', { g: l.grams })}`}
               {l.from === 'guess' && <span className="ml-1 rounded bg-honey-100 px-1.5 font-semibold text-honey-700">{t('a guess')}</span>}
               {l.why && <span className="block">{why[l.why]}</span>}
             </p>
             {adult && l.ingredient_id !== null && (
               <div className="mt-1.5 flex flex-wrap gap-2">
-                <button type="button" className={quietButtonClass} onClick={() => setFinding(finding === l.id ? null : l.id)}>{l.usda_name ? t('Change') : t('Pick a food')}</button>
-                {l.from === 'guess' && <button type="button" className={quietButtonClass} onClick={() => match(l, l.usda_id)}>{t('It fits')}</button>}
-                {l.from === 'yours' && <button type="button" className={quietButtonClass} onClick={() => act(() => axios.delete(`/api/kitchen/nutrition/matches/${l.ingredient_id}`))}>{t('Use the usual match')}</button>}
+                {l.why === 'needs size'
+                  ? <button type="button" className={quietButtonClass} onClick={() => setFinding({ id: l.id, start: 'recipe' })} data-needs-size>{t('Say what it makes')}</button>
+                  : <button type="button" className={quietButtonClass} onClick={() => setFinding(finding?.id === l.id ? null : { id: l.id, start: null })}>{l.usda_name ? t('Change') : t('Pick a food')}</button>}
+                {l.from === 'guess' && <button type="button" className={quietButtonClass} onClick={() => act(() => axios.put(`/api/kitchen/nutrition/matches/${l.ingredient_id}`, { usda_id: l.usda_id }))}>{t('It fits')}</button>}
+                {l.picked && <button type="button" className={quietButtonClass} onClick={() => act(() => axios.delete(`/api/kitchen/nutrition/matches/${l.ingredient_id}`))}>{t('Use the usual match')}</button>}
                 <button type="button" className={quietButtonClass} onClick={() => act(() => axios.put(`/api/kitchen/nutrition/recipes/${n.recipe_id}/leave-out`, { ingredient_id: l.ingredient_id, out: l.why !== 'left out' }))}>
                   {l.why === 'left out' ? t('Count it') : t('Leave it out')}
                 </button>
               </div>
             )}
-            {finding === l.id && <FindFood start={l.ingredient ?? ''} onPick={(usda) => match(l, usda)} />}
+            {finding?.id === l.id && <FoodPicker ingredientId={l.ingredient_id} name={l.ingredient ?? ''} recipeId={n.recipe_id} start={finding.start} onSaved={() => act(async () => {})} />}
           </li>
         ))}
       </ul>
       <p className="mt-3 text-xs text-gray-500 dark:text-life-300">{t('Numbers from {source}. Public domain, kept inside Life Is: nothing is looked up online.', { source: n.source })}</p>
     </Modal>
-  );
-}
-
-function FindFood({ start, onPick }) {
-  const [q, setQ] = useState(start);
-  const [found, setFound] = useState(null);
-  useEffect(() => {
-    const words = q.trim();
-    if (!words) { setFound([]); return undefined; }
-    const wait = setTimeout(() => { axios.get('/api/kitchen/nutrition/search', { params: { q: words } }).then(({ data }) => setFound(data)).catch(() => setFound([])); }, 250);
-    return () => clearTimeout(wait);
-  }, [q]);
-  return (
-    <div className="mt-2 space-y-1 rounded-xl bg-life-50 p-2 dark:bg-life-700">
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Find a food')} placeholder={t('Find a food')} className={inputClass} />
-      {found && found.length === 0 && <p className="px-1 text-xs text-gray-600 dark:text-life-200">{t('No foods match those words.')}</p>}
-      <ul className="max-h-60 overflow-auto">
-        {(found ?? []).slice(0, 12).map((f) => (
-          <li key={f.id}><button type="button" onClick={() => onPick(f.id)} className="min-h-11 w-full rounded-lg px-2 py-1.5 text-left text-sm text-gray-800 hover:bg-white dark:text-life-50 dark:hover:bg-life-800">{f.name}</button></li>
-        ))}
-      </ul>
-      <button type="button" onClick={() => onPick(null)} className="min-h-11 px-2 text-sm text-life-700 underline dark:text-life-100">{t('None of these: leave it uncounted')}</button>
-    </div>
   );
 }
