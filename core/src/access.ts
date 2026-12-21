@@ -56,6 +56,12 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   { method: 'DELETE', path: at('things/upkeep/allowance/paid/:id') },
   // A landlord's repair marked fixed.
   { method: 'POST', path: at('things/renting/jobs/:id/fixed') },
+  // A thing on the donate pile dropped off, and that taken back.
+  { method: 'POST', path: at('things/items/:id/dropped-off') },
+  { method: 'DELETE', path: at('things/items/:id/dropped-off') },
+  // A moving box marked packed or moved (or back), and unpacked into a place. Where it is going is changing it.
+  { method: 'PUT', path: at('things/packing/boxes/:id'), only: ['state'] },
+  { method: 'POST', path: at('things/packing/boxes/:id/unpack') },
   // A garden plant's watering.
   { method: 'POST', path: at('garden/plants/:id/water') },
   // A project's cost marked paid, and taken back. Setting a project Finished is finishesProject().

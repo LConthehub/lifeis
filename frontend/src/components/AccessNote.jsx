@@ -9,9 +9,10 @@ import { plural, t } from '../lang.js';
  * On the device, on the pages of a part the one-time unlock covers (trialParts.js): says where the free trial stands. One trial covers
  * all of Life Is. The kitchen's everyday pages (Week, Groceries, Recipes, Pantry) and the free pages inside a section (check-in,
  * checkups, the incident log) never show it (App.jsx keeps it off them). The kitchen's paid tools show it only inside their
- * own sheet or page: Prices, Plan 2 weeks, preserving. Nothing shows once unlocked, or anywhere but the app keeping things on the device.
+ * own sheet or page (Prices, Plan 2 weeks, preserving and its batches), with `kitchen` set. Nothing shows once unlocked, or anywhere
+ * but the app keeping things on the device.
  */
-export default function AccessNote({ show, pathname }) {
+export default function AccessNote({ show, pathname, kitchen = false }) {
   const [access, setAccess] = useState(null);
   useEffect(() => {
     if (!onDevice() || !show) return undefined;
@@ -23,12 +24,19 @@ export default function AccessNote({ show, pathname }) {
   }, [show, pathname]);
   if (!onDevice() || !show || !access || access.state === 'unlocked') return null;
   const days = access.days_left;
-  // One 14-day trial for the whole of Life Is, from the first thing added in any covered part.
-  const text = access.state === 'ended'
-    ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.')
-    : access.state === 'trial'
-      ? plural(days, 'Free trial: {n} day left for all of Life Is. The kitchen by hand stays free.', 'Free trial: {n} days left for all of Life Is. The kitchen by hand stays free.')
-      : t('Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.', { n: access.trial_days });
+  // One 14-day trial for the whole of Life Is, from the first thing added in any covered part. On one of the kitchen's own paid tools,
+  // "the kitchen by hand stays free" was read as taking in that tool too, so there it says "the rest of the kitchen".
+  const text = kitchen
+    ? (access.state === 'ended'
+      ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The rest of the kitchen stays free.')
+      : access.state === 'trial'
+        ? plural(days, 'Free trial: {n} day left for all of Life Is. The rest of the kitchen stays free.', 'Free trial: {n} days left for all of Life Is. The rest of the kitchen stays free.')
+        : t('Free to try for {n} days, starting when you first add something. The rest of the kitchen stays free.', { n: access.trial_days }))
+    : access.state === 'ended'
+      ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.')
+      : access.state === 'trial'
+        ? plural(days, 'Free trial: {n} day left for all of Life Is. The kitchen by hand stays free.', 'Free trial: {n} days left for all of Life Is. The kitchen by hand stays free.')
+        : t('Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.', { n: access.trial_days });
   // Only on the screen: on paper it sat on top of every sheet, and pushed a whole-page sheet onto a second page.
   return (
     <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm print:hidden ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>

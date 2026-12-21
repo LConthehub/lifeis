@@ -81,7 +81,7 @@ export default function Pantry() {
         </p>
       )}
       {log && <SealCheck seals={log.seals} onChanged={() => { loadLog(); load(); }} />}
-      {view === 'batches' && <AccessNote show pathname="batches" />}
+      {view === 'batches' && <AccessNote show kitchen pathname="batches" />}
       {view === 'batches' && log && <BatchesView data={log} adult={adult} onMakeAgain={(b) => setPutting(again(b))} onChanged={loadLog} />}
       {view === 'food' && <LeftoversSection adult={adult} onChanged={load} />}
       {view === 'food' && <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />}

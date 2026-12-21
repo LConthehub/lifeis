@@ -128,6 +128,11 @@ await page.getByRole('button', { name: "Remove Dana's passport" }).click(); awai
 await form.getByRole('button', { name: 'Remove it, keep the reminder' }).click(); await wait(1500);
 check('the other way, the reminder stays in Upkeep', !(await main()).includes('Passport') && (await api('GET', '/api/things/upkeep')).some((j) => j.name === "Renew Dana's passport"));
 
+// A name that already says whose it is keeps it once, on the page as in its renewal.
+await api('POST', '/api/things/licenses', { name: "Emma's passport", category: 'Travel', holder: 'Emma', expires_on: day(400) });
+await page.goto(`${base}/things/licenses`); await wait(1200);
+check("a name with the holder in it is not doubled: \"Emma's passport\"", await page.getByRole('article', { name: "Emma's passport", exact: true }).isVisible() && !(await main()).toLowerCase().includes("emma's emma's"), (await main()).slice(0, 300));
+
 // A phone: no sideways scroll, and every control big enough for a thumb.
 await api('POST', '/api/things/licenses', { name: "Driver's license", category: 'Driving', holder: 'Dana', number: NUMBER, issuer: 'State DMV', expires_on: day(20) });
 await page.setViewportSize({ width: 375, height: 812 });

@@ -612,16 +612,25 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
       return { on: watching.length > 0, flags, people: watching.filter((w) => w.person).map((w) => ({ allergen: w.allergen, person: w.person })) };
     },
 
-    /** The recipes that hold a watched word in an ingredient line. */
-    async recipeIds(): Promise<{ on: boolean; ids: number[] }> {
+    /**
+     * The recipes that hold a watched word in an ingredient line, and, by recipe id, the words found for each allergen, so a
+     * planned meal can say what it holds ("Dairy: milk, butter").
+     */
+    async recipeIds(): Promise<{ on: boolean; ids: number[]; found: Record<string, { allergen: string; label: string; words: string[] }[]> }> {
       const { terms, watching } = await termsOf(db);
-      if (terms.length === 0) return { on: false, ids: [] };
+      if (terms.length === 0) return { on: false, ids: [], found: {} };
       const ids = await reach(db);
       const lines = await db.all<{ recipe_id: number; text: string }>(
-        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.part = 'ingredients' AND l.is_heading = 0 AND ${within('r.owner_id', ids)}`);
-      const hit = new Set<number>();
-      for (const l of lines) if (!hit.has(l.recipe_id) && findWords(l.text, terms).length > 0) hit.add(l.recipe_id);
-      return { on: watching.length > 0, ids: [...hit] };
+        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.part = 'ingredients' AND l.is_heading = 0 AND ${within('r.owner_id', ids)} ORDER BY l.recipe_id, l.sort_order`);
+      const hit = new Map<number, Map<string, Set<string>>>();
+      for (const l of lines) {
+        for (const h of findWords(l.text, terms)) {
+          const recipe = hit.get(l.recipe_id) ?? hit.set(l.recipe_id, new Map()).get(l.recipe_id)!;
+          (recipe.get(h.allergen) ?? recipe.set(h.allergen, new Set()).get(h.allergen)!).add(h.word);
+        }
+      }
+      const found = Object.fromEntries([...hit].map(([id, by]) => [String(id), [...by].map(([allergen, words]) => ({ allergen, label: byKey.get(allergen)!.label, words: [...words] }))]));
+      return { on: watching.length > 0, ids: [...hit.keys()], found };
     },
 
     /**

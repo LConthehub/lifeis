@@ -187,6 +187,9 @@ it('paying a bill through spending does not count the bill twice', async () => {
   expect([march.bills.total, march.spent]).toEqual([120000, 0]);
   await spend.addEntry({ label: 'Coffee', cents: 400 });
   expect((await of(ana).month()).spent).toBe(400);
+  // The list marks which is the bill, so the page can show it apart from what was spent.
+  expect((await spend.month()).entries.map((e) => [e.label, e.bill])).toEqual([['Coffee', false], ['Rent', true]]);
+  expect((await spend.month()).total.spent).toBe(400);
 });
 
 it('a year has twelve months side by side, and the totals', async () => {

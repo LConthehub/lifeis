@@ -50,6 +50,10 @@ await page.goto(base + '/recipes'); await wait(1200);
 say('the kitchen carries no note about paying', (await page.locator('[data-access]').count()) === 0);
 await page.goto(base + '/projects'); await wait(1200);
 say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /kitchen by hand stays free/.test(await text()) && /\$14\.99, once/.test(await text()));
+// A kitchen tool that is part of the unlock says "the rest of the kitchen", so its line is not read as taking in the tool itself.
+await page.goto(base + '/prices'); await wait(1200);
+say('Prices, a paid kitchen tool, says the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
+await page.goto(base + '/projects'); await wait(1200);
 
 // ---------- a project and its budget ----------
 await page.getByRole('button', { name: /\+ New/ }).click(); await wait(400);
@@ -152,6 +156,8 @@ for (const free of ['/checkups', '/check-in', '/incident-log']) {
   await page.goto(base + free); await wait(1200);
   say(free + ' carries no trial note', (await page.locator('[data-access]').count()) === 0 && !/free trial/i.test(await text()));
 }
+await page.goto(base + '/prices'); await wait(1200);
+say('after the trial, Prices says it has ended and the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'ended' && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByRole('button', { name: '+ New' }).click(); await wait(400);
 form = page.getByRole('dialog');

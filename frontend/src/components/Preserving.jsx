@@ -426,7 +426,7 @@ export function BatchesView({ data, adult, onMakeAgain, onChanged }) {
 export function PutUpSheet({ data, start, onClose, onDone }) {
   return (
     <Modal title={t('Put up a batch')} onClose={onClose}>
-      <AccessNote show pathname="preserving" />
+      <AccessNote show kitchen pathname="preserving" />
       <PutUpForm data={data} start={start} onDone={onDone} />
     </Modal>
   );
