@@ -148,6 +148,9 @@ developer.apple.com (Identifiers), with no extra capabilities.
 
 ### Groceries, Today and adding a grocery item on the watch (built Dec 18, 2026)
 
+**Off until it is turned on** (Dec 20, 2026): Settings has an Apple Watch switch, kept on that iPhone, that says what is
+copied (`WATCH` in `watchCook.js`). It covers the cooking remote too. Turning it off empties the watch.
+
 Not yet compiled or tried on a real watch. The watch has three pages one under the other (scroll or turn the Crown):
 Cooking (first when a dish is open), Groceries and Today.
 

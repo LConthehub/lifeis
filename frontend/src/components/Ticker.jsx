@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { refreshTicker, saveTicker, useTicker } from '../tickerStore';
 import { t } from '../lang.js';
+import { useSignInKind } from './signInKind';
 import { saidTicker } from '../saidLines.js';
 
 /** A line is on screen about this long, whether it scrolls or is shown still (the website's speed). */
@@ -68,7 +69,8 @@ export function TickerSwitch() {
   const ticker = useTicker();
   const [busy, setBusy] = useState(false);
   useEffect(() => { refreshTicker(); }, []);
-  if (!ticker.ready || !ticker.available) return null;
+  const kind = useSignInKind();
+  if (!ticker.ready || !ticker.available || kind !== 'adult') return null;   // only an adult's Home has the line
   const save = async (change) => { setBusy(true); try { await saveTicker(change); } catch { /* the box stays as it was */ } finally { setBusy(false); } };
   const box = 'h-5 w-5 flex-none accent-life-600';
   const row = 'flex min-h-[44px] cursor-pointer items-center gap-3 text-sm font-medium text-gray-800 dark:text-life-50';

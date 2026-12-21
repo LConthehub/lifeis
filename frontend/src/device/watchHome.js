@@ -2,6 +2,8 @@
  * The grocery list, today's meals and "add a grocery item" on the Apple Watch, from the pages' side. Only the iPhone
  * app has it (LifeIsWatch.swift talks to the watch app in frontend/ios/App/Watch). Everywhere else this does nothing.
  *
+ * It starts only once the person turned "Apple Watch" on in Settings (watchCook.js, WATCH), which says what is copied.
+ *
  * The iPhone hands the watch a small picture of what this signed-in person can already see: the grocery list and
  * today's planned meals, with the watch's words in the app's language. It is sent when the app starts, when the app
  * comes back to the front, and after a check or an added line from the watch has been applied. The watch keeps only

@@ -46,7 +46,23 @@ await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
 
-// ---- Sent after sign-in ----
+// ---- Nothing is sent until the person turns it on, on a screen that says what is copied ----
+check('nothing goes to the watch while the switch is off', (await count()) === 0, String(await count()));
+await page.goto(base + '/settings/connections#apple-watch'); await wait(1800);
+const row = page.locator('[data-watch-setting]');
+const watchBox = page.locator('input[name=watch-on]');
+if (!(await watchBox.isVisible())) { await row.getByRole('button').first().click(); await wait(500); }
+check('Settings says what is copied to the watch before it is on', /your grocery list/.test(await row.locator('[data-sends]').innerText()) && !(await watchBox.isChecked()));
+check('the switch fits a phone', await page.evaluate(() => document.documentElement.scrollWidth <= 375));
+await page.screenshot({ path: `${shots}/apple-watch-switch.png` });
+await watchBox.click(); await wait(1500);
+check('turning it on sends the first picture', (await count()) > 0);
+await watchBox.click(); await wait(1000);
+check('turning it off empties the watch', (await last()).groceries.length === 0 && (await last()).pantry.length === 0 && (await page.evaluate(() => window.playWatch.listening())) === 0);
+await watchBox.click(); await wait(1000);
+await page.goto(base + '/'); await wait(2000);
+
+// ---- Sent once it is on ----
 let pic = await last();
 check('a home picture is sent to the watch after sign-in, with the watch\'s words', Boolean(pic) && Array.isArray(pic.groceries) && Array.isArray(pic.today) && pic.words?.groceries === 'Groceries' && pic.words.today === 'Today' && pic.at > 0, JSON.stringify(pic).slice(0, 300));
 

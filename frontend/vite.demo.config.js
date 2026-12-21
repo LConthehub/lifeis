@@ -9,7 +9,9 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_BROWSER_DEMO': JSON.stringify('1') },
   build: {
     // A font packed into the styles is blocked by Life Is's own page rule (font-src 'self'), so fonts always stay files.
-    assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined), outDir: 'dist-demo', emptyOutDir: true, rollupOptions: { input: 'demo.html' }, target: 'es2022' },
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
+    outDir: 'dist-demo', emptyOutDir: true, rollupOptions: { input: 'demo.html' }, target: 'es2022',
+  },
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   server: { fs: { allow: ['..'] } },
 });

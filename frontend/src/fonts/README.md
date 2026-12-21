@@ -16,6 +16,6 @@ A file is only downloaded when a theme that uses it is on.
 | fredoka-500, fredoka-700 | Fredoka (headings; owner's pick, Dec 19, 2026) | Cutesy |
 | inter-heart-700 | one outline heart (U+2661) drawn to match Inter | Plain and quiet |
 
-`my-print-bold.ttf` is different: the owner's own printing, made by the owner (Kids TV launcher, `handwriting/procreate/my-print-test-bold.ttf`), used for Schoolroom headings at the owner's word (Dec 19, 2026). It is theirs, not open source. It has no accented letters; Lexend fills those in.
+`my-print-bold.ttf` is different: the owner's own printing, made by the owner, used for Schoolroom headings at the owner's word (Dec 19, 2026). It is theirs, not open source. It has no accented letters; Lexend fills those in.
 
-The others came from the design desk (`D:\ai\projects\design-desk\fonts.css`), where the owner picked them.
+The owner picked the others.

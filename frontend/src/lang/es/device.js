@@ -250,4 +250,9 @@ export default {
   "Check it off my list": "Marcarlo en mi lista",
   "Saved. Life Is does it the next time it opens.": "Guardado. Life Is lo hace la próxima vez que se abra.",
   "Some parts are free to try for {days} days. One payment of {price} unlocks them for good.": "Algunas partes se pueden probar gratis por {days} días. Un solo pago de {price} las desbloquea para siempre.",
+  "Apple Watch": "Apple Watch",
+  "Turn on Apple Watch": "Activar Apple Watch",
+  "Groceries, meals, steps and what is next on your wrist.": "Compras, comidas, pasos y lo que sigue en tu muñeca.",
+  "Only on this phone. Turning it off or signing out clears the watch.": "Solo en este teléfono. Al desactivarlo o cerrar sesión se borra lo que hay en el reloj.",
+  "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. An event is only a time unless your reminders say what each thing is. The copy stays on your iPhone and your watch.": "Life Is copia a tu Apple Watch: tu lista de compras, las comidas de hoy, los nombres de los alimentos de tu despensa, tus proyectos abiertos con sus próximos pasos, tus próximos eventos (no los marcados como Solo yo) y la receta que estás cocinando. Un evento es solo una hora, a menos que tus recordatorios digan qué es cada cosa. La copia se queda en tu iPhone y tu reloj.",
 };

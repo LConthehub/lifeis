@@ -16,6 +16,7 @@ const standIns = () => {
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ released: false, release: async () => {} }) } });
   // The pretend watch: keeps every picture it is shown, and lets the walk-through send what a watch would.
   const watch = { shown: [], listeners: [] };
+  try { localStorage.setItem('lifeis.watchOn', 'on'); } catch { /* blocked */ }   // Settings > Apple Watch, already turned on
   window.lifeisTryWatch = {
     show: async ({ cook }) => { watch.shown.push(JSON.parse(cook)); },
     addListener: async (name, handler) => { watch.listeners.push(handler); return { remove: () => { watch.listeners = watch.listeners.filter((h) => h !== handler); } }; },

@@ -76,6 +76,8 @@ export const RULES: Record<string, Rule> = {
   'prep': kidOnly,
   'kitchen': kidOnly,
   'kitchen/grocery': kidShared,
+  // Which planned meals each line is for: that is the week's plan, so a helper shared only the list does not get it.
+  'kitchen/grocery/needs': kidOnly,
   'kitchen/recipes': kidOnly,
   'kitchen/plan': kidOnly,
   'kitchen/pantry': kidOnly,

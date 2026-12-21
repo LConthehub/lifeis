@@ -108,6 +108,7 @@ import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
 import { startWatchHome } from './device/watchHome';
+import { WATCH_CHANGED, watchOn } from './device/watchCook';
 import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
@@ -429,7 +430,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   useEffect(() => { loadLife(); }, [loadLife]);
   // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
   const watchKind = user.kind ?? 'adult';
-  useEffect(() => startWatchHome({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
+  // Only once the person turned the Apple Watch on in Settings; turning it off stops this, which empties the watch.
+  const [watching, setWatching] = useState(watchOn);
+  useEffect(() => { const look = () => setWatching(watchOn()); window.addEventListener(WATCH_CHANGED, look); return () => window.removeEventListener(WATCH_CHANGED, look); }, []);
+  useEffect(() => (watching ? startWatchHome({ putAway: watchKind === 'adult', userId: user.id }) : undefined), [user.id, watchKind, watching]);
   // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
   useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

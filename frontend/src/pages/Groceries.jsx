@@ -954,7 +954,7 @@ function TripDone({ store, sign, onDone }) {
       if (photo && keepPhoto) body.photo = photo;
       body.away = true;
       body.amounts = will.filter((l) => (away[l.id] ?? '').trim() !== '' && away[l.id].trim() !== l.adds).map((l) => ({ id: l.id, amount: away[l.id].trim() }));
-      if (split && plan.parts.length > 0) body.parts = plan.parts.map((p, i) => ({ label: p.label, cents: cents(p, i), category_id: places[p.key] !== undefined ? (places[p.key] === '' ? null : Number(places[p.key])) : p.category_id, project_id: p.project_id }));
+      if (split && plan.parts.length > 0) body.parts = plan.parts.map((p, i) => ({ label: p.label, cents: cents(p, i), category_id: places[p.key] !== undefined ? (places[p.key] === '' ? null : Number(places[p.key])) : p.category_id, project_id: p.project_id, outside: p.key === 'outside' }));
       const { data } = await axios.post('/api/shopping/trip', body);
       let ask = '';
       try {

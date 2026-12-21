@@ -78,7 +78,7 @@ export type TripInput = {
   photo?: Uint8Array | null;
   day?: string | null;
   /** Left out: the whole receipt is one entry. Otherwise the amounts must add up to the total. */
-  parts?: { label?: string | null; cents?: number | null; category_id?: number | null; project_id?: number | null }[];
+  parts?: { label?: string | null; cents?: number | null; category_id?: number | null; project_id?: number | null; /** This part is what was kept out of the budget. */ outside?: boolean }[];
   /** Checkout: put what is in the buggy and not in the pantry yet into the pantry, as the trip ends. */
   away?: boolean;
   /** What really came home for a line, as typed ("2 lb"), when it is not what the list says. */
@@ -325,7 +325,8 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         if (!known) await tx.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, store, stamp(clock())]);
         const name = known?.name ?? store;
         // What was kept out of the grocery budget, never more than the receipt: the pay period counts the rest.
-        const outside = Math.min(total, mine.outside_cents);
+        // Split up, it is the amount the person gave that part (a line may have had no price); otherwise the lines' prices.
+        const outside = given ? given.reduce((n, p) => n + (p.outside === true ? p.cents ?? 0 : 0), 0) : Math.min(total, mine.outside_cents);
         const made = await tx.run('INSERT INTO shopping_trips (owner_id, store, day, estimate_cents, total_cents, saved_cents, created_at, outside_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [owner, name, day, mine.lines.length > 0 ? mine.estimate_cents : null, total, saved, stamp(clock()), outside]);
         const tripId = made.lastId;

@@ -157,6 +157,9 @@ it('what the owner said a kid may reach is reachable, and what a kid never reach
   }
   expect(KID_SERVICES.map((x) => x.key)).toEqual(['books', 'groceries', 'titles']);
   for (const x of KID_SERVICES) expect(x.sends.length).toBeGreaterThan(20);
+  // A helper shared only the grocery list does not learn the week's meals from it.
+  expect(refusal('helper', 'GET', '/api/kitchen/grocery', ['kitchen/grocery'])).toBeNull();
+  expect(refusal('helper', 'GET', '/api/kitchen/grocery/needs', ['kitchen/grocery'])).not.toBeNull();
   // A part nobody listed is refused to a kid and to a helper.
   expect(refusal('kid', 'GET', '/api/some-new-page', [])).toBe(ADULTS);
   expect(refusal('helper', 'GET', '/api/some-new-page', ['kitchen/grocery'])).not.toBeNull();

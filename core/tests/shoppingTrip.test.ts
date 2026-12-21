@@ -120,6 +120,17 @@ it('a line kept out of the budget is paid for but not counted against the trip o
   expect((await shop.summary()).period).toMatchObject({ from: '2046-03-15', to: '2046-03-28', trips: 0, spent_cents: 0 });
 });
 
+it('what is kept out of the budget is the amount given to that part, even when the line had no price', async () => {
+  await shop.setStore('Walmart');
+  await shop.setPeriod({ cents: 20000, days: 14, start: '2046-03-01' });
+  await k.addGrocery({ label: 'cat food' });
+  await k.tickGrocery(await idOf('cat food'), { done: true, put_away: false });
+  await shop.setMarks(await idOf('cat food'), { off_budget: true });
+  const done = await trips(db, me, clock).finish({ store: 'Walmart', total_cents: 5000, parts: [{ label: 'Kept out of the budget', cents: 4000, outside: true }, { label: 'Groceries', cents: 1000 }] });
+  expect((await db.get<{ outside_cents: number }>('SELECT outside_cents FROM shopping_trips WHERE id = ?', [done.id]))!.outside_cents).toBe(4000);
+  expect((await shop.summary()).period).toMatchObject({ trips: 1, spent_cents: 1000 });
+});
+
 it('the pay period plan is checked, and can be taken away', async () => {
   await expect(shop.setPeriod({ cents: 0 })).rejects.toMatchObject({ status: 400 });
   await expect(shop.setPeriod({ cents: 20000, days: 0 })).rejects.toMatchObject({ status: 400 });

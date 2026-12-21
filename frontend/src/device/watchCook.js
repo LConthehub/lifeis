@@ -7,6 +7,9 @@
  * big Next step button (Double Tap presses it). When the person moves a step there, the watch sends the new place
  * back and cooking mode follows. Leaving cooking mode clears the watch.
  *
+ * Nothing is sent until the person turns "Apple Watch" on in Settings (WATCH below), kept on this phone. That one switch
+ * covers this and watchHome.js. Turning it off hands the watch an empty picture.
+ *
  * Nothing goes anywhere but the person's own watch. With no watch, or the watch app not installed, nothing is sent.
  *
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
@@ -19,8 +22,23 @@ import { t } from '../lang.js';
 
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryWatch : undefined);
 const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
+
+export const WATCH = {
+  name: 'Apple Watch',
+  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. An event is only a time unless your reminders say what each thing is. The copy stays on your iPhone and your watch.",
+};
+const KEY = 'lifeis.watchOn';
+export const WATCH_CHANGED = 'lifeis-watch-on';
+/** Whether the person has turned the watch on, on this phone. Off until then. */
+export function watchOn() { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } }
+export function setWatchOn(on) {
+  if (!on && watchOn()) showOnWatch(nothingCooking());   // the watch lets go of the recipe; watchHome.js empties the rest as it stops
+  try { if (on) localStorage.setItem(KEY, 'on'); else localStorage.removeItem(KEY); } catch { return; /* storage closed: stays off */ }
+  window.dispatchEvent(new Event(WATCH_CHANGED));
+}
+
 let plugin = null;
-function watch() {
+function reachWatch() {
   const tryOut = standIn();
   if (tryOut) return tryOut;
   if (!onIphone()) return null;
@@ -28,7 +46,11 @@ function watch() {
   return plugin;
 }
 
-/** Whether this is the iPhone app, where a watch could be listening. */
+const watch = () => (watchOn() ? reachWatch() : null);
+
+/** Whether this is the iPhone app (or a test with a stand-in), where the switch is shown. */
+export const watchCould = () => Boolean(reachWatch());
+/** Whether there is a watch to hand things to: the iPhone app, with the switch on. */
 export const watchOffered = () => Boolean(watch());
 
 /** The plugin (or the test stand-in) that talks to the watch, or null. Used by watchHome.js too. */
