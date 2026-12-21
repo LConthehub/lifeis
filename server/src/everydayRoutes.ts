@@ -53,6 +53,7 @@ import { renterRoutes } from './renterRoutes.ts';
 import { exportRoutes } from './exportRoutes.ts';
 import { tagRoutes } from './tagRoutes.ts';
 import { cookingModeRoutes } from './cookingModeRoutes.ts';
+import { nutritionRoutes } from './nutritionRoutes.ts';
 import { trashRoutes, withTrash } from './trashRoutes.ts';
 import { webhookRoutes, withHooks } from './webhookRoutes.ts';
 
@@ -710,6 +711,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...exportRoutes(db),
     ...tagRoutes(db),
     ...cookingModeRoutes(db),
+    ...nutritionRoutes(db),
     ...routineRoutes(db),
     ...medicineRoutes(db),
     ...careRoutes(db),

@@ -78,6 +78,19 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
   and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
   stay on screen after the idle sign-out are held in `frontend/src/App.jsx`.
+- Nutrition from ingredients (the Nutrition box on a recipe, Your portion, Check the matches, calories and protein beside a
+  planned meal, and a pantry food's Nutrition, weighed in grams, ounces, cups or servings): pieces
+  `frontend/src/components/NutritionBox.jsx`, `FoodPicker.jsx` (count a food as a USDA food, one of your recipes, or its label,
+  read from its words or a photo on the device) and `FoodNumbers.jsx` (in the pantry's food view), routes
+  `server/src/nutritionRoutes.ts` (`/api/kitchen/nutrition`), core `core/src/nutrition.ts` with the food table
+  `core/src/foodTable.json` (USDA FoodData Central SR Legacy, public domain; rebuilt by
+  `node scripts/food-table.mjs <folder of the USDA CSV files>`), the checked list `core/src/nutritionNames.ts` and label
+  reading `core/src/nutritionLabel.ts`, tables `food_nutrition` (a person's match for a food, used by every recipe and the
+  pantry: a USDA food, a label, or a recipe and how much it makes) and `recipe_nutrition_skips` (a food left out of one
+  recipe), tests `core/tests/nutrition.test.ts` and `server/tests/nutrition.test.ts`, walk-through `nutrition`. A food with
+  the name of one of your recipes counts as that recipe. Worked out each time from the lines as they are; nothing is sent
+  anywhere. API keys reach these addresses as part of "recipes" (Pole & Strength reads a recipe's numbers that way).
+  Changing a match is part of the unlock (`PAID_KITCHEN` in `core/src/access.ts`).
 
 ### The week and prep reminders
 

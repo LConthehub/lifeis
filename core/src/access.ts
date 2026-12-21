@@ -36,6 +36,7 @@ const PAID_KITCHEN: readonly RegExp[] = [
   /^\/api\/kitchen\/pantry\/scan$/,                                             // scan to add
   /^\/api\/kitchen\/pantry\/preserving(\/[0-9]+(\/(seal|next-year))?|\/supplies)?$/, // canning and preserving
   /^\/api\/prep\//,                                                             // prep and thaw reminders
+  /^\/api\/kitchen\/nutrition\//,                                               // nutrition from ingredients
 ];
 /** In /api/shopping, what the owner kept free: SNAP tags. Prices, trips, stores and coupons are covered. */
 const FREE_SHOPPING = /^\/api\/shopping\/snap(-fix|-food)?(\/[0-9]+)?$/;
