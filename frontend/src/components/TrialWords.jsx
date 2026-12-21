@@ -13,7 +13,9 @@ export default function TrialWords({ access }) {
   return (
     <div data-trial-words className="space-y-2">
       <p className={line}>{t('Try all of Life Is free for {days} days, from when you tap Start free trial.', { days })}</p>
-      <p className={line}>{t('It covers belongings, upkeep, routines, garden, projects, plans, calendar, mail, media and money, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving.')}</p>
+      {/* Every part in PAID_PARTS and PAID_KITCHEN (core/src/access.ts) is named here: a new one there is added here too. */}
+      <p className={line}>{t('It covers medicines, people you care for, belongings, upkeep, the house manual, home services, keys, recalls, routines, measurements, garden, projects, plans, calendar, mail, media, money, shared costs, savings pots, and tags outside recipes.')}</p>
+      <p className={line}>{t('In the kitchen it covers cooking mode, printing, plan 2 weeks, leftovers, prep reminders, scanning, adding recipes from a file or photo, store prices and preserving.')}</p>
       <p className={line}>{t('After {days} days, adding or changing in those parts needs the unlock: {price}, once. The trial never turns into a charge.', { days, price: access.price })}</p>
       <p className={line}>{t('Everything you entered can still be read and backed up. Finishing things still works.')}</p>
       <p className={line}>{t('The kitchen basics stay free: your first {free} recipes, the week, groceries and the pantry. The trial does not add more recipes.', { free: access.recipes?.free ?? 25 })}</p>

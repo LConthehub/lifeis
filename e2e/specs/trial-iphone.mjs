@@ -55,7 +55,7 @@ say('projects say the trial waits to be started', /Free to try for 14 days, once
 await saveProject('Shirt dress');
 say('the first change opens the step, and starts nothing', await step().isVisible() && (await keptDay()) === null);
 const words = await step().innerText();
-say('it says how long, what it covers, what stops, the price, and what stays free', /free for 14 days/.test(words) && /It covers belongings/.test(words) && /adding or changing in those parts needs the unlock: \$14\.99, once/.test(words) && /still be read and backed up/.test(words) && /Finishing things still works/.test(words) && /kitchen basics stay free/.test(words));
+say('it says how long, what it covers, what stops, the price, and what stays free', /free for 14 days/.test(words) && /It covers medicines, people you care for, belongings/.test(words) && /In the kitchen it covers cooking mode/.test(words) && /adding or changing in those parts needs the unlock: \$14\.99, once/.test(words) && /still be read and backed up/.test(words) && /Finishing things still works/.test(words) && /kitchen basics stay free/.test(words));
 say('it names only the App Store', /App Store/.test(words) && !/Google/.test(await text()));
 const sizes = await step().locator('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
 say('three buttons, each 44px tall, and nothing scrolls sideways', sizes.length === 3 && sizes.every((h) => h >= 44) && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

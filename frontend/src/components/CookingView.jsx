@@ -91,9 +91,14 @@ export default function CookingView(props) {
   useEffect(() => {
     if (!asked.wait) return undefined;
     let live = true;
-    axios.get('/api/access').then(async ({ data }) => {
+    axios.get('/api/access').then(async ({ data: first }) => {
+      let data = first;
       // On the iPhone the trial starts with a tap: asked here, before anything is on the stove, because keeping your place is a covered change.
-      if (data.asks_first && !(await askToStart())) { if (live) onDone(); return; }
+      if (data.asks_first) {
+        if (!(await askToStart())) { if (live) onDone(); return; }
+        // After a reinstall the trial carries on from its first day, so it can be over already.
+        data = (await axios.get('/api/access')).data;
+      }
       if (live) setAsked(data.state === 'ended' ? { ended: true, price: data.price } : { go: true });
     }).catch(() => { if (live) setAsked({ go: true }); });
     return () => { live = false; };
@@ -170,7 +175,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         } catch (err) {
           const status = err?.response?.status;
           if (status === 402) { blocked.current = true; setEnded(true); }   // the free trial is over: keep cooking; one small note says the place stays here
-          else if (status && status < 500 && status !== 408 && status !== 429 && status !== 401) rememberPlace(me.user, id, { ...record, pending: false });
+          else if (status && status < 500 && status !== 408 && status !== 428 && status !== 429 && status !== 401) rememberPlace(me.user, id, { ...record, pending: false });
           break;                                                            // no connection or a busy server: it is sent later
         }
         const now = readPlace(me.user, id);

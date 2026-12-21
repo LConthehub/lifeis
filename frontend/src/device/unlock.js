@@ -18,8 +18,8 @@
  *
  * On the iPhone only, the free trial is a $0 purchase of its own ("14-day Trial", trial_14_day), because Apple asks for that. startTrial() gets it,
  * and the day the trial began is the day Apple first recorded it, kept under "trial_started". query() answers it as
- * `trial_started`, apart from `purchased`, so having the trial never counts as having unlocked Life Is. A day already kept on
- * this phone is never moved.
+ * `trial_started`, apart from `purchased`, so having the trial never counts as having unlocked Life Is. The earlier of that day
+ * and one already kept on this phone counts, so a trial never gets longer.
  *
  * The stand-in for Google (a pretend purchase kept in the page's storage) is for walk-throughs only. It is on
  * only when a walk-through sets localStorage "lifeis.try-google-stand-in" to "on". Never by default: off a phone
@@ -34,6 +34,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
 import { t } from '../lang.js';
 import { onApple, storeName } from '../where.js';
+import { earlierTrial } from '../../../core/src/access.ts';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
 const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows' };
@@ -86,16 +87,17 @@ export function makeUnlock({ kept, refresh }) {
   const on = async (name) => { const value = await kept.get(name); return value === true || value === 'true'; };
   const state = async () => ({ unlocked: await on('unlocked'), windows: await on('windows_added') });
   /**
-   * The iPhone only: keeps the day Apple first recorded the trial, unless this phone already has a day (a trial begun before this
-   * existed, or brought back in a backup). Answers the day now kept, or null when Apple gave none.
+   * The iPhone only: keeps the day Apple first recorded the trial, unless this phone already has an earlier day (a trial begun before
+   * this existed, or brought back in a backup). Answers the day now kept, or null when Apple gave none.
    */
   const keepTrial = async (day) => {
     const apple = onApple() && typeof day === 'string' ? Date.parse(day) : NaN;
     if (Number.isNaN(apple)) return null;
     const own = await kept.get('trial_started');
     const had = own ? new Date(own).getTime() : NaN;
-    if (!Number.isNaN(had)) return new Date(had).toISOString();
-    const began = new Date(apple).toISOString();
+    const mine = Number.isNaN(had) ? null : new Date(had).toISOString();
+    const began = earlierTrial(mine, new Date(apple).toISOString());
+    if (began === mine) return began;
     await kept.set('trial_started', began);
     await refresh();
     return began;
@@ -144,7 +146,10 @@ export function makeUnlock({ kept, refresh }) {
     try {
       const got = await source().buy({ product });
       const bought = got.purchased === true;
-      return { ...(bought ? await sync() : await state()), bought, ...(got.pending === true ? { pending: true } : {}) };
+      // Paid is paid: kept at once, before the store is asked again. Its list of purchases can lag behind, or not be reached.
+      if (bought && product === 'unlock' && !(await on('unlocked'))) { await kept.set('unlocked', true); await refresh(); }
+      const now = bought ? await sync().catch((problem) => { console.error(problem); return state(); }) : await state();
+      return { ...now, bought, ...(got.pending === true ? { pending: true } : {}) };
     } catch (problem) { return failed(problem); }
   };
 

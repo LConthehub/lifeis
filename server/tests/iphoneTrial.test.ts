@@ -92,6 +92,45 @@ describe('on the iPhone', () => {
     expect(p.store.has('trial_started')).toBe(false);
   });
 
+  it('"Not now" answers a whole batch, until the person next touches the app', async () => {
+    const p = await phone();
+    const heard = new Map<string, () => void>();
+    (globalThis as any).addEventListener = (name: string, f: () => void) => heard.set(name, f);
+    (globalThis as any).removeEventListener = (name: string) => heard.delete(name);
+    try {
+      const seen = screen(async () => false);
+      for (let i = 0; i < 5; i += 1) expect(await p.add(`Photo ${i}`)).toBe(428);
+      expect(seen.times).toBe(1);
+      heard.get('pointerdown')!();
+      expect(heard.size).toBe(0);
+      expect(await p.add()).toBe(428);
+      expect(seen.times).toBe(2);
+      heard.get('pointerdown')!();
+    } finally { delete (globalThis as any).addEventListener; delete (globalThis as any).removeEventListener; }
+  });
+
+  it('a payment that went through unlocks at once, even if the store cannot be asked again or its list lags', async () => {
+    for (const later of ['unreachable', 'lags']) {
+      local.clear();
+      const p = await phone();
+      const real = storage.setItem;
+      storage.setItem = (k, v) => { if (k !== BOUGHT) { real(k, v); return; } if (later === 'unreachable') { real(k, v); real(SAYS, 'unreachable'); } };
+      try { expect(await p.unlock.buy()).toMatchObject({ bought: true, unlocked: true }); } finally { storage.setItem = real; }
+      expect((await p.access()).state).toBe('unlocked');
+      expect(await p.add()).toBe(201);
+    }
+  });
+
+  it('the earlier day counts when the phone already has one', async () => {
+    local.set(TRIAL, ago(10));
+    const later = await phone({ trial: ago(2) });
+    await later.unlock.check();
+    expect((await later.access()).days_left).toBe(4);
+    const earlier = await phone({ trial: ago(12) });
+    await earlier.unlock.check();
+    expect((await earlier.access()).days_left).toBe(2);
+  });
+
   it('several changes at once ask once, and all go through', async () => {
     const p = await phone();
     const seen = screen(async () => (await p.unlock.startTrial()).started);

@@ -46,7 +46,8 @@ export default function TwoWeeks({ onPut, onGroceries }) {
   const ids = mine.map(([, c]) => c.recipe_id ?? 0).join(',');
   useEffect(() => {
     if (mine.length === 0) { setGaps(null); return; }
-    axios.post('/api/kitchen/two-weeks/gaps', { recipe_ids: ids.split(',').map(Number) }).then(({ data: g }) => setGaps(g)).catch(() => setGaps(null));
+    // quiet: this only works something out as dinners are picked, so on the iPhone it never opens the trial screen. Saving the plan does.
+    axios.post('/api/kitchen/two-weeks/gaps', { recipe_ids: ids.split(',').map(Number) }, { quiet: true }).then(({ data: g }) => setGaps(g)).catch(() => setGaps(null));
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Where a dinner goes when no day is picked. In a 2 week plan, a recipe with fresh food goes early in a shopping
