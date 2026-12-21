@@ -38,8 +38,8 @@ async function owner(db) {
 
 /**
  * `held` is where the app remembers, outside the database, when the free trial began and whether Life Is has
- * been unlocked: { read(): Promise<{trial_started, unlocked}>, begin(iso): Promise<void> }. Without it (the
- * tests of other things), everything is open.
+ * been unlocked: { read(): Promise<{trial_started, unlocked, asks_first}>, begin(iso): Promise<void> }. Without it (the
+ * tests of other things), everything is open. `asks_first` is the iPhone and iPad app: there the trial never begins by itself.
  * `extras.demo`, when given, is what the sign-in status says about a demo (the one that runs in a browser, demo.jsx).
  */
 export async function deviceAnswers(db, outside = {}, held = null, extras = {}) {
@@ -103,12 +103,15 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       };
       let allowed = decide(access(), method, path, body && typeof body === 'object' ? body : undefined);
       // Setting a project Finished sends the whole project again, so it is only finishing if nothing else about it changed.
-      if (allowed === 'read_only' && method === 'PUT' && /^\/api\/projects\/[0-9]+$/.test(path)) {
+      if ((allowed === 'read_only' || allowed === 'ask') && method === 'PUT' && /^\/api\/projects\/[0-9]+$/.test(path)) {
         const look = routes.find(([m, pattern]) => m === 'GET' && pattern.test(path));
         const kept = look ? (await look[2](context)).json : null;
         if (finishesProject(context.body, kept)) allowed = 'go';
       }
       if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
+      // On the iPhone the person starts the trial. Nothing has been done yet: adapter.js asks, and sends the same request again after a yes.
+      // 428 and not 402, which pages read as "the trial has ended" or "the free recipes are full".
+      if (allowed === 'ask') return { status: 428, data: { detail: t('Not saved yet. This part needs the free trial or the unlock. Try again to choose, or open Settings.'), trial_ask: true }, headers: {} };
       reply = await route[2](context);
       // The trial begins once something has really been written: a save that was refused (a form left blank) does not start it.
       if (allowed === 'start' && (reply.status ?? 200) < 300 && !standing.trial_started) {

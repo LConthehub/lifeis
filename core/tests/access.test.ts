@@ -149,3 +149,17 @@ it('keeps the kitchen by hand free, and covers its time and money savers with th
     expect(decide(ended, 'GET', path)).toBe('go');
   }
 });
+
+it('on the iPhone an unstarted trial asks instead of starting, for exactly the requests that would have started it', () => {
+  const android = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));
+  const iphone = accessNow({ trial_started: null, unlocked: false, asks_first: true }, at(BEGAN));
+  expect(android).not.toHaveProperty('asks_first');
+  expect(iphone).toMatchObject({ state: 'unstarted', asks_first: true });
+  expect([decide(android, 'POST', '/api/projects'), decide(iphone, 'POST', '/api/projects')]).toEqual(['start', 'ask']);
+  // Reading, the free kitchen, finishing and backups never ask.
+  expect([decide(iphone, 'GET', '/api/projects'), decide(iphone, 'POST', '/api/kitchen/recipes'), decide(iphone, 'POST', '/api/things/upkeep/4/done'), decide(iphone, 'POST', '/api/device/backup')]).toEqual(['go', 'go', 'go', 'go']);
+  // Once started, ended or unlocked it is the same everywhere.
+  for (const [held, now] of [[{ trial_started: BEGAN, unlocked: false }, '2046-03-05T00:00:00Z'], [{ trial_started: BEGAN, unlocked: false }, '2046-06-01T00:00:00Z'], [{ trial_started: null, unlocked: true }, BEGAN]] as const) {
+    expect(accessNow({ ...held, asks_first: true }, at(now))).toEqual(accessNow(held, at(now)));
+  }
+});

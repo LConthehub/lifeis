@@ -10,9 +10,18 @@ const app = () => (typeof window !== 'undefined' ? window.lifeisApp : undefined)
  * The store this phone buys from, as it reads inside a sentence (pass it through t()). The iPhone app must name only Apple's
  * store: Apple turns down an app that names another one.
  */
-export const storeName = () => (typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios' ? 'the App Store' : 'Google Play');
+export const storeName = () => (onApple() ? 'the App Store' : 'Google Play');
+/**
+ * For walk-throughs only: with this set to "on" in the page's storage, the app tried out in a browser acts as the iPhone app where
+ * it buys and where it says so (device/unlock.js). A real phone never looks at it, and nothing in the app sets it.
+ */
+export const APPLE_SWITCH = 'lifeis.try-apple-stand-in';
+const triedAsApple = () => {
+  if (window.Capacitor?.getPlatform?.() !== 'web') return false;
+  try { return window.localStorage.getItem(APPLE_SWITCH) === 'on'; } catch { return false; }
+};
 /** Whether this is the iPhone and iPad app. */
-export const onApple = () => typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios';
+export const onApple = () => typeof window !== 'undefined' && (window.Capacitor?.getPlatform?.() === 'ios' || triedAsApple());
 /** Whether these pages are inside the app, rather than a browser. */
 export const inApp = () => Boolean(app());
 /** Whether Life Is is keeping everything on this device, rather than talking to a server. */

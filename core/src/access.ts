@@ -11,6 +11,8 @@
  * today it only runs on a Life Is someone hosts, so this matters once it reaches the app.
  *
  * One clock covers all of them: a single 14-day trial for Life Is, counted from the first thing written in any covered part (owner, Dec 18, 2026).
+ * The iPhone and iPad app is the one exception: Apple wants the trial started by a tap, after the app has said how long it is, what stops and
+ * what it costs (App Review guideline 3.1.1). There `asks_first` is set, an unstarted trial never begins by itself, and decide() answers 'ask'.
  *
  * The promise that matters: when the trial ends, nothing that was entered is hidden or taken away. Those
  * parts can still be read, searched and backed up. Finishing what is already there stays free too (FINISHING below: Done,
@@ -120,7 +122,8 @@ export function finishesProject(body: Record<string, unknown> | undefined, kept:
 /** In /api/shopping, what the owner kept free: SNAP tags. Prices, trips, stores and coupons are covered. */
 const FREE_SHOPPING = /^\/api\/shopping\/snap(-fix|-food)?(\/[0-9]+)?$/;
 
-export type Held = { trial_started: string | null; unlocked: boolean };
+/** `asks_first`: only on the iPhone and iPad app, where the trial begins with a tap and never by itself. */
+export type Held = { trial_started: string | null; unlocked: boolean; asks_first?: boolean };
 export type Access = {
   /** unlocked: paid for. unstarted: nothing covered has been written yet. trial: within the trial's days. ended: after them. */
   state: 'unlocked' | 'unstarted' | 'trial' | 'ended';
@@ -128,6 +131,8 @@ export type Access = {
   days_left: number | null;
   trial_days: number;
   price: string;
+  /** Only there, and true, while an unstarted trial waits for the person to start it (the iPhone and iPad app). */
+  asks_first?: true;
 };
 
 const DAY = 86_400_000;
@@ -136,7 +141,7 @@ export function accessNow(held: Held, now: Date): Access {
   const base = { trial_days: TRIAL_DAYS, price: PRICE };
   if (held.unlocked) return { state: 'unlocked', days_left: null, ...base };
   const began = held.trial_started ? Date.parse(held.trial_started) : NaN;
-  if (Number.isNaN(began)) return { state: 'unstarted', days_left: TRIAL_DAYS, ...base };
+  if (Number.isNaN(began)) return { state: 'unstarted', days_left: TRIAL_DAYS, ...base, ...(held.asks_first ? { asks_first: true as const } : {}) };
   // A clock set back before the trial began doesn't lengthen it.
   const left = Math.ceil((began + TRIAL_DAYS * DAY - Math.max(now.getTime(), began)) / DAY);
   return left > 0 ? { state: 'trial', days_left: left, ...base } : { state: 'ended', days_left: 0, ...base };
@@ -176,10 +181,11 @@ export function isPaidPath(path: string): boolean {
 export const ENDED_MESSAGE = `Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock (${PRICE}, once). The kitchen by hand stays free. Already bought it? Tap "Restore my purchase" in Settings.`;
 
 /**
- * What to do with one request: 'go', 'start' (go, and the trial begins now), or 'read_only' (refuse: the
- * trial has ended and this would change something).
+ * What to do with one request: 'go', 'start' (go, and the trial begins now), 'ask' (nothing yet: the person has to
+ * start the trial or unlock first, on the iPhone and iPad app), or 'read_only' (refuse: the trial has ended and this
+ * would change something).
  */
-export function decide(access: Access, method: string, path: string, body?: Record<string, unknown>): 'go' | 'start' | 'read_only' {
+export function decide(access: Access, method: string, path: string, body?: Record<string, unknown>): 'go' | 'start' | 'ask' | 'read_only' {
   if (access.state === 'unlocked' || !isPaidPath(path) || method === 'GET') return 'go';
   // Finishing with what is already there never needs the unlock, and never starts the trial.
   if (isFinishing(method, path, body)) return 'go';
@@ -187,6 +193,6 @@ export function decide(access: Access, method: string, path: string, body?: Reco
   if (method === 'DELETE' && path.startsWith('/api/kitchen/')) return 'go';
   // Taking every prep reminder off a recipe or a meal is the only way to stop them, so it always works.
   if (method === 'PUT' && path.startsWith('/api/prep/') && body && Object.keys(body).length === 1 && Array.isArray(body.steps) && body.steps.length === 0) return 'go';
-  if (access.state === 'unstarted') return 'start';
+  if (access.state === 'unstarted') return access.asks_first ? 'ask' : 'start';
   return access.state === 'ended' ? 'read_only' : 'go';
 }

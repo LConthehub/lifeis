@@ -5,6 +5,8 @@ export const openTrialEnded = () => window.dispatchEvent(new Event('lifeis-trial
 
 const silent = (config) => config?.quiet === true || config?.headers?.['X-Background'] === '1';
 const refusedForTrial = (err) => err?.response?.status === 402 && err.response.data?.trial_ended === true;
+/** On the iPhone: "Not now" on the screen that starts the trial (trialStart.js). */
+const notStarted = (err) => err?.response?.data?.trial_ask === true;
 
 let installed = false;
 /**
@@ -19,5 +21,5 @@ export function installTrialEnded() {
     if (refusedForTrial(err) && !silent(err.config)) openTrialEnded();
     return Promise.reject(err);
   });
-  window.addEventListener('unhandledrejection', (event) => { if (refusedForTrial(event.reason)) event.preventDefault(); });
+  window.addEventListener('unhandledrejection', (event) => { if (refusedForTrial(event.reason) || notStarted(event.reason)) event.preventDefault(); });
 }
