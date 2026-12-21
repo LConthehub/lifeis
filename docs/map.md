@@ -143,6 +143,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
     `count` on each plan line (`trips.ts`). `frontend/src/components/receiptGaps.js` (pure) names lines checked off but not matched and counts that came
     short; shown under **Check what was read** (`data-receipt-gaps`). Two receipt lines for one list line add up to its price.
   - Tests: `core/tests/shoppingTrip.test.ts`, `server/tests/shoppingTrip.test.ts`
+- Download everything also holds `everything.json`: every CSV in the zip as rows keyed by column, one table per CSV, named by the file without ".csv" (`Out.json()` in `core/src/exportAll.ts`; read only, bring-in still uses the CSVs). Test: "puts every spreadsheet in everything.json too" in `core/tests/exportAll.test.ts`
 - Download everything holds wishlists as `wishlists.csv` (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
 - Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`, `aisle-learned`
 
