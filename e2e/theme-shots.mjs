@@ -21,7 +21,7 @@ mkdirSync(shots, { recursive: true });
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 const asked = process.argv.slice(2);
-const THEMES = asked.length ? asked : ['plain', 'cyber', 'school', 'term', 'cute'];
+const THEMES = asked.length ? asked : ['plain', 'cyber', 'school', 'term', 'cute', 'azalea'];
 const PAGES = ['/', '/recipes', '/groceries', '/things', '/projects', '/media', '/calendar', '/money', '/settings/home'];
 const PICTURES = new Set(['/', '/groceries', '/things', '/settings/home']);
 

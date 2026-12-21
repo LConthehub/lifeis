@@ -114,5 +114,28 @@ export const THEME_LIST = [
    "title": "#f08cc3",
    "text": "#f2e7ee"
   }
+ },
+ {
+  "id": "azalea",
+  "name": "Azalea Swamp Princess",
+  "free": false,
+  "display": "\"Fraunces Variable\"",
+  "sans": "\"Nunito Variable\"",
+  "light": {
+   "page": "#fbf1ec",
+   "box": "#f6c4d6",
+   "bar": "#2f4a3a",
+   "barText": "#fbf1ec",
+   "title": "#d94f87",
+   "text": "#3b2a20"
+  },
+  "dark": {
+   "page": "#18231d",
+   "box": "#2a3d31",
+   "bar": "#5e2a43",
+   "barText": "#fbf1ec",
+   "title": "#f06ba0",
+   "text": "#fbf1ec"
+  }
  }
 ];

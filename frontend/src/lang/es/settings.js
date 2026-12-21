@@ -915,6 +915,8 @@ export default {
   'Schoolroom': 'Salón de clases',
   'Terminal': 'Terminal',
   'Cutesy': 'Tierno',
+  // The name of the Azalea Swamp Princess theme is kept in English, like "Life Is".
+  'Azalea Swamp Princess': 'Azalea Swamp Princess',
   'Free': 'Gratis',
   'With the unlock': 'Con el desbloqueo',
   'Trying {name}. It stays until you close Life Is. Unlock to keep it.': 'Estás probando {name}. Se queda hasta que cierres Life Is. Desbloquea para quedártelo.',

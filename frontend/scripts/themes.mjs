@@ -65,6 +65,27 @@ export const THEMES = {
     dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',
       hue: { life: ['#e67eb6', 0.6], honey: ['#fc4c9c', 0.7], plum: ['#e67eb6', 1], avocado: ['#4b86a6', 0.8], gray: ['#b9a7b8', 1] } },
   },
+  azalea: {
+    // The owner's Azalea Swamp Princess colors (Dec 16, 2026), first built as its own color set (pull request 24) and
+    // moved here as a theme. The owner asked for no colors beyond these: magnolia #FBF1EC, azalea #D94F87, blush #F6C4D6,
+    // Spanish moss #9AA38B, cypress #2F4A3A, blackwater #3B2A20; in the dark swamp night #18231D, azalea #F06BA0, dusk
+    // #5E2A43, Spanish moss #7E8A72, cypress #2A3D31, firefly #F2D16B. So `exact` gives every shade from those, the way
+    // pull request 24 placed them, and nothing is made from a hue. Shades it leaves out keep the classic look's value.
+    name: 'Azalea Swamp Princess', free: false,
+    fonts: { display: '"Fraunces Variable"', sans: '"Nunito Variable"' }, corner: 16, shadow: 'none', edge: 'line',
+    light: { page: '#fbf1ec', box: '#f6c4d6', line: '#9aa38b', bar: '#2f4a3a', barText: '#fbf1ec', mark: '#f6c4d6', title: '#d94f87', titleShade: '#f6c4d6', head: '#2f4a3a', headShade: '#f6c4d6', text: '#3b2a20', quiet: '#2f4a3a', link: '#2f4a3a', glow: '#d94f87', rain: '#f6c4d6', s1: '#d94f87',
+      exact: {
+        'life-50': '#fbf1ec', 'life-100': '#fbf1ec', 'life-200': '#9aa38b', 'life-300': '#9aa38b', 'life-400': '#9aa38b', 'life-500': '#2f4a3a', 'life-600': '#2f4a3a', 'life-700': '#2f4a3a', 'life-800': '#3b2a20', 'life-900': '#3b2a20',
+        'plum-500': '#d94f87', 'plum-300': '#f6c4d6', 'avocado-400': '#9aa38b', 'avocado-600': '#2f4a3a', 'avocado-800': '#2f4a3a',
+        'gray-50': '#fbf1ec', 'gray-100': '#fbf1ec', 'gray-200': '#f6c4d6', 'gray-300': '#9aa38b', 'gray-400': '#2f4a3a', 'gray-500': '#2f4a3a', 'gray-600': '#2f4a3a', 'gray-700': '#2f4a3a', 'gray-800': '#3b2a20', 'gray-900': '#3b2a20',
+        coral: '#d94f87' } },
+    dark: { page: '#18231d', box: '#2a3d31', line: '#7e8a72', bar: '#5e2a43', barText: '#fbf1ec', mark: '#f06ba0', title: '#f06ba0', titleShade: '#5e2a43', head: '#f2d16b', headShade: '#2a3d31', text: '#fbf1ec', quiet: '#f6c4d6', link: '#f06ba0', glow: '#f2d16b', rain: '#f2d16b', s1: '#f06ba0',
+      exact: {
+        'life-50': '#fbf1ec', 'life-100': '#f6c4d6', 'life-200': '#f6c4d6', 'life-300': '#f6c4d6', 'life-400': '#7e8a72', 'life-500': '#5e2a43', 'life-600': '#5e2a43', 'life-700': '#5e2a43', 'life-800': '#2a3d31', 'life-900': '#18231d',
+        'plum-500': '#f06ba0', 'plum-300': '#f6c4d6', 'avocado-400': '#7e8a72', 'avocado-600': '#2f4a3a', 'avocado-800': '#2f4a3a',
+        'gray-50': '#fbf1ec', 'gray-100': '#fbf1ec', 'gray-200': '#f6c4d6', 'gray-300': '#9aa38b', 'gray-400': '#2f4a3a', 'gray-500': '#2f4a3a', 'gray-600': '#2f4a3a', 'gray-700': '#2f4a3a', 'gray-800': '#3b2a20', 'gray-900': '#3b2a20',
+        coral: '#f06ba0' } },
+  },
 };
 
 // ---- Color math: sRGB, OKLab and WCAG contrast ----
@@ -110,6 +131,13 @@ const triplet = (h) => hex2rgb(h).map((v) => Math.round(v * 255)).join(' ');
 // The palette one theme and mode makes.
 export function palette(theme, mode) {
   const t = THEMES[theme][mode], out = {};
+  // A theme with `exact` colors: its own shades as given, and the classic value for any it leaves out.
+  if (t.exact) {
+    for (const fam of ['life', 'honey', 'plum', 'avocado', 'gray']) for (const [k, h] of Object.entries(CLASSIC[fam])) out[`${fam}-${k}`] = t.exact[`${fam}-${k}`] ?? h;
+    out.coral = t.exact.coral ?? CLASSIC.coral;
+    out.paper = t.page; out.night = t.page; out.card = t.box; out.cream = t.box; out.bar = t.bar;
+    return out;
+  }
   for (const fam of ['life', 'honey', 'plum', 'avocado', 'gray']) {
     const [src, soft] = t.hue[fam], peak = Math.max(...Object.values(CLASSIC[fam]).map((h) => toLab(h).C));
     const srcC = toLab(src).C;
@@ -128,6 +156,7 @@ export function palette(theme, mode) {
 // Where the app's dark boxes sit: the theme's box, made darker if the app's faintest dark-mode words would not read on it.
 function darkBox(theme, p) {
   let box = THEMES[theme].dark.box;
+  if (THEMES[theme].dark.exact) return box;   // the owner's own box color stays as given; the reading check says if it is too faint
   const faint = [p['life-400'], p['life-300']];
   while (faint.some((f) => contrast(f, box) < 4.5) && lum(box) > 0.0005) box = rgb2hex(hex2rgb(box).map((v) => v * 0.93));
   return box;
