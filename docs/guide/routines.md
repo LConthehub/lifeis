@@ -24,6 +24,14 @@ A routine is a checklist for part of a day: morning, bedtime, after school, a we
 
 For a routine for a household member, you can also set the **chore points** each finished time is worth.
 
+## Laundry
+
+Under **Start from a ready-made routine**, **Laundry** has five steps: gather and sort, start the washer, move it to the dryer, fold, put away. It starts on Wednesday and Saturday, for you.
+
+- Choose **Change** to pick your days, and **Whose is it?** to give it to someone else.
+- Laundry stays on offer after you add it, so each person or load can have one.
+- The washer step has a 45 minute wait and the dryer step 1 hour. In **Step by step**, **Start the timer** counts it down while the screen is open. It does not send a reminder.
+
 ## Routines for a pet
 
 A pet can have a routine, such as a dog's morning: feed, fresh water, walk. It shows on **every** person's front page, headed with the pet's name, like "George: Morning". It also shows on the pet's own page.
