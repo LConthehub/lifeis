@@ -17,6 +17,7 @@ const FINISHING: [string, string, Record<string, unknown>?][] = [
   ['POST', '/api/garden/plants/6/water', {}],
   ['POST', '/api/projects/costs/7/pay', { actual_cents: 5200 }],
   ['POST', '/api/projects/costs/7/unpay', {}],
+  ['PUT', '/api/projects/steps/7', { done: true }],
   ['POST', '/api/media/copies/8/check-in'],
   ['POST', '/api/media/turns/8/undo', { was: 'in' }],
   ['POST', '/api/splits/shares/2/settle', { settled: true }],

@@ -74,6 +74,8 @@ export type DoneInput = {
   day?: string | null; reading?: number | null; minutes?: number | null; cost_cents?: number | null; note?: string | null;
   /** Done by someone in the household without a sign-in, rather than by the person marking it. */
   by_member?: number | null;
+  /** The person marking it said they did it themselves: it does not go to the household member the chore was given to. */
+  by_me?: boolean;
   /** Put the cost into the month's spending, in this category (or none). */
   spend?: { category_id?: number | null } | null;
 };
@@ -789,7 +791,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       await atomic(db, async (tx) => {
         row = await seen(tx, id);
         // A quick Done by an adult on a chore given to one household member counts for that member.
-        if (input.by_member == null && who?.kind === 'adult' && row.kind === 'chore' && row.assigned_member !== null) input = { ...input, by_member: row.assigned_member };
+        if (input.by_member == null && !input.by_me && who?.kind === 'adult' && row.kind === 'chore' && row.assigned_member !== null) input = { ...input, by_member: row.assigned_member };
         // A bill's usual amount is what it cost, unless another is said.
         cost = input.cost_cents ?? (anchored(row.kind) ? row.amount_cents : null);
         // Done by someone without a sign-in: one of the household of whoever the job belongs to.

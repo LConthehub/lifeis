@@ -54,3 +54,12 @@ it('three Dones in one day give the points once, whoever taps; another day count
   await jobs.done(dishes.id, {});
   expect(await points('Maya')).toBe(4);
 });
+
+it('"Me" on the Done form is the grown-up, not the child the chore was given to', async () => {
+  const jobs = upkeep(db, owner, clock);
+  const maya = (await jobs.addMember('Maya')).find((m) => m.name === 'Maya')!.id;
+  const room = await jobs.create({ name: 'Clean your room', kind: 'chore', points: 5, every_n: 1, every_unit: 'week', assigned_member: maya });
+  const result = await jobs.done(room.id, { by_me: true });
+  expect(result.done.map((d) => d.by)).not.toContain('Maya');
+  expect((await jobs.allowance({ period: 'this_week' })).people.find((p) => p.name === 'Maya')?.points ?? 0).toBe(0);
+});

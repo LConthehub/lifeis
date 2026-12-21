@@ -176,10 +176,14 @@ export const RULES: Record<string, Rule> = {
   'your-data': adults,
 };
 
-/** What a kid may add, beyond their own things: onto the family's grocery list. */
+/**
+ * What a kid may add, beyond their own things: onto the family's grocery list. The allergy flags on meals typed by name are
+ * asked for with a POST (the names go in the body) but only read: nothing is added.
+ */
 export const KID_ADDS: { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^kitchen\/grocery$/ },
   { method: 'POST', path: /^kitchen\/grocery\/paste(\/read)?$/ },
+  { method: 'POST', path: /^kitchen\/allergies\/meals$/ },
 ];
 
 /** Addresses under a part a kid may look at that a kid still never opens (what a plan costs is money). */

@@ -669,7 +669,12 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (old.kind === 'task' && old.job_id !== null && input.done !== undefined) {
         const last = (await db.get<{ last: number | null }>('SELECT MAX(id) AS last FROM upkeep_done WHERE job_id = ?', [old.job_id]))!.last ?? 0;
         const isDone = last > old.job_seen;
-        if (input.done && !isDone) await upkeep(db, owner, clock).done(old.job_id, {});
+        if (input.done && !isDone) {
+          await upkeep(db, owner, clock).done(old.job_id, {});
+          // A chore counts once a day, so checking it again the same day adds no record: the line counts today's again.
+          const now = (await db.get<{ last: number | null }>('SELECT MAX(id) AS last FROM upkeep_done WHERE job_id = ?', [old.job_id]))!.last ?? 0;
+          if (now > 0 && now <= old.job_seen) await db.run('UPDATE plan_items SET job_seen = ? WHERE id = ?', [now - 1, itemId]);
+        }
         else if (!input.done && isDone) await db.run('UPDATE plan_items SET job_seen = ? WHERE id = ?', [last, itemId]);
       }
       const label = old.kind === 'task' && old.job_id === null && input.label !== undefined ? clean(input.label, 300) : old.label;

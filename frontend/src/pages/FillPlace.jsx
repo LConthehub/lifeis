@@ -153,7 +153,8 @@ export default function FillPlace() {
     setVagueTyped(false);
     busy.current = busy.current.then(async () => {
       // A name you already have is that thing: it moves here, and is not added a second time.
-      const { data: same } = await axios.get('/api/things/same-name', { params: { name } });
+      // A name like "Box", left to be named later, could be anything: it never moves something else.
+      const { data: same } = later ? { data: [] } : await axios.get('/api/things/same-name', { params: { name } });
       if (same.length === 1) { await moveOwned(same[0]); return; }
       if (same.length > 1) {
         note({ icon: 'thing', text: name, note: t('You have {n} of these. Which one is it?', { n: same.length }), tone: 'ask', pick: { name, matches: same, later } });

@@ -8,8 +8,9 @@ const hits = (text: string, ...keys: string[]) => findWords(text, terms(...keys)
 const tree = ['pesto', 'Basil Pesto', 'pesto sauce', 'pine kernels', 'pine kernel', 'Trail Mix', 'trail mixes', 'mixed nuts', 'nut mix', 'granola bars', 'Granola',
   'nougat', 'frangipane', 'amaretti', 'amaretto', 'baklava', 'Planters'];
 const peanut = ['Skippy', 'SKIPPY peanut butter', 'Jif', 'Peter Pan', 'Planters', 'Nutter Butter', "Reese's", 'Reeses cups', 'satay', 'chicken satay skewers',
-  'trail mix', 'Trail Mix', 'granola bars', 'mixed nuts', 'nut mix'];
+  'trail mix', 'Trail Mix', 'granola bars', 'mixed nuts', 'nut mix', 'Mazapán', 'chicken mole', 'pad thai', 'Snickers'];
 
+it('guacamole is not mole', () => { expect(hits('guacamole', 'peanuts')).toBe(false); });
 it.each(tree)('tree nuts are found in "%s"', (text) => { expect(hits(text, 'tree-nuts')).toBe(true); });
 it.each(peanut)('peanuts are found in "%s"', (text) => { expect(hits(text, 'peanuts')).toBe(true); });
 

@@ -127,4 +127,27 @@ check('Voltage was kept as its own field', saw.own_fields.some((f) => f.name ===
 check('what it is for stayed', saw.activities.includes('Sewing'));
 await noSideScroll('the thing page');
 await shot('5-changed');
+
+// 6. On a thing's own page, leaving the place box never moves it: the spot waits for a tap.
+const where = page.getByLabel('Where', { exact: true });
+const placeNow = async () => (await api('GET', `/api/things/items/${setup.oven}`)).place_id;
+await page.goto(`${base}/things/${setup.oven}`); await page.waitForTimeout(1000);
+await where.click(); await where.fill('Kitchen');
+await page.getByRole('heading').first().click(); await page.waitForTimeout(800);
+check('leaving the box does not move the thing', (await placeNow()) === setup.living);
+await shot('6-use-this-spot');
+await noSideScroll('the spot that waits');
+await page.locator('[data-spot-asks]').getByRole('button', { name: 'Use this spot' }).click(); await page.waitForTimeout(1000);
+check('Use this spot moves it', (await placeNow()) === setup.kitchen);
+
+// 7. Another form with a place box (the pantry) does not save while the words fit no spot.
+await page.goto(`${base}/pantry`); await page.waitForTimeout(1200);
+await page.getByRole('button', { name: /^\+ Add/ }).first().click(); await page.waitForTimeout(600);
+form = page.getByRole('dialog');
+await form.getByRole('textbox').first().fill('Barley');
+await form.getByLabel('Where', { exact: true }).fill('Attic shelf nine');
+await form.locator('button[type=submit]').click(); await page.waitForTimeout(1000);
+check('the pantry form stays open with an unknown spot', await form.isVisible());
+check('and the box says so', /is not a spot yet/.test(await form.getByLabel('Where', { exact: true }).evaluate((el) => el.validationMessage)));
+await shot('7-pantry-unknown-spot');
 await browser.close();

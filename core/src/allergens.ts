@@ -78,7 +78,8 @@ export const ALLERGENS: Allergen[] = [
   {
     key: 'peanuts', label: 'Peanuts',
     words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil', 'peanutbutter', 'ground nut', 'peanutoil', 'peanutflour',
-      'satay', 'trail mix', 'granola', 'mixed nuts', 'nut mix', 'skippy', 'jif', 'peter pan', 'planters', 'nutter butter', 'reese', 'reeses'],
+      'satay', 'trail mix', 'granola', 'mixed nuts', 'nut mix', 'skippy', 'jif', 'peter pan', 'planters', 'nutter butter', 'reese', 'reeses',
+      'snickers', 'pad thai', 'mole', 'mazapan'],
     except: ['peanut free'],
     swaps: {
       'satay': 'a sauce made with sunflower seed butter',
@@ -184,7 +185,7 @@ const SPANISH: Record<string, { words: string[]; except: string[] }> = {
     except: ['mayonesa vegana', ...NO('huevo')],
   },
   peanuts: {
-    words: ['cacahuate', 'cacahuete', 'mani', 'aceite de cacahuate', 'mezcla de frutos secos'],
+    words: ['cacahuate', 'cacahuete', 'mani', 'aceite de cacahuate', 'mezcla de frutos secos', 'mazapan', 'mole'],
     except: NO('cacahuate', 'cacahuete', 'mani'),
   },
   'tree-nuts': {

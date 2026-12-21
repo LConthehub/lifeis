@@ -201,7 +201,7 @@ export default function Thing() {
           )}
           {item.safe_for_on && item.safe_for && <SafeForSection answers={item.safe_for} />}
           <Field label={t('Where it is')}>
-            <PlacePicker value={item.place_id ?? ''} places={places} onPlaces={setPlaces} onChange={move} />
+            <PlacePicker value={item.place_id ?? ''} places={places} onPlaces={setPlaces} onChange={move} asks />
           </Field>
           <div className="text-sm">
             <span className="text-xs font-medium text-gray-600 dark:text-life-200">{t("What it's for")}</span>

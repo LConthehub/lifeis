@@ -534,11 +534,11 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
       await things().deleteItem(row.item_id);
     },
 
-    /** Water done: one tap. By default it is the signed-in person's; `by_member` credits a child (who earns the points the chore carries). */
-    async water(id: number, input: { by_member?: number | null; day?: string | null } = {}): Promise<Plant> {
+    /** Water done: one tap. `by_member` credits a child (who earns the points the chore carries); `by_me` says it was not the child it was given to. */
+    async water(id: number, input: { by_member?: number | null; by_me?: boolean; day?: string | null } = {}): Promise<Plant> {
       const row = await ownPlant(id);
       if (row.water_job_id === null) throw new Problem(400, "This plant isn't set to be watered. Give it a number of days between waterings first.");
-      await chores().done(row.water_job_id, { day: checkedDay(input.day, 'The day') ?? today(), by_member: input.by_member ?? null });
+      await chores().done(row.water_job_id, { day: checkedDay(input.day, 'The day') ?? today(), by_member: input.by_member ?? null, by_me: input.by_me });
       return whole(id);
     },
 

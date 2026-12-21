@@ -66,3 +66,8 @@ it('adds the items with amounts, and pasting twice adds nothing new', async () =
   expect([again.added, again.already]).toEqual([0, 3]);
   expect((await k.listGrocery()).filter((g) => !g.done)).toHaveLength(3);
 });
+
+it("somebody's own list that starts the same way keeps every line", () => {
+  expect(readGroceryList('Groceries (Aldi)\nMilk\nEggs\n1. Bread')).toEqual(expect.arrayContaining(['Milk', 'Eggs', 'Bread']));
+  expect(readGroceryList('Groceries (3 items)\nMilk\nEggs')).toEqual(expect.arrayContaining(['Milk', 'Eggs']));
+});

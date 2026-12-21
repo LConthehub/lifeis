@@ -644,7 +644,7 @@ function DoneForm({ job, onDone, replace = null }) {
       if (replace && !cleared.current) { await axios.delete(`/api/things/upkeep/done/${replace}`); cleared.current = true; }
       onDone((await axios.post(`/api/things/upkeep/${job.id}/done`, {
         day: form.day, reading: form.reading === '' ? null : Number(form.reading), minutes: form.minutes === '' ? null : Number(form.minutes),
-        cost_cents: cents, note: form.note || null, by_member: who === '' ? null : Number(who), spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
+        cost_cents: cents, note: form.note || null, by_member: who === '' ? null : Number(who), by_me: who === '', spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
       })).data);
     } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); setBusy(false); }
   };

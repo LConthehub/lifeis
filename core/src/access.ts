@@ -61,6 +61,8 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   // A project's cost marked paid, and taken back. Setting a project Finished is finishesProject().
   { method: 'POST', path: at('projects/costs/:id/pay') },
   { method: 'POST', path: at('projects/costs/:id/unpay') },
+  // A project's step checked off, and unchecked.
+  { method: 'PUT', path: at('projects/steps/:id'), only: ['done'] },
   // A book, film or game put back on the shelf, and that taken back.
   { method: 'POST', path: at('media/copies/:id/check-in') },
   { method: 'POST', path: at('media/turns/:id/undo') },

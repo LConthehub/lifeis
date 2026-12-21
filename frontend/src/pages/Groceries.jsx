@@ -165,7 +165,7 @@ export default function Groceries() {
     const had = lineOf(g).price_cents;
     if (raw.trim() === '') { if (had !== null) await price(g, null); return; }
     if (cents === null) { setMessage(t("That doesn't look like a price. Type it like 3.49.")); return; }
-    if (cents !== had) await price(g, cents, false, (sizes[g.id] ?? '').trim());
+    if (cents !== had) await price(g, cents, false, (sizes[g.id] ?? '').trim() || (had !== null && !lineOf(g).assumed ? lineOf(g).size : ''));
   };
   // Into the cart: with the price typed, or else last time's standing in. Out of it: the price goes too.
   const tick = async (g) => {
@@ -176,7 +176,8 @@ export default function Groceries() {
     const kept = lineOf(g);
     const mine = centsOf(typed[g.id] ?? '') ?? (kept.price_cents !== null && !kept.assumed ? kept.price_cents : null);
     const last = lineOf(g).last;
-    const size = (sizes[g.id] ?? '').trim();
+    // A price kept earlier on this line was kept with its size: the same size goes in with it.
+    const size = (sizes[g.id] ?? '').trim() || (kept.price_cents !== null && !kept.assumed ? kept.size : '');
     const after = mine !== null ? await price(g, mine, false, size) : last ? await price(g, last.cents, true, size) : (loadShop(), null);
     if (after) setTreatSay(treatNote(shop, after, g.label, sign));
     setTyped((all) => ({ ...all, [g.id]: undefined }));
@@ -454,6 +455,7 @@ export default function Groceries() {
           <button type="button" onClick={() => setModal({ arrange: true })} className="inline-flex min-h-[44px] items-center underline">{t('Set it by hand')}</button>
         </p>
       )}
+      {open.length > 0 && <AllergyLine status={allergy} />}
       {stale.length > 0 && (
         <section className={cardClass} data-stale aria-label={t('Left over on the list')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Left over on the list?')}</h2>

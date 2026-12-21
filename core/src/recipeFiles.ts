@@ -260,12 +260,13 @@ export function readGroceryList(pasted: string): string[] {
  * and has aisle or store headings with no colon. When pasted text is that, only the lines that start with a list mark
  * are things to buy, and what was already in the buggy ("[x]", or under "In the buggy") is left out.
  */
-const SHARE_HEAD = /^(?:Groceries|Compras)(?: (?:for|de|en|para) .+)? \([^()]*\)$/i;
+const SHARE_HEAD = /^(?:Groceries|Compras)(?: (?:for|de|en|para) .+)? \((?:\d+ |nothing to get|nada)[^()]*\)$/i;
 const SHARE_BOUGHT = /^(?:In the buggy|En el carrito)$/i;
 function ownShare(pasted: string): string {
   const rows = pasted.split(/\r?\n/);
   const first = rows.find((r) => r.trim());
-  if (!first || !SHARE_HEAD.test(first.trim())) return pasted;
+  // Without one list mark in it, it is somebody's own list that only starts the same way: every line counts.
+  if (!first || !SHARE_HEAD.test(first.trim()) || !rows.some((r) => MARK.test(r.trim()))) return pasted;
   const kept: string[] = [];
   let bought = false;
   for (const raw of rows) {

@@ -28,7 +28,7 @@ export function WaterRow({ plant, onWatered, children }) {
   const done = async () => {
     setBusy(true); setError('');
     try {
-      const { data } = await axios.post(`/api/garden/plants/${plant.id}/water`, by ? { by_member: Number(by) } : {});
+      const { data } = await axios.post(`/api/garden/plants/${plant.id}/water`, by ? { by_member: Number(by) } : { by_me: true });
       onWatered?.(data);
     } catch (err) { setError(errorMessage(err, t("Couldn't mark that as done"))); }
     setBusy(false);

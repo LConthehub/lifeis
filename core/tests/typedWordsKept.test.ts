@@ -85,3 +85,11 @@ it('a kind that is not there cannot take a thing', async () => {
   const one = await things.createItem({ kind_id: kind, name: 'Whisk' });
   await expect(things.updateItem(one.id, { name: 'Whisk', kind_id: 99999 })).rejects.toEqual(problem(404));
 });
+
+it('a form that carried the details over itself is taken at its word: nothing is added twice or brought back', async () => {
+  const machines = (await things.createKind({ name: 'Bench machines', fields: [{ name: 'Electric', type: 'yesno' }] })).find((k) => k.name === 'Bench machines')!;
+  const tools = (await things.createKind({ name: 'Bench tools' })).find((k) => k.name === 'Bench tools')!;
+  const saw = await things.createItem({ kind_id: machines.id, name: 'Saw', values: { [machines.fields[0]!.id]: true } });
+  const changed = await things.updateItem(saw.id, { name: 'Saw', kind_id: tools.id, values: {}, own_fields: [{ name: 'Electric', value: 'Sí' }] });
+  expect(changed.own_fields).toEqual([{ name: 'Electric', value: 'Sí' }]);
+});

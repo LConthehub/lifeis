@@ -706,3 +706,8 @@ it('a helper sees only the chores and lists an adult gave them, in every address
   expect((await charlie.get('/api/things/upkeep')).status).toBe(200);
   // A new address is listed for keys on purpose: none of this adds one (apiKeys.test.ts walks the table).
 });
+
+it('a kid sees the allergy flags on meals typed by name', () => {
+  expect(refusal('kid', 'POST', '/api/kitchen/allergies/meals', [])).toBeNull();
+  expect(refusal('helper', 'POST', '/api/kitchen/allergies/meals', ['kitchen/grocery'])).not.toBeNull();
+});

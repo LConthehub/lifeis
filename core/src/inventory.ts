@@ -1129,8 +1129,9 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
             } else left.push({ name: f.name, value: f.type === 'yesno' ? (had ? 'Yes' : 'No') : String(had) });
           }
           if (sent === undefined) input = { ...input, values };
+          // A form that sends its own fields has already carried the rest over, and the person has seen and maybe changed them.
           const own = [...(input.own_fields ?? before.own_fields)];
-          for (const f of left) {
+          for (const f of input.own_fields === undefined ? left : []) {
             if (own.some((o) => labelKey(o.name) === labelKey(f.name) && o.value === f.value)) continue;
             own.push({ name: own.some((o) => labelKey(o.name) === labelKey(f.name)) ? `${f.name} (${before.kind})` : f.name, value: f.value });
           }
