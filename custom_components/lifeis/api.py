@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from typing import Any
 from urllib.parse import urlencode
 
 import aiohttp
 
-from .const import PART_PATHS
+from .const import CALENDAR_DAYS, PART_CALENDAR, PART_PATHS
 
 TIMEOUT = aiohttp.ClientTimeout(total=20)
 
@@ -57,9 +58,19 @@ class LifeIsClient:
         self._url = url.rstrip("/")
         self._key = key
 
-    async def read_part(self, part: str) -> Any:
-        """Reads one part (chores, groceries or pantry) and returns what Life Is sent."""
+    async def read_part(self, part: str, today: date | None = None) -> Any:
+        """Reads one part (chores, groceries, pantry, media or calendar) and returns what Life Is sent.
+
+        The calendar is read from `today` (the server's own day when not given) for CALENDAR_DAYS days.
+        """
+        if part == PART_CALENDAR:
+            return await self.events(today or date.today(), CALENDAR_DAYS)
         return await self._get(PART_PATHS[part])
+
+    async def events(self, start: date, days: int) -> Any:
+        """The events and reminders on the calendar from `start`, for 1 to 62 days, each once."""
+        # A Life Is from before Dec 2026 has no such address: its calendar is then out of reach, like a part the key lacks.
+        return await self._get(PART_PATHS[PART_CALENDAR] + "?" + urlencode({"start": start.isoformat(), "days": int(days)}), missing_is_no_reach=True)
 
     async def can_change_groceries(self) -> bool:
         """Whether the key has Change on groceries.
@@ -133,7 +144,7 @@ class LifeIsClient:
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             raise LifeIsCannotConnect(str(err)) from err
 
-    async def _get(self, path: str) -> Any:
+    async def _get(self, path: str, missing_is_no_reach: bool = False) -> Any:
         try:
             async with self._session.get(
                 self._url + path,
@@ -143,7 +154,7 @@ class LifeIsClient:
             ) as resp:
                 if resp.status == 401:
                     raise LifeIsBadKey
-                if resp.status == 403:
+                if resp.status == 403 or (resp.status == 404 and missing_is_no_reach):
                     raise LifeIsNoReach
                 if resp.status == 429:
                     raise LifeIsCannotConnect("Life Is asked to slow down")

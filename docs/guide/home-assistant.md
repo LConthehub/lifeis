@@ -1,10 +1,10 @@
 ---
 title: Home Assistant
-blurb: Show chores due, the grocery list and low pantry foods in Home Assistant, and add to the grocery list by voice, with an API key.
+blurb: Show chores due, the grocery list, low pantry foods and your calendar in Home Assistant, and add to the grocery list by voice, with an API key.
 ---
 # Home Assistant
 
-The Life Is integration shows three things from your own Life Is on your Home Assistant dashboard: chores due today or late, how much is left on the grocery list, and the pantry foods running low. It can also check movies out and in by title, with Assist. It also gives you the grocery list as a **to-do list**, so you can add, check off and remove items from Home Assistant. It uses an **API key** you make in Life Is. It only reads, unless you give the key **Change** on the grocery list or on Media.
+The Life Is integration shows four things from your own Life Is on your Home Assistant dashboard: chores due today or late, how much is left on the grocery list, the pantry foods running low, and your calendar's events and reminders. It can also check movies out and in by title, with Assist. It also gives you the grocery list as a **to-do list**, so you can add, check off and remove items from Home Assistant. It uses an **API key** you make in Life Is. It only reads, unless you give the key **Change** on the grocery list or on Media.
 
 ## What you need
 
@@ -14,7 +14,7 @@ The Life Is integration shows three things from your own Life Is on your Home As
 
 ## What is read, and where it goes
 
-Every 5 minutes, Home Assistant asks your Life Is for your chores, your grocery list and your pantry, with your key. Life Is sends those answers to your Home Assistant and nowhere else. The integration keeps only the counts and names it shows: chores due and who does them, what is left to buy, and the foods running low.
+Every 5 minutes, Home Assistant asks your Life Is for your chores, your grocery list, your pantry and the next two weeks of your calendar, with your key. Life Is sends those answers to your Home Assistant and nowhere else. The integration keeps only the counts and names it shows: chores due and who does them, what is left to buy, the foods running low, and your events and reminders.
 
 Bills and renewals are never counted, and no amounts are shown. Life Is takes every amount of money out of what a key reads anyway.
 
@@ -26,6 +26,7 @@ Bills and renewals are never counted, and no amounts are shown. Life Is takes ev
 4. Under what it may reach, set **Chores and upkeep**, **Grocery list and shopping** and **Pantry** to **Read**. Leave everything else at **No**. You can leave out any of the three; its sensor is then left out too.
    To add, check off and remove grocery items from Home Assistant, set **Grocery list and shopping** to **Change** instead of Read.
    To check movies out and in, set **Media** to **Change** (see [Movies by voice](#movies-by-voice)).
+   To show your events and reminders, set **Calendar** to **Read** (see [Your calendar](#your-calendar)).
 5. Type your password and choose **Make the key**.
 6. Copy the key. **Life Is shows it once.** If you lose it, make a new key and delete the old one.
 
@@ -55,6 +56,8 @@ https://github.com/LConthehub/lifeis
 | Pantry needs restocking | On when any food is running low | The foods running low |
 | Grocery list (to-do list) | The items on the list, checked ones as done | Add, check off, uncheck and remove, with Change on the key |
 | Movies checked out | How many copies are out | Each title, who has it, and since when. Titles marked grown-ups only are counted, not named (needs Read on Media) |
+| Calendar | On while an event is going on | Your events and reminders, on a calendar card (needs Read on Calendar) |
+| Today on the calendar | How many events and reminders are today | Each one's name and time ("All day" or "2:30 PM") (needs Read on Calendar) |
 
 The lists are in each sensor's `items` attribute, for cards and automations. A food counts as low only when it has a low amount set in Life Is (on the food's pantry line).
 
@@ -75,6 +78,19 @@ Items can't be renamed from Home Assistant. Remove the item and add it again.
 **With Assist** you can say, "Add milk to the grocery list". Assist needs the list to be exposed to it: in Home Assistant, open **Settings**, then **Voice assistants**, then **Expose**, and turn on **Grocery list**.
 
 **Changes need Change on the key.** With only Read, the list shows and the add, check and remove controls are left out. If a change is refused anyway, for example after you took Change off the key, Home Assistant says the key can only read the grocery list, and nothing changes. In Life Is, open **Settings**, **Your own tools**, **API keys**, and set **Grocery list and shopping** to **Change**. Home Assistant notices within 5 minutes. To check, it asks Life Is to check off a grocery line that never exists. Nothing is changed by that.
+
+## Your calendar
+
+With **Read** on **Calendar**, Home Assistant shows the events and reminders you see in Life Is. Each key shows its own person's calendar, so add one key for each person who wants theirs on a dashboard.
+
+- The **Calendar** works with Home Assistant's calendar card and the **Calendar** page. It shows any month you open, read from Life Is when you open it.
+- **Today on the calendar** counts today's events and reminders. Its `items` attribute lists each one's `title` and `when` ("All day", "7:15 AM", or "Starts at 6:00 PM" on the first day of one that runs for several days), for a card or an automation.
+- An event marked **Only me** in Life Is is left out, because a dashboard may be seen by the whole household.
+- A timed event shows as one hour long, because Life Is keeps only when it starts. Times are shown in your Home Assistant's time zone.
+- Birthdays and other yearly dates show every year.
+- Meals, chores and plans are not added to this calendar.
+
+The calendar only reads. Add, change or remove events in Life Is.
 
 ## Movies by voice
 
