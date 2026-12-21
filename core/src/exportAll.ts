@@ -280,6 +280,8 @@ export async function readZip(bytes: Uint8Array): Promise<ZipFile[]> {
 class Out {
   files: ZipFile[] = [];
   counts = new Map<string, number>();
+  /** Every CSV again as rows keyed by column, for everything.json. */
+  tables = new Map<string, Record<string, Cell>[]>();
   pictures = 0;
   private used = new Set<string>();
   private encoder = new TextEncoder();
@@ -288,6 +290,12 @@ class Out {
   csv(path: string, headers: string[], rows: Cell[][]): void {
     this.files.push({ path, bytes: this.encoder.encode(csvText(headers, rows)) });
     this.counts.set(path, rows.length);
+    this.tables.set(path, rows.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i] ?? null]))));
+  }
+  /** One JSON file with every table, named by its CSV file without ".csv". The same records as the CSVs. */
+  json(): void {
+    const tables = Object.fromEntries([...this.tables].map(([path, rows]) => [path.replace(/\.csv$/, ''), rows]));
+    this.text('everything.json', JSON.stringify({ format: 'lifeis-everything', version: 1, tables }, null, 2));
   }
   text(path: string, text: string): void { this.files.push({ path, bytes: this.encoder.encode(text) }); }
   /** A picture or paper, in a folder named for what it belongs to. Returns the path it is at. */
@@ -1150,6 +1158,7 @@ export async function exportEverything(db: Db, owner: number, clock: Clock = () 
   const open = await kitchen(db, owner, clock).exportRecipes();
   for (const file of open) out.text(`recipes-open-format/${file.path}`, file.text);
 
+  out.json();
   const counts = Object.fromEntries(out.counts);
   out.files.unshift({ path: 'README.txt', bytes: new TextEncoder().encode(readme(exportLanguage(language), at, today, counts, out.pictures, open.length, leftOut)) });
   const bytes = await makeZip(out.files, at);
@@ -1157,6 +1166,7 @@ export async function exportEverything(db: Db, owner: number, clock: Clock = () 
 }
 
 const FILE_ABOUT: [string, string][] = [
+  ['everything.json', 'Every spreadsheet below in one JSON file, for programs and other apps. Each table is named after its CSV file.'],
   ['recipes.csv', 'Your recipes: title, servings, times, tags, ingredients and steps as text, where it came from, notes, stars, nutrition, the day it was added, and prep reminders (one marked "no reminder" is shown and never sent).'],
   ['tags.csv', 'Your tags as paths such as Kitchen > Appliances, and each thing, recipe, project, plan, spending line, title, pet, job or date that carries them.'],
   ['recipes-open-format/', 'The same recipes in the open format other recipe apps read (a folder each, with a recipe.json). Put the Recipes folder into a Nextcloud Cookbook.'],
