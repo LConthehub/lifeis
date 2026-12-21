@@ -53,10 +53,10 @@
 
   /* Boxes are for light only: soft, rounded, a little lighter than the page, no border, no shadow and no divider
      lines on Home. Dark keeps its own boxes, lines and background. */
-  :root:not(.dark) [data-look] .app-box { border-radius: 20px; box-shadow: none; }
+  :root:not(.dark) [data-look] .app-box { border-radius: var(--look-corner, 20px); box-shadow: none; }
   :root:not(.dark) [data-home] .app-box [class*='divide-'] > * { border-width: 0; }
   /* Dark boxes are a little lighter than the app's usual dark box, so they stand off the page (owner, Dec 12, 2026). */
-  .dark [data-look] .app-box { background-color: #4a301b; } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
+  .dark [data-look] .app-box { background-color: var(--look-box, #4a301b); } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
 
   /* No boxes inside boxes (every page, `data-flat` on the app page root in App.jsx; a spot that must keep its box takes `data-keep-box`): the group card is the one box. Inside it, an
      inner card or bordered panel becomes a plain section: no border, ring, fill or rounded corners, just space and a
@@ -76,11 +76,11 @@
   [data-flat] .app-box :is(li, div, p, section)[class*='rounded-xl'][class*='bg-life-50']:not([data-keep-box]),
   [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) {
     background: none; box-shadow: none; border-radius: 0; border-width: 1px 0 0 0;
-    border-style: solid; border-color: #e8dcc4; padding: 12px 0 0 0;
+    border-style: solid; border-color: var(--look-rule, #e8dcc4); padding: 12px 0 0 0;
   }
   .dark [data-flat] .app-box :is(li, div, p, section)[class*='rounded-lg'][class*='bg-life-50']:not([data-keep-box]),
   .dark [data-flat] .app-box :is(li, div, p, section)[class*='rounded-xl'][class*='bg-life-50']:not([data-keep-box]),
-  .dark [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) { border-color: #6b4a2b; }
-  [data-flat] .app-box [data-calm] { border-style: solid; border-color: #e8dcc4; }
-  .dark [data-flat] .app-box [data-calm] { border-color: #6b4a2b; }
+  .dark [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) { border-color: var(--look-rule, #6b4a2b); }
+  [data-flat] .app-box [data-calm] { border-style: solid; border-color: var(--look-rule, #e8dcc4); }
+  .dark [data-flat] .app-box [data-calm] { border-color: var(--look-rule, #6b4a2b); }
 }
