@@ -9,11 +9,7 @@ import ProjectPictures, { pictureAddress } from '../components/ProjectPictures';
 import { PlanGoal } from '../components/Goals';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import FirstStep from '../components/FirstStep';
-<<<<<<< ours
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
-=======
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools, shortDay } from '../components/ui';
->>>>>>> theirs
 import { t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
 import { rich } from '../components/Rich';
