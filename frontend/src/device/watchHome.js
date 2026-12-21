@@ -219,6 +219,13 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
  * When it is stopped (sign out, another person signing in, the page going away) the watch is handed an empty picture,
  * so it does not keep showing one person's things. So is a person who is refused the grocery list.
  */
+/** Empties the watch: the app opened with nobody signed in, so nothing of theirs may stay there. Quiet with no watch. */
+export function clearWatchHome() {
+  const link = watchLink();
+  if (!link || typeof link.showHome !== 'function') return;
+  try { Promise.resolve(link.showHome({ home: JSON.stringify(homePicture([], [], dayText(new Date()), [], null, null, [])) })).catch(() => {}); } catch { /* no watch */ }
+}
+
 export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const link = watchLink();
   if (!link || typeof link.showHome !== 'function') return () => {};

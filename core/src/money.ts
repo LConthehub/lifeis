@@ -106,13 +106,18 @@ function entryCents(value: number | null | undefined): number {
   return Math.round(value);
 }
 
+/**
+ * Spending entries paid through a bill the budget counts by itself: one with a usual amount that repeats. Those are
+ * counted once, as the bill. A payment of any other bill (no usual amount, or due one time) is counted nowhere else, so
+ * it stays in what was spent. budget.ts uses the same rule.
+ */
+export const BILL_PAID = "SELECT d.money_entry_id AS id FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.kind = 'bill' AND j.amount_cents > 0 AND j.every_n IS NOT NULL AND j.every_unit IS NOT NULL AND d.money_entry_id IS NOT NULL";
+
 export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
 
   /** The categories this person can see: their own, and those shared with them. */
   // Plain `?` marks only: each use of SEEN takes the person twice (`seen`), in the order the marks appear.
-  /** Entries paid through a bill are counted under Bills, not as spending. */
-  const BILL_PAID = "SELECT d.money_entry_id AS id FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.kind = 'bill' AND d.money_entry_id IS NOT NULL";
   const SEEN = `SELECT c.id FROM money_categories c WHERE c.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = c.id AND s.user_id = ?)`;
   const seen = [owner, owner];
 

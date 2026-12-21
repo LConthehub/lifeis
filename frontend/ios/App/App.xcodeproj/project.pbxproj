@@ -329,7 +329,7 @@
 			name = MessagesExt;
 			productName = MessagesExt;
 			productReference = C33FE00200000000000000B0 /* MessagesExt.appex */;
-			productType = "com.apple.product-type.app-extension";
+			productType = "com.apple.product-type.app-extension.messages";
 		};
 		D44FE00400000000000000D1 /* WatchFace */ = {
 			isa = PBXNativeTarget;

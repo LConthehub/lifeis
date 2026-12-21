@@ -24,6 +24,7 @@
  * Money is whole cents. An amount "per month" is rounded to the nearest cent.
  */
 import { atomic, type Db, type Queries } from './db.ts';
+import { BILL_PAID } from './money.ts';
 import { Problem } from './problem.ts';
 import { goalEntryIds, fmt, monthlyAsk, pace, planSpending, progressOf, type Progress } from './goalFigures.ts';
 import { spendingByTag, span, type TagSpend } from './tags.ts';
@@ -184,8 +185,6 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   // Plain `?` marks only: the person twice, as in money.ts.
   const SEEN = 'SELECT c.id FROM money_categories c WHERE c.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = c.id AND s.user_id = ?)';
-  /** Entries paid through a bill are the bill's, not spending. */
-  const BILL_PAID = "SELECT d.money_entry_id FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.kind = 'bill' AND d.money_entry_id IS NOT NULL";
 
   async function currency(): Promise<string> {
     return (await db.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]))?.value ?? '$';

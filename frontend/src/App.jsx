@@ -109,7 +109,7 @@ import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
-import { startWatchHome } from './device/watchHome';
+import { clearWatchHome, startWatchHome } from './device/watchHome';
 import { WATCH_CHANGED, watchOn } from './device/watchCook';
 import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
@@ -388,6 +388,8 @@ export default function App() {
   const signedOutScreen = auth.user === null;
   useEffect(() => { setShareCovered(Boolean(cover)); }, [cover]);
   useEffect(() => { if (signedOutScreen || cover) clearSharePicture(); }, [signedOutScreen, cover]);
+  // The watch too: a session that ran out while the app was closed never got to empty it.
+  useEffect(() => { if (signedOutScreen) clearWatchHome(); }, [signedOutScreen]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 

@@ -107,3 +107,24 @@ it('a bill that pays itself keeps its months gone by after its shown day rolls o
   expect(await rentLines('2027-02')).toEqual(['2027-02-20']);
   expect((await b().year('2026')).months[11]!.bills).toBe(10000);
 });
+
+it('a paid bill with no usual amount, or due one time, is counted in Spent; a repeating bill with an amount is counted once, as the bill', async () => {
+  const power = (await money(db, ana, clock).addCategory({ name: 'Power', monthly_cents: 20000 })).id;
+  const jobs = upkeep(db, ana, clock);
+  const electric = await jobs.create({ name: 'Electric', kind: 'bill', every_n: 1, every_unit: 'month', first_due: '2026-12-18' });
+  const once = await jobs.create({ name: 'Tree work', kind: 'bill', amount_cents: 5000, first_due: '2026-12-18' });
+  const rent = await jobs.create({ name: 'Rent', kind: 'bill', amount_cents: 115000, every_n: 1, every_unit: 'month', first_due: '2026-12-18' });
+  await jobs.done(electric.id, { cost_cents: 18000, spend: { category_id: power } });
+  await jobs.done(once.id, { cost_cents: 5000, spend: { category_id: null } });
+  await jobs.done(rent.id, { cost_cents: 115000, spend: { category_id: null } });
+
+  const spending = await money(db, ana, clock).month('2026-12');
+  expect(spending.categories.find((c) => c.id === power)!.spent).toBe(18000);
+  expect(spending.uncategorised).toBe(5000);
+  expect(spending.total.spent).toBe(23000);
+  expect(spending.entries.filter((e) => e.bill).map((e) => e.label)).toEqual(['Rent']);
+
+  const plan = await b().month('2026-12');
+  expect(plan.spent).toBe(23000);
+  expect(plan.bills.lines.map((l) => [l.name, l.cents])).toEqual([['Rent', 115000]]);
+});

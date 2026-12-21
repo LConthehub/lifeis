@@ -73,6 +73,8 @@ public class LifeIsShare: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func status(_ call: CAPPluginCall) {
-        call.resolve(["available": space() != nil])
+        // UserDefaults answers even when the App Group is missing from the build; this address does not.
+        let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: LifeIsShare.group)
+        call.resolve(["available": shared != nil])
     }
 }
