@@ -116,6 +116,7 @@ export default {
   "You have some {foods}: check there's enough.": 'Ya tienes algo de {foods}: mira si alcanza.',
   "Couldn't add it": 'No se pudo agregar',
   "Couldn't save that price": 'No se pudo guardar ese precio',
+  "That doesn't look like a price. Type it like 3.49.": 'Eso no parece un precio. Escríbelo así: 3.49.',
   'Added {n} items running low in the pantry.': { one: 'Se agregó {n} cosa que se acaba en la despensa.', other: 'Se agregaron {n} cosas que se acaban en la despensa.' },
   'Nothing in the pantry is running low.': 'No se está acabando nada en la despensa.',
   "Couldn't move that": 'No se pudo mover',

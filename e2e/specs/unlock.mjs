@@ -63,9 +63,13 @@ say('it says what happens: Google Play, no account, nothing sent', /through Goog
 await page.screenshot({ path: shots + '/unlock-trial-ended-375.png' });
 await add('Buttons', '8');
 say('while locked, changing the project is refused', /has ended/.test(await budget.innerText()) && !/Buttons/.test(await page.locator('[data-budget] ul').innerText()));
+// The refusal also opens the one unlock dialog.
+const dialog = page.locator('[data-trial-ended]');
+say('the refusal opens the unlock dialog', await dialog.isVisible());
 
-// ---------- unlock with the stand-in for Google ----------
-await ended.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(1500);
+// ---------- unlock with the stand-in for Google, from the dialog ----------
+await dialog.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(1500);
+say('unlocking from the dialog closes it: nothing is left to say', (await page.getByRole('dialog').count()) === 0);
 say('after Unlock the note is gone', (await page.locator('[data-access]').count()) === 0);
 await add('Buttons', '8');
 say('and the project can be changed again', /Buttons/.test(await page.locator('[data-budget] ul').innerText()));
@@ -138,6 +142,7 @@ const free = await page.evaluate(async () => ({ bought: await window.lifeisApp.u
 say('buying, restoring and checking do nothing off a phone', !free.bought.bought && !free.restored.unlocked && !free.checked.unlocked && (await page.locator('[data-access="ended"]').count()) > 0);
 await wadd('Nails', '5');
 say('so the Windows copy stays locked', /has ended/.test(await wbudget.innerText()));
+await page.keyboard.press('Escape'); await wait(300);
 await page.screenshot({ path: shots + '/unlock-windows-pc-375.png', fullPage: true });
 const wide2 = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const tall = await page.locator('[data-unlock-windows] button, [data-unlock-windows] input').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).length);

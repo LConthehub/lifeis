@@ -52,6 +52,13 @@ const expected = `${month.getFullYear()}-${pad(month.getMonth() + 1)}-${pad(Math
 check('paid late, the next is still due on its own date', next === expected, `${next} (expected ${expected})`);
 const spent = await page.evaluate(() => fetch('/api/money').then((r) => r.json()).then((m) => m.entries.map((e) => [e.label, e.cents])));
 check('the payment is in this month’s spending', JSON.stringify(spent) === JSON.stringify([['Electricity', 8450]]), JSON.stringify(spent));
+// A paid bill is counted once, as the bill: the spending page lists it apart and says so, and Spent leaves it out.
+await page.goto(`${base}/money`); await page.waitForTimeout(1200);
+const apart = await page.locator('[data-paid-bills]').innerText().catch(() => '');
+const listed = await page.getByRole('button', { name: 'Change Electricity' }).isVisible().catch(() => false);
+const spentNow = await page.evaluate(() => fetch('/api/money').then((r) => r.json()).then((m) => m.total.spent));
+check('the spending page lists the paid bill apart, not in Spent', apart.includes('not in Spent') && listed && spentNow === 0, `${apart} | listed ${listed} | spent ${spentNow}`);
+await page.screenshot({ path: `${shots}/household-paid-bill.png`, fullPage: true });
 
 // A renewal from the common ones opens straight to its form, to say when it runs out.
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);

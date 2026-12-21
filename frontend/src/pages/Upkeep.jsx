@@ -280,6 +280,7 @@ export default function UpkeepPage() {
       const group = groupOf(j);
       const { data } = await axios.post(`/api/things/upkeep/${j.id}/done`, {});
       swap(data.job); rescore();
+      if (!data.added) return; // already done today: nothing new to undo
       setDidToday((m) => ({ ...m, [j.id]: { rec: Math.max(...data.done.map((d) => d.id)), group, details: false } }));
     } catch (err) { setDidError(errorMessage(err, t("That didn't save. Try again."))); }
   };

@@ -36,15 +36,15 @@ export function monthlyAsk(target: number, savedBefore: number, byDay: string | 
 }
 
 /**
- * How far behind an even pace a goal is at the start of this month: the even share per month from the month it
- * was made to the day's, times the months gone by, less what was put by before this month. `even` is that share.
+ * How far behind an even pace a goal is: the even share per month from the month it was made to the day's, times
+ * the months gone by, less everything put by so far (money put in this month counts). `even` is that share.
  */
-export function pace(target: number, byDay: string | null, madeMonth: string, thisMonth: string, savedBefore: number): { even: number | null; behind: number } {
+export function pace(target: number, byDay: string | null, madeMonth: string, thisMonth: string, saved: number): { even: number | null; behind: number } {
   if (!byDay) return { even: null, behind: 0 };
   const all = Math.max(1, monthsFrom(madeMonth, byDay.slice(0, 7)) + 1);
   const gone = Math.max(0, Math.min(monthsFrom(madeMonth, thisMonth), all));
   const even = Math.ceil(target / all);
-  return { even, behind: Math.max(0, Math.min(target, even * gone) - savedBefore) };
+  return { even, behind: Math.max(0, Math.min(target, even * gone) - saved) };
 }
 
 export type ProgressState = 'done' | 'over' | 'behind' | 'on_track';

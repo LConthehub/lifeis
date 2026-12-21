@@ -88,6 +88,16 @@ say('the recipe uses the household swap', /Swap: rice milk, same amount/.test(aw
 await page.goto(base + '/recipes'); await wait(1500);
 say('the recipe list marks the recipe with a watched word', (await page.locator('[data-allergy-mark]').count()) === 1);
 
+// ---------- The recipe planned on the Week says what it holds ----------
+const planned = new Date();
+await send('POST', '/api/kitchen/plan', { day: `${planned.getFullYear()}-${String(planned.getMonth() + 1).padStart(2, '0')}-${String(planned.getDate()).padStart(2, '0')}`, meal: 'dinner', recipe_id: recipe.id });
+await page.goto(base + '/week'); await wait(1800);
+const onWeek = (await page.locator('[data-allergy-recipe]').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+say('a recipe planned on the Week names what it holds: ' + onWeek, /Dairy: milk/.test(onWeek) && /Eggs: egg/.test(onWeek) && !/eggplant/.test(onWeek));
+await page.locator('[data-allergy-recipe]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300);
+await page.screenshot({ path: shots + '/allergy-4b-week-recipe-375.png' });
+await noSideways('the week with a planned recipe');
+
 // ---------- Check a label on a pantry food ----------
 await page.goto(base + '/pantry'); await wait(1200);
 await page.locator('li', { hasText: 'Crackers' }).getByRole('button').first().click(); await wait(500);
@@ -136,9 +146,35 @@ await check('Milk').click(); await wait(600);
 say('tapping it opens Check a label for that line', (await dialog.locator('[data-label-check]').count()) === 1);
 await page.keyboard.press('Escape'); await wait(300);
 
+// ---------- Nut words, added on the page, a text meal on the Week, and a typed price ----------
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'peanuts', on: true, person: 'Sam' });
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'tree-nuts', on: true, person: 'Sam' });
+await page.goto(base + '/groceries'); await wait(1500);
+for (const word of ['Skippy', 'trail mix', 'pesto']) {
+  await page.getByLabel('Add to the list').fill(word);
+  await page.getByRole('button', { name: 'Add', exact: true }).click(); await wait(900);
+  say(`${word} says Check the label as soon as it is added`, (await check(word).count()) === 1);
+}
+say('the limit line shows once on the list', (await page.locator('[data-allergy-line]').count()) === 1 && /It can miss small print/.test(await page.locator('[data-allergy-line]').innerText()));
+await page.locator('[data-allergy-line]').evaluate((el) => el.scrollIntoView({ block: 'center' })); await wait(300);
+await page.setViewportSize({ width: 390, height: 812 }); await wait(300);
+await page.screenshot({ path: shots + '/allergy-8-grocery-nuts-390.png' });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(300);
+const price = page.getByLabel('Price of Apples');
+await price.fill('2.49'); await price.press('Enter'); await wait(900);
+await page.goto(base + '/groceries'); await wait(1500);
+say('a typed price stays after a reload, without checking the line', (await page.getByLabel('Price of Apples').inputValue()) === '2.49' && (await page.getByLabel('Got Apples').count()) === 1);
+const today = new Date(); const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+await send('POST', '/api/kitchen/plan', { day, meal: 'lunch', title: 'Peanut butter and banana sandwich' });
+await page.goto(base + '/week'); await wait(1800);
+say('a meal typed as text on the Week shows the flag', (await page.locator('[data-allergy-flag="peanuts"]').count()) >= 1);
+await noSideways('the week');
+
 // ---------- Off again ----------
 await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'dairy', on: false });
 await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'eggs', on: false });
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'peanuts', on: false });
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'tree-nuts', on: false });
 await page.goto(base + '/groceries'); await wait(1500);
 say('with nothing watched again, the list is plain', (await page.locator('[data-check-label]').count()) === 0);
 

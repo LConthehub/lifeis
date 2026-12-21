@@ -51,7 +51,7 @@ Under the categories, **The month's budget** shows one main number, **Safe to sp
 - **Put into goals**, if you saved toward any.
 - **Left over**, or **Short by** if it is below zero.
 
-A bill you pay and also write down as spending is counted once, as the bill.
+A bill you pay and also write down as spending is counted once, as the bill. On **This month** it is listed last, under "Paid bills", and is not in **Spent**.
 
 Money paid on [projects](plans.html#projects) is already in the spending. Money planned on projects but not paid yet is shown as "coming" and is not in the totals.
 

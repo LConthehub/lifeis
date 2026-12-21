@@ -38,7 +38,11 @@ await firstRun();
 await page.goto(base + '/recipes'); await wait(1200);
 say('the kitchen carries no note about paying', (await page.locator('[data-access]').count()) === 0);
 await page.goto(base + '/projects'); await wait(1200);
-say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/.test(await text()) && /\$14\.99, once/.test(await text()));
+say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /kitchen by hand stays free/.test(await text()) && /\$14\.99, once/.test(await text()));
+// A kitchen tool that is part of the unlock says "the rest of the kitchen", so its line is not read as taking in the tool itself.
+await page.goto(base + '/prices'); await wait(1200);
+say('Prices, a paid kitchen tool, says the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
+await page.goto(base + '/projects'); await wait(1200);
 
 // ---------- a project and its budget ----------
 await page.getByRole('button', { name: /\+ New/ }).click(); await wait(400);
@@ -46,7 +50,7 @@ let form = page.getByRole('dialog');
 await form.getByLabel('What it is *').fill('Shirt dress');
 await form.getByRole('button', { name: /Save|Add|Create/ }).first().click(); await wait(1800);
 if (!/What it costs/.test(await text())) { await page.getByRole('link', { name: 'Shirt dress' }).first().click(); await wait(1200); }
-say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left/.test(await text()));
+say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left for all of Life Is/.test(await text()) && !/this part/i.test(await text()));
 
 // ---------- on paper ----------
 // Found on a real phone: the trial line was printed at the top of the chore chart and the stickers, and it pushed the
@@ -117,10 +121,32 @@ const moved = await page.evaluate(() => {
 });
 console.log('   (the trial is made to have begun 15 days ago: ' + moved + ')');
 await page.reload(); await wait(2500);
-say('after the trial the project is all still there to read: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'ended' && /Linen, 3 yd/.test(await text()) && /Buttons/.test(await text()) && /still here to read/.test(await text()));
-await add('Zip', '4');
-say('but changing it is refused, in words', /free trial of this part of Life Is has ended/.test(await budget.innerText()) && !/Zip/.test(await page.locator('[data-budget] ul').innerText()));
+say('after the trial the project is all still there to read: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'ended' && /Linen, 3 yd/.test(await text()) && /Buttons/.test(await text()) && /Finishing things still works/.test(await text()) && /kitchen by hand stays free/.test(await text()));
 await page.screenshot({ path: shots + '/app-trial-ended.png', fullPage: true });
+// Finishing stays free: Mark paid on the other line works, and so does setting the project Finished.
+await budget.getByRole('button', { name: 'Mark paid' }).first().click(); await wait(300);
+await budget.getByLabel('What Buttons came to').fill('9');
+await budget.getByRole('button', { name: 'Paid', exact: true }).click(); await wait(800);
+say('after the trial Mark paid still works', /Spent so far \$61\.00/.test((await page.locator('[data-budget-totals]').innerText()).replace(/\s+/g, ' ')) && (await page.getByRole('dialog').count()) === 0);
+await add('Zip', '4');
+say('but adding to it is refused, in words, in one dialog with the unlock buttons', /free trial of Life Is has ended/.test(await budget.innerText()) && !/Zip/.test(await page.locator('[data-budget] ul').innerText()) && (await page.locator('[data-trial-ended]').count()) === 1 && (await page.locator('[data-trial-ended] [data-unlock-buttons]').count()) === 1);
+await page.setViewportSize({ width: 412, height: 900 }); await wait(300);
+await page.screenshot({ path: shots + '/trial-ended-dialog-412.png' });
+await page.keyboard.press('Escape'); await wait(300);
+say('the dialog closes', (await page.getByRole('dialog').count()) === 0);
+await page.setViewportSize({ width: 400, height: 900 });
+// An add button says so before any form opens.
+await page.goto(base + '/calendar'); await wait(1500);
+await page.getByRole('button', { name: /^\+ Add/ }).first().click(); await wait(500);
+say('tapping + Add on the calendar opens the dialog, not a form', (await page.locator('[data-trial-ended]').count()) === 1 && (await page.getByLabel(/^What|^Title/).count()) === 0);
+await page.keyboard.press('Escape'); await wait(300);
+// Pages that stay free for good carry no trial note.
+for (const free of ['/checkups', '/check-in', '/incident-log']) {
+  await page.goto(base + free); await wait(1200);
+  say(free + ' carries no trial note', (await page.locator('[data-access]').count()) === 0 && !/free trial/i.test(await text()));
+}
+await page.goto(base + '/prices'); await wait(1200);
+say('after the trial, Prices says it has ended and the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'ended' && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByRole('button', { name: '+ New' }).click(); await wait(400);
 form = page.getByRole('dialog');
@@ -157,9 +183,7 @@ await page.goto(base + '/manual'); await wait(1500);
 say('after the trial the house manual can still be read', /Who to call/.test(await text()));
 await page.getByRole('region', { name: 'Who to call' }).getByRole('button', { name: '+ Add' }).click(); await wait(400);
 form = page.getByRole('dialog');
-await form.getByLabel('Who *').fill('Late plumber');
-await form.getByRole('button', { name: 'Save' }).click(); await wait(1200);
-say('but adding to it is refused, in words', /free trial of this part of Life Is has ended/.test(await page.getByRole('dialog').innerText()));
+say('but adding to it opens the unlock dialog first, with no form', /free trial has ended/.test(await page.getByRole('dialog').innerText()) && (await page.getByLabel('Who *').count()) === 0);
 await page.keyboard.press('Escape'); await wait(300);
 await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('[data-access]').filter({ hasText: 'Unlock' }).first();

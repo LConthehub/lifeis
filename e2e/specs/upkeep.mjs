@@ -171,7 +171,6 @@ check('once details are saved, Done is back without a reload', await rowOf().get
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
 check('after a reload it reads Last done today', (await rowOf().innerText()).includes('Last done today'));
 await rowOf().getByRole('button', { name: 'Wipe the counters done' }).click(); await page.waitForTimeout(800);
-await rowOf().getByRole('button', { name: /^Undo/ }).click(); await page.waitForTimeout(800);
 const afterUndo = await page.evaluate(async () => { const all = await fetch('/api/things/upkeep').then((r) => r.json()); const id = all.find((j) => j.name === 'Wipe the counters').id; return (await fetch(`/api/things/upkeep/${id}`).then((r) => r.json())).done.length; });
-check('Undo takes the quick record back and leaves the earlier one', afterUndo === 1, String(afterUndo));
+check('a second tap the same day adds nothing, and there is no Undo that could take the earlier one back', afterUndo === 1 && (await rowOf().getByRole('button', { name: /^Undo/ }).count()) === 0, String(afterUndo));
 await browser.close();

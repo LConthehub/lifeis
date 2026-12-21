@@ -19,7 +19,7 @@ import { onDevice } from '../where';
 import { useSignInKind } from '../components/signInKind';
 import { HistoryList } from './Thing';
 import { stickerCode } from './Places';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools, shortDay } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { plural, t, said as sayIt } from '../lang.js';
@@ -839,7 +839,7 @@ export function MediaTitlePage() {
                         {[copy.cost_cents != null && (copy.bought_on ? t('cost {amount} on {day}', { amount: dollarsText(copy.cost_cents), day: copy.bought_on }) : t('cost {amount}', { amount: dollarsText(copy.cost_cents) })), copy.value_cents != null && (copy.valued_on ? t('worth {amount} on {day}', { amount: dollarsText(copy.value_cents), day: copy.valued_on }) : t('worth {amount}', { amount: dollarsText(copy.value_cents) }))].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('with {name} since {day}', { name: copy.lent_to, day: copy.lent_on })}</span>}
+                    {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('with {name} since {day}', { name: copy.lent_to, day: shortDay(copy.lent_on) })}</span>}
                   </button>
                   {copy.lent_to
                     ? (!kid || copy.with_you) && <button type="button" onClick={() => checkIn(copy)} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">{t('Back on the shelf')}</button>

@@ -70,6 +70,7 @@ const SUITE = [
   { specs: ['caring'] },
   { specs: ['letterboxd'] },
   { specs: ['packing'] },
+  { specs: ['typed-words'] },
   { specs: ['search'] },
   { specs: ['records'] },
   { specs: ['things-kept'] },

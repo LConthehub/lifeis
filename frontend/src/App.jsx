@@ -93,6 +93,8 @@ const DoAction = lazyPage(() => import('./pages/DoAction'));
 import { LifeFirstRun } from './components/LifeAreas';
 import Search from './components/Search';
 import AccessNote from './components/AccessNote';
+import TrialEndedDialog from './components/TrialEndedDialog';
+import { coversPath } from './trialParts';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
@@ -514,7 +516,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             {' '}{t('Things that reach outside (email, look-ups, sharing links) are turned off here.')} <a href="https://lifeis.living" className="underline">{t('About Life Is')}</a>
           </p>
         )}
-        <AccessNote show={adult && Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
+        <AccessNote show={adult && coversPath(pathname)} pathname={pathname} />
+        <TrialEndedDialog />
         <Suspense fallback={<PageLoading />}>
         {!reachableBy(user, pathname) ? <ForAdults /> : (
         <Routes>

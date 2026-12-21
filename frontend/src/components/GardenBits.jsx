@@ -3,8 +3,12 @@ import axios from 'axios';
 import { fromDateInput, errorMessage } from './ui';
 import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 
-/** "Thu, Mar 7". */
-export const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
+/** "Thu, Mar 7". A day in another year says its year ("Sun, Apr 14, 2024"), so a late one is never read as coming up. */
+export const dayWords = (day) => {
+  const when = fromDateInput(day);
+  const year = when.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
+  return when.toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', ...year });
+};
 
 /**
  * What a plant's watering says in words: when it is next due, or that it is late, or why it isn't needed. A late one

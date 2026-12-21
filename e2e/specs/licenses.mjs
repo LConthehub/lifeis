@@ -68,10 +68,10 @@ check('the button opens it with the reminder ticked, 30 days before', (await for
 await form.getByLabel('Term in years').fill('4');
 await form.getByRole('button', { name: 'Save' }).click(); await wait(1500);
 text = await main();
-check('a reminder is set, first due 30 days before it runs out', text.includes('Reminder set') && (await api('GET', '/api/things/licenses'))[0].reminder.due_on === day(-10), text.slice(0, 260));
+check('a reminder is set, first due 30 days before it runs out', text.includes('Reminder set') && (await api('GET', '/api/things/licenses'))[0].reminder.due_on === day(20), text.slice(0, 260));
 await page.goto(`${base}/things/upkeep`); await wait(1200);
 const upkeepText = await main();
-check('it is in Upkeep as a renewal, late because 30 days before is already past', upkeepText.includes("Renew Dana's driver's license"), upkeepText.slice(0, 200));
+check('it is in Upkeep as a renewal, due and not late, because the license has not run out', upkeepText.includes("Renew Dana's driver's license"), upkeepText.slice(0, 200));
 const job = (await api('GET', '/api/things/licenses'))[0].reminder;
 const detail = await api('GET', `/api/things/upkeep/${job.job_id}`);
 check('with the right day, a term of 4 years and no number in it', detail.first_due === day(-10) && detail.kind === 'renewal' && detail.every.n === 4 && !JSON.stringify(detail).includes(NUMBER), `${detail.first_due} ${JSON.stringify(detail.every)}`);
@@ -127,6 +127,11 @@ check('and so is its renewal in Upkeep', (await page.evaluate(async (id) => (awa
 await page.getByRole('button', { name: "Remove Dana's passport" }).click(); await wait(500);
 await form.getByRole('button', { name: 'Remove it, keep the reminder' }).click(); await wait(1500);
 check('the other way, the reminder stays in Upkeep', !(await main()).includes('Passport') && (await api('GET', '/api/things/upkeep')).some((j) => j.name === "Renew Dana's passport"));
+
+// A name that already says whose it is keeps it once, on the page as in its renewal.
+await api('POST', '/api/things/licenses', { name: "Emma's passport", category: 'Travel', holder: 'Emma', expires_on: day(400) });
+await page.goto(`${base}/things/licenses`); await wait(1200);
+check("a name with the holder in it is not doubled: \"Emma's passport\"", await page.getByRole('article', { name: "Emma's passport", exact: true }).isVisible() && !(await main()).toLowerCase().includes("emma's emma's"), (await main()).slice(0, 300));
 
 // A phone: no sideways scroll, and every control big enough for a thumb.
 await api('POST', '/api/things/licenses', { name: "Driver's license", category: 'Driving', holder: 'Dana', number: NUMBER, issuer: 'State DMV', expires_on: day(20) });

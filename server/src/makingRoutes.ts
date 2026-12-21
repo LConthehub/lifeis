@@ -260,6 +260,12 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       if (!one) return { status: 404, json: { detail: 'Not found' } };
       return { json: one };
     }],
+    // What is already owned under this exact name (any case): "Fill this place" and packing move it instead of adding a copy.
+    ['GET', at('things/same-name'), async (c) => {
+      const name = c.query.get('name') ?? '';
+      if (!name.trim() || name.length > 200) throw notUnderstood('name');
+      return { json: await things(c).namedLike(name) };
+    }],
     ['GET', at('things/items/:id/sharing'), async (c) => ({ json: await things(c).sharing(c.id) })],
     ['PUT', at('things/items/:id/sharing'), async (c) => ({ json: await things(c).shareWith(c.id, read.wholes(c.body, 'people')) })],
     ['POST', at('things/items'), async (c) => {
@@ -355,7 +361,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     }],
     ['DELETE', at('things/items/:id/links/[0-9]{1,15}'), async (c) => ({ json: await links(c).remove(c.id, Number(/\/([0-9]{1,15})$/.exec(c.path)?.[1] ?? 0)) })],
     ['GET', at('things/items/:id'), async (c) => ({ json: await things(c).getItem(c.id) })],
-    ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, itemFrom(c.body)) })],
+    ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, { ...itemFrom(c.body), ...(sent(c.body, 'kind_id') ? { kind_id: read.maybeWhole(c.body, 'kind_id') } : {}) }) })],
     ['DELETE', at('things/items/:id'), async (c) => (await things(c).deleteItem(c.id), { status: 204 })],
 
     // ==================== UPKEEP ====================

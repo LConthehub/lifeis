@@ -161,6 +161,24 @@ say('the right lines are on the list', ['chicken thighs', 'milk', 'bread', 'rice
 const items = (await send('GET', '/api/kitchen/grocery')).map((g) => g.label);
 say('Eggs is there once', items.filter((l) => /^eggs$/i.test(l)).length === 1 && items.length === 6, items.join(', '));
 
+// ---- a list another Life Is shared as text, pasted back: only the items, and twice adds nothing ----
+const shared = 'Groceries (3 items)\n\nMeat\n- 2 lb steak\n\nEverything else\n- soap\n- matches';
+const pasteShared = async () => {
+  await page.goto(base + '/groceries'); await wait(1200);
+  await openMore(); await page.getByRole('button', { name: 'Paste a list' }).click(); await wait(500);
+  await dialog.getByLabel('The list').fill(shared);
+  await dialog.getByRole('button', { name: 'Look it over' }).click(); await wait(900);
+  return dialog.innerText();
+};
+const sharedPreview = await pasteShared();
+say('a shared list shows just its three items, no header and no headings', /3 to add\./.test(sharedPreview) && /steak\s*2 lb/.test(sharedPreview) && !/Everything else|Meat|3 items/.test(sharedPreview), sharedPreview);
+await dialog.getByRole('button', { name: 'Add 3' }).click(); await wait(1200);
+const sharedPreview2 = await pasteShared();
+say('pasting the same shared list again adds nothing new', /Nothing new to add\. 3 already on your list\./.test(sharedPreview2), sharedPreview2);
+await page.keyboard.press('Escape');
+const afterShared = (await send('GET', '/api/kitchen/grocery')).map((g) => g.label);
+say('the items are on the list once each', ['steak', 'soap', 'matches'].every((w) => afterShared.filter((l) => l.includes(w)).length === 1) && !afterShared.some((l) => /Everything else|Groceries|Meat/.test(l)), afterShared.join(', '));
+
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
 

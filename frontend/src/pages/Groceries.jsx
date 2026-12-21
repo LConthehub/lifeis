@@ -13,7 +13,7 @@ import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions'
 import { lookUpProduct } from '../components/productLookup';
 import { readPriceTag } from '../components/priceTag';
 import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
-import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
+import { AllergyLine, CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
 import { mealNames, typedMeals } from '../components/TypedMeals';
 import { useFeatureGate } from '../components/PaidGate';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
@@ -145,7 +145,7 @@ export default function Groceries() {
     try {
       const before = new Set(items.map((g) => g.id));
       const { data } = await axios.post('/api/kitchen/grocery', { label: text });
-      setItems(data); setText(''); loadShop();
+      setItems(data); setText(''); loadShop(); loadAllergy();
       // Said right away, and nothing is blocked: the line is on the list either way.
       const have = await loadHome();
       const fresh = data.find((g) => !before.has(g.id));
@@ -157,13 +157,24 @@ export default function Groceries() {
     if (gate.ended) { loadShop(); return null; }       // checking off is free for good: it must not stumble over the price
     try { const { data } = await axios.put(`/api/shopping/prices/${g.id}`, { cents, assumed, size: size || null }); setShop(data); return data; } catch (err) { setMessage(errorMessage(err, t("Couldn't save that price"))); loadShop(); return null; }
   };
+  // A price typed on a line is kept when the box loses focus or Enter is pressed, without checking the line.
+  const keepTyped = async (g) => {
+    const raw = typed[g.id];
+    if (raw === undefined || gate.ended) return;
+    const cents = centsOf(raw);
+    const had = lineOf(g).price_cents;
+    if (raw.trim() === '') { if (had !== null) await price(g, null); return; }
+    if (cents === null) { setMessage(t("That doesn't look like a price. Type it like 3.49.")); return; }
+    if (cents !== had) await price(g, cents, false, (sizes[g.id] ?? '').trim());
+  };
   // Into the cart: with the price typed, or else last time's standing in. Out of it: the price goes too.
   const tick = async (g) => {
     const { data } = await axios.post(`/api/kitchen/grocery/${g.id}/tick`, { done: !g.done, put_away: putAway });
     setItems(data);
     setTreatSay('');
     if (g.done) { await price(g, null); return; }
-    const mine = centsOf(typed[g.id] ?? '');
+    const kept = lineOf(g);
+    const mine = centsOf(typed[g.id] ?? '') ?? (kept.price_cents !== null && !kept.assumed ? kept.price_cents : null);
     const last = lineOf(g).last;
     const size = (sizes[g.id] ?? '').trim();
     const after = mine !== null ? await price(g, mine, false, size) : last ? await price(g, last.cents, true, size) : (loadShop(), null);
@@ -328,7 +339,7 @@ export default function Groceries() {
                       <input value={sizes[g.id] ?? ''} onChange={(e) => setSizes({ ...sizes, [g.id]: e.target.value })} placeholder={l.usual_size || l.last?.amount || t('size')}
                         aria-label={t('Size of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 !px-1 text-center`} />
                     )}
-                    {!gate.ended && <><input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')}
+                    {!gate.ended && <><input inputMode="decimal" value={typed[g.id] ?? (l.price_cents !== null && !l.assumed ? (l.price_cents / 100).toFixed(2) : '')} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} onBlur={() => keepTyped(g)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')}
                       aria-label={t('Price of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 !px-2 text-right`} />
                     <button type="button" onClick={() => setModal({ tag: g })} aria-label={t('Photo of the price tag for {name}', { name: g.label })} data-line-tag
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="receipt" /></button>
@@ -461,6 +472,7 @@ export default function Groceries() {
           {stale.length > 1 && <div className="text-right"><button type="button" onClick={() => removeAll(stale)} className={`${quietButtonClass} min-h-[44px]`} data-stale-all>{plural(stale.length, 'Take {n} off', 'Take all {n} off')}</button></div>}
         </section>
       )}
+      {open.length > 0 && <AllergyLine status={allergy} />}
       <div className={cardClass}>
         {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200" data-empty-list>{noRecipe.length > 0
           ? plural(noRecipe.length,'{names} has no recipe, so nothing was added for it. Add what it needs in the box above.', '{names} have no recipe, so nothing was added for them. Add what they need in the box above.', { names: mealNames(noRecipe) })

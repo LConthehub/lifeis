@@ -21,9 +21,15 @@ export default {
   'House manual': 'Manual de casa',
 
   // Free trial and unlocking (AccessNote, UnlockButtons).
-  'The free trial of this part has ended. Everything you entered is still here to read and back up; it can be changed again once Life Is is unlocked.': 'La prueba gratis de esta parte terminó. Todo lo que agregaste sigue aquí para leerlo y guardarlo en una copia de seguridad; se podrá cambiar de nuevo cuando Life Is esté desbloqueado.',
-  'Free to try: {n} days left for this part of Life Is.': { one: 'Gratis para probar: queda {n} día para esta parte de Life Is.', other: 'Gratis para probar: quedan {n} días para esta parte de Life Is.' },
-  'This part of Life Is is free to try for {n} days, starting when you first add something.': 'Esta parte de Life Is es gratis para probar por {n} días, desde que agregas algo por primera vez.',
+  'Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.': 'Tu prueba gratis terminó. Terminar cosas sigue funcionando. Agregar o cambiar necesita el desbloqueo. La cocina a mano sigue siendo gratis.',
+  'Free trial: {n} days left for all of Life Is. The kitchen by hand stays free.': { one: 'Prueba gratis: queda {n} día para todo Life Is. La cocina a mano sigue siendo gratis.', other: 'Prueba gratis: quedan {n} días para todo Life Is. La cocina a mano sigue siendo gratis.' },
+  'Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.': 'Gratis para probar durante {n} días, desde que agregas algo por primera vez. La cocina a mano sigue siendo gratis.',
+  'Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The rest of the kitchen stays free.': 'Tu prueba gratis terminó. Terminar cosas sigue funcionando. Agregar o cambiar necesita el desbloqueo. El resto de la cocina sigue siendo gratis.',
+  'Free trial: {n} days left for all of Life Is. The rest of the kitchen stays free.': { one: 'Prueba gratis: queda {n} día para todo Life Is. El resto de la cocina sigue siendo gratis.', other: 'Prueba gratis: quedan {n} días para todo Life Is. El resto de la cocina sigue siendo gratis.' },
+  'Free to try for {n} days, starting when you first add something. The rest of the kitchen stays free.': 'Gratis para probar durante {n} días, desde que agregas algo por primera vez. El resto de la cocina sigue siendo gratis.',
+  'Your free trial has ended': 'Tu prueba gratis terminó',
+  'Everything you entered is still here. Finishing things still works. Adding or changing needs the unlock.': 'Todo lo que ingresaste sigue aquí. Terminar cosas sigue funcionando. Agregar o cambiar necesita el desbloqueo.',
+  'The kitchen by hand stays free.': 'La cocina a mano sigue siendo gratis.',
   'How to unlock': 'Cómo desbloquear',
   'Unlock for {price}, once': 'Desbloquear por {price}, una sola vez',
   'Nothing was changed.': 'No se cambió nada.',
