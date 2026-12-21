@@ -66,6 +66,9 @@ export default function Week() {
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = toDateInput(new Date());
+  // This week starts with today, and the days already gone by come after the rest. Any other week is Monday to Sunday.
+  const gone = startText === toDateInput(startOfWeek(new Date())) ? days.filter((d) => toDateInput(d) < today) : [];
+  const ahead = days.filter((d) => !gone.includes(d));
   // Cooking is looked over first (CookLook). What came out is kept until the next thing happens, so it can be put back.
   const [cooking, setCooking] = useState(null);            // the meal being looked over
   const [cookTarget, setCookTarget] = useState(null);
@@ -177,8 +180,16 @@ export default function Week() {
           </ul>
         </div>
       )}
+      {[ahead, gone].map((part) => part.length > 0 && (
+      <div key={part === gone ? 'gone' : 'ahead'} className="space-y-3">
+      {part === gone && (
+        <>
+          <button type="button" onClick={() => move(7)} className={quietButtonClass} data-next-week>{t('Next week')} <span aria-hidden="true">→</span></button>
+          <h2 className="pt-2 text-sm font-semibold text-life-800 dark:text-life-50" data-earlier>{t('Earlier this week')}</h2>
+        </>
+      )}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {days.map((d) => {
+        {part.map((d) => {
           const key = toDateInput(d);
           const todays = (meals || []).filter((m) => m.day === key);
           return (
@@ -232,6 +243,8 @@ export default function Week() {
           );
         })}
       </div>
+      </div>
+      ))}
       {drag.ghost}
       {moving && (
         <MoveDayPicker title={t('Move {title}', { title: moving.recipe_title || moving.title })} from={moving.day} hint={t('Now on {day}. Pick the day it goes to.', { day: dayWords(moving.day) })}

@@ -3,6 +3,7 @@
 export default {
   // The page.
   'The week': 'La semana',
+  'Earlier this week': 'Antes en esta semana',
   'Plan 2 weeks': 'Planear 2 semanas',
   'Make the grocery list': 'Hacer la lista de compras',
   'Copy last week': 'Copiar la semana pasada',

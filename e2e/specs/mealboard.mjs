@@ -219,7 +219,7 @@ await dialog.getByRole('button', { name: 'Really delete Drink' }).click(); await
 check('deleting a name leaves its meals', !(await send('GET', '/api/kitchen/meal-names')).some((n) => n.name === 'Drink') && (await send('GET', `/api/kitchen/plan?start=${plus(0)}&days=7`)).some((m) => m.title === 'Lemon water' && m.meal_name_id === null));
 await page.keyboard.press('Escape'); await wait(500);
 
-await page.getByRole('button', { name: '+ Add' }).first().click(); await wait(600);
+await page.locator(`section[data-day="${plus(0)}"]`).getByRole('button', { name: '+ Add' }).click(); await wait(600);
 const options = await dialog.locator('select').first().locator('option').allInnerTexts();
 check('the add form lists the meals, your own names and Any time', ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Meal Prep', 'Second Breakfast', 'Any time'].every((o) => options.includes(o)), options.join('|'));
 await dialog.locator('select').first().selectOption({ label: 'Second Breakfast' });

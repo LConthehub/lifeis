@@ -30,6 +30,23 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await page.waitForTimeout(2000);
 
 await page.goto(`${base}/week`); await page.waitForTimeout(1500);
+// A tester: "you must scroll to reach today". This week starts with today, and the days gone by come after the rest.
+{
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const now = new Date(), gone = (now.getDay() + 6) % 7;
+  const keys = () => page.locator('section[data-day]').evaluateAll((els) => els.map((e) => e.dataset.day));
+  const seen = await keys();
+  check('this week starts with today and still has all seven days', seen[0] === iso(now) && new Set(seen).size === 7, seen.join());
+  check("today is on the first screen", (await page.locator(`section[data-day="${iso(now)}"]`).boundingBox()).y < 600);
+  await page.screenshot({ path: `${shots}/week-opens-on-today.png`, fullPage: false });
+  if (gone) {
+    check('the days gone by are under their own heading', await page.locator('[data-earlier]').innerText() === 'Earlier this week');
+    await page.locator('[data-next-week]').click(); await page.waitForTimeout(800);
+    const next = await keys();
+    check('Next week shows Monday to Sunday', next.length === 7 && next[0] > iso(now) && next.join() === [...next].sort().join(), next.join());
+    await page.getByRole('button', { name: 'This week' }).click(); await page.waitForTimeout(800);
+  }
+}
 const week = await page.locator('main').innerText();
 check('a phone set to Spanish still gets English weekdays', /Monday|Tuesday|Wednesday/.test(week) && !/lunes|martes|miércoles/i.test(week), week.slice(0, 200));
 await page.screenshot({ path: `${shots}/tester-week.png` });
