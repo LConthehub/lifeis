@@ -6,7 +6,7 @@
 // not run here.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
-const [base] = process.argv.slice(2);
+const [base, shots] = process.argv.slice(2);
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 400) : ''}`); };
 process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
