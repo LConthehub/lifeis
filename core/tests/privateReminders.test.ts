@@ -171,4 +171,4 @@ it('countWords is the same sentence the phone says (frontend/src/device/phoneWor
   const file = new URL('../../frontend/src/device/phoneWords.js', import.meta.url).href;
   const phone = await import(/* @vite-ignore */ file) as { countWords: (n: number) => { title: string; body: string } };
   for (const n of [0, 1, 2, 9]) expect(phone.countWords(n)).toEqual(countWords(n));
-});
+}, 30_000);   // reads in every Spanish word file first, which is slow on a busy computer
