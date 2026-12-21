@@ -12,6 +12,10 @@ The **entertaining** section is what you own and what you have watched, read or 
 - **Type it.** A title is enough. What it is on can be any word: VHS, Vinyl, Kindle.
 - **Say where it is kept.** In **Where it is**, type a few letters of a spot, or pick one used lately. You can add a spot while you add the book. See [Your home](home.html#places).
 
+## A whole shelf at once
+
+Tap **Add a whole shelf** at the top of Collection. Say where the shelf is, or name a new spot, then take a photo of the shelf. You check the list before anything is saved. Reading with the AI assistant needs a model that can look at pictures. **Read without AI** works without one, on titles that are easy to read. A shelf that already has things on it also has **Add from a photo**, on the Shelves view.
+
 ## Finding things by format
 
 The entertaining section has two tabs: **Collection** and **Connections**. In the Collection, pick Books, Films, Shows or Music from **Show**, and a row of chips shows what you own it on, each with a count:
@@ -27,10 +31,10 @@ A chip only shows once you own something in it, and the row is left out when the
 
 The Collection has two views: **Titles** and **Shelves**. **Shelves** lists your copies by where they are kept, a shelf, a bin or a bag, in the order they sit. **Up** and **Down** change the order, **A to Z** shows one list, and a search says which shelf each match is on. **Add to this shelf** puts loose titles on a shelf. Shelves are for adults.
 
-**Read the spines.** On a shelf, **Read the spines** reads a photo of the shelf, column by column, the way you would read a rack. There are two ways:
+**Add from a photo.** On a shelf, **Add from a photo** reads a photo of the shelf, column by column, the way you would read a rack. There are two ways:
 
 - **With your own AI model**, if you set up the assistant with a model that can look at pictures. Only the photo goes to that model, none of your records go with it, and it is not kept. The screen names the model and says whether it is on your own network or a cloud AI before you choose a photo.
-- **On this device.** The photo stays on your device. It works best on spines that face front and are easy to read.
+- **Read without AI.** The photo stays on your device. It works best on spines that face front and are easy to read.
 
 Then you check each spine: a match you can change or clear, ones to check, and new ones you can add with a type and format. Things lying across the top or in front go after the row. Nothing is saved until you tap **Save**.
 

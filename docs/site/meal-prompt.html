@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meal plan prompt builder</title>
+<meta name="claude:search" content="Meal plan prompt builder is a free page that writes a meal planning prompt for Claude with the Life Is connector. You tap the days, the meals, how many people each meal is for and how big it should be, whole house days, how much time you have to cook, what to cook from and any food needs, and the finished prompt appears with a Copy button. It is a warm brown and cream page of tap buttons and checkboxes. Everything runs in your browser and nothing is sent anywhere.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Tap the days, the meals, who is eating and how much time you have. Copy a meal planning prompt for Claude with Life Is connected.">
+<link rel="icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Meal plan prompt builder">
+<meta property="og:description" content="Tap the days, the meals, who is eating and how much time you have. Copy a meal planning prompt for Claude with Life Is connected.">
+<meta property="og:url" content="https://lifeis.living/meal-prompt">
+<meta property="og:image" content="https://lifeis.living/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- The website copy of the Meal plan prompt builder. The claude.ai artifact copy is lifeis-explore/meal-prompt-builder.html,
+     outside this repository: change both. This copy uses the site's own fonts and loads nothing from anywhere else. -->
+<style>
+@font-face{font-family:"Fraunces";font-style:normal;font-display:swap;font-weight:100 900;src:url(fraunces-soft.woff2) format("woff2-variations")}
+@font-face{font-family:"Nunito";font-style:normal;font-display:swap;font-weight:200 1000;src:url(nunito.woff2) format("woff2-variations")}
+/* Layout idea: choices on the left, the finished prompt on the right (stacked on a phone, with a Copy bar at the bottom). */
+:root{
+  --brown:#5f361b; --cream:#f6ead0; --cream2:#f1e5c8; --ink:#33291f;
+  --plum:#60304f; --green:#3a742f; --yellow:#f2ce47; --orange:#e7602c;
+  --ground:#f6ead0; --card:#f1e5c8; --field:#fbf4e3; --text:#33291f; --text2:#5a4e40; --line:#dfcb9f;
+  --focus:#60304f; --press-bg:#60304f; --press-fg:#f6ead0; --warn:#a8401a;
+  --display:"Fraunces",Georgia,serif; --body:"Nunito",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]){
+    --ground:#2a1a0f; --card:#38251a; --field:#2a1a0f; --text:#f6ead0; --text2:#d3c4a2; --line:#6a4c33;
+    --focus:#f2ce47; --press-bg:#f6ead0; --press-fg:#2a1a0f; --warn:#f2a27f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme=dark]{
+  --ground:#2a1a0f; --card:#38251a; --field:#2a1a0f; --text:#f6ead0; --text2:#d3c4a2; --line:#6a4c33;
+  --focus:#f2ce47; --press-bg:#f6ead0; --press-fg:#2a1a0f; --warn:#f2a27f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--text);font-family:var(--body);font-size:17px;line-height:1.5;overflow-x:hidden}
+h1,h2{font-family:var(--display);font-weight:700;line-height:1.2;margin:0;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.band{background:var(--brown);color:var(--cream)}
+.band :focus-visible{outline-color:var(--yellow)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header .wrap{padding-top:18px;padding-bottom:18px}
+header h1{font-size:1.9rem}
+header p{margin:2px 0 0;opacity:.92}
+header .home{margin:0 0 6px;font-weight:700}
+header .home a{color:var(--yellow)}
+main{padding:20px 0 28px}
+.layout{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.choices{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:1.25rem;margin-bottom:10px}
+.group{display:grid;gap:12px}
+.label{font-weight:800;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:8px 14px;font:inherit;font-weight:700;border-radius:8px;border:2px solid var(--line);background:var(--field);color:var(--text);cursor:pointer}
+.btn:hover{border-color:var(--text2)}
+.btn[aria-pressed=true]{background:var(--press-bg);border-color:var(--press-bg);color:var(--press-fg)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.primary:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=number],input[type=date],select{min-height:44px;font:inherit;font-size:16px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);max-width:100%}
+input[type=text]{width:100%}
+input[type=number]{width:84px}
+.check{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px 0;font-weight:700}
+.check input{flex:none;width:24px;height:24px;accent-color:var(--green);margin:1px 0 0}
+.checks{display:grid;gap:0}
+.hint{margin:0;color:var(--text2);font-size:.95rem}
+.field{display:grid;gap:6px}
+.field label{font-weight:800}
+.days{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.days li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.days li:last-child{border-bottom:0;padding-bottom:0}
+.days .dname{font-weight:700}
+.days .row{gap:6px}
+.days .btn{padding:8px 10px}
+.mrows{display:grid;gap:8px;margin-top:8px}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0;padding-bottom:0}
+.mrow .mname{font-weight:800;min-width:84px}
+.mrow input[type=number]{width:64px}
+.wd{min-width:52px;padding:8px 6px}
+.out h2{margin-bottom:4px}
+#prompt{margin:10px 0 0;padding:12px;border:2px solid var(--line);border-radius:8px;background:var(--field);white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--body);font-size:16px;line-height:1.5}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.status{color:var(--text2);font-weight:700}
+.warn{color:var(--warn);font-weight:800;margin:8px 0 0}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--brown);color:var(--cream)}
+.bar .btn{flex:none}
+.bar .status{color:var(--cream)}
+body{padding-bottom:68px}
+@media (min-width:860px){
+  .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .out{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+  .bar{display:none}
+  body{padding-bottom:0}
+}
+footer .wrap{padding-top:26px;padding-bottom:22px}
+footer p{margin:0 0 8px}
+footer .big{font-family:var(--display);font-weight:700;font-size:1.25rem}
+footer a{font-weight:800;color:var(--yellow)}
+footer .small{font-size:.95rem;opacity:.92}
+.stripes{height:8px;background:linear-gradient(90deg,#5f361b 0 12.5%,#60304f 12.5% 25%,#5f361b 25% 37.5%,#3a742f 37.5% 50%,#5f361b 50% 62.5%,#f2ce47 62.5% 75%,#5f361b 75% 87.5%,#e7602c 87.5% 100%)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <p class="home"><a href="./">Life Is</a> · <a href="docs/ai-app">Use Life Is from your AI app</a></p>
+    <h1>Meal plan prompt builder</h1>
+    <p>Tap what you need. Copy the prompt. Paste it into Claude with Life Is connected.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap layout">
+    <div class="choices">
+
+      <section class="card" aria-labelledby="h-when">
+        <h2 id="h-when">When</h2>
+        <div class="group">
+          <div>
+            <p class="label" id="l-start">Start on</p>
+            <div class="row" role="group" aria-labelledby="l-start" data-single="start">
+              <button type="button" class="btn" id="start-today" data-val="today">Today</button>
+              <button type="button" class="btn" id="start-tomorrow" data-val="tomorrow">Tomorrow</button>
+              <button type="button" class="btn" id="start-monday" data-val="monday">Monday</button>
+              <button type="button" class="btn" id="start-pick" data-val="pick">Pick a day</button>
+            </div>
+            <div class="field" id="pick-wrap" hidden style="margin-top:8px">
+              <label for="start-date">First day</label>
+              <input type="date" id="start-date" data-key="date">
+            </div>
+          </div>
+          <div>
+            <p class="label" id="l-days">How many days</p>
+            <div class="row" role="group" aria-labelledby="l-days" data-single="days">
+              <button type="button" class="btn" id="days-1" data-val="1">1</button>
+              <button type="button" class="btn" id="days-3" data-val="3">3</button>
+              <button type="button" class="btn" id="days-5" data-val="5">5</button>
+              <button type="button" class="btn" id="days-7" data-val="7">7</button>
+              <button type="button" class="btn" id="days-10" data-val="10">10</button>
+              <button type="button" class="btn" id="days-14" data-val="14">14</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-meals">
+        <h2 id="h-meals">Which meals</h2>
+        <div class="group">
+          <div class="row" role="group" aria-labelledby="h-meals" data-multi="meals">
+            <button type="button" class="btn" id="meal-breakfast" data-val="breakfast">Breakfast</button>
+            <button type="button" class="btn" id="meal-lunch" data-val="lunch">Lunch</button>
+            <button type="button" class="btn" id="meal-dinner" data-val="dinner">Dinner</button>
+            <button type="button" class="btn" id="meal-snack" data-val="snack">Snack</button>
+          </div>
+          <div class="field">
+            <label for="own-meal">A meal name of your own (optional)</label>
+            <input type="text" id="own-meal" data-key="own" placeholder="Meal prep" autocomplete="off">
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-who">
+        <h2 id="h-who">Who's eating</h2>
+        <div class="group">
+          <div>
+            <p class="label">On a usual day</p>
+            <p class="hint">How many people each meal is for, and how big it should be.</p>
+            <div class="mrows" id="meal-rows"></div>
+          </div>
+          <div class="row">
+            <label for="house-n" class="label" style="margin:0">My whole house is</label>
+            <input type="number" id="house-n" data-key="house" min="1" max="30" step="1" inputmode="numeric">
+            <span>people</span>
+          </div>
+          <div>
+            <p class="label" id="l-house">Whole house days, every week</p>
+            <p class="hint">On these days every meal is for the whole house, and big and filling.</p>
+            <div class="row" role="group" aria-labelledby="l-house" data-multi="houseDays" style="margin-top:6px">
+              <button type="button" class="btn wd" id="house-sun" data-val="0">Sun</button>
+              <button type="button" class="btn wd" id="house-mon" data-val="1">Mon</button>
+              <button type="button" class="btn wd" id="house-tue" data-val="2">Tue</button>
+              <button type="button" class="btn wd" id="house-wed" data-val="3">Wed</button>
+              <button type="button" class="btn wd" id="house-thu" data-val="4">Thu</button>
+              <button type="button" class="btn wd" id="house-fri" data-val="5">Fri</button>
+              <button type="button" class="btn wd" id="house-sat" data-val="6">Sat</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-time">
+        <h2 id="h-time">How much time to cook</h2>
+        <div class="group">
+          <div>
+            <p class="label" id="l-time">On a usual day</p>
+            <div class="row" role="group" aria-labelledby="l-time" data-single="time">
+              <button type="button" class="btn" id="time-15" data-val="15">15 min</button>
+              <button type="button" class="btn" id="time-30" data-val="30">30 min</button>
+              <button type="button" class="btn" id="time-45" data-val="45">45 min</button>
+              <button type="button" class="btn" id="time-60" data-val="60">1 hour</button>
+              <button type="button" class="btn" id="time-any" data-val="any">No limit</button>
+            </div>
+          </div>
+          <div>
+            <p class="label">Day by day</p>
+            <p class="hint">Tap Whole house to change one day without changing every week.</p>
+            <ul class="days" id="day-list" style="margin-top:8px"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-from">
+        <h2 id="h-from">What to cook from</h2>
+        <div class="group">
+          <div class="row" role="group" aria-labelledby="h-from" data-single="source">
+            <button type="button" class="btn" id="source-mine" data-val="mine">Only my recipes</button>
+            <button type="button" class="btn" id="source-mostly" data-val="mostly">Mine, plus a couple new</button>
+            <button type="button" class="btn" id="source-any" data-val="any">New ideas welcome</button>
+          </div>
+          <div class="checks">
+            <label class="check" for="opt-goto"><input type="checkbox" id="opt-goto" data-key="goto"> Go-to recipes first</label>
+            <label class="check" for="opt-pantry"><input type="checkbox" id="opt-pantry" data-key="pantry"> Use what is in my pantry first</label>
+            <label class="check" for="opt-plan"><input type="checkbox" id="opt-plan" data-key="checkPlan"> Keep meals I already planned</label>
+            <label class="check" for="opt-repeat"><input type="checkbox" id="opt-repeat" data-key="noRepeat"> Don't repeat the last two weeks</label>
+            <label class="check" for="opt-calendar"><input type="checkbox" id="opt-calendar" data-key="calendar"> Check my calendar for busy days</label>
+            <label class="check" for="opt-twice"><input type="checkbox" id="opt-twice" data-key="twice"> Cook once, eat twice (plan leftovers)</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-needs">
+        <h2 id="h-needs">Food needs</h2>
+        <div class="group">
+          <div class="row" role="group" aria-labelledby="h-needs" data-multi="needs">
+            <button type="button" class="btn" id="need-vegetarian" data-val="vegetarian">Vegetarian</button>
+            <button type="button" class="btn" id="need-vegan" data-val="vegan">Vegan</button>
+            <button type="button" class="btn" id="need-gluten" data-val="gluten free">Gluten free</button>
+            <button type="button" class="btn" id="need-dairy" data-val="dairy free">Dairy free</button>
+            <button type="button" class="btn" id="need-nut" data-val="nut free">Nut free</button>
+            <button type="button" class="btn" id="need-kid" data-val="kid friendly">Kid friendly</button>
+            <button type="button" class="btn" id="need-cost" data-val="low cost">Low cost</button>
+            <button type="button" class="btn" id="need-pan" data-val="one pan or one pot">One pan</button>
+          </div>
+          <div class="field">
+            <label for="avoid">Foods to leave out</label>
+            <input type="text" id="avoid" data-key="avoid" placeholder="mushrooms, shellfish" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="extra">Anything else</label>
+            <input type="text" id="extra" data-key="extra" placeholder="soup on Sunday, use the slow cooker once" autocomplete="off">
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-done">
+        <h2 id="h-done">When the plan is ready</h2>
+        <div class="group">
+          <div class="row" role="group" aria-labelledby="h-done" data-single="finish">
+            <button type="button" class="btn" id="finish-ask" data-val="ask">Show me first</button>
+            <button type="button" class="btn" id="finish-add" data-val="add">Add it right away</button>
+          </div>
+          <div class="checks">
+            <label class="check" for="opt-groceries"><input type="checkbox" id="opt-groceries" data-key="groceries"> Put what I need to buy on my grocery list</label>
+            <label class="check" for="opt-thaw"><input type="checkbox" id="opt-thaw" data-key="thaw"> Add a note when something needs to thaw the night before</label>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <section class="card out" aria-labelledby="h-out">
+      <h2 id="h-out">Your prompt</h2>
+      <p class="hint">It changes as you tap. You can edit it after you paste.</p>
+      <p class="warn" id="warn" role="alert" hidden>Pick at least one meal.</p>
+      <div id="prompt" tabindex="0" role="region" aria-labelledby="h-out"></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="copy-btn">Copy prompt</button>
+        <button type="button" class="btn" id="reset-btn">Start over</button>
+        <span class="status" id="copy-status" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <p class="big">Life Is keeps your recipes, pantry, meal plan and grocery list in one place, in your own home.</p>
+    <p><a href="./">lifeis.living</a> &nbsp; <a href="https://lifeis.living/demo/">Try the demo</a> &nbsp; <a href="docs/ai-app">Connect Claude</a> &nbsp; <a href="https://www.reddit.com/r/lifeisliving/">Life Is on Reddit</a></p>
+    <p class="small">Made by one person, a solo mom, for her own home first. No ads, no subscription.</p>
+  </div>
+  <div class="stripes"></div>
+</footer>
+
+<div class="bar">
+  <button type="button" class="btn primary" id="copy-btn-bar">Copy prompt</button>
+  <span class="status" id="copy-status-bar" role="status" aria-live="polite"></span>
+</div>
+
+<script>
+{
+const DEFAULTS = {
+  start: "today", date: "", days: "7", meals: ["breakfast", "lunch", "dinner"], own: "", time: "30",
+  house: "4", houseDays: [], dayHouse: {},
+  mealSet: {
+    breakfast: {n: "2", size: "simple"}, lunch: {n: "2", size: "easy"}, dinner: {n: "4", size: "full"},
+    snack: {n: "2", size: "simple"}, own: {n: "4", size: "full"}
+  },
+  dayPlan: {}, source: "mostly", goto: true, pantry: true, checkPlan: true, noRepeat: true,
+  calendar: true, twice: false, needs: [], avoid: "", extra: "", finish: "ask", groceries: true, thaw: true
+};
+const DAY_CHOICES = [
+  ["usual", "Usual time"], ["quick", "Quick, 15 min"], ["long", "Extra time"],
+  ["leftovers", "Leftovers"], ["out", "Eating out"], ["skip", "Skip this day"]
+];
+const SIZES = {
+  simple: ["Simple, like cereal or toast", "keep it simple, like cereal, toast or yogurt. A plain title is fine, no recipe needed"],
+  easy: ["Easy", "something easy"],
+  full: ["Full meal", "a full meal"],
+  big: ["Big and filling", "big and filling"]
+};
+const KEY = "mealPromptBuilder.v1";
+const $ = (id) => document.getElementById(id);
+let state = clone(DEFAULTS);
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function load(saved) {
+  const s = clone(DEFAULTS);
+  if (saved && typeof saved === "object") {
+    for (const k in DEFAULTS) {
+      if (k === "mealSet") continue;
+      if (saved[k] !== undefined && saved[k] !== null && typeof saved[k] === typeof DEFAULTS[k] && Array.isArray(saved[k]) === Array.isArray(DEFAULTS[k])) s[k] = saved[k];
+    }
+    const ms = saved.mealSet;
+    if (ms && typeof ms === "object") {
+      for (const m in DEFAULTS.mealSet) {
+        const v = ms[m];
+        if (!v || typeof v !== "object") continue;
+        if (v.n !== undefined) s.mealSet[m].n = String(v.n);
+        if (SIZES[v.size]) s.mealSet[m].size = v.size;
+      }
+    }
+  }
+  return s;
+}
+const MEALS = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snack"]];
+function mealList(s) {
+  const out = MEALS.filter((m) => s.meals.indexOf(m[0]) > -1).map((m) => ({key: m[0], name: m[1], word: m[0]}));
+  const own = s.own.trim();
+  if (own) out.push({key: "own", name: own, word: '"' + own + '"'});
+  return out;
+}
+function count(v) { const n = parseInt(v, 10); return n > 0 ? n : 0; }
+function people(n) { return n + (n === 1 ? " person" : " people"); }
+function isHouseDay(s, d) {
+  const k = iso(d);
+  if (typeof s.dayHouse[k] === "boolean") return s.dayHouse[k];
+  return s.houseDays.indexOf(String(d.getDay())) > -1;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+// ---- dates (all in the viewer's own time zone)
+function iso(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function today() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function nextMonday(t) { const add = (8 - t.getDay()) % 7 || 7; return addDays(t, add); }
+function startDate(s, t) {
+  if (s.start === "tomorrow") return addDays(t, 1);
+  if (s.start === "monday") return nextMonday(t);
+  if (s.start === "pick" && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) {
+    const p = s.date.split("-").map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2]);
+    if (!isNaN(d) && d >= t) return d;
+  }
+  return t;
+}
+function dayList(s, t) {
+  const first = startDate(s, t), n = Math.min(14, Math.max(1, parseInt(s.days, 10) || 7));
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(addDays(first, i));
+  return out;
+}
+function longDay(d) { return d.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"}); }
+function shortDay(d) { return d.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"}); }
+
+// ---- the prompt
+function joinWords(a) {
+  if (a.length < 2) return a.join("");
+  if (a.length === 2) return a[0] + " and " + a[1];
+  return a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+}
+function buildPrompt(s, t) {
+  const days = dayList(s, t), first = days[0], last = days[days.length - 1];
+  const meals = mealList(s);
+  const L = [];
+  L.push("Please plan meals for me in Life Is.");
+  L.push("");
+  if (days.length === 1) L.push("Day: " + longDay(first) + ", " + first.getFullYear() + " (" + iso(first) + ").");
+  else L.push("Days: " + longDay(first) + " through " + longDay(last) + ", " + last.getFullYear() + " (" + days.length + " days, " + iso(first) + " to " + iso(last) + ").");
+  L.push("Meals to plan each day: " + joinWords(meals.map((m) => m.word)) + ".");
+
+  L.push("");
+  L.push("Who's eating on a usual day:");
+  meals.forEach((m) => {
+    const ms = s.mealSet[m.key], n = count(ms.n);
+    L.push("- " + m.name + ": " + (n ? people(n) + ", " : "") + SIZES[ms.size][1] + ".");
+  });
+  const house = count(s.house);
+  const hd = days.filter((d) => isHouseDay(s, d) && ["out", "skip"].indexOf(s.dayPlan[iso(d)]) < 0);
+  if (hd.length) {
+    L.push("Whole house days: " + hd.map(longDay).join("; ") + ". On " + (hd.length === 1 ? "that day" : "those days") +
+      " every meal is for " + (house ? "all " + people(house) : "the whole house") + " and should be big and filling, even breakfast and lunch.");
+  }
+
+  L.push("");
+  if (s.time === "any") L.push("Time to cook: no limit on a usual day.");
+  else L.push("Time to cook: " + (s.time === "60" ? "1 hour" : s.time + " minutes") + " or less per meal on a usual day.");
+
+  const WORDS = {
+    quick: "quick, 15 minutes or less",
+    long: "I have extra time, a longer recipe is fine",
+    leftovers: "leftovers, no new cooking",
+    out: "eating out, plan nothing",
+    skip: "skip, plan nothing"
+  };
+  const diff = days.filter((d) => WORDS[s.dayPlan[iso(d)]]);
+  if (diff.length) {
+    L.push("");
+    L.push("These days are different:");
+    diff.forEach((d) => L.push("- " + longDay(d) + ": " + WORDS[s.dayPlan[iso(d)]]));
+  }
+
+  L.push("");
+  L.push("Before you pick:");
+  if (s.checkPlan) {
+    L.push("- Look at my meal plan for those days. Keep what is already planned and fill only the empty spots.");
+    if (hd.length) L.push("- On whole house days, tell me if a meal I already planned looks too light for everyone, and ask before you change it.");
+  }
+  if (s.noRepeat) L.push("- Look at what we ate in the two weeks before, and don't repeat it.");
+  if (s.calendar) L.push("- Check my calendar for those days. On busy days, keep the meal quick.");
+  if (s.pantry) L.push("- Look in my pantry. Use what I have first, starting with anything close to its use-by day.");
+  L.push("- Search my recipes by meal, using words like " + joinWords(meals.map((m) => '"' + (m.key === "own" ? m.name : m.key) + '"')) + ", instead of listing them all. A full list can come back cut short.");
+  const gt = s.goto ? ", go-to recipes first" : "";
+  if (s.source === "mine") L.push("- Use only my saved recipes" + gt + ". No new ideas.");
+  else if (s.source === "mostly") L.push("- Pick mostly from my saved recipes" + gt + ". You may suggest up to two new meals.");
+  else L.push("- New meal ideas are welcome. Mix them with my saved recipes" + gt + ".");
+  if (s.twice) L.push("- Cook once, eat twice where it fits. Plan the leftovers for a meal the next day.");
+
+  const needs = s.needs.slice(), avoid = s.avoid.trim(), extra = s.extra.trim();
+  if (needs.length || avoid || extra) {
+    L.push("");
+    if (needs.length) L.push("Food needs: " + needs.join(", ") + ".");
+    if (avoid) L.push("Leave out: " + avoid.replace(/[.\s]+$/, "") + ".");
+    if (extra) L.push("Also: " + extra.replace(/[.\s]+$/, "") + ".");
+  }
+
+  L.push("");
+  L.push("When you are done:");
+  const serv = ", with each meal's servings set to the number of people it is for";
+  if (s.finish === "ask") {
+    L.push("- Show me the plan as a short list by day, with the cooking time for each meal. Wait for my OK before you add anything.");
+    if (s.source !== "mine") L.push("- After I say yes, save any new recipes to Life Is first, so the meals link to them.");
+    L.push("- " + (s.source !== "mine" ? "Then" : "After I say yes,") + " add the meals to my meal plan" + serv + ".");
+  } else {
+    if (s.source !== "mine") L.push("- Save any new recipes to Life Is first, so the meals link to them.");
+    L.push("- Add the meals to my meal plan" + serv + ", then show me what you added.");
+  }
+  if (s.thaw) L.push("- Add a note to a meal when something needs to thaw or soak the night before.");
+  if (s.groceries) L.push("- Put what I still need to buy on my grocery list. Skip what is already in my pantry or on the list.");
+  return L.join("\n");
+}
+
+// ---- page
+function renderDays(t) {
+  const list = $("day-list");
+  list.textContent = "";
+  dayList(state, t).forEach((d, i) => {
+    const key = iso(d);
+    const li = document.createElement("li");
+    const label = document.createElement("label");
+    label.className = "dname";
+    label.htmlFor = "day-" + i;
+    label.textContent = shortDay(d);
+    const sel = document.createElement("select");
+    sel.id = "day-" + i;
+    DAY_CHOICES.forEach((c) => {
+      const o = document.createElement("option");
+      o.value = c[0]; o.textContent = c[1];
+      sel.appendChild(o);
+    });
+    sel.value = state.dayPlan[key] || "usual";
+    sel.addEventListener("change", () => {
+      if (sel.value === "usual") delete state.dayPlan[key]; else state.dayPlan[key] = sel.value;
+      update(false);
+    });
+    const hb = document.createElement("button");
+    hb.type = "button";
+    hb.className = "btn";
+    hb.id = "house-" + i;
+    hb.textContent = "Whole house";
+    hb.setAttribute("aria-pressed", String(isHouseDay(state, d)));
+    hb.addEventListener("click", () => {
+      const now = !isHouseDay(state, d);
+      delete state.dayHouse[key];
+      if (isHouseDay(state, d) !== now) state.dayHouse[key] = now;
+      hb.setAttribute("aria-pressed", String(now));
+      update(false);
+    });
+    const ctl = document.createElement("div");
+    ctl.className = "row";
+    ctl.appendChild(hb); ctl.appendChild(sel);
+    li.appendChild(label); li.appendChild(ctl);
+    list.appendChild(li);
+  });
+}
+
+function renderMealRows() {
+  const box = $("meal-rows");
+  box.textContent = "";
+  mealList(state).forEach((m) => {
+    const ms = state.mealSet[m.key];
+    const row = document.createElement("div");
+    row.className = "mrow";
+    const name = document.createElement("span");
+    name.className = "mname";
+    name.textContent = m.name;
+    const n = document.createElement("input");
+    n.type = "number"; n.min = "1"; n.max = "30"; n.step = "1"; n.inputMode = "numeric";
+    n.id = "mset-" + m.key + "-n";
+    n.value = ms.n;
+    n.setAttribute("aria-label", m.name + ", number of people");
+    n.addEventListener("input", () => { ms.n = n.value; update(false); });
+    const word = document.createElement("span");
+    word.textContent = "people";
+    const sz = document.createElement("select");
+    sz.id = "mset-" + m.key + "-size";
+    sz.setAttribute("aria-label", m.name + ", how big");
+    for (const k in SIZES) {
+      const o = document.createElement("option");
+      o.value = k; o.textContent = SIZES[k][0];
+      sz.appendChild(o);
+    }
+    sz.value = ms.size;
+    sz.addEventListener("change", () => { ms.size = sz.value; update(false); });
+    row.appendChild(name); row.appendChild(n); row.appendChild(word); row.appendChild(sz);
+    box.appendChild(row);
+  });
+}
+
+function update(redrawDays) {
+  const t = today();
+  document.querySelectorAll("[data-single]").forEach((g) => {
+    g.querySelectorAll("[data-val]").forEach((b) => b.setAttribute("aria-pressed", String(state[g.dataset.single] === b.dataset.val)));
+  });
+  document.querySelectorAll("[data-multi]").forEach((g) => {
+    g.querySelectorAll("[data-val]").forEach((b) => b.setAttribute("aria-pressed", String(state[g.dataset.multi].indexOf(b.dataset.val) > -1)));
+  });
+  document.querySelectorAll("[data-key]").forEach((el) => {
+    if (el.type === "checkbox") el.checked = !!state[el.dataset.key];
+    else if (document.activeElement !== el) el.value = state[el.dataset.key];
+  });
+  $("start-monday").textContent = shortDay(nextMonday(t));
+  $("pick-wrap").hidden = state.start !== "pick";
+  $("start-date").min = iso(t);
+  if (redrawDays) renderDays(t);
+  if (!$("meal-rows").contains(document.activeElement)) renderMealRows();
+  const ok = mealList(state).length > 0;
+  $("warn").hidden = ok;
+  $("copy-btn").disabled = !ok;
+  $("copy-btn-bar").disabled = !ok;
+  $("prompt").textContent = ok ? buildPrompt(state, t) : "";
+  $("copy-status").textContent = "";
+  $("copy-status-bar").textContent = "";
+  save();
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-val]");
+  if (!b) return;
+  const single = b.closest("[data-single]"), multi = b.closest("[data-multi]");
+  if (single) {
+    state[single.dataset.single] = b.dataset.val;
+    if (single.dataset.single === "start" && b.dataset.val === "pick" && !state.date) state.date = iso(today());
+    update(true);
+  } else if (multi) {
+    const arr = state[multi.dataset.multi], i = arr.indexOf(b.dataset.val);
+    if (i > -1) arr.splice(i, 1); else arr.push(b.dataset.val);
+    update(multi.dataset.multi === "houseDays");
+  }
+});
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.key) return;
+  state[el.dataset.key] = el.type === "checkbox" ? el.checked : el.value;
+  update(el.dataset.key === "date");
+});
+
+function copy(statusId) {
+  const status = $(statusId), box = $("prompt");
+  const fail = () => {
+    status.textContent = "Select and copy instead";
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  };
+  try {
+    navigator.clipboard.writeText(box.textContent).then(() => { status.textContent = "Copied. Paste it into Claude."; }, fail);
+  } catch (e) { fail(); }
+}
+$("copy-btn").addEventListener("click", () => copy("copy-status"));
+$("copy-btn-bar").addEventListener("click", () => copy("copy-status-bar"));
+$("reset-btn").addEventListener("click", () => { state = clone(DEFAULTS); update(true); });
+
+function start(data) {
+  let saved = data && data.start ? data : null;
+  if (!saved) { try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
+  state = load(saved);
+  update(true);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => state);
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>

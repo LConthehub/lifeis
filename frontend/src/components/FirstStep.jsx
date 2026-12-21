@@ -77,6 +77,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
       else if (d.how === 'chore-line') {
         if (d.last) { await axios.post(`/api/things/upkeep/${d.id}/done`, {}); keepGone(kind, id, 0); } else keepGone(kind, id, gone(kind, id) + 1);
       } else if (d.how === 'line') await axios.post(`/api/projects/lines/${d.id}/use`);
+      else if (d.how === 'step') await axios.put(`/api/projects/steps/${d.id}`, { done: true });
       else if (d.how === 'routine') await axios.put(`/api/routine-day/steps/${d.id}`, { done: true });
       setLeft(null); setOffer(null); setMessage(t('Checked off.'));
       onChanged?.();

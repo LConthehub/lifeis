@@ -11,11 +11,38 @@
  * says only how many things are due unless the person chose "Say what each thing is" (settings.say.phone, off by
  * default). The ones made here: the morning (this one and seven ahead), prep steps, routine times and cooking
  * timers. Nothing else on the phone schedules a notification. The Android channel is the plugin's own, named "Default".
+ *
+ * Every one but a cooking timer carries one button, "Later" (action type LATER_TYPE): pressing it, on the lock screen or
+ * on a paired watch, shows the same words again an hour on. The button briefly opens the app (the "foreground" option),
+ * so the code is sure to run and set the new reminder; a phone may stop an app that is only woken in the background
+ * before it gets that far. There is no "Done" button: no
+ * reminder here means exactly one thing finished (a morning covers many things, a prep step has no done state, a
+ * routine time covers several steps, and medicines are never done from a notice). The buttons say nothing about the
+ * reminder, so they follow the same private wording as the reminder itself. A tap on the words still opens the page.
+ *
+ * In a browser, where the app is only tried out, a walk-through can hand in window.lifeisTryNotifications (the same
+ * methods as the plugin) in place of it.
  */
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
 import { held } from '../storeHold.js';
-import { LocalNotifications } from '@capacitor/local-notifications';
-import { morningNote, prepNote, routineNote, timerNote } from './phoneWords.js';
+import { LocalNotifications as Plugin } from '@capacitor/local-notifications';
+import { laterButtons, morningNote, prepNote, routineNote, timerNote } from './phoneWords.js';
+
+// A walk-through's stand-in counts only in a browser, never on a real phone.
+const standIn = () => (typeof window !== 'undefined' && !Capacitor.isNativePlatform() ? window.lifeisTryNotifications : undefined);
+// Only real method names answer: `then` and symbols do not, so the proxy is never mistaken for a promise.
+const LocalNotifications = new Proxy({}, { get: (_, name) => (typeof name === 'symbol' || name === 'then' ? undefined : (...args) => (standIn() ?? Plugin)[name](...args)) });
+
+/** The one set of buttons, and its one button. */
+export const LATER_TYPE = 'later';
+export const LATER = 'later';
+/** How long "Later" waits. */
+export const LATER_MINUTES = 60;
+/** Ids set aside for reminders that were pressed "Later" on: 4000 to 4199. The first one not waiting is used. */
+const LATER_FIRST = 4000;
+const LATER_MOST = 200;
+const LATER_IDS = Array.from({ length: LATER_MOST }, (_, i) => ({ id: LATER_FIRST + i }));
 
 // The mornings that are ever waiting: this one and the next seven. Each new schedule replaces them.
 const DAYS_AHEAD = 7;
@@ -40,10 +67,13 @@ export async function scheduleReminders({ reword = false } = {}) {
   const { data } = await axios.get('/api/reminders');
   await LocalNotifications.cancel({ notifications: [...MORNING_IDS, ...PREP_IDS, ...ROUTINE_IDS] }).catch(() => {});
   if (reword) await rewordTimers(saying(data.settings));
+  // Turned off: no "Later" copy should show. Reworded: the copies carry the old words. Otherwise they are left waiting.
+  if (reword || !data.settings.phone) await LocalNotifications.cancel({ notifications: LATER_IDS }).catch(() => {});
   if (!data.settings.phone) return;
   let allowed = (await LocalNotifications.checkPermissions()).display;
   if (allowed !== 'granted') allowed = (await LocalNotifications.requestPermissions()).display;
   if (allowed !== 'granted') return;
+  await registerButtons();
 
   const say = saying(data.settings);
   const [hour, minute] = data.settings.time.split(':').map(Number);
@@ -57,7 +87,7 @@ export async function scheduleReminders({ reword = false } = {}) {
     digest.lines = digest.lines.filter((line) => !held(line.link));
     if (!digest.lines.length) continue;
     const { url, ...words } = morningNote(digest, say);
-    waiting.push({ id, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
+    waiting.push({ id, ...words, actionTypeId: LATER_TYPE, schedule: { at, allowWhileIdle: true }, extra: { url } });
   }
   if (waiting.length) await LocalNotifications.schedule({ notifications: waiting });
   await schedulePrep(say);
@@ -81,7 +111,7 @@ async function schedulePrep(say) {
     const at = new Date(y, m - 1, d, hour, minute);
     if (at <= now || waiting.length >= PREP_MOST) continue;
     const { url, ...words } = prepNote(step, say);
-    waiting.push({ id: PREP_FIRST + waiting.length, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
+    waiting.push({ id: PREP_FIRST + waiting.length, ...words, actionTypeId: LATER_TYPE, schedule: { at, allowWhileIdle: true }, extra: { url } });
   }
   if (waiting.length) await LocalNotifications.schedule({ notifications: waiting });
 }
@@ -102,14 +132,63 @@ async function scheduleRoutines(say) {
     const at = new Date(y, m - 1, d, hour, minute);
     if (at <= now || waiting.length >= ROUTINE_MOST) continue;
     const { url, ...words } = routineNote(one, say);
-    waiting.push({ id: ROUTINE_FIRST + waiting.length, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
+    waiting.push({ id: ROUTINE_FIRST + waiting.length, ...words, actionTypeId: LATER_TYPE, schedule: { at, allowWhileIdle: true }, extra: { url } });
   }
   if (waiting.length) await LocalNotifications.schedule({ notifications: waiting });
 }
 
-/** A tapped reminder opens the page it's about. */
+/** Tells the phone about the "Later" button. The words are made now, so a change of language is followed. */
+export async function registerButtons() {
+  // `foreground` makes the button open the app on iPhone, so the page's code is sure to run and set the new reminder.
+  // Without it the phone may stop the app before that happens. (On Android a button opens the app anyway.)
+  const types = laterButtons(LATER_TYPE, LATER).map((type) => ({ ...type, actions: type.actions.map((a) => ({ ...a, foreground: true })) }));
+  await LocalNotifications.registerActionTypes({ types }).catch(() => {});
+}
+
+/**
+ * Shows a reminder again an hour on, in the same words. Everything about it is copied from the notice itself, so it
+ * needs no look at the database and no sign-in, and the copy has the button too (it can be put off again).
+ */
+export async function showLater(notification, now = new Date()) {
+  const { body, largeBody, extra } = notification ?? {};
+  let title = notification?.title;
+  if (!title && !body) return;   // nothing to say again
+  if (!title) title = 'Life Is';   // the app's name, as the other notices use
+  const run = laterQueue.then(async () => {
+    const id = await freeLaterId();
+    const at = new Date(now.getTime() + LATER_MINUTES * 60_000);
+    await LocalNotifications.schedule({
+      notifications: [{ id, title, body, ...(largeBody ? { largeBody } : {}), actionTypeId: LATER_TYPE, schedule: { at, allowWhileIdle: true }, extra: { ...(extra || {}) } }],
+    });
+  });
+  laterQueue = run.catch(() => {});   // one at a time, so two presses at once never take the same id
+  return run;
+}
+
+let laterQueue = Promise.resolve();
+
+/** The first id in the "Later" block that is not waiting. If all are, the one that fires soonest is replaced. */
+async function freeLaterId() {
+  let waiting = [];
+  try { waiting = (await LocalNotifications.getPending()).notifications ?? []; } catch { return LATER_FIRST; }
+  const mine = waiting.filter((n) => n.id >= LATER_FIRST && n.id < LATER_FIRST + LATER_MOST);
+  const taken = new Set(mine.map((n) => n.id));
+  for (const { id } of LATER_IDS) if (!taken.has(id)) return id;
+  const soonest = (n) => { const ms = new Date(n.schedule?.at ?? 0).getTime(); return Number.isFinite(ms) ? ms : 0; };
+  return mine.reduce((best, n) => (soonest(n) < soonest(best) ? n : best)).id;
+}
+
+/**
+ * What happens at a tap on a reminder or on its button. Called as the app starts, before anything is waited on, because
+ * the phone may wake the app only to run this. "Later" shows the reminder again an hour on (the app comes to the front for it,
+ * and stays on the page it was on); a tap on the words opens the page the reminder is about.
+ */
 export function followReminderTaps(go) {
-  LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => go(notification.extra?.url || '/'));
+  LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => {
+    if (actionId === LATER) showLater(notification).catch((problem) => console.error(problem));
+    else go(notification.extra?.url || '/');
+  });
+  registerButtons();
 }
 
 // A cooking timer on a phone that keeps everything on the phone: its end is handed to the phone to show, so it goes

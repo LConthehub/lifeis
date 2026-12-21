@@ -1,0 +1,168 @@
+// Cooking mode with a watch and with voice, in a browser. There is no watch or microphone here: the page is handed
+// stand-ins (window.lifeisTryWatch, window.lifeisTryCookVoice) that record what the page sends and let this
+// walk-through play the watch and the voice. It checks the page's side only: what it hands the watch, that a step
+// moved on the watch is followed, a timer asked for on the watch starts, Voice says what it does before it is
+// turned on, "Next step" and "Go back" move the dish, and a second device with the same dish open follows along.
+// The watch app and the iPhone's own code are not run here.
+import { browserChoice } from '../browser.mjs';
+import { chromium } from 'playwright-core';
+const [base] = process.argv.slice(2);
+const results = [];
+const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 400) : ''}`); };
+process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
+
+const browser = await chromium.launch({ ...browserChoice, headless: true });
+const standIns = () => {
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ released: false, release: async () => {} }) } });
+  // The pretend watch: keeps every picture it is shown, and lets the walk-through send what a watch would.
+  const watch = { shown: [], listeners: [] };
+  window.lifeisTryWatch = {
+    show: async ({ cook }) => { watch.shown.push(JSON.parse(cook)); },
+    addListener: async (name, handler) => { watch.listeners.push(handler); return { remove: () => { watch.listeners = watch.listeners.filter((h) => h !== handler); } }; },
+  };
+  window.playWatch = { last: () => watch.shown[watch.shown.length - 1] ?? null, count: () => watch.shown.length, send: (m) => watch.listeners.forEach((h) => h(m)) };
+  // The pretend voice: can hear, counts starts and stops, and lets the walk-through "say" a command.
+  const voice = { listeners: [], starts: 0, stops: 0, asked: null };
+  window.lifeisTryCookVoice = {
+    available: async () => ({ available: true }),
+    start: async (asked) => { voice.starts += 1; voice.asked = asked; },
+    stop: async () => { voice.stops += 1; },
+    addListener: async (name, handler) => { const one = { name, handler }; voice.listeners.push(one); return { remove: () => { voice.listeners = voice.listeners.filter((h) => h !== one); } }; },
+  };
+  window.playVoice = { say: (what) => voice.listeners.filter((h) => h.name === 'heard').forEach((h) => h.handler({ what })), taken: () => voice.listeners.filter((h) => h.name === 'stopped').forEach((h) => h.handler({})), state: () => ({ starts: voice.starts, stops: voice.stops, asked: voice.asked, listening: voice.listeners.length }) };
+};
+const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+await context.addInitScript(standIns);
+const page = await context.newPage();
+const bad = [];
+page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
+page.on('pageerror', (e) => bad.push('page error: ' + e.message));
+const wait = (ms = 600) => page.waitForTimeout(ms);
+const send = (method, address, body) => page.evaluate(async ([m, a, b]) => { const r = await fetch(a, { method: m, headers: { 'Content-Type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) }); return r.status === 204 ? null : r.json(); }, [method, address, body]);
+
+await page.goto(base + '/'); await wait();
+await page.getByRole('textbox').first().fill('trial');
+await page.locator('input[type=password]').fill('trial-only-password-8021');
+await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
+
+const stew = await send('POST', '/api/kitchen/recipes', {
+  title: 'Slow Tomato Stew', servings: 4,
+  ingredients_text: '# For the base\n2 tbsp butter\n1 onion, chopped\n2 cups diced tomatoes',
+  steps_text: '# The base\nMelt the butter in a wide pan.\n\nAdd the onion and cook until soft.\n\nAdd the tomatoes and simmer for 20 minutes.\n\nServe warm.',
+});
+
+const view = page.locator('[data-cooking]');
+const count = async () => (await view.locator('[data-step-count]').innerText()).trim();
+const last = () => page.evaluate(() => window.playWatch.last());
+
+await page.goto(`${base}/recipes/${stew.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+
+// ---- What the watch is handed ----
+let pic = await last();
+const dish = pic?.dishes?.[0];
+check('the watch is handed the open dish, with its title and the dish that is showing', pic?.dishes?.length === 1 && dish.title === 'Slow Tomato Stew' && pic.active === stew.id && dish.id === stew.id, JSON.stringify(pic).slice(0, 300));
+check('only real steps go to the watch (4, no heading), each with its place in the recipe', dish?.steps?.length === 4 && dish.steps.every((s) => Number.isInteger(s.p)) && dish.steps[0].text.startsWith('Melt the butter'), JSON.stringify(dish?.steps?.map((s) => s.p)));
+check('a step carries the heading it is under and what it uses', dish?.steps?.[0].head === 'The base' && /Butter: 2 tbsp in the recipe/.test(dish.steps[0].uses.join(' ')), JSON.stringify(dish?.steps?.[0]));
+check('the step that names a time carries its minutes and its button words', dish?.steps?.[2].min === 20 && dish.steps[2].tl === 'Start 20 min timer' && dish.steps[0].min === null, JSON.stringify(dish?.steps?.[2]));
+check('the watch gets the words for its buttons', pic?.words?.next === 'Next step' && pic.words.back === 'Back' && pic.words.stepOf === 'Step {n} of {total}');
+check('the dish starts on its first step, with a time on its place', dish?.step === dish?.steps?.[0].p && dish.at > 0);
+
+// ---- Next step on the phone reaches the watch ----
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(500);
+pic = await last();
+check('Next step on the phone is shown on the watch (step 2, step 1 checked)', pic.dishes[0].step === dish.steps[1].p && pic.dishes[0].cs.includes(dish.steps[0].p), JSON.stringify(pic.dishes[0].cs));
+
+// ---- A step moved on the watch is followed here ----
+await page.evaluate(([id, step, cs]) => window.playWatch.send({ kind: 'place', id, step, cs, at: Date.now() + 50 }), [stew.id, dish.steps[2].p, [dish.steps[0].p, dish.steps[1].p]]);
+await wait(700);
+check('Next step on the watch moves the phone to step 3', (await count()) === 'Step 3 of 4', await count());
+const kept = await send('GET', `/api/cooking/places/${stew.id}`);
+check('and the place is saved in Life Is like any other', kept?.place?.step === dish.steps[2].p, JSON.stringify(kept?.place));
+await page.evaluate(([id, step]) => window.playWatch.send({ kind: 'place', id, step, cs: [], at: Date.now() - 60_000 }), [stew.id, dish.steps[0].p]);
+await wait(500);
+check('an older place from the watch (sent late) changes nothing', (await count()) === 'Step 3 of 4', await count());
+await page.evaluate(([id]) => window.playWatch.send({ kind: 'place', id, step: 9999, cs: [], at: Date.now() + 5000 }), [stew.id]);
+await wait(400);
+check('a step that is not in the recipe is not followed', (await count()) === 'Step 3 of 4', await count());
+
+// ---- A timer asked for on the watch ----
+await page.evaluate(([id, p]) => window.playWatch.send({ kind: 'timer', id, p, minutes: 999 }), [stew.id, dish.steps[2].p]);
+await wait(900);
+pic = await last();
+check('a timer asked for on the watch starts on the phone, for the minutes the step names (20, not what the watch sent)', (await view.locator('[data-timer]').count()) === 1 && /^(20:00|19:5\d)$/.test((await view.locator('[data-timer] [aria-label$="left"]').innerText()).trim()), await view.locator('[data-timers]').innerText().catch(() => 'none'));
+check('the watch is handed the running timer, with its dish and when it ends', pic.timers.length === 1 && pic.timers[0].dish === stew.id && pic.timers[0].ends > Date.now() + 19 * 60_000 && typeof pic.timers[0].id === 'string', JSON.stringify(pic.timers));
+await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
+check('stopping it on the phone takes it off the watch', (await last()).timers.length === 0);
+
+// ---- Voice ----
+const voiceButton = view.locator('[data-voice]');
+check('a Voice button shows where the device can hear by itself, and it is off to begin with', (await voiceButton.innerText()).trim() === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await voiceButton.click(); await wait(300);
+const ask = page.locator('[data-voice-ask]');
+check('before it is turned on, the screen says what Voice hears and that the sound stays on the device', /Next step/.test(await ask.innerText()) && /The sound stays on this device\. Nothing is sent or kept\./.test(await ask.innerText()));
+check('nothing is listening until the person says yes', (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await ask.getByRole('button', { name: 'Not now' }).click(); await wait(300);
+check('"Not now" leaves Voice off', (await voiceButton.innerText()).trim() === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await voiceButton.click(); await wait(300);
+await ask.getByRole('button', { name: 'Turn on Voice' }).click(); await wait(600);
+let voice = await page.evaluate(() => window.playVoice.state());
+check('"Turn on Voice" starts listening for the two commands in English', voice.starts === 1 && voice.asked.next.includes('next step') && voice.asked.back.includes('go back') && /^en/.test(voice.asked.language), JSON.stringify(voice));
+check('while it listens the button says "Voice on" and one line says so', (await voiceButton.innerText()).trim() === 'Voice on' && /Listening for/.test(await view.locator('[data-voice-note]').innerText()));
+await page.evaluate(() => window.playVoice.say('next')); await wait(500);
+check('saying "Next step" goes to step 4', (await count()) === 'Step 4 of 4', await count());
+await page.evaluate(() => window.playVoice.say('back')); await wait(500);
+check('saying "Go back" goes to step 3', (await count()) === 'Step 3 of 4', await count());
+check('what was heard reaches the watch too', (await last()).dishes[0].step === dish.steps[2].p);
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const short = await view.locator('button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => [b.textContent.trim().slice(0, 24), Math.round(b.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
+check('with Voice on the screen still fits a phone, and every button is 44px or taller', overflow && short.length === 0, JSON.stringify(short));
+
+// Two presses on the watch in a row, the second arriving after the phone answered the first: both are followed.
+const t0 = Date.now() + 2000;
+await page.evaluate(([id, a, b, at]) => { window.playWatch.send({ kind: 'place', id, step: a, cs: [], at }); window.playWatch.send({ kind: 'place', id, step: b, cs: [], at: at + 300 }); }, [stew.id, dish.steps[1].p, dish.steps[2].p, t0]);
+await wait(600);
+check('two quick presses on the watch both count, even when its clock is ahead of the phone', (await count()) === 'Step 3 of 4', await count());
+const shownBefore = await page.evaluate(() => window.playWatch.count());
+await page.evaluate(([id, a]) => window.playWatch.send({ kind: 'place', id, step: a, cs: [], at: 5 }), [stew.id, dish.steps[0].p]);
+await wait(400);
+check('a place that is not followed gets the watch a fresh picture, so it never stays out of step', (await page.evaluate(() => window.playWatch.count())) > shownBefore && (await last()).dishes[0].step === dish.steps[2].p);
+await view.getByRole('button', { name: 'Back', exact: true }).click(); await wait(400);
+check('a button on the phone still wins after the watch clock ran ahead', (await count()) === 'Step 2 of 4' && (await last()).dishes[0].at > t0 + 300, await count());
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(400);
+
+// Leaving stops the microphone and clears the watch. Coming back, Voice is still on for this device.
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
+voice = await page.evaluate(() => window.playVoice.state());
+check('leaving cooking mode stops listening', voice.stops === 1 && voice.listening === 0, JSON.stringify(voice));
+check('and clears the watch', (await last()).dishes.length === 0);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+voice = await page.evaluate(() => window.playVoice.state());
+check('Voice is remembered on this device: it listens again when cooking opens', voice.starts === 2 && (await voiceButton.innerText()).trim() === 'Voice on', JSON.stringify(voice));
+await page.evaluate(() => window.playVoice.taken()); await wait(400);
+check('if the microphone is taken away, the button goes back to "Voice" and one line says so', (await voiceButton.innerText()).trim() === 'Voice' && /Voice stopped/.test(await view.innerText()));
+await voiceButton.click(); await wait(300); await page.locator('[data-voice-ask]').getByRole('button', { name: 'Turn on Voice' }).click(); await wait(500);
+await voiceButton.click(); await wait(400);
+voice = await page.evaluate(() => window.playVoice.state());
+check('a tap on "Voice on" turns it off at once', voice.stops >= 2 && (await voiceButton.innerText()).trim() === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
+
+// ---- A second device with the same dish open follows along ----
+const other = await browser.newContext({ viewport: { width: 1024, height: 768 }, storageState: await context.storageState() });
+await other.addInitScript(standIns);
+const tablet = await other.newPage();
+await tablet.goto(`${base}/recipes/${stew.id}`); await tablet.waitForTimeout(900);
+await tablet.getByRole('button', { name: 'Start cooking' }).click(); await tablet.waitForTimeout(1200);
+const tabletCount = async () => (await tablet.locator('[data-cooking] [data-step-count]').innerText()).trim();
+check('a second device opens the dish at the same step (3)', (await tabletCount()) === 'Step 3 of 4', await tabletCount());
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(400);
+await tablet.waitForTimeout(6000);
+check('Next step on the first device moves the second within a few seconds', (await tabletCount()) === 'Step 4 of 4', await tabletCount());
+await tablet.locator('[data-cooking]').getByRole('button', { name: 'Back', exact: true }).click();
+await wait(6000);
+check('and Back on the second moves the first', (await count()) === 'Step 3 of 4', await count());
+await other.close();
+
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await send('DELETE', `/api/cooking/places/${stew.id}`);
+check('no failed requests or page errors', bad.length === 0, bad.join('; '));
+await browser.close();

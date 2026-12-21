@@ -11,6 +11,7 @@ import { DonateForm, DropOff, waitingToDonate } from '../components/DonatePile';
 import { SafeForSection } from '../components/SafeFor';
 import { DueBadge } from './Upkeep';
 import Records from '../components/Records';
+import Batteries from '../components/Batteries';
 import { ThingRecalls } from '../components/Recalls';
 import ThingPieces from '../components/ThingPieces';
 import ThingLinks from '../components/ThingLinks';
@@ -242,7 +243,12 @@ export default function Thing() {
 
       <Records item={item} onChanged={(saved) => (saved ? setItem(saved) : load())} />
 
-      {!item.guard && <ThingLinks item={item} key={`links-${item.id}`} />}
+      {/* Power: the batteries it takes, what it powers and what charges it, in one card. */}
+      <section className={`${cardClass} space-y-3`} aria-label={t('Power')} data-power>
+        <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Power')}</h2>
+        <Batteries item={item} key={`batteries-${item.id}-${item.updated_at}`} onChanged={(saved) => (saved ? setItem(saved) : load())} />
+        {!item.guard && <ThingLinks item={item} key={`links-${item.id}`} />}
+      </section>
 
       {!item.guard && <ThingPieces item={item} lent={lent?.who ?? null} onBack={cameBack} offer={offer} onChanged={loadJobs} />}
 

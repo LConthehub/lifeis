@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import axios from 'axios';
 import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
 import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { useAi } from '../components/useAi';
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
@@ -38,6 +39,8 @@ import { TickerSwitch } from '../components/Ticker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
+import { ShareCardsService } from '../components/ShareCards';
+import { shareCardsOffered } from '../device/shareCards';
 
 const IDLE_TEXT = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours'), 0: t('Stay signed in') };
 
@@ -93,6 +96,8 @@ const GROUPS = [
       { id: 'mail', title: t('Email'), words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
+      // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
+      { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
       { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
       { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
@@ -244,6 +249,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   const location = useLocation();
   const groups = visibleGroups(user);
   const adult = !user?.kind || user.kind === 'adult';
+  const ai = useAi();
   const group = groups.find((g) => g.id === groupId);
   const movedTo = groupId === 'connections' ? MOVED[location.hash.slice(1)] : undefined;
   useEffect(() => { if (movedTo) navigate(`/settings/${movedTo}${location.hash}`, { replace: true }); }, [movedTo, navigate, location.hash]);
@@ -300,7 +306,11 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
 
       {results && <div className={`${cardClass} max-w-2xl`} data-settings-groups>{results}</div>}
 
-      {!matches && <Link to="/privacy-check" className={`${actionClass} ${group ? 'max-md:hidden' : ''}`} data-privacy-link>{t('Privacy check-up: what could other people see?')}</Link>}
+      {!matches && <div className={`flex flex-wrap items-center gap-2 ${group ? 'max-md:hidden' : ''}`}>
+        {/* One plain way to the AI settings (owner, Dec 10, 2026: they were too hidden). Not for kids or helpers. */}
+        {adult && ai.canShow && groups.some((g) => g.sections.some((s) => s.id === 'assistant')) && <Link to="/settings/ai#assistant" className={`${actionClass} gap-1.5`} data-ai-link><Icon of="assistant" /> {t('AI settings')}</Link>}
+        <Link to="/privacy-check" className={actionClass} data-privacy-link>{t('Privacy check-up: what could other people see?')}</Link>
+      </div>}
 
       {/* Phone: the list of groups, until one is picked. */}
       {!group && !matches && (

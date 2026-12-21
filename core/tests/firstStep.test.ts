@@ -117,3 +117,18 @@ it('says so, and changes nothing, when the assistant does not give three clean s
   reply('One\nTwo\nThree\nFour');
   await expect(helper.breakDown('Clean the garage', null)).rejects.toMatchObject({ status: 400 });
 });
+
+it('a project with steps gives its first unchecked step; with none it still gives a material line', async () => {
+  const making = projects(db, owner, clock);
+  let shelf = await making.createProject({ name: 'Garage shelves' });
+  shelf = await making.addLine(shelf.id, { label: 'Pine boards' });
+  expect(await find('project', shelf.id)).toMatchObject({ step: 'Pine boards', done: { how: 'line' } });
+  await making.addStep(shelf.id, 'Measure the wall');
+  shelf = await making.addStep(shelf.id, 'Sand the boards');
+  const [measure, sand] = shelf.steps;
+  expect(await find('project', shelf.id)).toMatchObject({ step: 'Measure the wall', place: '2 left of 2', done: { how: 'step', id: measure!.id } });
+  await making.checkStep(measure!.id, true);
+  expect(await find('project', shelf.id)).toMatchObject({ step: 'Sand the boards', place: '1 left of 2', done: { how: 'step', id: sand!.id } });
+  await making.checkStep(sand!.id, true);
+  expect(await find('project', shelf.id)).toMatchObject({ step: null, done: null });
+});

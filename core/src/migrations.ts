@@ -3200,6 +3200,47 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_media_turns_copy ON media_turns(copy_id)`,
     ],
   },
+  {
+    number: 142,
+    name: 'steps on a project',
+    statements: [
+      // The steps of a project, in the order the person put them. `done_on` is the day a step was checked, or null while it is still to do.
+      `CREATE TABLE project_steps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        done_on TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_project_steps ON project_steps(project_id, position)`,
+    ],
+  },
+  {
+    number: 143,
+    name: 'shopping for a real trip: lines for meals, kept lines, and money kept out of the budget',
+    statements: [
+      // 1 = put on the list by hand (or by an AI) while a planned meal needed that food, so the line can say when no meal needs it anymore.
+      // 0 (every line made before): nothing to say. Lines made from the week's meals have from_plan for this.
+      `ALTER TABLE grocery ADD COLUMN for_meals INTEGER NOT NULL DEFAULT 0`,
+      // The day the person said to keep a line that was flagged (old, or no meal needs it). Null: never asked.
+      `ALTER TABLE grocery ADD COLUMN kept_on TEXT`,
+      // 1 = kept out of the grocery budget (pet food, a gift). On the line for a line with no food; on the food otherwise, so it holds every time.
+      `ALTER TABLE grocery ADD COLUMN off_budget INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN off_budget INTEGER NOT NULL DEFAULT 0`,
+      // What part of a trip's total was kept out of the grocery budget, in cents. 0 for every trip made before.
+      `ALTER TABLE shopping_trips ADD COLUMN outside_cents INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 144,
+    name: 'batteries on a thing',
+    statements: [
+      // The size of battery a thing takes ("AA", "CR2032") and how many; the count is null when it was not said, else 1 or more.
+      `ALTER TABLE items ADD COLUMN battery_size TEXT`,
+      `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

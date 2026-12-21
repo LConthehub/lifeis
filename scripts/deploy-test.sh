@@ -56,7 +56,7 @@ fresh() { # $1 = branch
   git checkout -q -b "$1" && echo change > file.txt && git add -A && git commit -q -m change
   export FAKE_LOG="$here/docker.log"; : > "$FAKE_LOG"
 }
-try() { PATH="$fakes:$PATH" bash scripts/deploy.sh > "$here/out.log" 2>&1; code=$?; }
+try() { PATH="$fakes:$PATH" bash scripts/deploy.sh --quick > "$here/out.log" 2>&1; code=$?; } # the tests themselves are not part of this try
 log() { grep -c -- "$1" "$FAKE_LOG"; }
 
 echo "1. A branch with a slash in its name, and a good backup"

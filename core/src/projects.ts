@@ -103,11 +103,19 @@ export type ProjectSummary = {
   pictures_count: number;
   /** A finished project's first "mine" picture (its id), or null. */
   cover_picture: number | null;
+  /** How many steps it has, and how many of them are checked. */
+  steps_total: number;
+  steps_done: number;
+  /** The first step not yet checked, or null when it has none or all are checked. */
+  next_step: { id: number; text: string } | null;
 };
+/** One step of a project, in the order the person put them. */
+export type Step = { id: number; project_id: number; position: number; text: string; done_on: string | null; created_at: string };
 /** A picture on a project: an idea to aim for, or the person's own work. The picture itself is fetched by its id. */
 export type ProjectPicture = { id: number; source: 'kept' | 'immich'; kind: 'idea' | 'mine'; caption: string | null };
 export const PICTURE_KINDS = ['idea', 'mine'] as const;
 export const MAX_PROJECT_PICTURES = 80;
+export const MAX_STEPS = 200;
 const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 /** One thing a project costs: what was planned, and once paid, what it came to. */
 export type Cost = {
@@ -134,9 +142,9 @@ export type Budget = {
   /** What has been saved up for it, in the goals made for it; null when there are none. */
   saved: { cents: number; target: number; goals: { id: number; name: string; saved: number; target: number }[] } | null;
 };
-export type Project = ProjectSummary & { lines: Line[]; sessions: Session[]; costs: Cost[]; budget: Budget; pictures: ProjectPicture[] };
+export type Project = ProjectSummary & { lines: Line[]; sessions: Session[]; costs: Cost[]; budget: Budget; pictures: ProjectPicture[]; steps: Step[] };
 
-type ProjectRow = Omit<ProjectSummary, 'minutes' | 'sessions_count' | 'short_count' | 'tag_list' | 'budget' | 'pictures_count' | 'cover_picture'>;
+type ProjectRow = Omit<ProjectSummary, 'minutes' | 'sessions_count' | 'short_count' | 'tag_list' | 'budget' | 'pictures_count' | 'cover_picture' | 'steps_total' | 'steps_done' | 'next_step'>;
 type LineRow = Omit<Line, 'amount' | 'have' | 'place' | 'short' | 'short_text'> & {
   item_quantity: number | null; item_unit: string | null; item_place: number | null; item_there: number | null;
 };
@@ -158,7 +166,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
   /** What is read for several projects at once, so each part is one query and not one for each project. */
   type Loaded = {
     lines: Map<number, LineRow[]>; sessions: Map<number, Omit<Session, 'media'>[]>; kept: { session_id: number; id: number; title: string; type: string }[];
-    costs: Map<number, Cost[]>; goals: Map<number, { id: number; name: string; saved: number; target: number }[]>; pictures: Map<number, (ProjectPicture & { project_id: number })[]>;
+    costs: Map<number, Cost[]>; steps: Map<number, Step[]>; goals: Map<number, { id: number; name: string; saved: number; target: number }[]>; pictures: Map<number, (ProjectPicture & { project_id: number })[]>;
   };
   const byProject = <T extends { project_id: number }>(rows: T[]): Map<number, T[]> => {
     const out = new Map<number, T[]>();
@@ -176,6 +184,8 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       kept: await allIn<{ session_id: number; id: number; title: string; type: string }>(q,
         `SELECT l.session_id, m.id, m.title, m.type FROM media_log l JOIN media m ON m.id = l.media_id JOIN project_sessions s ON s.id = l.session_id
          WHERE s.project_id IN ({IN}) ORDER BY l.id`, ids),
+      steps: byProject(await allIn<Step>(q,
+        'SELECT id, project_id, position, text, done_on, created_at FROM project_steps WHERE project_id IN ({IN}) ORDER BY project_id, position, id', ids)),
       costs: byProject(await allIn<Cost>(q,
         `SELECT c.id, c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note, ${DRAWN} AS drawn_cents FROM project_costs c
          WHERE c.project_id IN ({IN}) ORDER BY c.project_id, c.sort_order, c.id`, ids)),
@@ -235,8 +245,13 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       const spent = costs.reduce((sum, c) => sum + (c.paid_on ? c.actual_cents ?? 0 : 0), 0);
       const expected = costs.reduce((sum, c) => sum + (c.paid_on ? c.actual_cents ?? 0 : c.planned_cents ?? 0), 0);
       const pictures = (loaded.pictures.get(id) ?? []).map(({ project_id: _of, ...picture }) => picture as ProjectPicture);
+      const steps = loaded.steps.get(id) ?? [];
+      const nextStep = steps.find((x) => !x.done_on);
       out.push({
-        ...row, lines, sessions, costs, pictures,
+        ...row, lines, sessions, costs, pictures, steps,
+        steps_total: steps.length,
+        steps_done: steps.filter((x) => x.done_on).length,
+        next_step: nextStep ? { id: nextStep.id, text: nextStep.text } : null,
         pictures_count: pictures.length,
         cover_picture: row.status === 'done' ? (pictures.find((x) => x.kind === 'mine')?.id ?? null) : null,
         budget: {
@@ -313,6 +328,13 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       `SELECT l.id, l.project_id, l.item_id, l.label, l.quantity, l.unit, l.used_on FROM project_items l JOIN projects p ON p.id = l.project_id
        WHERE l.id = ? AND p.owner_id = ?`, [id, owner]);
     if (!row) throw new Problem(404, "That line isn't here anymore. It may have been deleted.");
+    return row;
+  }
+
+  async function stepRow(q: Queries, id: number) {
+    const row = await q.get<{ id: number; project_id: number; done_on: string | null }>(
+      'SELECT s.id, s.project_id, s.done_on FROM project_steps s JOIN projects p ON p.id = s.project_id WHERE s.id = ? AND p.owner_id = ?', [id, owner]);
+    if (!row) throw new Problem(404, "That step isn't here anymore. It may have been deleted.");
     return row;
   }
 
@@ -400,7 +422,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       sql += ` ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'planned' THEN 2 WHEN 'idea' THEN 3 WHEN 'done' THEN 4 ELSE 5 END,
                COALESCE(due_on, '9999'), name COLLATE NOCASE`;
       const found = await projectsFrom(db, await onlyTagged(db, owner, 'project', await db.all<ProjectRow>(sql, args), find.tag));
-      return found.map(({ lines: _lines, sessions: _sessions, pictures: _pictures, ...summary }) => summary);
+      return found.map(({ lines: _lines, sessions: _sessions, pictures: _pictures, steps: _steps, ...summary }) => summary);
     },
 
     /** The activities the person has used ("Sewing", "Garden"), to offer when starting a new project. */
@@ -411,6 +433,8 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     getProject: (id: number) => project(db, id),
+    /** The project a step belongs to. */
+    getProjectOfStep: async (stepId: number) => project(db, (await stepRow(db, stepId)).project_id),
 
     async createProject(input: ProjectInput): Promise<Project> {
       const p = checkedProject(input);
@@ -526,6 +550,73 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       return atomic(db, async (tx) => {
         const before = await lineRow(tx, id);
         await tx.run('DELETE FROM project_items WHERE id = ?', [id]);
+        return project(tx, before.project_id);
+      });
+    },
+
+    // ---------- steps ----------
+    // Adding, renaming, checking or moving a step counts as touching the project (Home's "Don't forget" reads projects.updated_at).
+
+    /** Add a step at the end of the list. */
+    async addStep(projectId: number, text: string | null | undefined): Promise<Project> {
+      return atomic(db, async (tx) => {
+        await projectRow(tx, projectId);
+        const words = clean(text, 300);
+        if (!words) throw new Problem(400, 'Say what the step is');
+        const have = (await tx.get<{ n: number; last: number | null }>('SELECT COUNT(*) AS n, MAX(position) AS last FROM project_steps WHERE project_id = ?', [projectId]))!;
+        if (have.n >= MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most`);
+        await tx.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, NULL, ?)', [projectId, (have.last ?? -1) + 1, words, now()]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), projectId]);
+        return project(tx, projectId);
+      });
+    },
+
+    /** Change a step's words. */
+    async renameStep(id: number, text: string | null | undefined): Promise<Project> {
+      return atomic(db, async (tx) => {
+        const before = await stepRow(tx, id);
+        const words = clean(text, 300);
+        if (!words) throw new Problem(400, 'Say what the step is');
+        await tx.run('UPDATE project_steps SET text = ? WHERE id = ?', [words, id]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
+        return project(tx, before.project_id);
+      });
+    },
+
+    /** Check a step off (the day it was done), or uncheck it. */
+    async checkStep(id: number, done: boolean): Promise<Project> {
+      return atomic(db, async (tx) => {
+        const before = await stepRow(tx, id);
+        await tx.run('UPDATE project_steps SET done_on = ? WHERE id = ?', [done ? (before.done_on ?? today()) : null, id]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
+        return project(tx, before.project_id);
+      });
+    },
+
+    /** Move a step one place up or down. At the top or the bottom it stays where it is. */
+    async moveStep(id: number, direction: 'up' | 'down'): Promise<Project> {
+      if (direction !== 'up' && direction !== 'down') throw new Problem(400, 'A step moves up or down');
+      return atomic(db, async (tx) => {
+        const before = await stepRow(tx, id);
+        const all = await tx.all<{ id: number }>('SELECT id FROM project_steps WHERE project_id = ? ORDER BY position, id', [before.project_id]);
+        const at = all.findIndex((x) => x.id === id);
+        const to = direction === 'up' ? at - 1 : at + 1;
+        if (to >= 0 && to < all.length) {
+          const order = all.map((x) => x.id);
+          [order[at], order[to]] = [order[to]!, order[at]!];
+          for (const [position, stepId] of order.entries()) await tx.run('UPDATE project_steps SET position = ? WHERE id = ?', [position, stepId]);
+        }
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
+        return project(tx, before.project_id);
+      });
+    },
+
+    /** Take a step off the list. */
+    async removeStep(id: number): Promise<Project> {
+      return atomic(db, async (tx) => {
+        const before = await stepRow(tx, id);
+        await tx.run('DELETE FROM project_steps WHERE id = ?', [id]);
+        // No touch here: the step can come back from the trash, which can't put the old date back.
         return project(tx, before.project_id);
       });
     },

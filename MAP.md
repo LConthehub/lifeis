@@ -11,7 +11,7 @@ For more detail, two other files go with this one:
 - [CLAUDE.md](CLAUDE.md): the rules for anyone changing the code, person or AI. Despite the name, it applies to every
   helper, not only Claude.
 
-Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch). Search reader added Dec 16, 2026.
+Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch). Search reader added Dec 16, 2026. Shopping for a real trip (meals for each line, left over lines, one store, the checkout and receipt checks, off budget, the pay period plan) added Dec 19, 2026; detail in docs/map.md under Groceries.
 
 ## What Life Is is
 
@@ -37,12 +37,12 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
-| `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; three small hand-written Swift files for App Store buying, printing and loading those two. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
+| `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; small hand-written Swift files in `App/App/` for App Store buying, printing, talking to the watch (`LifeIsWatch.swift`) and voice in cooking mode (`LifeIsListen.swift`), and one that loads them. `App/Watch/` is the Apple Watch app (a cooking remote, the grocery list, today's meals; five Swift files), built into the iPhone app. Its page-side code is `frontend/src/device/watchCook.js` and `watchHome.js`. `App/WatchFace/` is the watch face piece "What's next" (a WidgetKit extension inside the watch app: one Swift file, its own `Info.plist` and entitlements; it reads a small copy the watch app keeps in an App Group, titles only if the person allowed names). `App/Messages/` is the iMessage app (cards for a list, recipe, event, dinner vote and "Can you grab this?"; three Swift files, its own `Info.plist` and entitlements, an icon set), also built into the iPhone app. `App/App/LifeIsShare.swift` keeps the plain copy of what it may send in an App Group, only while the person turns on "Messages cards" in Settings. Page-side code: `frontend/src/device/shareCards.js` and `frontend/src/components/ShareCards.jsx`. Icons: `frontend/scripts/make-messages-art.py`. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
 | `docs/guide/` | The how-to guides people read. One text file per part. | Markdown |
-| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
+| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. `docs/site-src/meal-prompt.html` is the Meal plan prompt builder page, copied as it is to lifeis.living/meal-prompt. | JavaScript |
 | `docs/social/`, `e2e/social-graphics.mjs` | Pictures for social posts, the Google Play feature graphic, the Reddit banner and the link-preview card, made from the owner's mushroom, the demo pictures and words. `docs/social/README.md` says where each goes. | PNG, JavaScript (Playwright) |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
@@ -80,7 +80,7 @@ checks it.
 | Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
 | Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
 
-The database layout is `core/src/migrations.ts`: a numbered list of changes (128 as of this map). Each runs once, in
+The database layout is `core/src/migrations.ts`: a numbered list of changes (142 as of this map). Each runs once, in
 order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
 
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.
@@ -122,10 +122,10 @@ the browser walk-throughs; give it names to run only some.
 ### Update the owner's own Life Is (deploy)
 
 ```
-bash scripts/deploy.sh --check
+bash scripts/deploy.sh
 ```
 
-Run from the branch you want live. It runs every test, builds the new image while the old one keeps running, backs
+Run from the branch you want live. It runs every test (`--quick` skips them), builds the new image while the old one keeps running, backs
 up the data, starts the new one, puts the old one back if it does not come up healthy, then merges to `main` and
 pushes. Backups go to `private/backups/` on the PC. `docs/handbook.md` section 6 covers it step by step.
 
@@ -197,7 +197,7 @@ No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
 - **The job:** `.github/workflows/ios.yml`, named "iPhone build check". It runs by hand (Actions, "iPhone build
   check", "Run workflow") and by itself on a push that changes `frontend/ios/`, `frontend/src/device/`, the frontend
   packages or the workflow. It builds the phone pages (`npm run build:app`), copies them in (`npx cap sync ios`),
-  then builds for the iPhone Simulator.
+  then builds for the iPhone Simulator. The watch app inside it is built for the watch simulator in the same run.
 - **What it proves:** the app compiles. It signs nothing and needs no Apple account or secret. It does not make an
   app you can put on a real iPhone.
 - **Results:** a green check means "BUILD SUCCEEDED". The run's summary page lists the warnings and errors. The
@@ -233,8 +233,11 @@ No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
 | Canning batches (Put up a batch, Batches, the next-morning seal check) are wrong | `core/src/preserving.ts` (the log, in migration 130's `preserve_batches`), its pantry hooks in `core/src/kitchen.ts` (`preservingPart`), the sheet and Batches view in `frontend/src/components/Preserving.jsx`, the seal check on `Pantry.jsx` and `Home.jsx`, `preserving.csv` and `preserving-supplies.csv` in `core/src/exportAll.ts`. Part 2: jar labels (`?batch=` on `frontend/src/pages/ThingStickers.jsx`, opening `frontend/src/pages/BatchPage.jsx`), jars, lids and rings as Things (the `preserve_supplies` table, the "Jars and lids" card in `Preserving.jsx`), "Put some up" and the next-year notes on `frontend/src/pages/Garden.jsx`. `core/tests/preserving.test.ts`, walk-through `preserving` |
 | Plan 2 weeks (the Week tab: 1 or 2 weeks) lists the wrong recipes, miscounts gaps, puts fresh-food dinners on the wrong days, or the AI draft fails | `core/src/twoWeeks.ts` (ranking, gap counts, plan length, the `fresh` mark from `core/src/keepTimes.ts`, putting dinners on the Week; no database changes), where dinners go when no day is picked (`place` in `frontend/src/components/TwoWeeks.jsx`), `recipeFoods` in `core/src/kitchen.ts`, `planTwoWeeks` in `core/src/assistant.ts`, `server/src/twoWeekRoutes.ts`, `frontend/src/components/TwoWeeks.jsx`. `core/tests/twoWeeks.test.ts`, `server/tests/twoWeeks.test.ts` |
 | Checking out (a stack by scanning, due days, Undo, who had what before) is wrong | `core/src/media.ts` (`scan`, `undoTurn`, `setDue`, `history`, `checkOut`, `checkIn`; `media_copies.due_on` and `media_turns`, migration 141), routes in `server/src/enjoyingRoutes.ts` (kids in `kinds.ts`, keys in `apiReach.ts`), the pages `frontend/src/pages/Checkout.jsx`, the past-due line in `core/src/reminders.ts`. `core/tests/mediaCheckout.test.ts`, walk-through `movie-checkout` |
+| The assistant labels an answer wrong (From your records or General idea), or makes something up | `core/src/assistant.ts` (`CHAT_SYSTEM` and `TWO_KINDS` tell the model to mark each part; `labelAnswer` never calls a part records unless a look-up of their records worked), `frontend/src/components/Assistant.jsx`. `core/tests/assistant.test.ts`, walk-through `claude-chat` |
+| The assistant warns "Not found in your records" about something that is there, or lets a made-up name through | `core/src/answerCheck.ts` (plain code: names in bold, quotes, lists and capitals are looked for in what was looked up; the Claude chat sends a failed answer back once, in `assistant.ts`). `core/tests/answerCheck.test.ts` |
+| The assistant misses something that is there, or gives part of a list as all of it | `core/src/findRecords.ts` (every word of a search has to match; lists come a page at a time with the total). The chat reads the connector's own tools (`core/src/connector.ts`), and `paged` in `core/src/assistant.ts` hands each list over a page at a time with its total. The look-up across all checked parts (`get_everywhere`), the ones that follow from part to part (`get_use_soon`, `get_afford`, `get_day_plan`) and `get_media` are in `core/src/assistant.ts`. `core/tests/findRecords.test.ts` |
 | Where a title is kept on the shelves (the Shelves view, shelf order, Add to this shelf) is wrong | `core/src/media.ts` (`shelves`, `shelfMove`, `shelfAdd`; `media_copies.shelf_order`, migration 135), routes `media/shelves...` and `media/copies/:id/shelf-move` in `server/src/enjoyingRoutes.ts`, the page `frontend/src/components/Shelves.jsx` (opened from `Media.jsx`) |
-| Reading the spines on a shelf photo (Read the spines on a shelf) misreads, matches the wrong copy or saves in the wrong order | `readSpines`, `READ_SPINES` and `spinesReading` in `core/src/assistant.ts` (the photo alone goes to the person's own model, route `POST /api/assistant/read-spines` in `server/src/assistantRoutes.ts`), `core/src/spines.ts` (matching and the check, matched and new sorting, in core, never sent), `spineMatch` and `spineSave` in `core/src/media.ts`, routes `media/shelves/:id/spines...` in `server/src/enjoyingRoutes.ts` (shut to keys in `apiReach.ts`), the page `frontend/src/components/SpineReader.jsx`. No database changes. `core/tests/spines.test.ts`, `server/tests/spineReading.test.ts`, walk-through `spine-reading` |
+| Reading the spines on a shelf photo (Add a whole shelf on Collection, `AddShelf.jsx`, or Add from a photo on a shelf) misreads, matches the wrong copy or saves in the wrong order | `readSpines`, `READ_SPINES` and `spinesReading` in `core/src/assistant.ts` (the photo alone goes to the person's own model, route `POST /api/assistant/read-spines` in `server/src/assistantRoutes.ts`), `core/src/spines.ts` (matching and the check, matched and new sorting, in core, never sent), `spineMatch` and `spineSave` in `core/src/media.ts`, routes `media/shelves/:id/spines...` in `server/src/enjoyingRoutes.ts` (shut to keys in `apiReach.ts`), the page `frontend/src/components/SpineReader.jsx`. No database changes. `core/tests/spines.test.ts`, `server/tests/spineReading.test.ts`, walk-through `spine-reading` |
 | A room map (the grid, a spot's boxes, what a spot holds, search lighting a spot) is wrong | `core/src/roomMap.ts` (the `map_*` columns on `places`, migration 132), routes `things/places/:id/map...` and `things/maps` in `server/src/makingRoutes.ts`, the page `frontend/src/pages/RoomMap.jsx`, the Map button on `Places.jsx`, room map links on `Manual.jsx`, the map link on a search answer (`map` in `core/src/search.ts`). `core/tests/roomMap.test.ts`, walk-through `room-map` |
 | An allergy flag, swap or label check is missing or wrong | `core/src/allergens.ts` (built-in words, swaps, matching), tables `allergen_watch`, `allergen_words`, `allergen_swaps` and `ingredients.allergen_*` (migration 133), addresses in `server/src/allergyRoutes.ts` (`/api/kitchen/allergies`), screens in `frontend/src/components/Allergies.jsx`. `core/tests/allergens.test.ts`, walk-through `allergies` |
 | Scan a note (a photo of a handwritten shopping or to-do list) misreads, guesses the wrong list, or the AI reading is refused | `core/src/noteScan.ts` (the lines and the groceries-or-to-do rule), `readNotePhoto` in `core/src/assistant.ts` (the person's own model, `/api/assistant/read-note`, locked after the trial like other AI), `server/src/noteScanRoutes.ts` (`/api/kitchen/grocery/note/read`), the screen `frontend/src/components/ScanNote.jsx` (buttons on `Groceries.jsx` and `Jottings.jsx`; the free reader is `readPhoto.js`). To-dos go on Jottings. No database changes. `core/tests/noteScan.test.ts`, `server/tests/noteScan.test.ts`, walk-through `note-scan` |

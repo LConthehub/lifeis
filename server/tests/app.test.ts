@@ -1469,6 +1469,14 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('ALTER TABLE items DROP COLUMN battery_count');
+  await database.db.run('ALTER TABLE items DROP COLUMN battery_size');
+  await database.db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN off_budget');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN off_budget');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN kept_on');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN for_meals');
+  await database.db.run('DROP TABLE project_steps');
   await database.db.run('DROP TABLE media_turns');
   await database.db.run('ALTER TABLE media_copies DROP COLUMN due_on');
   await database.db.run('DROP TABLE preserve_supplies');
@@ -1679,7 +1687,7 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   const again = (await admin.post('/api/kitchen/grocery', { label: 'coffee' })).json[0].id;
   expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, per_lb_cents: null,
     last: expect.objectContaining({ cents: 899, amount: '30 oz', store: 'Aldi on Main St' }), coupons: [], usual_store: 'Costco', usual_size: '3 lb', likely_store: 'Costco',
-    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false }]);
+    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false, off_budget: false, snap: null, snap_fix: null, snap_food: false }]);
   expect((await admin.put(`/api/shopping/usual/${again}`, { size: 'huge' })).status).toBe(400);
   // Sold by the pound: the price per pound is kept with the weight's total.
   await admin.post(`/api/kitchen/grocery/${again}/tick`, { done: true, put_away: false });

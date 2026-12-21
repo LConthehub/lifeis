@@ -108,6 +108,8 @@ import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
+import { startWatchHome } from './device/watchHome';
+import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
@@ -233,7 +235,7 @@ export default function App() {
   useEffect(() => {
     // Any "not logged in" answer (the session ran out) goes back to the login page.
     const id = axios.interceptors.response.use((r) => r, (err) => {
-      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { clearChat(); setAuth((a) => ({ ...a, user: null })); }
+      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { markSessionExpired(); clearChat(); setAuth((a) => ({ ...a, user: null })); }   // an expired session keeps the Messages card notes waiting for a retry
       return Promise.reject(err);
     });
     return () => axios.interceptors.response.eject(id);
@@ -256,7 +258,7 @@ export default function App() {
     generation.current += 1;
     // Dishes being cooked stay on the screen after the idle sign-out (held in memory only). Any other way out clears them, and every place kept here.
     if (reason === 'idle') holdForSignOut(); else clearKept();
-    wipePlaces(); clearChat();
+    wipePlaces(); clearChat(); clearSharePicture({ all: true });
     heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
     if (server && !device) markSignOutPending();
     const waiting = !device && signOutPending();
@@ -271,7 +273,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
-    clearKept(); wipePlaces(); clearChat();
+    clearKept(); wipePlaces(); clearChat(); setShareCovered(true); clearSharePicture({ all: true });
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
@@ -297,6 +299,7 @@ export default function App() {
   const openCover = useCallback(async () => {
     if (!deviceOnly() && signOutPending() && !(await finish())) return false;
     setCoverState(null);
+    setShareCovered(false);
     generation.current += 1;
     setNotice('');
     document.title = 'Life Is';
@@ -379,6 +382,10 @@ export default function App() {
     const look = setInterval(() => { if (heldRanOut()) clearKept(); }, 30_000);
     return () => clearInterval(look);
   }, [keptCooking]);
+  // The copy for the Messages app is deleted whenever the signed-out screen shows, and while the cover is up (shareCards.js).
+  const signedOutScreen = auth.user === null;
+  useEffect(() => { setShareCovered(Boolean(cover)); }, [cover]);
+  useEffect(() => { if (signedOutScreen || cover) clearSharePicture(); }, [signedOutScreen, cover]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 
@@ -421,6 +428,11 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
+  // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
+  const watchKind = user.kind ?? 'adult';
+  useEffect(() => startWatchHome({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
+  // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
+  useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The ticker's lines are read again on each page, so they follow what changed.
   useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

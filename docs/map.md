@@ -123,6 +123,27 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   `core/src/shopping.ts` uses it only when no hand-set order exists (`aisle_order_from: 'learned'`). The one line and **Set it by hand** are in
   `Groceries.jsx` (`data-learned-note`). Tests: `core/tests/aisleLearn.test.ts`, walk-through `aisle-learned`
 - Download everything also holds `everything.json`: every CSV in the zip as rows keyed by column, one table per CSV, named by the file without ".csv" (`Out.json()` in `core/src/exportAll.ts`; read only, bring-in still uses the CSVs). Test: "puts every spreadsheet in everything.json too" in `core/tests/exportAll.test.ts`
+- Shopping for a real trip (Dec 19, 2026, from the Dec 18 trip; migration 143):
+  - Which meal each line is for, and lines left over: `groceryNeeds` and `keepGrocery` in `core/src/kitchen.ts` (`mealFoods` reads planned meals with
+    a recipe, not cooked, from 2 days back to 35 ahead; `markForMeals` sets `grocery.for_meals` on a line typed by hand or by the AI connector while a
+    meal needs its food). A line is `meal_gone` when it was for meals (`from_plan` or `for_meals`) and none needs it now, and `old` when it was put on by
+    hand 14 days ago or more (`STALE_DAYS`, counted from `grocery.kept_on` once kept) and no meal needs it. Nothing is taken off by itself: **Take off**
+    is the usual delete, so the line goes to the trash. Addresses `GET /api/kitchen/grocery/needs`, `POST /api/kitchen/grocery/:id/keep`. Page: the
+    "For Tamale pie on Tue, Dec 23" line (`data-needed-for`) and the **Left over on the list?** box (`data-stale`) in `Groceries.jsx`
+  - Only one store: the **Only {store}** box in `Groceries.jsx` (`justHere`, remembered on the device as `grocery-just-here`), in both layouts. Lines
+    with no store are folded at the end (`data-no-store`); other stores are counted with **Show all** (`data-elsewhere`)
+  - The checkout check: `left` on the plan in `core/src/trips.ts` (still to get at this store, then lines with no store), shown first in `TripDone`
+    (`data-left`, **Got it** ticks it into the buggy). The buggy bar names what is still to get where you are (`data-left-here`)
+  - Off budget: `off_budget` on `ingredients` (or `grocery` for a line with no food), set through `setMarks` (`PUT /api/shopping/marks/:id`). The summary
+    gives `trip.outside_cents` and counts the trip budget without it; `trips.ts` gives the plan's `outside_cents`, an `outside` part for the split, and
+    keeps `shopping_trips.outside_cents`. Page: the **Off budget** mark on lines in the buggy and the box in `UsualForm`
+  - The pay period plan: `setPeriod` in `core/src/shopping.ts` (`user_settings` key `shopping_period`, `{ cents, days, start }`), `period` on the
+    summary (`PayPeriod`: trips written down in this period less what they kept out, plus the buggy). `PUT /api/shopping/period`. Page: `TripMoneyForm`
+    and the line in the buggy bar (`data-period-line`)
+  - The receipt check: `tieCounts` in `core/src/receipt.ts` ties a second receipt line for the same thing to a list line that asks for a count;
+    `count` on each plan line (`trips.ts`). `frontend/src/components/receiptGaps.js` (pure) names lines checked off but not matched and counts that came
+    short; shown under **Check what was read** (`data-receipt-gaps`). Two receipt lines for one list line add up to its price.
+  - Tests: `core/tests/shoppingTrip.test.ts`, `server/tests/shoppingTrip.test.ts`
 - Download everything holds wishlists as `wishlists.csv` (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
 - Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`, `aisle-learned`
 
@@ -144,6 +165,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
+  `components/Batteries.jsx` (a thing's batteries: size and count, Add to grocery list, and the Batteries view on Things;
+  `items.battery_size` and `battery_count`, migration 144; the line goes through `kitchen.addGroceryOnce`, route `POST /api/kitchen/grocery/once`),
   `components/ListPicker.jsx` (the one picker for a kind of thing or a recipe), `SafeFor.jsx` (oven, microwave,
   dishwasher and so on), `ThingPieces.jsx` (a thing's small parts that go missing)
 - Routes: `server/src/makingRoutes.ts` (`/api/things`, `/api/things/catalog` for the shared list of kinds)
@@ -332,7 +355,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `frontend/src/components/Shelves.jsx`, opened by the Titles / Shelves buttons in `Media.jsx`. `roomMap.ts` `find` also
   lights the spot a title is kept in. The download keeps it in `copies.csv` ("Order on the shelf"). Tests:
   `core/tests/mediaShelves.test.ts`, `exportAll.test.ts`, `server/tests/grownUps.test.ts`; walk-through `media-shelf`.
-- Reading the spines (no migration): "Read the spines" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
+- Reading the spines (no migration): "Add from a photo" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
   to the model the person chose in Settings (`POST /api/assistant/read-spines`, `assistant.ts` `readSpines`, same rules as the
   recipe and store-sign photos: assistant on, an address model, a cloud model only when allowed; the photo alone goes). With no
   model, the on-device reader (`readPhoto.js`) gives lines that become candidate titles. Matching is in `spines.ts`
@@ -777,7 +800,7 @@ Deploying is `bash scripts/deploy.sh`. Only when the owner says "deploy". In ord
 5. After a good start, merges to `main` and pushes. GitHub then publishes the website and the browser demo from that
    push, and the script checks that both answer.
 
-`bash scripts/deploy.sh --check` runs every test above first and stops if any fails. After a good deploy only the 5
+`bash scripts/deploy.sh` runs every test above first and stops if any fails (`--quick` skips them). After a good deploy only the 5
 newest `before-*.tgz` backups are kept. `scripts/deploy-test.sh` tries the deploy script on a pretend copy. It
 changes nothing real.
 

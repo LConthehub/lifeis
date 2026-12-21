@@ -191,7 +191,7 @@ export function AssistantService() {
             <ul className="space-y-1" data-photo-hints>
               <li><span className="font-medium">{t('Price sign or item:')}</span> {t('offers it for your Wanted list.')}</li>
               <li><span className="font-medium">{t('Handwritten recipe or note:')}</span> {t('copies it out for you to check.')}</li>
-              <li><span className="font-medium">{t('Shelf:')}</span> {t('reads the titles on the spines.')}</li>
+              <li><span className="font-medium">{t('Shelf:')}</span> {t('reads the titles in a shelf photo.')}</li>
             </ul>
             <p className="mt-1">{t('Only the photo goes to the model, with none of your records.')}</p>
           </More>
@@ -275,6 +275,48 @@ export function Said({ text }) {
   );
 }
 
+const FROM = {
+  records: ['From your records', 'bg-life-100 text-life-800 dark:bg-life-700 dark:text-life-50'],
+  general: ['General idea', 'border border-honey-200 bg-honey-50 text-honey-700 dark:border-honey-400 dark:bg-transparent dark:text-honey-100'],
+};
+
+/** An answer with each part labeled by where it came from. A photo reading has no parts, so no label. */
+function Answered({ text, parts }) {
+  if (!parts?.length) return <Said text={text} />;
+  return parts.map((p, n) => (
+    <div key={n} className="space-y-1" data-from={p.from}>
+      <p><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${FROM[p.from][1]}`}>{t(FROM[p.from][0])}</span></p>
+      <Said text={p.text} />
+    </div>
+  ));
+}
+
+/** Under an answer: what it came from, anything that wasn't found, and one tap to say it's wrong. */
+function Checked({ answer, onWrong }) {
+  const { sources, doubts, cut, wrong, parts } = answer;
+  if (!parts?.length) return null;
+  return (
+    <div className="space-y-1 text-xs" data-checked>
+      {doubts && (
+        <div className="rounded-lg border border-honey-400 px-2 py-1.5 text-honey-700 dark:text-honey-100" role="alert" data-doubts>
+          {doubts.names.length > 0 && <p>{rich(t('Not found in your records: {names}. Check before you rely on it.'), { names: <span className="font-semibold">{doubts.names.join(', ')}</span> })}</p>}
+          {doubts.claim && <p>{t('Part of this talks about your things, but nothing was looked up for it.')}</p>}
+        </div>
+      )}
+      {sources?.length > 0 && <p className="text-gray-500 dark:text-life-300" data-sources>{t('Looked at: {list}', { list: sources.map((s) => (s.names.length ? `${t(s.where)} (${s.names.join(', ')})` : t(s.where))).join(' \u00b7 ') })}</p>}
+      {cut?.length > 0 && <p className="text-gray-600 dark:text-life-200" data-cut>{t('Cut short: {list}.', { list: cut.map((c) => (c.capped ? t('{where}, {shown} looked at, and there may be more', { where: t(c.where), shown: c.shown }) : t('{where}, {shown} of {total} looked at', { where: t(c.where), shown: c.shown, total: c.total }))).join(' \u00b7 ') })}</p>}
+      {wrong ? <p className="text-gray-600 dark:text-life-200" role="status">{t("Marked wrong. It won't be used for your next question.")}</p>
+        : <button type="button" onClick={onWrong} className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">{t("That's wrong")}</button>}
+    </div>
+  );
+}
+
+/** An earlier answer as it goes back with a follow-up: with its marks, so the model keeps marking. */
+const marked = (t) => {
+  if (t.wrong) return 'The person said this answer was wrong. Do not rely on it; look things up again.';
+  return t.parts?.length ? t.parts.map((p) => `[${p.from}]\n${p.text}`).join('\n') : t.text;
+};
+
 /** What was sent to the model for one answer, behind a tap. */
 function Sent({ given }) {
   return (
@@ -349,7 +391,8 @@ function Turns({ turns }) {
         ? <p key={n} className="ml-auto w-fit max-w-[85%] rounded-2xl bg-life-100 px-3 py-2 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50" data-question>{t.text}</p>
         : (
           <div key={n} className="space-y-2">
-            <Said text={t.text} />
+            <Answered text={t.text} parts={t.parts} />
+            <Checked answer={t} onWrong={() => chat.markWrong(n)} />
             {(t.suggestions || []).map((x, i) => <Suggested key={i} suggestion={x} onChange={(next) => chat.changeSuggestion(n, i, next)} />)}
             <YesToAll suggestions={t.suggestions || []} onChange={(i, next) => chat.changeSuggestion(n, i, next)} />
             <Sent given={t.given} />
@@ -393,10 +436,10 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
       const was = chat.epoch();
       setBusy(true); setError('');
       try {
-        const history = chat.get().turns.map((t) => ({ role: t.role, text: t.text })).slice(-HISTORY);
+        const history = chat.get().turns.map((t) => ({ role: t.role, text: marked(t) })).slice(-HISTORY);
         const { data } = await axios.post('/api/assistant/ask', { question: words, history });
         if (chat.epoch() === was) {
-          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, sources: data.sources, doubts: data.doubts, cut: data.cut, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
       } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, t("Couldn't get an answer"))); }
@@ -435,7 +478,8 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {answer && (
         <div className="mt-3 space-y-2">
-          <Said text={answer.answer} />
+          <Answered text={answer.answer} parts={answer.parts} />
+          <Checked answer={answer} onWrong={() => chat.setAnswer({ ...answer, wrong: true })} />
           <Sent given={answer.given} />
         </div>
       )}

@@ -185,6 +185,29 @@ export function tieToList(items: { text: string }[], lines: { id: number; label:
 
 // ---------------------------------------------------------------- the savings book, typed
 
+/**
+ * After tieToList: a receipt that prints the same thing on two lines (two cans, each rung up) leaves the second one
+ * untied. It is tied to the same list line when that line asks for more than are tied to it so far ("2 cans"), so the
+ * count can be checked. Nothing else changes.
+ */
+export function tieCounts(items: { text: string; quantity?: number | null }[], lines: { id: number; label: string; count: number | null }[], ties: Tie[]): Tie[] {
+  const out = ties.map((t) => ({ ...t }));
+  // What is tied so far counts by how many each receipt line rang up ("2 @ 1.00"), one when it says nothing.
+  const many = (index: number) => { const q = items[index]?.quantity; return q != null && Number.isInteger(q) && q >= 1 ? q : 1; };
+  const tied = (id: number) => out.reduce((sum, t) => (t.id === id ? sum + many(t.index) : sum), 0);
+  items.forEach((item, index) => {
+    if (out[index]!.id !== null) return;
+    let best: { id: number; score: number } | null = null;
+    for (const l of lines) {
+      if (l.count === null || tied(l.id) === 0 || tied(l.id) >= l.count) continue;
+      const score = likeness(item.text, l.label);
+      if (score > 0 && (!best || score > best.score)) best = { id: l.id, score };
+    }
+    if (best) out[index] = { index, id: best.id, score: best.score };
+  });
+  return out;
+}
+
 export type BookLine = { item: string; cents_off: number | null; percent_off: number | null };
 /**
  * A store's savings book typed in quickly, one thing to a line: "Coffee 4.00", "Eggs $1 off", "Cereal 20%". A line with no amount is

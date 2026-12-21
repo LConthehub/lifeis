@@ -47,7 +47,7 @@ export const OPEN = new Set<string>([
   // leftovers
   'GET kitchen/leftovers', 'POST kitchen/leftovers', 'PUT kitchen/leftovers/:id', 'POST kitchen/leftovers/:id/close', 'DELETE kitchen/leftovers/:id',
   // groceries
-  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'GET kitchen/grocery/have', 'POST kitchen/grocery/:id/have-ok', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
+  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'GET kitchen/grocery/have', 'POST kitchen/grocery/:id/have-ok', 'GET kitchen/grocery/needs', 'POST kitchen/grocery/:id/keep', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
   'POST kitchen/grocery/from-pantry-low', 'POST kitchen/grocery/:id/tick', 'DELETE kitchen/grocery/:id', 'POST kitchen/grocery/paste',
   'GET kitchen/next-trip', 'POST kitchen/next-trip', 'PUT kitchen/next-trip/:id', 'POST kitchen/next-trip/:id/now', 'DELETE kitchen/next-trip/:id',
   'GET shopping/stores', 'POST shopping/stores', 'PUT shopping/stores/:id', 'DELETE shopping/stores/:id', 'GET shopping/stores/:id/aisles', 'PUT shopping/stores/:id/aisles',
@@ -78,6 +78,7 @@ export const OPEN = new Set<string>([
   'POST projects/:id/pictures', 'GET projects/pictures/:id', 'PUT projects/pictures/:id', 'DELETE projects/pictures/:id',
   'POST projects/:id/lines', 'PUT projects/lines/:id', 'DELETE projects/lines/:id', 'POST projects/lines/:id/use',
   'POST projects/:id/sessions', 'DELETE projects/sessions/:id',
+  'POST projects/:id/steps', 'PUT projects/steps/:id', 'POST projects/steps/:id/move', 'DELETE projects/steps/:id',
   // calendar
   'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'POST calendar/events/:id/move', 'DELETE calendar/events/:id',
   // media
@@ -132,10 +133,10 @@ export const SHUT: Record<string, string> = {
   'POST kitchen/cook/look': PAGE, 'POST kitchen/cook': PAGE, 'POST kitchen/cook/undo': PAGE,
   'POST kitchen/mealboard/read': IMPORT, 'POST kitchen/mealboard': IMPORT, 'POST kitchen/mealboard/paste/read': IMPORT, 'POST kitchen/mealboard/paste': IMPORT,
   'GET kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan/undo': PAGE,
-  'POST kitchen/grocery/paste/read': PAGE, 'POST kitchen/grocery/note/read': PAGE,
+  'POST kitchen/grocery/paste/read': PAGE, 'POST kitchen/grocery/once': PAGE, 'POST kitchen/grocery/note/read': PAGE,
   'GET shopping': 'the shopping page, with prices and savings',
   'PUT shopping/settings': 'a setting, changed only in Settings',
-  'PUT shopping/budget': MONEY, 'PUT shopping/marks/:id': MONEY,
+  'PUT shopping/budget': MONEY, 'PUT shopping/period': MONEY, 'PUT shopping/marks/:id': MONEY,
   'PUT shopping/prices/:id': MONEY, 'POST shopping/receipt': MONEY, 'GET shopping/trips/:id/receipt': MONEY, 'GET shopping/savings': MONEY,
   'GET shopping/trends': MONEY, 'GET shopping/prices/:id/history': MONEY, 'GET shopping/drops': MONEY, 'POST shopping/drops/:id/claim': MONEY,
   'POST shopping/coupons': MONEY, 'PUT shopping/coupons/:id': MONEY, 'DELETE shopping/coupons/:id': MONEY, 'POST shopping/coupons/:id/use': MONEY,

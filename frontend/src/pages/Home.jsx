@@ -361,7 +361,8 @@ export default function Home({ user }) {
                   <Link to={`/projects/${p.id}`} className="flex items-start gap-2 py-1.5 hover:underline">
                     <span className="flex-1">
                       <span className="block text-sm text-gray-800 dark:text-life-50">{p.name}</span>
-                      <span className="block text-xs text-gray-500 dark:text-life-300">{[STATUS[p.status] && t(STATUS[p.status]), p.due_on && t('wanted by {day}', { day: shortDay(p.due_on) }), p.minutes > 0 && minutesText(p.minutes)].filter(Boolean).join(' · ')}</span>
+                      <span className="block text-xs text-gray-500 dark:text-life-300">{[STATUS[p.status] && t(STATUS[p.status]), p.due_on && t('wanted by {day}', { day: shortDay(p.due_on) }), p.minutes > 0 && minutesText(p.minutes), p.steps_total > 0 && t('{done} of {total} done', { done: p.steps_done, total: p.steps_total })].filter(Boolean).join(' · ')}</span>
+                      {p.next_step && <span className="block text-xs text-gray-700 dark:text-life-100">{t('Next: {step}', { step: p.next_step.text })}</span>}
                     </span>
                     {p.short_count > 0 && <Flag>{t('short of {n}', { n: p.short_count })}</Flag>}
                     {p.budget?.over > 0 && <Flag>{t('over by {amount}', { amount: moneyText(p.budget.over, p.budget.currency) })}</Flag>}
@@ -488,9 +489,8 @@ export default function Home({ user }) {
   // Quiet boxes are one line until tapped. The box the person said matters most stays open, and so does a pantry with a seal to check.
   const fold = (key, title, line) => { if (parts[key] && shows(key) && s.first !== key) parts[key] = <Fold title={title} line={line} className={size(key)}>{parts[key]}</Fold>; };
   if (!(s.pantry.seals || []).length) fold('pantry', t('Pantry'), [s.pantry.expiring.length > 0 && plural(s.pantry.expiring.length, '{n} date to check', '{n} dates to check'), s.pantry.low.length > 0 && plural(s.pantry.low.length, '{n} running low', '{n} running low')].filter(Boolean).join(' · ') || t('Nothing to do'));
-  // A project over its plan still says so while the box is one line.
-  const overPlan = s.projects.filter((p) => p.budget?.over > 0);
-  fold('projects', t('Projects'), s.projects.length ? [t('{n} underway', { n: s.projects.length }), overPlan.length === 1 ? t('over by {amount}', { amount: moneyText(overPlan[0].budget.over, overPlan[0].budget.currency) }) : overPlan.length > 1 && plural(overPlan.length, '{n} over plan', '{n} over plan')].filter(Boolean).join(' · ') : t('Nothing underway.'));
+  // A project underway keeps its box open: that is the one the person came to see. With none, it is one quiet line.
+  if (!s.projects.length) fold('projects', t('Projects'), t('Nothing underway.'));
   fold('upkeep', t('Upkeep'), s.upkeep.length ? plural(s.upkeep.length, '{n} job', '{n} jobs') : t('Nothing due'));
   if (!s.ammo?.length) fold('things', t('Things'), s.things.low.length ? plural(s.things.low.length, '{n} running low', '{n} running low') : t('None running low'));
   fold('services', t('Home lab'), plural(s.services.length, '{n} link', '{n} links'));

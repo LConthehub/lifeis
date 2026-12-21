@@ -138,10 +138,10 @@ them), and a two-step code from an app can't be checked there, so use a recovery
 When a change is ready on a branch, from that branch:
 
 ```
-bash scripts/deploy.sh --check
+bash scripts/deploy.sh
 ```
 
-`--check` runs every test and every browser walk-through first. Then the script builds the new version while the old
+It runs every test and every browser walk-through first (`--quick` skips them, only for a commit that already passed). Then the script builds the new version while the old
 one keeps running, makes a backup, starts the new version, checks that it answers, and only then merges and pushes.
 If the new version does not start, it puts the old one back by itself, and puts back the database it copied while
 Life Is was stopped. The one the new version left is kept in the data volume, in a folder named `failed-<time>`.
