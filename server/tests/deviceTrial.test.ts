@@ -7,12 +7,12 @@ import { deviceAnswers } from '../../frontend/src/device/answer.js';
 
 type Reply = { status: number; data: any };
 
-async function phone(keep: { fails?: boolean } = {}, start: { trial?: string | null; unlocked?: boolean } = {}) {
+async function phone(keep: { fails?: boolean } = {}, start: { trial?: string | null; unlocked?: boolean; claim?: boolean } = {}) {
   const db: Db = memoryDb();
   await migrate(db);
   const kept: { trial_started: string | null; unlocked: boolean } = { trial_started: start.trial ?? null, unlocked: start.unlocked ?? false };
   const held = {
-    read: async () => ({ trial_started: kept.trial_started, unlocked: kept.unlocked }),
+    read: async () => ({ trial_started: kept.trial_started, unlocked: kept.unlocked, ...(start.claim ? { claim: true } : {}) }),
     begin: async (iso: string) => { if (keep.fails) throw new Error('the keystore is busy'); kept.trial_started = iso; },
   };
   const answer = (await deviceAnswers(db, {}, held)) as (method: string, address: string, body?: unknown) => Promise<Reply>;
@@ -34,6 +34,28 @@ it('begins the trial when something is really written, not when a save is refuse
   const began = kept.trial_started;
   expect((await answer('POST', '/api/projects', { name: 'Bench' })).status).toBe(201);
   expect(kept.trial_started).toBe(began);
+});
+
+it('on the iPhone waits for the free trial item: a covered change is refused until it is claimed, then goes', async () => {
+  const { answer, kept, state } = await phone({}, { claim: true });
+  const access = (await answer('GET', '/api/access')).data;
+  expect(access.state).toBe('unstarted');
+  expect(access.claim).toBe(true);
+  const refused = await answer('POST', '/api/projects', { name: 'Shelf' });
+  expect(refused.status).toBe(402);
+  expect(refused.data.detail).toMatch(/^Start the free trial first/);
+  expect(kept.trial_started).toBeNull(); // a refused change never starts it
+  expect((await answer('GET', '/api/projects')).data).toHaveLength(0);
+  // Claiming the item (unlock.js) keeps the day; the app reads it again.
+  kept.trial_started = new Date().toISOString();
+  await answer('POST', '/api/access/refresh');
+  expect(await state()).toBe('trial');
+  expect((await answer('POST', '/api/projects', { name: 'Shelf' })).status).toBe(201);
+});
+
+it('off the iPhone the answer says nothing of a claim', async () => {
+  const { answer } = await phone();
+  expect((await answer('GET', '/api/access')).data.claim).toBeUndefined();
 });
 
 it('keeps what was written when the phone cannot note the day, and tries again at the next change', async () => {

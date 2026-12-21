@@ -28,7 +28,7 @@ import Trash from '../components/Trash';
 import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
-import UnlockButtons from '../components/UnlockButtons';
+import UnlockButtons, { StartTrialButton } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
@@ -512,10 +512,13 @@ function Unlock() {
             ? t('One payment (made on your phone). No subscription, nothing to renew.')
             : t('One payment of {price}. No subscription, nothing to renew.', { price: access.price })}</p>
           <p className="mt-2 text-sm text-gray-600 dark:text-life-100">
-            {access.state === 'unstarted' && t('You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.', { days: access.trial_days })}
+            {access.state === 'unstarted' && (access.claim
+              ? t('You can try the time savers and the rest free for {days} days, starting when you tap Start free trial. After that they need the unlock. Nothing you add is lost. The trial does not lift the recipe limit.', { days: access.trial_days })
+              : t('You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.', { days: access.trial_days }))}
             {access.state === 'trial' && plural(days, 'Your free trial has {n} day left.', 'Your free trial has {n} days left.')}
             {access.state === 'ended' && t('Your free trial has ended. Nothing you entered has been hidden or removed: it can all still be read and backed up, and can be changed again once unlocked.')}
           </p>
+          <StartTrialButton access={access} />
           <UnlockButtons price={access.price} />
         </>
       )}

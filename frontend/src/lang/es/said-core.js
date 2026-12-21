@@ -2,6 +2,8 @@
 // saidLines.js for the ones that mix the app's words with a name or a date). Same rules as said.js: the English is exactly what
 // the core writes, {1} {2} are the values dropped in, and what a person typed is only ever a hole.
 export default {
+  // ---- The iPhone's free trial item (access.ts) ----
+  'Start the free trial first: tap Start free trial on this page, or in Settings under Unlocking Life Is. Nothing is charged.': 'Primero empieza la prueba gratis: toca Empezar la prueba gratis en esta página, o en Ajustes, en Desbloquear Life Is. No se cobra nada.',
   // ---- Home: what each card is about (home.ts) ----
   'One line for a stray thought.': 'Una línea para una idea suelta.',
   'Today’s checklists to check off.': 'Las listas de hoy para ir marcando.',

@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 14 December 2026
+Last updated: 21 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -22,7 +22,7 @@ Nothing.
 
 You choose one of two places the first time you open the app.
 
-**On your device.** Everything is stored in a database on the device, encrypted with a key that is made on the device and held in its secure key storage (the Android Keystore, and the Apple Keychain when the app comes to Apple devices). The key never leaves the device. The app asks the device not to include its data in automatic cloud backups or device-to-device transfers, with one exception that is off unless you turn it on: if you turn on weekly backups and check "Let this phone's own backup carry it", your newest weekly backup file, locked with your passphrase, is placed where the device's own backup (Google's, on an Android phone) can take it to your account and bring it back to a new phone. Whoever holds that file cannot read it without your passphrase. Uncheck it and the file is taken back out.
+**On your device.** Everything is stored in a database on the device, encrypted with a key that is made on the device and held in its secure key storage (the Android Keystore on Android, and the Apple Keychain on an iPhone or iPad). The key never leaves the device. The app asks the device not to include its data in automatic cloud backups or device-to-device transfers, with one exception that is off unless you turn it on: if you turn on weekly backups and check "Let this phone's own backup carry it", your newest weekly backup file, locked with your passphrase, is placed where the device's own backup (Google's, on an Android phone) can take it to your account and bring it back to a new phone. Whoever holds that file cannot read it without your passphrase. Uncheck it and the file is taken back out.
 
 **On a Life Is you host yourself.** If you run the free Life Is software on your own computer, the app can sign in to it. Your information is then kept on that computer, under your control. The app stores only that computer's address and your sign-in, in the device's secure key storage, and talks to that address and no other.
 
@@ -104,7 +104,7 @@ The camera is used only when you choose to scan a barcode or take a photo.
 
 ## Payments
 
-The phone app has a free trial. Unlocking it is a one-time payment made through Google Play, under its own terms and privacy policy. We do not receive your card details. A Life Is you host yourself is free.
+The phone app has a free trial. Unlocking it is a one-time payment made through Google Play on Android, or the App Store on an iPhone or iPad, under their own terms and privacy policies. On an iPhone or iPad the trial starts when you claim a free 14-day trial item from the App Store. We do not receive your card details. A Life Is you host yourself is free.
 
 ## Children
 

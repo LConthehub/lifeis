@@ -640,9 +640,15 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   first write in a covered part; after it, nothing is hidden, it just cannot be changed). Applies only when Life
   Is keeps its data on the device.
 - Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
-  `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
+  `LifeIsBilling.java`, or the App Store, answered by `LifeIsBilling.swift`; a refund shows up the next time the store is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- iPhone trial (Dec 21, 2026, for Apple's guideline 3.1.1): on the iPhone the 14-day trial starts only when the person claims the
+  App Store's free "14-day Trial" item (`trial_14_days`, $0) with "Start free trial" (`StartTrialButton` in `UnlockButtons.jsx`, shown
+  in `AccessNote` and Settings). `unlock.js` (`trialByStore`, `startTrial`) keeps the day it was claimed as the trial day, the earlier
+  day winning, so a reinstall reads it back and never restarts it. Until then `answer.js` refuses changes to covered parts with
+  `TRIAL_FIRST_MESSAGE` (`GET /api/access` answers `claim: true`). Android still starts the trial at the first write.
+  Tests: `core/tests/unlockLock.test.ts`, `server/tests/deviceTrial.test.ts`.
 - Free recipes (owner, Dec 12 and Dec 17, 2026): `core/src/recipeLimit.ts` keeps 25 recipes before the unlock, only in the app
   keeping data on the phone (`frontend/src/device/answer.js` sets it and takes it off once unlocked; the 14-day trial does not lift it).
   `GET /api/access` also answers `recipes: { kept, free, warn_from }`. The pages' side is `frontend/src/components/PaidGate.jsx`:

@@ -13,7 +13,10 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
 - `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
 - `frontend/ios/App/App/MainViewController.swift`: registers the two plugins (the iPhone's `MainActivity.java`).
-- `frontend/ios/App/LifeIs.storekit`: two pretend products, for trying the pay screen in the Simulator.
+- `frontend/ios/App/LifeIs.storekit`: pretend products (the unlock and the free "14-day Trial"), for trying the pay screen in the Simulator.
+- The free trial item (Dec 21, 2026): `trial_14_days`, a non-consumable at $0, as Apple's guideline 3.1.1 describes for an app
+  sold with one purchase. "Start free trial" claims it, and the trial runs 14 days from the day it was claimed. It must be
+  created in App Store Connect next to the unlock, with the same id, before a build that has it goes to review.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
   signing. Runs by hand and on a push that changes the iPhone or phone code. Free while the repo is public.
 - `frontend/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`: the shared "App" scheme the build uses.
@@ -51,8 +54,8 @@ seller), the App ID `living.lifeis.app` with only In-App Purchase, the app in Ap
 & Home", a team API key named GitHub (Admin), and the four secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
 `ASC_KEY_P8`.
 
-Still to do in App Store Connect: the one product (`unlock_life_is`, non-consumable, with
-a price), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
+Still to do in App Store Connect: the two products (`unlock_life_is`, non-consumable, $14.99, and
+`trial_14_days`, non-consumable, free), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
 
 ## Sending a build to TestFlight
 

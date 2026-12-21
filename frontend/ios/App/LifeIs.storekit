@@ -18,6 +18,21 @@
       "productID" : "unlock_life_is",
       "referenceName" : "Unlock Life Is",
       "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.00",
+      "familyShareable" : false,
+      "internalID" : "A11FE0040000000000000002",
+      "localizations" : [
+        {
+          "description" : "Try every part of Life Is free for 14 days.",
+          "displayName" : "14-day Trial",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "trial_14_days",
+      "referenceName" : "14-day Trial",
+      "type" : "NonConsumable"
     }
   ],
   "settings" : {

@@ -26,6 +26,11 @@ export default {
   'This part of Life Is is free to try for {n} days, starting when you first add something.': 'Esta parte de Life Is es gratis para probar por {n} días, desde que agregas algo por primera vez.',
   'How to unlock': 'Cómo desbloquear',
   'Unlock for {price}, once': 'Desbloquear por {price}, una sola vez',
+  // The iPhone's free trial item (UnlockButtons.jsx, AccessNote.jsx).
+  'This part of Life Is is free to try for {n} days. After that it needs the unlock. Nothing you add is lost.': 'Esta parte de Life Is es gratis para probar por {n} días. Después necesita el desbloqueo. No pierdes nada de lo que agregues.',
+  'Start free trial': 'Empezar la prueba gratis',
+  'Your free trial has started.': 'Tu prueba gratis empezó.',
+  'The free trial was not started. Nothing was charged.': 'La prueba gratis no empezó. No se cobró nada.',
   'Nothing was changed.': 'No se cambió nada.',
   'The Windows version is added. Make its code below.': 'La versión de Windows está agregada. Crea su código abajo.',
   'The purchase was not finished. Nothing was charged.': 'La compra no se completó. No se cobró nada.',

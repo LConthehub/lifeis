@@ -93,6 +93,9 @@ export function isPaidPath(path: string): boolean {
   return (PAID_PARTS as readonly string[]).includes(part ?? '');
 }
 
+/** On the iPhone, before the free trial item is claimed (frontend/src/device/unlock.js): a change to a covered part waits for it. */
+export const TRIAL_FIRST_MESSAGE = 'Start the free trial first: tap Start free trial on this page, or in Settings under Unlocking Life Is. Nothing is charged.';
+
 export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. Everything you entered is still here to read and to back up. Unlocking Life Is (${PRICE}, once) lets you change it again. Already bought it? Tap "Restore my purchase" in Settings.`;
 
 /**

@@ -49,6 +49,31 @@ function PhoneButtons({ tools, price }) {
   );
 }
 
+/**
+ * On the iPhone, before the trial: "Start free trial", the App Store's own sheet for the free "14-day Trial" item
+ * (unlock.js). Shown only where the answer from /api/access says `claim` and the trial has not started. Nothing is charged.
+ */
+export function StartTrialButton({ access }) {
+  const tools = unlockTools();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  if (!tools?.trialByStore?.() || !access?.claim || access.state !== 'unstarted') return note ? <p role="status" data-trial-said className={said}>{note}</p> : null;
+  const start = async () => {
+    setBusy(true); setNote('');
+    const got = await tools.startTrial();
+    setBusy(false);
+    if (got.problem) setNote(`${got.problem} ${t('Nothing was changed.')}`);
+    else setNote(got.started ? t('Your free trial has started.') : t('The free trial was not started. Nothing was charged.'));
+    tell();
+  };
+  return (
+    <div data-start-trial className="mt-2">
+      <button type="button" disabled={busy} onClick={start} className={`${buttonClass} min-h-[44px]`}>{t('Start free trial')}</button>
+      {note && <p role="status" data-trial-said className={said}>{note}</p>}
+    </div>
+  );
+}
+
 /** On the Windows version: no buying here. The PC's number, and where the phone's code goes. */
 function WindowsCode({ tools }) {
   const [number, setNumber] = useState('');

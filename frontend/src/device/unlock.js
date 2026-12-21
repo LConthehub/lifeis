@@ -16,6 +16,13 @@
  * The iPhone's plugin (ios/App/App/LifeIsBilling.swift, the App Store) answers the same two calls. Its query() also
  * takes { restore: true }, which asks the App Store to sync first; Android ignores it.
  *
+ * The iPhone's free trial (Dec 21, 2026): on the iPhone the 14-day trial starts only when the person claims the free
+ * "14-day Trial" item (trial_14_days, price $0) through the App Store, the way Apple's guideline 3.1.1 asks of an app
+ * sold with one purchase. query() answers the day it was claimed as `trial`, and that day is kept as "trial_started",
+ * the earlier of it and any day already kept, so claiming it again or reinstalling never lengthens the trial.
+ * Android is unchanged: there the trial starts at the first thing written. A walk-through can try the iPhone's way in
+ * a browser by setting localStorage "lifeis.try-apple-trial" to "on" (with the stand-in on).
+ *
  * The stand-in for Google (a pretend purchase kept in the page's storage) is for walk-throughs only. It is on
  * only when a walk-through sets localStorage "lifeis.try-google-stand-in" to "on". Never by default: off a phone
  * without that switch the app is the Windows version, and nothing unlocks without a code.
@@ -27,21 +34,28 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
 import { t } from '../lang.js';
 import { storeName } from '../where.js';
+import { earlierTrial } from '../../../core/src/index.ts';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
-const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows' };
+export const TRIAL_SWITCH = 'lifeis.try-apple-trial';
+const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows', trial: 'lifeis.stand-in-apple-trial' };
 
 /** A paid phone locks again only after this many empty answers from Google Play, spread over at least this many days. */
 export const LOCK_AFTER_ANSWERS = 3;
 export const LOCK_AFTER_DAYS = 3;
 
-/** The native plugin. buy({ product }) answers { purchased }; query() answers { purchased, windows }. */
+/** The native plugin. buy({ product }) answers { purchased }; query() answers { purchased, windows } (and trial, on the iPhone). */
 const Billing = registerPlugin('LifeIsBilling');
 
 const flag = (key) => { try { return localStorage.getItem(key) === 'bought'; } catch { return false; } };
+const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const standIn = {
-  async buy({ product }) { try { localStorage.setItem(STAND_IN[product], 'bought'); } catch { /* nowhere to keep it */ } return { purchased: true }; },
-  async query() { return { purchased: flag(STAND_IN.unlock), windows: flag(STAND_IN.windows) }; },
+  async buy({ product }) {
+    // The trial item keeps the day it was claimed, as the App Store does; claiming it again keeps the first day.
+    try { localStorage.setItem(STAND_IN[product], product === 'trial' ? read(STAND_IN.trial) || new Date().toISOString() : 'bought'); } catch { /* nowhere to keep it */ }
+    return { purchased: true };
+  },
+  async query() { return { purchased: flag(STAND_IN.unlock), windows: flag(STAND_IN.windows), trial: read(STAND_IN.trial) || null }; },
 };
 const google = { buy: (what) => Billing.buy(what), query: (options) => Billing.query(options) };
 
@@ -51,6 +65,8 @@ const standInOn = () => { try { return localStorage.getItem(SWITCH) === 'on'; } 
 const mode = () => (native() || standInOn() ? 'phone' : 'windows');
 const real = () => native() && Capacitor.isPluginAvailable('LifeIsBilling');
 const canBuy = () => mode() === 'phone' && (real() || (!native() && standInOn()));
+/** Whether the trial starts only by claiming the store's free trial item: on the iPhone (and in a walk-through that asks for it). */
+export const trialByStore = () => (real() ? Capacitor.getPlatform() === 'ios' : !native() && standInOn() && read(TRIAL_SWITCH) === 'on');
 
 /**
  * @param kept     where the device remembers things (kept.js)
@@ -91,7 +107,13 @@ export function makeUnlock({ kept, refresh }) {
     const final = { unlocked: now.unlocked || (was.unlocked && !enough), windows: now.windows || (was.windows && !enough) };
     if (was.unlocked !== final.unlocked) await kept.set('unlocked', final.unlocked);
     if (was.windows !== final.windows) await kept.set('windows_added', final.windows);
-    if (was.unlocked !== final.unlocked) await refresh();
+    // The iPhone's trial item: the day it was claimed starts the trial. The earlier day always wins.
+    const keptDay = await kept.get('trial_started');
+    const ownDay = keptDay instanceof Date ? keptDay.toISOString() : keptDay ?? null;
+    const day = trialByStore() && typeof found.trial === 'string' ? earlierTrial(ownDay, found.trial) : ownDay;
+    const trialMoved = day !== ownDay;
+    if (trialMoved) await kept.set('trial_started', day);
+    if (was.unlocked !== final.unlocked || trialMoved) await refresh();
     // A restore reports what Google Play holds, so "no purchase" is never shown beside a phone it did not unlock.
     return explicit ? now : final;
   };
@@ -117,6 +139,14 @@ export function makeUnlock({ kept, refresh }) {
     buy: purchase('unlock'),
     /** "Add the Windows version". */
     buyWindows: purchase('windows'),
+    /** "Start free trial": the App Store's own sheet for the free trial item (iPhone only). */
+    startTrial: async () => {
+      if (!trialByStore()) return failed(new Error(t('Buying is not available here.')));
+      const got = await purchase('trial')();
+      const day = await kept.get('trial_started');
+      return { ...got, started: got.bought === true && Boolean(day) };
+    },
+    trialByStore,
     /** "Restore my purchase": ask Google Play what this account holds (a new phone, or after a reinstall). */
     async restore() {
       if (!canBuy()) return failed(new Error(t('Restoring is not available here.')));

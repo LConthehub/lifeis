@@ -72,3 +72,47 @@ describe('locking a paid phone', () => {
     expect(await unlock.unlocked()).toBe(true);
   });
 });
+
+describe("the iPhone's free trial item", () => {
+  let refreshed = 0;
+  let unlock: ReturnType<typeof makeUnlock>;
+  beforeEach(() => {
+    store.clear(); local.clear(); refreshed = 0;
+    local.set('lifeis.try-google-stand-in', 'on');
+    local.set('lifeis.try-apple-trial', 'on');
+    unlock = makeUnlock({ kept, refresh: async () => { refreshed += 1; } });
+  });
+
+  it('starts the trial on the day the item is claimed, and claiming it again keeps that day', async () => {
+    expect(unlock.trialByStore()).toBe(true);
+    const got = await unlock.startTrial();
+    expect(got.started).toBe(true);
+    const day = store.get('trial_started') as string;
+    expect(Number.isNaN(Date.parse(day))).toBe(false);
+    expect(refreshed).toBe(1);
+    await unlock.startTrial();
+    await unlock.check();
+    expect(store.get('trial_started')).toBe(day);
+    expect(refreshed).toBe(1);
+  });
+
+  it('a reinstall reads the claimed day back from the store, and an earlier kept day wins', async () => {
+    const claimed = new Date(Date.now() - 5 * DAY).toISOString();
+    local.set('lifeis.stand-in-apple-trial', claimed);
+    await unlock.check();
+    expect(store.get('trial_started')).toBe(claimed);
+    const earlier = new Date(Date.now() - 9 * DAY).toISOString();
+    store.set('trial_started', earlier);
+    await unlock.check();
+    expect(store.get('trial_started')).toBe(earlier);
+  });
+
+  it('off the iPhone the store has no say in the trial', async () => {
+    local.delete('lifeis.try-apple-trial');
+    expect(unlock.trialByStore()).toBe(false);
+    local.set('lifeis.stand-in-apple-trial', new Date().toISOString());
+    await unlock.check();
+    expect(store.get('trial_started') ?? null).toBeNull();
+    expect((await unlock.startTrial()).problem).toBeTruthy();
+  });
+});

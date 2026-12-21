@@ -8,7 +8,7 @@
  * There is no sign-in, because there is nobody to tell apart: the device belongs to one person, and the
  * device's own lock is the front door. So the few addresses about accounts answer for that one person.
  */
-import { accessNow, decide, earlierTrial, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, FREE_RECIPES, Problem, recipesKept, setRecipeLimit, WARN_FROM } from '../../../core/src/index.ts';
+import { accessNow, decide, earlierTrial, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, TRIAL_FIRST_MESSAGE, FREE_RECIPES, Problem, recipesKept, setRecipeLimit, WARN_FROM } from '../../../core/src/index.ts';
 import { everydayRoutes } from '../../../server/src/everydayRoutes.ts';
 import { Refusal } from '../../../server/src/http.ts';
 import { t } from '../lang.js';
@@ -38,7 +38,9 @@ async function owner(db) {
 
 /**
  * `held` is where the app remembers, outside the database, when the free trial began and whether Life Is has
- * been unlocked: { read(): Promise<{trial_started, unlocked}>, begin(iso): Promise<void> }. Without it (the
+ * been unlocked: { read(): Promise<{trial_started, unlocked, claim?}>, begin(iso): Promise<void> }. `claim` true (the
+ * iPhone) means the trial starts only when the person claims the App Store's free trial item (unlock.js), never at
+ * the first thing written: until then the parts the unlock covers can be looked at but not changed. Without it (the
  * tests of other things), everything is open.
  * `extras.demo`, when given, is what the sign-in status says about a demo (the one that runs in a browser, demo.jsx).
  */
@@ -51,7 +53,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
   // Free recipes before the unlock: the 14-day trial does not lift the limit, only the unlock does.
   const recipeRoom = () => setRecipeLimit(standing.unlocked ? null : FREE_RECIPES);
   recipeRoom();
-  const accessAnswer = async () => ({ json: { ...access(), recipes: standing.unlocked ? null : { kept: await recipesKept(db), free: FREE_RECIPES, warn_from: WARN_FROM } } });
+  const accessAnswer = async () => ({ json: { ...access(), ...(standing.claim ? { claim: true } : {}), recipes: standing.unlocked ? null : { kept: await recipesKept(db), free: FREE_RECIPES, warn_from: WARN_FROM } } });
   const account = async () => ({ json: { idle_minutes: 0, idle_choices: [0] } });
   const limited = { ...outside, noWeather: true, ...(outside.fetcher ? { fetcher: withoutOpenMeteo(outside.fetcher) } : {}) };
   const routes = [
@@ -99,6 +101,8 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       // can be read but not changed. Nothing is ever hidden.
       const allowed = decide(access(), method, path, body && typeof body === 'object' ? body : undefined);
       if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
+      // On the iPhone the trial waits for the free trial item: nothing covered is written before it is claimed.
+      if (allowed === 'start' && standing.claim && !standing.trial_started) throw new Refusal(402, TRIAL_FIRST_MESSAGE);
       reply = await route[2]({
         path, query: url.searchParams, id: Number(route[1].exec(path)[1] ?? 0), body: body && typeof body === 'object' ? body : {},
         user, kitchen: kitchen(db, user.id, clock), clock, token: undefined, ip: '', https: true, local: true,

@@ -17,7 +17,7 @@ import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
 import CouldNotOpen from './CouldNotOpen.jsx';
-import { makeUnlock } from './unlock.js';
+import { makeUnlock, trialByStore } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
 import { clearSignOutState } from '../screenGuard.js';
 import { leaveForFresh, olderOnes, switchToOld } from './oldData.js';
@@ -68,8 +68,9 @@ async function onThisPhone() {
   // neither restarts it nor ends it. Whether it is unlocked comes from Google Play (unlock.js); only the answer is kept here.
   // The keystore turns a stored date back into a Date, so it is made text again here.
   const trialDay = async () => { const day = await kept.get('trial_started'); return day instanceof Date ? day.toISOString() : day ?? null; };
+  // On the iPhone the trial starts only by claiming the App Store's free trial item (unlock.js): `claim` says so.
   const held = {
-    read: async () => ({ trial_started: await trialDay(), unlocked: [true, 'true'].includes(await kept.get('unlocked')) }),
+    read: async () => ({ trial_started: await trialDay(), unlocked: [true, 'true'].includes(await kept.get('unlocked')), claim: trialByStore() }),
     begin: (iso) => kept.set('trial_started', iso),
   };
   const answer = await deviceAnswers(db, outside, held);
