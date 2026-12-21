@@ -142,6 +142,14 @@ say('and still does after closing and opening', /Kept omelette/.test(t) && !/Wri
   // The phone's own backup may carry it, only once that is checked; a new phone then finds it on the first screen.
   const carry = part.locator('[data-carry]');
   say('the phone\'s own backup carrying it is off unless checked, and says what goes and to whom', (await carry.getAttribute('data-carry')) === 'off' && /Off unless you check it/.test(await carry.innerText()) && /That one file is all it takes/.test(await carry.innerText()) && /Google/.test(await carry.innerText()));
+  // On an iPhone, Apple's own backup takes everything, so there is no switch and the words say so.
+  await page.evaluate(() => { window.realPlatform = window.Capacitor.getPlatform; window.Capacitor.getPlatform = () => 'ios'; });
+  await part.getByRole('button', { name: 'Show the passphrase' }).click(); await wait(500);
+  words = await part.innerText();
+  say('on an iPhone it says iCloud Backup takes everything, locked, and offers no "carry it" switch', /If iCloud Backup is on/.test(words) && /everything here, locked/.test(words) && /don't count on that alone/.test(words) && !/That one file is all it takes|Google|Documents/.test(words) && (await part.locator('[data-carry]').count()) === 0);
+  await page.locator('#backup').screenshot({ path: shots + '/app-weekly-backup-iphone.png' });
+  await page.evaluate(() => { window.Capacitor.getPlatform = window.realPlatform; });
+  await part.getByRole('button', { name: 'Hide the passphrase' }).click(); await wait(500);
   await carry.getByRole('checkbox').click(); await wait(6000);
   say('checked, it says the newest weekly backup is where the phone\'s backup picks it up', (await part.locator('[data-carry]').getAttribute('data-carry')) === 'on' && /picks it up/.test(await part.innerText()));
   await part.locator('[data-carry]').screenshot({ path: shots + '/app-weekly-backup-carried.png' });

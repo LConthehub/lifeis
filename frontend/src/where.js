@@ -11,6 +11,8 @@ const app = () => (typeof window !== 'undefined' ? window.lifeisApp : undefined)
  * store: Apple turns down an app that names another one.
  */
 export const storeName = () => (typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios' ? 'the App Store' : 'Google Play');
+/** Whether this is the iPhone and iPad app. */
+export const onApple = () => typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios';
 /** Whether these pages are inside the app, rather than a browser. */
 export const inApp = () => Boolean(app());
 /** Whether Life Is is keeping everything on this device, rather than talking to a server. */
