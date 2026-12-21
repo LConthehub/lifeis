@@ -22,7 +22,7 @@ import { money } from './money.ts';
 import { shown } from './displayName.ts';
 import { mustBeInCharge } from './household.ts';
 import { Problem } from './problem.ts';
-import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
+import { attachTags, onlyTagged, setByNames, unlink, type TagRef } from './tags.ts';
 import { addDays, clean, dayNumber, dayOrNull, labelKey, rounded, stamp, todayOf, type Clock } from './small.ts';
 import * as units from './units.ts';
 
@@ -51,6 +51,11 @@ export type JobInput = {
   pet_id?: number | null;
   /** Someone in the household without a sign-in who usually does it. Left out: unchanged. */
   assigned_member?: number | null;
+  /**
+   * A chore that takes turns: the people it goes round, in order, as "m3" (a household member) or "u5" (a sign-in).
+   * The turn moves to the next one only when it is done. Null or empty: no turns. Left out: unchanged.
+   */
+  turns?: string[] | null;
   activity?: string | null;
   /** The thing the job is for: the car, the furnace. */
   item_id?: number | null;
@@ -121,6 +126,8 @@ export type Job = {
   /** The day of the month (29 to 31) a bill or renewal really falls on, kept when a short month moved its date back; null when there is none. */
   due_day: number | null;
   assigned_to: { id: number; name: string } | null;
+  /** The people a chore takes turns between, in order (`key` is "m3" or "u5"), or null. Whose turn it is now is `member` or `assigned_to`. */
+  turns: { key: string; name: string }[] | null;
   steps: string | null;
   note: string | null;
   tools: JobTool[];
@@ -137,8 +144,29 @@ type JobRow = {
   first_due: string | null; due_day: number | null; assigned_to: number | null; assigned_name: string | null; steps: string | null; note: string | null;
   kind: JobKind; amount_cents: number | null; points: number | null; autopay: number; pet_id: number | null; pet_name: string | null;
   landlord: number; asked_on: string | null; fixed_on: string | null;
-  assigned_member: number | null; member_name: string | null;
+  assigned_member: number | null; member_name: string | null; turns: string | null;
 };
+
+/** The most people a chore can take turns between. */
+export const MAX_TURNS = 12;
+/** The people a chore takes turns between, from what is kept ("m3", "u5"); anything else in it is left out. */
+export function turnKeys(kept: string | null | undefined): string[] {
+  if (!kept) return [];
+  try {
+    const list: unknown = JSON.parse(kept);
+    return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string' && /^[mu]\d+$/.test(k)) : [];
+  } catch { return []; }
+}
+/** Whose turn it is now, as a key: the household member it is given to, or else the sign-in. */
+export const turnNow = (row: { assigned_member: number | null; assigned_to: number | null }): string | null =>
+  row.assigned_member !== null ? `m${row.assigned_member}` : row.assigned_to !== null ? `u${row.assigned_to}` : null;
+/** The key a step along the turns from whose turn it is now (one on after it is done, one back when that is taken back). */
+export function turnAfter(keys: string[], now: string | null, step: 1 | -1 = 1): string | null {
+  if (keys.length === 0) return null;
+  const at = now === null ? -1 : keys.indexOf(now);
+  if (at === -1) return keys[0]!;
+  return keys[(at + step + keys.length) % keys.length]!;
+}
 
 const MAX_TOOLS = 40;
 const MAX_SUPPLIES = 40;
@@ -324,11 +352,14 @@ function nextOn(today: string, [month, day]: [number, number]): string {
  */
 export type FirstDue = 'day' | 'interval' | 'yours' | 'reading';
 export type ReadyJob = { name: string; activity: string; kind: JobKind; every_n: number | null; every_unit: EveryUnit | null; every_reading: number | null; reading_unit: string | null; steps: string | null; note: string | null; first_due: string | null; first: FirstDue };
-export type ReadySet = { slug: string; name: string; about: string; jobs: ReadyJob[] };
+/** `rooms`: the cleaning set's rooms, picked before its jobs; each of its jobs then has its `room`, and its `base` name without the room. */
+export type ReadySet = { slug: string; name: string; about: string; jobs: (ReadyJob & { room?: string; base?: string })[]; rooms?: CleaningRoom[] };
 
 /** The ready-made sets, each job as the input to `create`, with a day it falls on as its first due date counted from `today`. */
 export function readySets(today: string): ReadySet[] {
-  return SET_DEFS.map((s) => ({
+  const cleaning: ReadySet = { slug: 'cleaning', name: 'Cleaning', about: 'Weekly and monthly cleaning, room by room. Pick your rooms, then the jobs.', rooms: CLEANING_ROOMS,
+    jobs: cleaningJobs(today).map(({ tag: _tag, points: _points, ...j }) => j) };
+  const made = SET_DEFS.map((s) => ({
     slug: s.slug, name: s.name, about: s.about,
     jobs: s.jobs.map((j): ReadyJob => {
       const kind = j.kind ?? 'job';
@@ -344,6 +375,96 @@ export function readySets(today: string): ReadySet[] {
       };
     }),
   }));
+  return [made[0]!, cleaning, ...made.slice(1)];
+}
+
+// ---------- cleaning, room by room ----------
+
+/** A room the cleaning set knows. `many`: a home can have more than one (bathrooms, bedrooms), each with its own jobs. */
+export type CleaningRoom = { key: string; name: string; many: boolean };
+export const CLEANING_ROOMS: CleaningRoom[] = [
+  { key: 'kitchen', name: 'Kitchen', many: false },
+  { key: 'bathroom', name: 'Bathroom', many: true },
+  { key: 'bedroom', name: 'Bedroom', many: true },
+  { key: 'living', name: 'Living room', many: false },
+  { key: 'entry', name: 'Entry', many: false },
+  { key: 'house', name: 'Whole house', many: false },
+];
+/** The most of one room (bathrooms, bedrooms) the set makes jobs for. */
+export const MAX_ROOM_COUNT = 8;
+/** Cleaning chores are kept under this activity, so they can be found together, and so Home can show only today's. */
+export const CLEANING = 'Cleaning';
+export const isCleaning = (job: { kind: string; activity: string | null }) => job.kind === 'chore' && job.activity === CLEANING;
+
+type CleaningDef = { room: string; name: string; every_n: number; every_unit: EveryUnit; note?: string };
+const week = (n = 1) => ({ every_n: n, every_unit: 'week' as const });
+const month = (n = 1) => ({ every_n: n, every_unit: 'month' as const });
+/** The jobs that come round weekly or less often. The everyday tidy is a routine (Daily tidy), not chores. */
+const CLEANING_DEFS: CleaningDef[] = [
+  { room: 'kitchen', name: 'Clean the stovetop', ...week() },
+  { room: 'kitchen', name: 'Clean the microwave', ...week() },
+  { room: 'kitchen', name: 'Mop the floor', ...week() },
+  { room: 'kitchen', name: 'Wipe down the fridge shelves', ...month() },
+  { room: 'kitchen', name: 'Wipe the cabinet fronts', ...month() },
+  { room: 'kitchen', name: 'Clean the dishwasher filter', ...month(), note: 'Your dishwasher manual says where the filter is.' },
+  { room: 'kitchen', name: 'Clean the oven', ...month(3) },
+  { room: 'bathroom', name: 'Clean the toilet', ...week() },
+  { room: 'bathroom', name: 'Clean the sink and mirror', ...week() },
+  { room: 'bathroom', name: 'Scrub the tub or shower', ...week() },
+  { room: 'bathroom', name: 'Mop the floor', ...week() },
+  { room: 'bathroom', name: 'Change the towels', ...week() },
+  { room: 'bathroom', name: 'Wash the bath mat', ...month() },
+  { room: 'bedroom', name: 'Change the sheets', ...week() },
+  { room: 'bedroom', name: 'Vacuum the floor', ...week() },
+  { room: 'bedroom', name: 'Dust', ...week(2) },
+  { room: 'bedroom', name: 'Rotate the mattress', ...month(6) },
+  { room: 'living', name: 'Vacuum the floor', ...week() },
+  { room: 'living', name: 'Dust', ...week(2) },
+  { room: 'living', name: 'Vacuum the couch', ...month() },
+  { room: 'living', name: 'Wash the throw blankets', ...month() },
+  { room: 'entry', name: 'Sweep the floor', ...week() },
+  { room: 'entry', name: 'Shake out the doormat', ...week(2) },
+  { room: 'house', name: 'Take out the trash and recycling', ...week() },
+  { room: 'house', name: 'Wipe the light switches and door handles', ...month() },
+  { room: 'house', name: 'Clean the trash cans', ...month(3) },
+  { room: 'house', name: 'Dust the ceiling fans and vents', ...month(3) },
+  { room: 'house', name: 'Wash the windows', ...month(6) },
+];
+
+/** What a cleaning job is worth on the chore chart: more for the ones that come round less often. */
+const cleaningPoints = (d: { every_n: number; every_unit: EveryUnit }) => (d.every_unit === 'week' ? 2 : d.every_unit === 'month' && d.every_n === 1 ? 3 : 5);
+const roundDays = (d: { every_n: number; every_unit: EveryUnit }) => Math.min(30, d.every_n * { day: 1, week: 7, month: 30, year: 365 }[d.every_unit]);
+
+/** A room's name as each of its jobs and its tag say it: "Bathroom", or "Bathroom 2" when there is more than one. */
+const roomLabel = (room: CleaningRoom, at: number, count: number) => (count > 1 ? `${room.name} ${at}` : room.name);
+
+/**
+ * The cleaning jobs for the rooms a home has (`rooms`: how many of each, by key; a room left out is one, 0 is none).
+ * Each is named for its room ("Kitchen: mop the floor"), except the whole house's, and carries the room as its tag.
+ * The first due days are spread out, so a new set doesn't put every weekly job on the same day.
+ */
+export function cleaningJobs(today: string, rooms?: Record<string, number> | null): (ReadyJob & { room: string; base: string; tag: string; points: number })[] {
+  const out: (ReadyJob & { room: string; base: string; tag: string; points: number })[] = [];
+  const spread = new Map<number, number>();
+  for (const room of CLEANING_ROOMS) {
+    const asked = rooms?.[room.key];
+    const count = asked === undefined || asked === null ? 1 : Math.max(0, Math.min(room.many ? MAX_ROOM_COUNT : 1, Math.floor(Number(asked)) || 0));
+    for (let at = 1; at <= count; at++) {
+      const label = roomLabel(room, at, count);
+      for (const d of CLEANING_DEFS.filter((x) => x.room === room.key)) {
+        const days = roundDays(d);
+        const n = spread.get(days) ?? 0;
+        spread.set(days, n + 1);
+        out.push({
+          name: room.key === 'house' ? d.name : `${label}: ${d.name.charAt(0).toLowerCase()}${d.name.slice(1)}`,
+          activity: CLEANING, kind: 'chore', every_n: d.every_n, every_unit: d.every_unit, every_reading: null, reading_unit: null,
+          steps: null, note: d.note ?? null, first_due: addDays(today, 1 + (n % days)), first: 'interval',
+          room: room.key, base: d.name, tag: label, points: cleaningPoints(d),
+        });
+      }
+    }
+  }
+  return out;
 }
 
 export type SetAdded = { set: string; added: number; already: number; added_names: string[]; already_names: string[] };
@@ -434,13 +555,14 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     OR ((SELECT kind FROM users WHERE id = ${me}) = 'helper' AND (EXISTS (SELECT 1 FROM helper_shares s WHERE s.helper_id = ${me} AND s.part = 'things/upkeep' AND s.scoped = 0)
       OR j.id IN (SELECT chore_id FROM helper_gives WHERE helper_id = ${me} AND chore_id IS NOT NULL)))))`;
 
-  async function rows(q: Queries, where = '', args: Value[] = []): Promise<JobRow[]> {
+  /** `passed`: also a chore that just went on to someone else's turn, which the person who did it may still read back and take back. */
+  async function rows(q: Queries, where = '', args: Value[] = [], passed: number | null = null): Promise<JobRow[]> {
     return q.all<JobRow>(
       `SELECT j.id, j.owner_id, ${shown('o')} AS owner, j.name, j.activity, j.item_id, j.every_n, j.every_unit, j.every_reading, j.reading_unit,
-              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name
+              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name, j.turns
        FROM upkeep_jobs j JOIN users o ON o.id = j.owner_id LEFT JOIN users a ON a.id = j.assigned_to LEFT JOIN pets p ON p.id = j.pet_id
        LEFT JOIN household_members hm ON hm.id = j.assigned_member
-       WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
+       WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}${passed !== null ? ' OR j.id = ' + Number(passed) : ''}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
   }
 
   async function seen(q: Queries, id: number): Promise<JobRow> {
@@ -499,6 +621,14 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       q, 'SELECT item_id, MAX(value) AS v FROM readings WHERE item_id IN ({IN}) GROUP BY item_id', [...new Set(list.flatMap((r) => (r.item_id !== null ? [r.item_id] : [])))])).map((r) => [r.item_id, r.v]));
     const ofJob = new Map((await allIn<{ job_id: number; v: number | null }>(
       q, 'SELECT job_id, MAX(value) AS v FROM readings WHERE job_id IN ({IN}) GROUP BY job_id', list.filter((r) => r.item_id === null).map((r) => r.id))).map((r) => [r.job_id, r.v]));
+    // The names of the people chores take turns between, read once for all of them.
+    const turnsOf = new Map(list.map((r) => [r.id, turnKeys(r.turns)]));
+    const everyKey = [...new Set([...turnsOf.values()].flat())];
+    const memberNames = new Map((await allIn<{ id: number; name: string }>(q, 'SELECT id, name FROM household_members WHERE id IN ({IN})',
+      everyKey.filter((k) => k.startsWith('m')).map((k) => Number(k.slice(1))))).map((m) => [`m${m.id}`, m.name]));
+    const userNames = new Map((await allIn<{ id: number; name: string }>(q, `SELECT u.id, ${shown('u')} AS name FROM users u WHERE u.id IN ({IN})`,
+      everyKey.filter((k) => k.startsWith('u')).map((k) => Number(k.slice(1))))).map((u) => [`u${u.id}`, u.name]));
+    const nameOfKey = (k: string) => memberNames.get(k) ?? userNames.get(k);
 
     return list.map((row): Job => {
       const owner = row.owner_id;
@@ -527,6 +657,11 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         every_reading: row.every_reading, reading_unit: row.reading_unit, first_due: row.first_due,
         due_day: anchored(row.kind) ? row.due_day ?? anchorOf(row.first_due) : null,
         assigned_to: row.assigned_to !== null ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
+        // Someone taken out of the household since drops out of the turns.
+        turns: (() => {
+          const named = turnsOf.get(row.id)!.flatMap((key) => { const name = nameOfKey(key); return name === undefined ? [] : [{ key, name }]; });
+          return named.length ? named : null;
+        })(),
         steps: row.steps, note: row.note, tools, supplies,
         due: dueOf(row, last ? { day: last.day, reading: lastReading } : null, latest, today()),
         last_done: last,
@@ -580,6 +715,35 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       sets.push('assigned_member = ?'); args.push(input.assigned_member);
     }
     if (sets.length) await q.run(`UPDATE upkeep_jobs SET ${sets.join(', ')} WHERE id = ?`, [...args, jobId]);
+    if (input.turns !== undefined) await saveTurns(q, jobId, input.turns);
+  }
+
+  /**
+   * The people a chore takes turns between. Whoever has it now keeps it if they are in the turns; otherwise it goes to
+   * the first. Fewer than two people is no turns at all, and the chore stays with whoever has it.
+   */
+  async function saveTurns(q: Queries, jobId: number, given: string[] | null) {
+    const keys = [...new Set((given ?? []).map((k) => String(k).trim()))];
+    if (keys.length > MAX_TURNS) throw new Problem(400, `A chore can take turns between ${MAX_TURNS} people at most`);
+    for (const key of keys) {
+      const id = Number(key.slice(1));
+      const found = /^m\d+$/.test(key)
+        ? await q.get('SELECT id FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [id, viewer])
+        : /^u\d+$/.test(key) ? await q.get('SELECT id FROM users WHERE id = ?', [id]) : undefined;
+      if (!found) throw new Problem(404, "One of those people isn't in your household");
+    }
+    const job = await q.get<{ kind: JobKind; assigned_member: number | null; assigned_to: number | null }>('SELECT kind, assigned_member, assigned_to FROM upkeep_jobs WHERE id = ?', [jobId]);
+    if (keys.length >= 2 && job?.kind !== 'chore') throw new Problem(400, 'Only a chore can take turns');
+    if (keys.length < 2) { await q.run('UPDATE upkeep_jobs SET turns = NULL WHERE id = ?', [jobId]); return; }
+    await q.run('UPDATE upkeep_jobs SET turns = ? WHERE id = ?', [JSON.stringify(keys), jobId]);
+    const now = turnNow(job!);
+    if (now === null || !keys.includes(now)) await giveTo(q, jobId, keys[0]!);
+  }
+
+  /** Gives a chore to the person a key names: a household member ("m3") or a sign-in ("u5"). */
+  async function giveTo(q: Queries, jobId: number, key: string) {
+    const id = Number(key.slice(1));
+    await q.run('UPDATE upkeep_jobs SET assigned_member = ?, assigned_to = ? WHERE id = ?', key.startsWith('m') ? [id, null, jobId] : [null, id, jobId]);
   }
 
   async function saveParts(q: Queries, jobId: number, input: JobInput) {
@@ -679,16 +843,23 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
      * Add a ready-made set (or only the jobs of it named in `only`). A job the person already has, by name, is
      * left alone, so pressing it again adds nothing.
      */
-    async addSet(slug: string, only?: string[] | null): Promise<SetAdded> {
+    async addSet(slug: string, only?: string[] | null, rooms?: Record<string, number> | null): Promise<SetAdded> {
       const set = readySets(today()).find((s) => s.slug === slug);
       if (!set) throw new Problem(404, "That ready-made set isn't one Life Is has.");
       const wanted = only ? new Set(only.map(labelKey)) : null;
       const have = new Set((await rows(db)).map((r) => labelKey(r.name)));
       const out: SetAdded = { set: set.name, added: 0, already: 0, added_names: [], already_names: [] };
-      for (const j of set.jobs) {
-        if (wanted && !wanted.has(labelKey(j.name))) continue;
+      // Cleaning is made for the rooms the person has.
+      const cleaning = slug === 'cleaning';
+      const list = cleaning ? cleaningJobs(today(), rooms) : set.jobs.map((j) => ({ ...j, base: j.name, tag: null, points: null }));
+      if (cleaning && list.length === 0) throw new Problem(400, 'Pick at least one room');
+      for (const j of list) {
+        // A cleaning job can be named without its room (every room picked), or as room/job ("kitchen/Mop the floor").
+        if (wanted && !wanted.has(labelKey(j.base ?? j.name)) && !(cleaning && 'room' in j && wanted.has(labelKey(`${j.room}/${j.base}`)))) continue;
         if (have.has(labelKey(j.name))) { out.already_names.push(j.name); continue; }
-        await this.create(j);
+        const { base: _base, tag, ...input } = j;
+        const made = await this.create({ ...input, points: j.points ?? null });
+        if (tag) await setByNames(db, viewer, 'job', made.id, [tag], now());
         have.add(labelKey(j.name));
         out.added_names.push(j.name);
       }
@@ -781,6 +952,9 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         const made = await tx.run('INSERT INTO upkeep_done (job_id, day, done_by, done_member, done_name, reading, minutes, cost_cents, points, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [id, day, viewer, member?.id ?? null, member?.name ?? null, input.reading ?? null, input.minutes ?? null, cost, row.kind === 'chore' ? row.points : null, clean(input.note, 1000), now()]);
         doneId = made.lastId;
+        // A chore that takes turns goes to the next person, only now that it is done: one that was skipped stays with whoever had it.
+        const keys = row.kind === 'chore' ? turnKeys(row.turns) : [];
+        if (keys.length >= 2) await giveTo(tx, id, turnAfter(keys, turnNow(row))!);
         // Paid or renewed: its date moves on by one round (or, with no round, it's finished with).
         if (anchored(row.kind) && row.first_due) {
           // A bill made before the day was kept: the day it sits on now is its day when that is the 29th to the 31st.
@@ -821,15 +995,21 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         const entry = await money(db, viewer, clock).addEntry({ label: row.name, cents: cost, day, note: clean(input.note, 300), category_id: input.spend.category_id ?? null });
         await db.run('UPDATE upkeep_done SET money_entry_id = ? WHERE id = ?', [entry.id, doneId]);
       }
-      return { job: await whole(db, await seen(db, id)), done: await doneList(db, id), to_buy: toBuy, check_by_hand: checkByHand };
+      return { job: await whole(db, (await rows(db, 'AND j.id = ?', [id], id))[0]!), done: await doneList(db, id), to_buy: toBuy, check_by_hand: checkByHand };
     },
 
     /** Take back a time it was marked done (its spending entry stays: that is changed in spending). */
     async undo(doneId: number): Promise<Job & { done: DoneRecord[] }> {
-      const found = await db.get<{ job_id: number }>('SELECT job_id FROM upkeep_done WHERE id = ?', [doneId]);
+      const found = await db.get<{ job_id: number; done_by: number | null }>('SELECT job_id, done_by FROM upkeep_done WHERE id = ?', [doneId]);
       if (!found) throw new Problem(404, "That entry isn't here anymore. It may have been deleted.");
-      const row = await seen(db, found.job_id);
+      const newest = await db.get<{ id: number }>('SELECT id FROM upkeep_done WHERE job_id = ? ORDER BY id DESC LIMIT 1', [found.job_id]);
+      // Whoever did a chore last, when it went on to someone else's turn, can still take that time back.
+      const row = found.done_by === viewer && newest?.id === doneId ? (await rows(db, 'AND j.id = ?', [found.job_id], found.job_id))[0] : await seen(db, found.job_id);
+      if (!row) throw new Problem(404, "That job isn't here anymore. It may have been deleted.");
       await db.run('DELETE FROM upkeep_done WHERE id = ?', [doneId]);
+      // Taking back the newest time a chore that takes turns was done gives the turn back to whoever had it.
+      const keys = row.kind === 'chore' ? turnKeys(row.turns) : [];
+      if (keys.length >= 2 && newest?.id === doneId) await giveTo(db, row.id, turnAfter(keys, turnNow(row), -1)!);
       // A bill or renewal goes back to the date it was on.
       if (anchored(row.kind) && row.first_due && row.every_n && row.every_unit) {
         const anchor = row.due_day ?? anchorOf(row.first_due);

@@ -363,6 +363,7 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 
   await db.run('ALTER TABLE items DROP COLUMN battery_size');

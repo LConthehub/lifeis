@@ -5,7 +5,7 @@
  * projects, your collection) and links back there. A person can put any card out of sight; that choice is
  * the only thing this saves.
  */
-import { upkeep, type DueState } from './upkeep.ts';
+import { isCleaning, upkeep, type DueState, type Job } from './upkeep.ts';
 import { calendar, type Entry } from './calendar.ts';
 import { planList, PLAN_SOON_DAYS, type PlanLine } from './planList.ts';
 import type { Fetcher } from './connections.ts';
@@ -249,6 +249,12 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       // Each job shows once on the front page (owner, Dec 13, 2026). A job in the three days is left out of the Upkeep card below,
       // and watering due today is left to the Garden card, which has the Done buttons.
       const jobOf = (e: Entry): number | null => (e.kind === 'upkeep' && e.link ? Number(/\/things\/upkeep\/(\d+)$/.exec(e.link)?.[1] ?? 0) || null : null);
+      // Cleaning shows only on the day it is due (late ones on today), and only when it is this person's or anyone's (owner, Dec 19, 2026).
+      const cleaning = shows('days') || shows('upkeep') ? new Map((await upkeep(q, owner, clock).list()).filter(isCleaning).map((j) => [j.id, j])) : new Map<number, Job>();
+      const forMe = (j: Job) => j.member === null && (j.assigned_to === null || j.assigned_to.id === owner);
+      if (cleaning.size > 0) {
+        summary.days = summary.days.map((d, n) => ({ ...d, entries: d.entries.filter((e) => { const j = cleaning.get(jobOf(e) ?? 0); return !j || (n === 0 && forMe(j)); }) }));
+      }
       const inDays = new Set(summary.days.flatMap((d) => d.entries.map(jobOf)).filter((id): id is number => id !== null));
       if (shows('garden') && summary.days[0]) {
         const todays = summary.days[0].entries.map(jobOf).filter((id): id is number => id !== null);
@@ -293,7 +299,8 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       if (shows('things')) summary.ammo = await inventory(q, owner, clock).ammoLow();
       if (shows('services')) summary.services = await homeServices(q, owner, clock).pinned();
       if (shows('upkeep')) {
-        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state) && !inDays.has(j.id)).slice(0, 8)
+        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state) && !inDays.has(j.id)
+          && (!cleaning.has(j.id) || (j.due.state !== 'soon' && forMe(j)))).slice(0, 8)
           .map((j) => ({ id: j.id, name: j.name, kind: j.kind, state: j.due.state, days_left: j.due.days_left, next_day: j.due.next_day,
             reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit,
             who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));

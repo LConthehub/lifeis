@@ -2,7 +2,7 @@
  * The addresses for the things you keep (/api/things) and the projects that use them (/api/projects).
  * What they do is core/'s inventory.ts and projects.ts; this only reads what was sent and passes it on.
  */
-import { importHomebox, inventory, roomMap, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
+import { importHomebox, inventory, roomMap, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, routines, ROUTINE_STARTERS, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
 import { notUnderstood, queryNumber, read, Refusal, type Body, type Context, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -113,6 +113,7 @@ function jobFrom(body: Body): JobInput {
     ...(sent(body, 'landlord') ? { landlord: read.yesNo(body, 'landlord') } : {}),
     ...(sent(body, 'pet_id') ? { pet_id: read.maybeWhole(body, 'pet_id') } : {}),
     ...(sent(body, 'assigned_member') ? { assigned_member: read.maybeWhole(body, 'assigned_member') } : {}),
+    ...(sent(body, 'turns') ? { turns: body.turns === null ? null : read.texts(body, 'turns') } : {}),
     ...(tools !== undefined ? { tools: tools as number[] } : {}),
     ...(supplies !== undefined ? { supplies: (supplies as Body[]).map((x) => ({ item_id: read.maybeWhole(x, 'item_id') ?? 0, quantity: read.maybeNumber(x, 'quantity'), unit: read.maybeText(x, 'unit') })) } : {}),
     ...(last ? { last_done: { day: read.text(last, 'day'), reading: read.maybeNumber(last, 'reading') } } : {}),
@@ -128,6 +129,26 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
   const making = (c: Context) => projects(db, c.user.id, c.clock);
   const library = (c: Context) => photoLibrary(db, c.user.id, c.clock, tools);
   const jobs = (c: Context) => upkeep(db, c.user.id, c.clock);
+  /**
+   * A ready-made set added. Cleaning also takes the rooms (how many of each, by key), and `tidy`: add the Daily tidy
+   * routine too, for everyone in the household, unless a routine of that name is kept already.
+   */
+  async function addSet(c: Context) {
+    const slug = read.text(c.body, 'slug');
+    const rooms = sent(c.body, 'rooms') && c.body.rooms !== null ? read.record(c.body, 'rooms') : null;
+    const counts = rooms ? Object.fromEntries(Object.entries(rooms).map(([k, v]) => { if (!Number.isInteger(v)) throw notUnderstood('rooms'); return [k, v as number]; })) : null;
+    const added = await jobs(c).addSet(slug, sent(c.body, 'only') && c.body.only !== null ? read.texts(c.body, 'only') : null, counts);
+    let tidy = false;
+    if (slug === 'cleaning' && sent(c.body, 'tidy') && read.yesNo(c.body, 'tidy')) {
+      const mine = routines(db, c.user.id, c.clock);
+      if (!(await mine.starters()).find((s) => s.slug === 'daily-tidy')?.have) {
+        const s = ROUTINE_STARTERS.find((x) => x.slug === 'daily-tidy')!;
+        await mine.create({ name: s.name, cycle_length: s.cycle_length, for_user: null, for_member: null, for_pet: null, times: s.times });
+        tidy = true;
+      }
+    }
+    return { ...added, tidy };
+  }
   const parts = (c: Context) => piecesOf(db, c.user.id, c.clock);
   const links = (c: Context) => thingLinks(db, c.user.id, c.clock);
   const animals = (c: Context) => pets(db, c.user.id, c.clock);
@@ -361,7 +382,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['GET', at('things/upkeep/starters'), async () => ({ json: STARTER_JOBS })],
     // Ready-made sets of jobs, with their dates counted from today; adding one skips the jobs already there.
     ['GET', at('things/upkeep/sets'), async (c) => ({ json: jobs(c).sets() })],
-    ['POST', at('things/upkeep/sets'), async (c) => ({ status: 201, json: await jobs(c).addSet(read.text(c.body, 'slug'), sent(c.body, 'only') && c.body.only !== null ? read.texts(c.body, 'only') : null) })],
+    ['POST', at('things/upkeep/sets'), async (c) => ({ status: 201, json: await addSet(c) })],
     ['POST', at('things/upkeep'), async (c) => ({ status: 201, json: await jobs(c).create(jobFrom(c.body)) })],
     ['GET', at('things/upkeep/:id'), async (c) => ({ json: await jobs(c).get(c.id) })],
     ['PUT', at('things/upkeep/:id'), async (c) => ({ json: await jobs(c).update(c.id, jobFrom(c.body)) })],
