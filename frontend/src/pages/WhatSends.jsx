@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
-import { linkedServer, onDevice, storeName, unlockTools } from '../where';
+import { linkedServer, onApple, onDevice, storeName, unlockTools } from '../where';
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 
@@ -62,7 +62,7 @@ function connectionsFrom(d) {
   }
   // The Android app only, and kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn() ? 'on' : 'off', PHONE_VOICE.sends, '/settings/connections#voice-search');
-  if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through {store}', { store: t(storeName()) }), 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
+  if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through {store}', { store: t(storeName()) }), 'ask', null, '/settings/data#unlock', { says: onApple() ? `${PLAY_WORDS} ${t('The free trial starts there too, for $0.')}` : PLAY_WORDS });
   return rows;
 }
 

@@ -31,12 +31,16 @@ export default function AccessNote({ show, pathname, kitchen = false }) {
       ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The rest of the kitchen stays free.')
       : access.state === 'trial'
         ? plural(days, 'Free trial: {n} day left for all of Life Is. The rest of the kitchen stays free.', 'Free trial: {n} days left for all of Life Is. The rest of the kitchen stays free.')
-        : t('Free to try for {n} days, starting when you first add something. The rest of the kitchen stays free.', { n: access.trial_days }))
+        : access.asks_first
+          ? t('Free to try for {n} days, once you start the trial. The rest of the kitchen stays free.', { n: access.trial_days })
+          : t('Free to try for {n} days, starting when you first add something. The rest of the kitchen stays free.', { n: access.trial_days }))
     : access.state === 'ended'
       ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.')
       : access.state === 'trial'
         ? plural(days, 'Free trial: {n} day left for all of Life Is. The kitchen by hand stays free.', 'Free trial: {n} days left for all of Life Is. The kitchen by hand stays free.')
-        : t('Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.', { n: access.trial_days });
+        : access.asks_first
+          ? t('Free to try for {n} days, once you start the trial. The kitchen by hand stays free.', { n: access.trial_days })
+          : t('Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.', { n: access.trial_days });
   // Only on the screen: on paper it sat on top of every sheet, and pushed a whole-page sheet onto a second page.
   return (
     <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm print:hidden ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>

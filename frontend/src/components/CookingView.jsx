@@ -8,6 +8,7 @@ import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
+import { askToStart } from '../trialStart';
 import { nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
@@ -90,7 +91,11 @@ export default function CookingView(props) {
   useEffect(() => {
     if (!asked.wait) return undefined;
     let live = true;
-    axios.get('/api/access').then(({ data }) => { if (live) setAsked(data.state === 'ended' ? { ended: true, price: data.price } : { go: true }); }).catch(() => { if (live) setAsked({ go: true }); });
+    axios.get('/api/access').then(async ({ data }) => {
+      // On the iPhone the trial starts with a tap: asked here, before anything is on the stove, because keeping your place is a covered change.
+      if (data.asks_first && !(await askToStart())) { if (live) onDone(); return; }
+      if (live) setAsked(data.state === 'ended' ? { ended: true, price: data.price } : { go: true });
+    }).catch(() => { if (live) setAsked({ go: true }); });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (asked.wait) return null;
