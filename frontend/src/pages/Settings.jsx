@@ -242,6 +242,17 @@ function RedditLink({ small = false }) {
   );
 }
 
+// The privacy policy on the website. Both app stores ask for a way to it inside the app, so everyone sees it, kids too.
+const POLICY = 'https://lifeis.living/privacy';
+function PolicyLink({ small = false }) {
+  return (
+    <a href={POLICY} target="_blank" rel="noopener noreferrer" data-policy-link
+      className={`flex min-h-[44px] items-center gap-2 rounded-lg text-life-700 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800 ${small ? 'px-3 py-2 text-sm' : 'px-1 py-2'}`}>
+      <Icon of="link" />{t('Privacy policy')}
+    </a>
+  );
+}
+
 // A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
 const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out', 'trash'];
 const visibleGroups = (user) => GROUPS
@@ -338,7 +349,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           )}
         </div>
       )}
-      {!group && !matches && adult && <div className="md:hidden"><RedditLink /></div>}
+      {!group && !matches && <div className="md:hidden">{adult && <RedditLink />}<PolicyLink /></div>}
 
       <div className={`${matches ? 'hidden' : group ? 'grid' : 'hidden md:grid'} items-start gap-4 md:grid-cols-[13rem_1fr]`}>
         {/* Wider screens: the menu beside the settings, and the Reddit link under it. */}
@@ -358,6 +369,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           )}
         </nav>
         {adult && <RedditLink small />}
+        <PolicyLink small />
         </div>
 
         <div className="min-w-0 max-w-2xl space-y-4" data-settings-group={shown.id}>

@@ -23,7 +23,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera reads barcodes and QR codes, and photos of receipts and recipe cards. Nothing is sent anywhere.</string>
+	<string>The camera reads barcodes, QR codes, receipts and recipe cards. Photos are read on this device. A barcode's number, or a photo for your own AI, is sent only if you turn that on.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Lets you pick a person from your contacts for a "who to call" entry. Life Is keeps only the name and number you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
