@@ -878,7 +878,7 @@ it('the two-minute start is for a new household, saves each step, and clears onl
   // The first question: what bugs them most. A wrong answer is refused; Home opens on the card for the answer.
   expect((await admin.put('/api/start/problem', { problem: 'boredom' })).status).toBe(400);
   expect((await admin.put('/api/start/problem', { problem: 'meals' })).json.answers.problem).toBe('meals');
-  expect(first.options.sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'car', 'papers', 'health', 'yard']);
+  expect(first.options.sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'cleaning', 'car', 'papers', 'health', 'yard']);
 
   const people = (await admin.put('/api/start/people', { adults: ['Sam'], children: ['Mia', 'Leo'], pets: [{ kind: 'dog', name: 'Biscuit' }] })).json;
   expect(people.step).toBe(2);
