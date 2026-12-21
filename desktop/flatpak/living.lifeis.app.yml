@@ -1,0 +1,46 @@
+# Builds the Flatpak from the app folder that "npm run pack" makes (desktop/dist/linux-unpacked).
+# See desktop/README.md for the steps.
+app-id: living.lifeis.app
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: lifeis-run
+separate-locales: false
+
+finish-args:
+  # The window.
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --device=dri
+  # Network: Life Is looks things up only when a person turns that on, and phones on the home network can
+  # connect only when the person turns that on in the app's menu.
+  - --share=network
+  # Reminders.
+  - --talk-name=org.freedesktop.Notifications
+  # No home folder, no other folders. Records are kept in ~/.var/app/living.lifeis.app/.
+
+modules:
+  - name: lifeis
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lifeis
+      - cp -a linux-unpacked/. /app/lifeis/
+      - install -Dm755 lifeis-run.sh /app/bin/lifeis-run
+      - install -Dm644 living.lifeis.app.desktop /app/share/applications/living.lifeis.app.desktop
+      - install -Dm644 living.lifeis.app.metainfo.xml /app/share/metainfo/living.lifeis.app.metainfo.xml
+      - install -Dm644 living.lifeis.app.png /app/share/icons/hicolor/512x512/apps/living.lifeis.app.png
+    sources:
+      - type: dir
+        path: ../dist/linux-unpacked
+        dest: linux-unpacked
+      - type: file
+        path: lifeis-run.sh
+      - type: file
+        path: living.lifeis.app.desktop
+      - type: file
+        path: living.lifeis.app.metainfo.xml
+      - type: file
+        path: living.lifeis.app.png
