@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Field, inputClass, buttonClass, quietButtonClass } from '../components/ui';
 import Icon from '../components/Icon';
 import { findLifeIs, tidyAddress, unlocked } from './remote.js';
+import { PRICE, TRIAL_DAYS } from '../../../core/src/access.ts';
 import { LANGUAGES, dateLocale, language, setLanguage, t } from '../lang.js';
 
 const quietLink = 'min-h-[44px] text-sm text-life-700 underline dark:text-life-200';
@@ -74,6 +75,7 @@ export default function Welcome({ onChosen, onBringBack, findCarried, hasOldData
               ))}
             </div>
             <p className="text-sm text-gray-600 dark:text-life-100">{t('Everything stays on this phone, locked with a key only this phone holds. No account, no password, and nothing sent anywhere.')}</p>
+            <p className="text-sm text-gray-600 dark:text-life-100" data-cost>{t('Some parts are free to try for {days} days. One payment of {price} unlocks them for good.', { days: TRIAL_DAYS, price: PRICE })}</p>
             {carried && (
               <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-carried>
                 <p className="text-sm text-life-800 dark:text-life-50">{madeOn(carried.made) ? t("Your Life Is backup from {date} came across with this phone's own backup.", { date: madeOn(carried.made) }) : t("Your Life Is backup came across with this phone's own backup.")}</p>

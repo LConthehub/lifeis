@@ -20,7 +20,7 @@ You can change your mind later. Nothing held in either place is touched.
 
 A Life Is you run yourself, in a browser, is free, with every part included. There is nothing to unlock.
 
-The phone app has a free trial, then one payment:
+The phone app has a free trial, then one payment. The first screen says so before you start:
 
 | | |
 |---|---|

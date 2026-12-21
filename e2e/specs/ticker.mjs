@@ -93,5 +93,5 @@ await page.goto(base + '/settings#look'); await page.waitForTimeout(2500);
 await page.locator('[data-ticker-box]').click({ timeout: 8000 }); await page.waitForTimeout(800);
 await page.goto(base + '/'); await page.waitForTimeout(1200);
 say('turned off, the line is gone', (await page.locator('[data-ticker]').count()) === 0);
-say('no errors', bad.length === 0 || (console.log(bad), false));
+say('no errors', bad.length === 0 || (console.log(JSON.stringify(bad)), false));
 await browser.close();

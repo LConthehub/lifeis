@@ -249,4 +249,5 @@ export default {
   "Winner so far: {title}": "Va ganando: {title}",
   "Check it off my list": "Marcarlo en mi lista",
   "Saved. Life Is does it the next time it opens.": "Guardado. Life Is lo hace la próxima vez que se abra.",
+  "Some parts are free to try for {days} days. One payment of {price} unlocks them for good.": "Algunas partes se pueden probar gratis por {days} días. Un solo pago de {price} las desbloquea para siempre.",
 };

@@ -31,6 +31,17 @@ const firstRun = async (patience = 6000) => {
 };
 
 await page.goto(base + '/'); await wait(1500);
+// A tester: say the trial and the price before a part is opened. The first screen does, in both languages.
+const cost = page.locator('[data-cost]');
+say('the first screen says the trial and the price', /free to try for 14 days/.test(await cost.innerText()) && /\$14\.99/.test(await cost.innerText()));
+await page.setViewportSize({ width: 375, height: 812 }); await wait(300);
+say('the first screen fits a phone, with Start in view', await page.evaluate(() => document.documentElement.scrollWidth <= 375) && await page.getByRole('button', { name: /Start on this phone/ }).evaluate((b) => b.getBoundingClientRect().bottom < 812));
+await page.screenshot({ path: `${shots}/first-screen-price.png` });
+await page.getByRole('button', { name: 'Español' }).click(); await wait(1500);
+say('and in Spanish', /gratis por 14 días/.test(await cost.innerText()) && /\$14\.99/.test(await cost.innerText()));
+await page.screenshot({ path: `${shots}/first-screen-price-es.png` });
+await page.getByRole('button', { name: 'English' }).click(); await wait(1500);
+await page.setViewportSize({ width: 400, height: 900 });
 await page.getByRole('button', { name: /Start on this phone/ }).click(); await wait(2500);
 await firstRun();
 
