@@ -177,6 +177,7 @@ const SUITE = [
   { specs: ['unreached'], account: TRIAL },
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
+  { specs: ['trial-iphone'], phone: true },
   { specs: ['unlock'], phone: true },
   { specs: ['free-recipes'], phone: true },
   { specs: ['open-fails'], phone: true },
