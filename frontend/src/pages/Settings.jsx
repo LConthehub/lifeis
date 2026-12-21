@@ -36,6 +36,7 @@ import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { rich } from '../components/Rich';
 import { TickerSwitch } from '../components/Ticker';
+import ThemePicker from '../components/ThemePicker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
@@ -61,7 +62,7 @@ const GROUPS = [
       { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
       { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
       { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
-      { id: 'look', title: t('Look'), words: 'theme dark mode light night day colour color appearance device system brown cream mushroom language ticker moving line scroll', render: () => <Look /> },
+      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language ticker moving line scroll plain cyberpunk schoolroom terminal cutesy font', render: () => <Look /> },
     ],
   },
   {
@@ -207,6 +208,7 @@ function Look() {
           ))}
         </div>
       </fieldset>
+      <ThemePicker />
       <div className="mt-3" data-language>
         <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-life-800 dark:text-life-50">{t('Language')}
           <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`${inputClass} min-h-[44px] !w-48 font-normal`}>

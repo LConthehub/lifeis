@@ -1,0 +1,213 @@
+// Builds src/themes.css from the theme colors below, and checks that words stay readable.
+//   node scripts/themes.mjs          write src/themes.css, then print the reading check
+//   node scripts/themes.mjs --check  only check (exits 1 if a pair is too faint)
+//
+// The colors are the owner's design desk picks (design desk, Dec 13, 2026): page, box, bar, headings and so on, light
+// and dark. The rest of the app's palette (the "life" browns, the gold, plum and green accents, the greys) is made from
+// them: every shade keeps the brightness it has in the classic look and only takes the theme's hue. So every pair of
+// colors the app already checked for reading (words on a box, white on a button) stays as readable as it was.
+// To change a theme: change its colors here, run this, look at the pictures. Nothing else needs touching.
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// The classic palette, as tailwind.config.js has it. Shades listed here get a CSS variable.
+export const CLASSIC = {
+  life: { 50: '#fbf4e4', 100: '#f3e6c9', 200: '#e4cfa4', 300: '#d2b184', 400: '#c29a68', 500: '#8c5a33', 600: '#734825', 700: '#533519', 800: '#422a17', 900: '#2e1c0d' },
+  honey: { 100: '#fbe9bd', 400: '#eead3e', 500: '#e7602b', 700: '#8c3a14' },
+  plum: { 500: '#60304f', 300: '#b98aa8' },
+  avocado: { 100: '#e6efd3', 400: '#498f54', 600: '#3a742f', 800: '#25461f' },
+  gray: { 50: '#faf6ef', 100: '#f3ede1', 200: '#e5dccb', 300: '#cfc3ac', 400: '#706351', 500: '#6f6252', 600: '#5a4e40', 700: '#473d31', 800: '#33291f', 900: '#231b13' },
+  red: { 600: '#c81e1e' },
+  coral: '#e7602b', cream: '#faf3e3', card: '#fbf3e0', paper: '#f1e5c8', night: '#2a190d', white: '#ffffff',
+  bar: '#5f361b',
+};
+
+// Each theme: its name (Settings > Look), whether it is free, its fonts, its shape, and its colors in light and dark.
+// `hue` says which theme color each family of the palette takes its hue from, and `soft` how strong (0 to 1).
+export const THEMES = {
+  plain: {
+    name: 'Plain and quiet', free: true,
+    fonts: { display: '"Inter Theme"', sans: '"Inter Theme"' }, corner: 10, shadow: 'none', edge: 'line',
+    light: { page: '#f4f5f6', box: '#ffffff', line: '#dcdfe3', bar: '#e9ebee', barText: '#2b3138', mark: '#2a6661', title: '#1f242a', titleShade: '#dcdfe3', head: '#1f242a', headShade: '#dcdfe3', text: '#262b31', quiet: '#5b636d', link: '#2a6661', glow: '#f0c987',
+      hue: { life: ['#2a6661', 0.45], honey: ['#b5793a', 0.6], plum: ['#4f5d7a', 0.6], avocado: ['#2a6661', 0.8], gray: ['#5b636d', 1] } },
+    dark: { page: '#15171a', box: '#1f2226', line: '#353a40', bar: '#1b1d21', barText: '#e6e8eb', mark: '#7fc8c1', title: '#f0f1f3', titleShade: '#353a40', head: '#f0f1f3', headShade: '#353a40', text: '#e3e5e8', quiet: '#a2a9b2', link: '#7fc8c1', glow: '#7fc8c1',
+      hue: { life: ['#7fc8c1', 0.25], honey: ['#e0b070', 0.6], plum: ['#9aa6c4', 0.6], avocado: ['#7fc8c1', 0.8], gray: ['#a2a9b2', 1] } },
+  },
+  cyber: {
+    name: 'Cyberpunk', free: false,
+    fonts: { display: '"Space Mono Theme"', sans: '"Space Grotesk Theme"' }, corner: 4, shadow: 'glow', edge: 'glow', wide: true,
+    light: { page: '#f3efff', box: '#ffffff', line: '#cfc4f2', bar: '#1d0b3d', barText: '#f3efff', mark: '#ff7ae2', title: '#a3008a', titleShade: '#e7b3ff', head: '#3d2bd6', headShade: '#c9c2ff', text: '#1b1033', quiet: '#5a4d80', link: '#3d2bd6', glow: '#b98cff', rain: '#a47cff',
+      hue: { life: ['#5b22c9', 0.9], honey: ['#c4009f', 0.8], plum: ['#a3008a', 1], avocado: ['#3d2bd6', 0.9], gray: ['#5a4d80', 1] } },
+    dark: { page: '#0b0418', box: '#170a2e', line: '#3a2466', bar: '#050110', barText: '#e9e2ff', mark: '#ff3dd4', title: '#ff3dd4', titleShade: '#8f0078', head: '#8fa2ff', headShade: '#2c26ad', text: '#ece6ff', quiet: '#a99bd1', link: '#8fb0ff', glow: '#b44dff', rain: '#b48cff',
+      hue: { life: ['#7a3cff', 0.9], honey: ['#ff3dd4', 0.8], plum: ['#f000c0', 1], avocado: ['#5a5cff', 0.9], gray: ['#a99bd1', 1] } },
+  },
+  school: {
+    name: 'Schoolroom', free: false,
+    fonts: { display: '"My Print Theme", "Lexend Theme"', sans: '"Atkinson Theme"' }, corner: 10, shadow: 'none', edge: 'line',
+    light: { page: '#f6edd6', box: '#fffdf6', line: '#c9b78f', bar: '#8a5a33', barText: '#ffffff', mark: '#fff6dc', title: '#24503f', titleShade: '#d9cba6', head: '#0b2a6b', headShade: '#d9cba6', text: '#26221c', quiet: '#5a5040', link: '#1450b8', glow: '#f0cf5a', s1: '#d81e2c',
+      hue: { life: ['#0b2a6b', 0.75], honey: ['#c98a1a', 0.8], plum: ['#d81e2c', 0.7], avocado: ['#24503f', 0.9], gray: ['#5a5040', 1] } },
+    dark: { page: '#24503f', box: '#1b4032', line: '#7fa596', bar: '#8a5a33', barText: '#ffffff', mark: '#fff6dc', title: '#ffffff', titleShade: '#1b4032', head: '#ffffff', headShade: '#1b4032', text: '#ffffff', quiet: '#cfe0d6', link: '#9ccaff', glow: '#f3d76b', s1: '#ffffff',
+      hue: { life: ['#24503f', 0.8], honey: ['#f3d76b', 0.8], plum: ['#ff8a8a', 0.6], avocado: ['#9dbdb0', 0.9], gray: ['#cfe0d6', 1] } },
+  },
+  term: {
+    name: 'Terminal', free: false,
+    fonts: { display: '"VT323 Theme"', sans: '"Plex Mono Theme"' }, corner: 0, shadow: 'glow', edge: 'line', wide: true, big: true,
+    light: { page: '#f3f5ef', box: '#fbfcf8', line: '#b8c7b8', bar: '#10210f', barText: '#d6ffd9', mark: '#9bf0a6', title: '#0f5a1f', titleShade: '#b8e6c0', head: '#0f5a1f', headShade: '#b8e6c0', text: '#142016', quiet: '#4d5f50', link: '#0b6b24', glow: '#3fbf5a',
+      hue: { life: ['#0f5a1f', 0.8], honey: ['#7a6a00', 0.7], plum: ['#0b6b24', 0.6], avocado: ['#0f5a1f', 0.9], gray: ['#4d5f50', 1] } },
+    dark: { page: '#050805', box: '#0b120b', line: '#1f5f2a', bar: '#000000', barText: '#5cff7a', mark: '#5cff7a', title: '#5cff7a', titleShade: '#1f7a33', head: '#5cff7a', headShade: '#1f7a33', text: '#c9f7d0', quiet: '#7fb98a', link: '#8dffa3', glow: '#2fd15a',
+      hue: { life: ['#2fd15a', 0.7], honey: ['#d6ff5c', 0.7], plum: ['#8dffa3', 0.6], avocado: ['#5cff7a', 0.9], gray: ['#7fb98a', 1] } },
+  },
+  cute: {
+    name: 'Cutesy', free: false,
+    fonts: { display: '"Fredoka Theme"', sans: '"Nunito Variable"' }, corner: 22, shadow: 'offset', edge: 'none',
+    light: { page: '#fff0f7', box: '#ffffff', line: '#ffd9eb', bar: '#922b69', barText: '#ffffff', mark: '#ffd9eb', title: '#a73178', titleShade: '#fbb3d5', head: '#542b5c', headShade: '#ffd9eb', text: '#3a1e40', quiet: '#6b5670', link: '#a73178', glow: '#fc4c9c',
+      hue: { life: ['#a73178', 0.8], honey: ['#fc4c9c', 0.7], plum: ['#542b5c', 1], avocado: ['#4b86a6', 0.8], gray: ['#6b5670', 1] } },
+    dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',
+      hue: { life: ['#e67eb6', 0.6], honey: ['#fc4c9c', 0.7], plum: ['#e67eb6', 1], avocado: ['#4b86a6', 0.8], gray: ['#b9a7b8', 1] } },
+  },
+};
+
+// ---- Color math: sRGB, OKLab and WCAG contrast ----
+const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const rgb2hex = (c) => '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const unlin = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+export const lum = (h) => { const [r, g, b] = hex2rgb(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function toLab(h) {
+  const [r, g, b] = hex2rgb(h).map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { L, C: Math.hypot(A, B), H: Math.atan2(B, A) };
+}
+function fromLch(L, C, H) {
+  const A = C * Math.cos(H), B = C * Math.sin(H);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  return { inGamut: rgb.every((v) => v >= -0.0005 && v <= 1.0005), hex: rgb2hex(rgb.map((v) => unlin(Math.min(1, Math.max(0, v))))) };
+}
+// A color with the theme color's hue, `chroma` strength, and the brightness (WCAG luminance) of `target`.
+function shade(target, source, chroma) {
+  const want = typeof target === 'number' ? target : lum(target), { H } = toLab(source);
+  let lo = 0, hi = 1, out = target;
+  for (let i = 0; i < 40; i += 1) {
+    const L = (lo + hi) / 2;
+    let C = chroma, c = fromLch(L, C, H);
+    while (!c.inGamut && C > 0.001) { C *= 0.92; c = fromLch(L, C, H); }
+    out = c.hex;
+    if (lum(out) < want) lo = L; else hi = L;
+  }
+  return out;
+}
+const triplet = (h) => hex2rgb(h).map((v) => Math.round(v * 255)).join(' ');
+
+// The palette one theme and mode makes.
+export function palette(theme, mode) {
+  const t = THEMES[theme][mode], out = {};
+  for (const fam of ['life', 'honey', 'plum', 'avocado', 'gray']) {
+    const [src, soft] = t.hue[fam], peak = Math.max(...Object.values(CLASSIC[fam]).map((h) => toLab(h).C));
+    const srcC = toLab(src).C;
+    for (const [k, h] of Object.entries(CLASSIC[fam])) out[`${fam}-${k}`] = shade(h, src, srcC * soft * Math.min(1, toLab(h).C / peak + 0.25));
+  }
+  // Dark words must read on the theme's own page, which may be lighter than the classic chocolate (Schoolroom's board).
+  if (mode === 'dark') {
+    const need = 4.6 * (lum(t.page) + 0.05) - 0.05;
+    for (const k of [50, 100, 200, 300, 400]) if (lum(out[`life-${k}`]) < need) out[`life-${k}`] = shade(need, t.hue.life[0], toLab(t.hue.life[0]).C * t.hue.life[1] * 0.5);
+  }
+  out.coral = shade(CLASSIC.coral, t.hue.honey[0], toLab(t.hue.honey[0]).C);
+  out.paper = t.page; out.night = t.page; out.card = t.box; out.cream = t.box; out.bar = t.bar;
+  return out;
+}
+
+// Where the app's dark boxes sit: the theme's box, made darker if the app's faintest dark-mode words would not read on it.
+function darkBox(theme, p) {
+  let box = THEMES[theme].dark.box;
+  const faint = [p['life-400'], p['life-300']];
+  while (faint.some((f) => contrast(f, box) < 4.5) && lum(box) > 0.0005) box = rgb2hex(hex2rgb(box).map((v) => v * 0.93));
+  return box;
+}
+
+// ---- The reading check: the pairs the app uses most, on the colors a theme changes outright ----
+export function check(theme) {
+  const bad = [], all = [];
+  const say = (mode, what, fg, bg, min, was = Infinity) => { const r = contrast(fg, bg); all.push([mode, what, r]); if (r < min && r < was - 0.05) bad.push(`${theme} ${mode}: ${what} ${fg} on ${bg} is ${r.toFixed(2)} (needs ${min})`); };
+  const L = palette(theme, 'light'), D = palette(theme, 'dark'), t = THEMES[theme];
+  // The classic look's own value for the same pair: a pair that was already under the line there is not this theme's doing.
+  const K = { paper: CLASSIC.paper, card: CLASSIC.card, night: CLASSIC.night, box: '#4a301b' };
+  for (const fam of ['life', 'honey', 'plum', 'avocado', 'gray']) for (const [k, h] of Object.entries(CLASSIC[fam])) K[`${fam}-${k}`] = h;
+  for (const bg of ['paper', 'card', 'life-50', 'life-100']) {
+    for (const fg of ['gray-500', 'gray-600', 'gray-800', 'life-600', 'life-700', 'life-800', 'honey-700', 'avocado-600', 'plum-500']) say('light', `${fg} on ${bg}`, L[fg], L[bg], 4.5, contrast(K[fg], K[bg]));
+    say('light', `red-600 on ${bg}`, CLASSIC.red[600], L[bg], 4.5);
+  }
+  say('light', 'white on button', '#ffffff', L['life-600'], 4.5);
+  say('light', 'white on button top', '#ffffff', L['life-500'], 4.5);
+  say('light', 'bar words', t.light.barText, t.light.bar, 4.5);
+  say('light', 'page heading', t.light.title, t.light.page, 3);
+  say('light', 'box heading on box', t.light.head, t.light.box, 3);
+  say('light', 'box heading on page', t.light.head, t.light.page, 3);
+  say('light', 'current spot', t.light.mark, t.light.bar, 3);
+  const box = darkBox(theme, D);
+  for (const bg of [['night', D.night], ['box', box], ['life-700', D['life-700']], ['life-800', D['life-800']]]) {
+    for (const fg of ['life-50', 'life-100', 'life-200', 'life-300', 'life-400', 'honey-100']) say('dark', `${fg} on ${bg[0]}`, D[fg], bg[1], 4.5, contrast(K[fg], K[bg[0]]));
+    say('dark', `red-300 on ${bg[0]}`, '#fca5a5', bg[1], 4.5);
+  }
+  say('dark', 'white on button', '#ffffff', D['life-600'], 4.5);
+  say('dark', 'bar words', t.dark.barText, t.dark.bar, 4.5);
+  say('dark', 'page heading', t.dark.title, t.dark.page, 3);
+  say('dark', 'box heading on box', t.dark.head, box, 3);
+  say('dark', 'box heading on page', t.dark.head, t.dark.page, 3);
+  say('dark', 'current spot', t.dark.mark, t.dark.bar, 3);
+  return { bad, all, box };
+}
+
+// ---- Writing the CSS ----
+const SHADOW = {
+  none: { title: '0 0 0', box: '0 0 0', shade: false },
+  offset: { title: '2px 3px 0', box: '1px 2px 0', shade: true },
+  glow: { title: '0 0 10px', box: '0 0 8px', shade: true },
+};
+function block(theme, mode) {
+  const t = THEMES[theme], c = t[mode], p = palette(theme, mode), s = SHADOW[t.shadow];
+  const v = Object.entries(p).map(([k, h]) => `--c-${k}: ${triplet(h)};`);
+  const box = mode === 'dark' ? check(theme).box : c.box;
+  v.push(`--look-title: ${c.title}; --look-title-shade: ${s.shade ? c.titleShade : 'transparent'};`);
+  v.push(`--look-first: ${c.head}; --look-first-shade: ${s.shade ? c.headShade : 'transparent'};`);
+  v.push(`--look-second: ${c.head}; --look-second-shade: ${s.shade ? c.headShade : 'transparent'};`);
+  v.push(`--look-shadow-size: ${s.title}; --look-box-shadow-size: ${s.box};`);
+  v.push(`--look-box: ${box}; --look-rule: ${c.line}; --look-corner: ${t.corner}px;`);
+  v.push(`--t-bar: ${c.bar}; --t-bar-text: ${triplet(c.barText)}; --t-mark: ${c.mark}; --t-mark-rgb: ${triplet(c.mark)}; --t-glow: ${c.glow}; --t-line: ${c.line}; --t-link: ${c.link}; --t-title: ${c.title}; --t-rain: ${c.rain ?? c.barText}; --t-heart: ${c.s1 ?? c.mark};`);
+  if (mode === 'light') v.push(`--font-display: ${t.fonts.display}; --font-sans: ${t.fonts.sans};`);
+  const sel = mode === 'dark' ? `html[data-theme='${theme}'].dark` : `html[data-theme='${theme}']`;
+  return `${sel} {\n  ${v.join('\n  ')}\n}`;
+}
+
+export function css() {
+  const head = '/* Made by scripts/themes.mjs from the theme colors there. Do not change by hand: change the script and run it. */\n';
+  return head + Object.keys(THEMES).map((k) => `/* ${THEMES[k].name} */\n${block(k, 'light')}\n${block(k, 'dark')}`).join('\n\n') + '\n';
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const only = process.argv.includes('--check');
+  if (!only) {
+    writeFileSync(new URL('../src/themes.css', import.meta.url), css());
+    // The list Settings shows: names, free or not, fonts, and a few flat colors for each sample.
+    const list = Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, free: t.free, display: t.fonts.display, sans: t.fonts.sans,
+      light: { page: t.light.page, box: t.light.box, bar: t.light.bar, barText: t.light.barText, title: t.light.title, text: t.light.text },
+      dark: { page: t.dark.page, box: check(id).box, bar: t.dark.bar, barText: t.dark.barText, title: t.dark.title, text: t.dark.text } }));
+    writeFileSync(new URL('../src/themeList.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand.\nexport const THEME_LIST = ${JSON.stringify(list, null, 1)};\n`);
+  }
+  let bad = [];
+  for (const k of Object.keys(THEMES)) {
+    const r = check(k); bad = bad.concat(r.bad);
+    const low = Math.min(...r.all.map((x) => x[2]));
+    console.log(`${r.bad.length ? 'FAIL' : 'PASS'} ${k}: ${r.all.length} pairs, lowest ${low.toFixed(2)}`);
+  }
+  for (const b of bad) console.log('  ' + b);
+  if (bad.length) process.exit(1);
+}
