@@ -135,7 +135,7 @@ await page.goto(`${base}/things/${setup.oven}`); await page.waitForTimeout(1000)
 await where.click(); await where.fill('Kitchen');
 await page.getByRole('heading').first().click(); await page.waitForTimeout(800);
 check('leaving the box does not move the thing', (await placeNow()) === setup.living);
-await shot('6-use-this-spot');
+await page.locator('[data-spot-asks]').scrollIntoViewIfNeeded(); await shot('6-use-this-spot');
 await noSideScroll('the spot that waits');
 await page.locator('[data-spot-asks]').getByRole('button', { name: 'Use this spot' }).click(); await page.waitForTimeout(1000);
 check('Use this spot moves it', (await placeNow()) === setup.kitchen);
