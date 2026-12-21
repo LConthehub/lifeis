@@ -32,7 +32,7 @@ Life Is sends nothing about you when you pay: Google Play handles the payment, u
 
 The 14 days start when you first add something in a part that is not free. That includes the house manual, home lab, shopping, cooking, keys, recalls, medicines, shared costs and savings pots. Adding a check-in, a checkup, an incident log entry or a jotting does not start them.
 
-**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Checking a routine off, and checking a medicine as taken, stay free.
+**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Finishing what is already there stays free: a routine or chore checked off, a bill marked paid, a medicine taken, a donation dropped off, a box packed or unpacked. The kitchen by hand stays free too.
 
 ### Unlock the phone
 

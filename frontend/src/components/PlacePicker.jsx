@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
 import { rich } from './Rich';
@@ -61,6 +61,8 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
   const hold = (words) => { setHeld(words); onPending?.(words); notReady(words); };
   // The box is drawn anew after looking through the spots: it still holds the words.
   useLayoutEffect(() => { notReady(held); });
+  // A spot chosen outside the box (one of the fridge buttons, say) takes the place of words still held in it.
+  useEffect(() => { if (held !== null) { setText(null); hold(null); } }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaving the box with words typed: the one spot they name is used; otherwise they stay in the box with a line saying what to do.
   const settle = () => {
@@ -209,7 +211,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
             {!q && rows.length === 0 && <p className="px-3 py-2 text-sm text-gray-500 dark:text-life-300">{t('Type a name to find a spot or make one.')}</p>}
             {places.length > 0 && (
               <p className="border-t border-life-50 px-3 py-1 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">
-                {rich(t('Or {look}, one room at a time.'), { look: <button type="button" onClick={() => { setText(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">{t('look through all {n} spots', { n: places.length })}</button> })}
+                {rich(t('Or {look}, one room at a time.'), { look: <button type="button" onClick={() => { setText(null); if (held !== null) hold(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">{t('look through all {n} spots', { n: places.length })}</button> })}
               </p>
             )}
           </div>

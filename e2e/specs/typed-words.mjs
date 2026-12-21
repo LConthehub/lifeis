@@ -150,4 +150,19 @@ await form.locator('button[type=submit]').click(); await page.waitForTimeout(100
 check('the pantry form stays open with an unknown spot, its name filled in', await form.isVisible() && (await form.getByLabel('Name *').inputValue()) === 'Barley');
 check('and the box says so', /is not a spot yet/.test(await form.getByLabel('Where', { exact: true }).evaluate((el) => el.validationMessage)));
 await shot('7-pantry-unknown-spot');
+
+// 8. A window with a plain button waits for the words too, and looking through the spots lets them go.
+await page.goto(`${base}/media`); await page.waitForTimeout(1200);
+await page.getByRole('button', { name: 'Add a whole shelf' }).click(); await page.waitForTimeout(600);
+const shelf = page.locator('[data-add-shelf]');
+const shelfSpot = shelf.getByLabel('Where', { exact: true });
+const next = shelf.getByRole('button', { name: 'Next: take a photo' });
+await shelfSpot.fill('Kitchen'); await shelf.locator('p').first().click(); await page.waitForTimeout(500);
+check('a spot that is there lets the shelf go on', await next.isEnabled());
+await shelfSpot.click(); await shelfSpot.fill('Attic shelf nine'); await shelf.locator('p').first().click(); await page.waitForTimeout(500);
+check('words that fit no spot hold it, instead of using the spot from before', await next.isDisabled());
+await shot('8-shelf-unknown-spot');
+await shelfSpot.click(); await shelf.getByRole('button', { name: /look through all/ }).click(); await page.waitForTimeout(400);
+await shelf.getByRole('button', { name: 'Back to typing' }).click(); await page.waitForTimeout(400);
+check('looking through the spots lets the words go', (await shelf.locator('[data-spot-held]').count()) === 0 && await next.isEnabled());
 await browser.close();

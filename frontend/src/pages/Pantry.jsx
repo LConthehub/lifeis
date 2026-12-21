@@ -340,6 +340,7 @@ function SplitForm({ item, batch, send, error, back }) {
 function MoveForm({ item, batch, fridges, send, error, back }) {
   const [many, setMany] = useState(batch.quantity !== null ? String(batch.quantity) : '');
   const [place, setPlace] = useState('');
+  const [typed, setTyped] = useState(null);   // words typed that fit no one spot yet: Move waits for them
   const [places, setPlaces] = useState([]);
   useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {}); }, []);
   const target = places.find((p) => p.id === place);
@@ -349,7 +350,7 @@ function MoveForm({ item, batch, fridges, send, error, back }) {
     <Sheet title={t('Move')} sub={t('From {what}. The part you move becomes its own batch.', { what: batchName(item, batch) })} back={back} error={error}>
       <HowMany batch={batch} value={many} onChange={setMany} label={t('How many to move')} />
       <Field label={t('To')}>
-        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={(id) => setPlace(id)} />
+        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={(id) => setPlace(id)} onPending={setTyped} />
       </Field>
       {batch.in_freezer && fridges.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -357,7 +358,7 @@ function MoveForm({ item, batch, fridges, send, error, back }) {
         </div>
       )}
       {toFridge && <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">{t('It starts to thaw.')} {useBy ? t('Use by {day}.', { day: useBy }) : t('No use-by is set. You can type one after.')}</p>}
-      <button type="button" disabled={typeof place !== 'number' || (batch.quantity !== null && !(Number(many) > 0))}
+      <button type="button" disabled={typeof place !== 'number' || !!typed || (batch.quantity !== null && !(Number(many) > 0))}
         onClick={() => send('move', { batch_id: batch.id, place_id: place, ...(batch.quantity !== null && Number(many) < batch.quantity ? { quantity: Number(many) } : {}) })}
         className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>{t('Move')}</button>
     </Sheet>

@@ -67,6 +67,9 @@ it('a license renewal is not past due before the license runs out', async () => 
 
 it('a renewal name has the holder once and keeps a name as it is written', () => {
   expect(renewalName("Emma's passport", 'Emma')).toBe("Renew Emma's passport");
+  expect(renewalName('Emma’s passport', 'Emma')).toBe('Renew Emma’s passport');
+  expect(renewalName("James' passport", 'James')).toBe("Renew James' passport");
+  expect(renewalName('Pasaporte de Emma', 'Emma')).toBe('Renew Pasaporte de Emma');
   expect(renewalName('Passport', 'Emma')).toBe("Renew Emma's passport");
   expect(renewalName("Driver's license", 'Dana')).toBe("Renew Dana's driver's license");
 });

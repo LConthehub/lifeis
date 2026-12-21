@@ -181,6 +181,9 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
     setTurning(false);
   };
 
+  // With nothing left to add the box for the spot goes away, and the words typed in it go too.
+  useEffect(() => { if (lines.length === 0) setSpotTyped(null); }, [lines.length]);
+
   const addAll = async () => {
     // A typed spot not made yet: nothing is added without it.
     if (spotTyped) { setError(t('"{name}" is not a spot yet. Add it, or choose a spot from the list.', { name: spotTyped })); return; }

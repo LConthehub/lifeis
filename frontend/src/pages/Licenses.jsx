@@ -48,10 +48,17 @@ function reminderLine(r) {
   return t('{reminder}, once');
 }
 
+/** Whether a name already says whose it is: "Emma's passport", with either apostrophe, "James' passport", "Pasaporte de Emma". Core has the same rule. */
+const namesHolder = (name, who) => {
+  const said = name.toLowerCase().replace(/’/g, "'");
+  const holder = who.toLowerCase().replace(/’/g, "'");
+  return said.startsWith(`${holder}'s `) || said.startsWith(`${holder}' `) || said.endsWith(` de ${holder}`);
+};
+
 /** The name with whose it is, for a sentence: "Dana's driver's license". A name that already has the holder ("Emma's passport") is kept as it is, as for its renewal. */
 const ownedName = (l) => {
   const who = l.holder?.trim() ?? '';
-  if (!who || l.name.toLowerCase().startsWith(`${who.toLowerCase()}'s `)) return l.name;
+  if (!who || namesHolder(l.name, who)) return l.name;
   return t("{holder}'s {name}", { holder: who, name: /[A-Z]/.test(l.name.slice(1)) ? l.name : l.name.charAt(0).toLowerCase() + l.name.slice(1) });
 };
 

@@ -12,6 +12,7 @@ import { t } from '../lang.js';
 export default function AddShelf({ onSaved, onClose }) {
   const [places, setPlaces] = useState([]);
   const [place, setPlace] = useState('');
+  const [typed, setTyped] = useState(null);   // words typed that fit no one spot yet: Next waits for them
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch((err) => setError(errorMessage(err, t("Couldn't load your places. Try again.")))); }, []);
@@ -22,10 +23,10 @@ export default function AddShelf({ onSaved, onClose }) {
     <Modal title={t('Add a whole shelf')} onClose={onClose}>
       <div className="space-y-3" data-add-shelf>
         <p className="text-sm text-gray-700 dark:text-life-100">{t('Where is the shelf? Pick a spot, or type a new one such as Living room › Shelf 1.')}</p>
-        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} />
+        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} onPending={setTyped} />
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setReading(true)} disabled={!chosen} className={buttonClass}>{t('Next: take a photo')}</button>
+          <button type="button" onClick={() => setReading(true)} disabled={!chosen || !!typed} className={buttonClass}>{t('Next: take a photo')}</button>
           <button type="button" onClick={onClose} className={quietButtonClass}>{t('Cancel')}</button>
         </div>
       </div>
