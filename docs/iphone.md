@@ -76,8 +76,8 @@ iPhone and iPad the trial starts with a tap. On Android it still starts by itsel
   the same words and button.
 - `accessNow` in `core/src/access.ts` adds `asks_first` here, and `decide` answers `ask` where Android gets `start`.
 - The trial's first day is Apple's original purchase date, kept under `trial_started` as on Android. After a reinstall
-  the app finds it when it opens, or with "Restore my purchase", so there is no second trial. A day already on the
-  phone (testers) is never moved.
+  the app finds it when it opens, or with "Restore my purchase", so there is no second trial. If the phone already has a
+  day (testers, or a backup), the earlier of the two counts.
 - `query()` answers the trial as `trial_started`, apart from `purchased`. Holding the trial never unlocks.
 - Printing a recipe or the week changes nothing, so it does not open the step.
 - In App Store Connect: In-App Purchases, +, Non-Consumable. Product ID `trial_14_day`, reference name and display name
