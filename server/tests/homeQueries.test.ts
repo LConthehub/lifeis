@@ -17,14 +17,14 @@ import { fillHousehold } from '../src/demoFill.ts';
 /** The requests the pages make when the front page opens (the shell, Home and its cards). */
 const ON_LOAD = [
   '/api/auth/status', '/api/access', '/api/life', '/api/home', '/api/home/dont-forget', '/api/prep/coming?from=TODAY&days=2', '/api/jottings',
-  '/api/assistant', '/api/garden/card', '/api/routine-day', '/api/start', '/api/start/weekly', '/api/shopping/drops',
+  '/api/assistant', '/api/garden/card', '/api/routine-day', '/api/start', '/api/start/weekly', '/api/shopping/drops', '/api/ticker',
 ];
 
 // Set from what the page costs now, with a little room. Before the fix it cost 2,066 (examples) and 1,908 (sample), 1,504 and 1,339 of them for /api/home.
 // If one of these fails, a page is asking the database one question per thing again: batch it with allIn() (core/src/db.ts) instead of raising the number.
-const BUDGET_EXAMPLES = 166; // five more: which parts are on or off is read with the profile (features.ts); one more: what an AI removed, for the person in charge (dontForget.ts)
+const BUDGET_EXAMPLES = 168; // two more: the moving line (/api/ticker), always asked for on Home but not counted until it moved onto Home (Dec 19, 2026), its settings read in one question each; five more: which parts are on or off is read with the profile (features.ts); one more: what an AI removed, for the person in charge (dontForget.ts)
 const BUDGET_HOME_EXAMPLES = 63; // one more question: leftovers to eat soon; one more: which parts are on or off (features.ts); one more: jars waiting for a seal check (canning)
-const BUDGET_SAMPLE = 224; // seven more, for the same reason; one more for what an AI removed; one more: project steps, read for every project at once (projects.ts)
+const BUDGET_SAMPLE = 226; // two more for the moving line; seven more, for the same reason; one more for what an AI removed; one more: project steps, read for every project at once (projects.ts)
 const BUDGET_HOME_SAMPLE = 110;
 /** How many more questions the front page may ask when the household has grown a lot (see the last test). */
 const BUDGET_GROWTH = 15;

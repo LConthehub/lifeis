@@ -15,12 +15,14 @@ import { addDays } from './small.ts';
 
 const ON = 'ticker_on';
 const TIP = 'ticker_tip_done';
+/** "Say what each thing is": on unless the person turned it off. Off, the lines say only when and how many. */
+const SAY = 'ticker_say';
 /** The most lines it ever carries, so the band stays short. */
 export const TICKER_LINES = 3;
 /** How many low foods a line names before it says "and 3 more". */
 const NAMED = 3;
 
-export type TickerState = { on: boolean; tip_done: boolean };
+export type TickerState = { on: boolean; tip_done: boolean; say: boolean };
 
 /** What the ticker may read for this person. A part left out is never looked at. */
 export type TickerReach = { meals: boolean; reminders: boolean; pantry: boolean };
@@ -32,6 +34,8 @@ export type TickerFacts = {
   meals: PlannedMeal[];
   prep: Coming[];
   low: string[];
+  /** False: name nothing (no recipe, no step, no food), only when and how many. */
+  say?: boolean;
 };
 
 const MEAL_ORDER: Record<string, number> = { breakfast: 0, lunch: 1, dinner: 2, snack: 3 };
@@ -69,6 +73,17 @@ export function lowLine(low: string[]): string | null {
 /** The lines, in order: next meal, next reminder, what is low. Nothing to say gives an empty list, so the page shows no band. */
 export function tickerLines(facts: TickerFacts, reach: TickerReach): string[] {
   const lines: string[] = [];
+  const say = facts.say !== false;
+  if (!say) {
+    // Private wording: which meal and when, and how many, but never what a thing is.
+    const meal = reach.meals ? nextMeal(facts.meals, facts.today, facts.time) : null;
+    if (meal) lines.push(`${mealWhen(meal, facts.today)}: on the plan`);
+    const steps = reach.reminders ? facts.prep.filter((p) => p.remind).length : 0;
+    if (steps > 0) lines.push(`${steps} ${steps === 1 ? 'thing' : 'things'} to get ready`);
+    const low = reach.pantry ? new Set(facts.low.map((n) => n.trim()).filter(Boolean)).size : 0;
+    if (low > 0) lines.push(`${low} running low`);
+    return lines.slice(0, TICKER_LINES);
+  }
   if (reach.meals) {
     const meal = nextMeal(facts.meals, facts.today, facts.time);
     if (meal) {
@@ -95,10 +110,13 @@ export function ticker(db: Db, owner: number) {
     'INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', [owner, key, on ? '1' : '0']);
   return {
     /** Off, and the tip not yet dealt with, until the person says otherwise. */
-    async state(): Promise<TickerState> { return { on: await read(ON), tip_done: await read(TIP) }; },
+    async state(): Promise<TickerState> {
+      return { on: await read(ON), tip_done: await read(TIP), say: (await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SAY]))?.value !== '0' };
+    },
     /** Turning it on also ends the tip: it has done its job. */
-    async set(change: { on?: boolean; tip_done?: boolean }): Promise<TickerState> {
+    async set(change: { on?: boolean; tip_done?: boolean; say?: boolean }): Promise<TickerState> {
       if (change.on !== undefined) await write(ON, change.on);
+      if (change.say !== undefined) await write(SAY, change.say);
       if (change.tip_done === true || change.on === true) await write(TIP, true);
       return this.state();
     },
