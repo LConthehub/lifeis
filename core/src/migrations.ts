@@ -3280,6 +3280,30 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE upkeep_jobs ADD COLUMN turns TEXT`,
     ],
   },
+  {
+    number: 147,
+    name: 'job planner: a spec on a project step, the upkeep job a project is done for, and saved job templates',
+    statements: [
+      // A step's spec, kept beside its words: "25 ft-lb", "5 qt 0W-20", "1/4 in gap". Null: none.
+      `ALTER TABLE project_steps ADD COLUMN spec TEXT`,
+      // The upkeep job this project does (an oil change on the car). Finishing the job logs it there and sets when it is
+      // due again. Null: a project for its own sake. A plain number, not a foreign key, so the upgrade tests can take the
+      // column off again; a job that is gone simply reads as none (projects.ts joins it with the owner's own jobs).
+      `ALTER TABLE projects ADD COLUMN job_id INTEGER`,
+      // A job saved to do again: its steps (JSON: [{ "text", "spec" }]) and what it uses (JSON: [{ "label", "quantity",
+      // "unit", "note" }]), by name only, so a template never points at a thing that may be gone.
+      `CREATE TABLE project_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        activity TEXT,
+        steps TEXT NOT NULL,
+        uses TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_project_templates_owner ON project_templates(owner_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

@@ -73,6 +73,8 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE project_templates');
+  await db.run('ALTER TABLE projects DROP COLUMN job_id');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 

@@ -1489,6 +1489,8 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('DROP TABLE project_templates');
+  await database.db.run('ALTER TABLE projects DROP COLUMN job_id');
   await database.db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await database.db.run('ALTER TABLE items DROP COLUMN battery_count');
   await database.db.run('ALTER TABLE items DROP COLUMN battery_size');

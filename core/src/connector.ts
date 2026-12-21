@@ -423,6 +423,8 @@ const TOOLS: ToolDef[] = [
           uses: whole.lines.filter((l) => !(l.item_id !== null && never.ids.has(l.item_id)) && !never.names.has(labelKey(l.label)))
             .map((l) => ({ what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.short ? { short_by: l.short_text } : {}), ...(l.used_on ? { used: true } : {}) })),
           ...(whole.costs.length ? { budget: { planned_cents: whole.budget.planned, spent_cents: whole.budget.spent, left_cents: whole.budget.left } } : {}),
+          ...(whole.steps.length ? { steps: whole.steps.slice(0, 200).map((x) => ({ text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.done_on ? { done: true } : {}) })) } : {}),
+          ...(whole.job ? { for_upkeep_job: whole.job.name } : {}),
           // Only each picture's caption and whether it is an idea or the person's own work. The pictures themselves never leave.
           ...(whole.pictures.length ? { pictures: whole.pictures.slice(0, 40).map((x) => ({ kind: x.kind === 'idea' ? 'Idea' : 'Mine', ...(x.caption ? { caption: x.caption } : {}) })) } : {}),
         };
@@ -1128,18 +1130,34 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_project', section: 'projects', add: true, title: 'Add a project', annotations: ADD,
-    description: 'Start a new project. Status is idea, planned or active (planned if left out). "wanted_by" is a day, like 2046-03-05.',
+    description: 'Start a new project. Status is idea, planned or active (planned if left out). "wanted_by" is a day, like 2046-03-05. ' +
+      'For a job such as an oil change, give its numbered "steps", each with a "spec" where one matters (a torque, an amount, a size), for the person to check before the job.',
     inputSchema: object({
       name: { type: 'string' }, activity: { type: 'string', description: 'What kind of making, such as Sewing or Woodworking' },
       status: { type: 'string', enum: ['idea', 'planned', 'active'] }, wanted_by: { type: 'string' }, notes: { type: 'string' },
+      steps: {
+        type: 'array', maxItems: 60, description: 'The steps, in order',
+        items: object({ text: { type: 'string', description: 'What to do, such as "Loosen the drain plug"' }, spec: { type: 'string', description: 'A spec, such as "25 ft-lb" or "5 qt 0W-20"' } }, ['text']),
+      },
     }, ['name']),
     async run({ db, clock, live }, args) {
       const name = text(args, 'name', 200, true)!;
       const status = text(args, 'status', 20) ?? 'planned';
       if (!['idea', 'planned', 'active'].includes(status)) throw new Problem(400, '"status" is idea, planned or active');
       const notes = text(args, 'notes', 4000);
-      const made = await projects(db, live.owner, clock).createProject({ name, activity: text(args, 'activity', 60), status, due_on: text(args, 'wanted_by', 10), notes: [notes, marked(live.name)].filter(Boolean).join('\n') });
-      return { text: `Added the project ${made.name}. Its id is ${made.id}.`, what: `Added a project: ${made.name}` };
+      // Every step is checked before the project is made, so a bad one adds nothing.
+      const given = args.steps === undefined ? [] : args.steps;
+      if (!Array.isArray(given) || given.length > 60 || given.some((x) => x === null || typeof x !== 'object' || Array.isArray(x))) throw new Problem(400, '"steps" is a list of at most 60 steps, each with its text. Nothing was added.');
+      const steps = (given as Args[]).map((one, at) => {
+        const words = text(one, 'text', 300);
+        if (!words) throw new Problem(400, `Step ${at + 1} has no text. Nothing was added.`);
+        return { words, spec: text(one, 'spec', 120) };
+      });
+      const making = projects(db, live.owner, clock);
+      let made = await making.createProject({ name, activity: text(args, 'activity', 60), status, due_on: text(args, 'wanted_by', 10), notes: [notes, marked(live.name)].filter(Boolean).join('\n') });
+      for (const step of steps) made = await making.addStep(made.id, step.words, step.spec);
+      const said = steps.length ? ` with ${steps.length} step${steps.length === 1 ? '' : 's'}` : '';
+      return { text: `Added the project ${made.name}${said}. Its id is ${made.id}.`, what: `Added a project: ${made.name}${said}` };
     },
   },
   {

@@ -31,6 +31,14 @@ When you mark a job done:
 - supplies come out of what you have, and anything now running low goes on the grocery list
 - the cost can go into the month's spending
 
+## Planning a job ahead
+
+A bigger job, like an oil change, can be planned as a project. Give it numbered steps, each with a **spec** where one matters, like "25 ft-lb" or "5 qt 0W-20". An AI app you connect can fill in the steps for you to check before the job.
+
+On the project, pick the job under **Upkeep job**. When you are done, press **Finish the job** and type the car's miles. Life Is logs it on the job and works out when it is next due, by date or by miles, whichever comes first.
+
+**Save as template** keeps the steps and what the job uses. Next time, pick it under **Start from a template** in a new project.
+
 ## Bills and renewals
 
 A bill stays on its date. Rent paid four days late is still due on the 1st next month.

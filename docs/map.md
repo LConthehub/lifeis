@@ -416,8 +416,19 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Piece: `frontend/src/components/ProjectPictures.jsx`. Kinds of project come from the shared list
   (`core/src/catalog.ts`) through `frontend/src/projectKinds.js`.
 - Core: `core/src/projects.ts`
-- Tables: `projects`, `project_items`, `project_sessions`, `project_costs`, `project_pictures`
-- Tests: `core/tests/making.test.ts`, `projectPictures.test.ts`
+- Tables: `projects`, `project_items`, `project_sessions`, `project_costs`, `project_pictures`, `project_steps`, `project_templates`
+- The job planner (Dec 21, 2026, migration 147): a step can carry a `spec` ("25 ft-lb"). `projects.job_id` ties a project
+  to one of the person's own upkeep jobs (a plain number; a job that is gone reads as none). `finishJob` in
+  `core/src/projects.ts` logs it on the upkeep job (`upkeep().done`, with the day and a reading such as the mileage),
+  which sets when it is next due, then finishes the project; it stays free after the trial (`FINISHING` in
+  `core/src/access.ts`). `saveTemplate` keeps a project's steps and what it uses by name in `project_templates`;
+  `useTemplate` starts a new project from one. Addresses: `PUT /api/projects/:id/job`, `POST /api/projects/:id/finish-job`,
+  `POST /api/projects/:id/template`, `GET /api/projects/templates`, `POST /api/projects/templates/:id/use`,
+  `DELETE /api/projects/templates/:id`. Page: the **Upkeep job** box (`UpkeepJob`, `data-upkeep-job`), **Save as
+  template** in the header, and **Start from a template** in the new project window (`FromTemplate`). The connector's
+  `add_project` takes `steps` with a `spec` each, and `get_projects` reads them back. Templates are in the download as
+  `project-templates.csv` (not brought in again); specs are a column of `project-steps.csv`.
+- Tests: `core/tests/making.test.ts`, `projectPictures.test.ts`, `jobPlanner.test.ts`
 - Walk-throughs: `project-pictures`; `things-kept` and `gear-and-copy-history` touch projects too (not checked in
   detail)
 

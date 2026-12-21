@@ -502,14 +502,21 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     })],
     ['DELETE', at('projects/pictures/:id'), async (c) => ({ json: await making(c).removePicture(c.id) })],
 
-    ['POST', at('projects/:id/steps'), async (c) => ({ status: 201, json: await making(c).addStep(c.id, read.text(c.body, 'text')) })],
+    ['POST', at('projects/:id/steps'), async (c) => ({ status: 201, json: await making(c).addStep(c.id, read.text(c.body, 'text'), read.maybeText(c.body, 'spec')) })],
     ['PUT', at('projects/steps/:id'), async (c) => {
-      // Either or both: new words, and checked or unchecked.
-      if (sent(c.body, 'text')) await making(c).renameStep(c.id, read.text(c.body, 'text'));
+      // Either or both: new words (and a spec, when one is sent), and checked or unchecked.
+      if (sent(c.body, 'text')) await making(c).renameStep(c.id, read.text(c.body, 'text'), sent(c.body, 'spec') ? read.maybeText(c.body, 'spec') : undefined);
       return { json: sent(c.body, 'done') ? await making(c).checkStep(c.id, read.yesNo(c.body, 'done')) : await making(c).getProjectOfStep(c.id) };
     }],
     ['POST', at('projects/steps/:id/move'), async (c) => ({ json: await making(c).moveStep(c.id, read.text(c.body, 'direction') as 'up' | 'down') })],
     ['DELETE', at('projects/steps/:id'), async (c) => ({ json: await making(c).removeStep(c.id) })],
+    // The job planner: the upkeep job a project does, finishing it there, and jobs saved as templates.
+    ['PUT', at('projects/:id/job'), async (c) => ({ json: await making(c).setJob(c.id, read.maybeWhole(c.body, 'job_id')) })],
+    ['POST', at('projects/:id/finish-job'), async (c) => ({ json: await making(c).finishJob(c.id, { day: read.maybeText(c.body, 'day'), reading: read.maybeNumber(c.body, 'reading'), minutes: read.maybeWhole(c.body, 'minutes') }) })],
+    ['POST', at('projects/:id/template'), async (c) => ({ status: 201, json: await making(c).saveTemplate(c.id, read.maybeText(c.body, 'name')) })],
+    ['GET', at('projects/templates'), async (c) => ({ json: await making(c).templates() })],
+    ['POST', at('projects/templates/:id/use'), async (c) => ({ status: 201, json: await making(c).useTemplate(c.id, { name: read.maybeText(c.body, 'name'), due_on: read.maybeText(c.body, 'due_on'), job_id: read.maybeWhole(c.body, 'job_id') }) })],
+    ['DELETE', at('projects/templates/:id'), async (c) => ({ json: await making(c).removeTemplate(c.id) })],
     ['POST', at('projects/:id/lines'), async (c) => ({ status: 201, json: await making(c).addLine(c.id, lineFrom(c.body)) })],
     ['PUT', at('projects/lines/:id'), async (c) => ({ json: await making(c).updateLine(c.id, lineFrom(c.body)) })],
     ['DELETE', at('projects/lines/:id'), async (c) => ({ json: await making(c).removeLine(c.id) })],

@@ -882,9 +882,18 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('project-time.csv', ['Project', 'Day', 'Minutes', 'Notes'],
     (await all('SELECT s.project_id, s.day, s.minutes, s.note FROM project_sessions s JOIN projects p ON p.id = s.project_id WHERE p.owner_id = ? ORDER BY s.day, s.id'))
       .map((s) => [str(projectOf.get(s.project_id as number)?.name), str(s.day), str(s.minutes), str(s.note)]));
-  out.csv('project-steps.csv', ['Project', 'Step', 'Done on'],
-    (await all('SELECT t.project_id, t.text, t.done_on FROM project_steps t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ? ORDER BY t.project_id, t.position, t.id'))
-      .map((t) => [str(projectOf.get(t.project_id as number)?.name), str(t.text), str(t.done_on)]));
+  out.csv('project-steps.csv', ['Project', 'Step', 'Spec', 'Done on'],
+    (await all('SELECT t.project_id, t.text, t.spec, t.done_on FROM project_steps t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ? ORDER BY t.project_id, t.position, t.id'))
+      .map((t) => [str(projectOf.get(t.project_id as number)?.name), str(t.text), str(t.spec), str(t.done_on)]));
+  // Jobs saved to do again (the job planner): steps as "words [spec]", one to a line, and what each uses. Not brought in again.
+  if (await hasTable(q, 'project_templates')) {
+    const listed = (kept: unknown): Record<string, Value>[] => { try { const v: unknown = JSON.parse(String(kept)); return Array.isArray(v) ? v : []; } catch { return []; } };
+    out.csv('project-templates.csv', ['Template', 'Kind', 'Steps', 'Uses'],
+      (await all('SELECT name, activity, steps, uses FROM project_templates WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id'))
+        .map((t) => [str(t.name), str(t.activity),
+          listed(t.steps).map((x) => `${str(x.text)}${x.spec ? ` [${str(x.spec)}]` : ''}`).join('\n'),
+          listed(t.uses).map((u) => [u.quantity, u.unit, u.label].map((v) => str(v)).filter(Boolean).join(' ')).join('\n')]));
+  }
   out.csv('project-costs.csv', ['Project', 'What', 'Planned', 'Spent', 'Paid on', 'Notes'],
     (await all('SELECT c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note FROM project_costs c JOIN projects p ON p.id = c.project_id WHERE p.owner_id = ? ORDER BY c.project_id, c.sort_order, c.id'))
       .map((c) => [str(projectOf.get(c.project_id as number)?.name), str(c.label), dollars(c.planned_cents), dollars(c.actual_cents), str(c.paid_on), str(c.note)]));
@@ -1230,6 +1239,7 @@ const FILE_ABOUT: [string, string][] = [
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it.'],
   ['holidays.csv', 'Holidays: how each finds its day. holiday-years.csv has each year (its plan, days to put up and take down, notes for next year) and holiday-lists.csv has what each year keeps: guests, cards, gifts, decorations and countdown steps.'],
   ['outdoor-trips.csv', 'Outdoor trips: the parts each has on. outdoor-trip-years.csv has each year (its plan, the water, the site booking, notes for next year) and outdoor-trip-lists.csv has what each year kept: the bring list, seasons, the catch log and the harvest log.'],
+  ['project-templates.csv', 'Projects saved as templates, to start a job again: each one\'s steps, with any spec such as a torque, and what it uses. They are not brought in again.'],
   ['wishlists.csv', 'Wishlists: each gift idea, who it is for, the price, the store, the day its sale ends, who added it, its link and note, and the day it was got. A wish for you is never here, so a gift stays a surprise. It is not brought in again.'],
   ['money-categories.csv', 'Your spending categories and what each is for a month.'],
   ['money-entries.csv', 'What you wrote down as spent.'],
@@ -3379,7 +3389,7 @@ ${mediaId}`);
       for (const x of steps.filter(mine)) {
         const text = clean(cellOf(x, 'Step'), 300);
         if (!text || order >= 200) continue;
-        await c.tx.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, ?, ?)', [made.lastId, order, text, dayOf(cellOf(x, 'Done on')), c.at]);
+        await c.tx.run('INSERT INTO project_steps (project_id, position, text, spec, done_on, created_at) VALUES (?, ?, ?, ?, ?, ?)', [made.lastId, order, text, clean(cellOf(x, 'Spec'), 120), dayOf(cellOf(x, 'Done on')), c.at]);
         order += 1;
       }
       order = 0;

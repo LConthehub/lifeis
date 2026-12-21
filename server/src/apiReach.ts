@@ -81,6 +81,7 @@ export const OPEN = new Set<string>([
   'POST projects/:id/lines', 'PUT projects/lines/:id', 'DELETE projects/lines/:id', 'POST projects/lines/:id/use',
   'POST projects/:id/sessions', 'DELETE projects/sessions/:id',
   'POST projects/:id/steps', 'PUT projects/steps/:id', 'POST projects/steps/:id/move', 'DELETE projects/steps/:id',
+  'PUT projects/:id/job', 'POST projects/:id/finish-job', 'POST projects/:id/template', 'GET projects/templates', 'POST projects/templates/:id/use', 'DELETE projects/templates/:id',
   // calendar
   'GET calendar/events', 'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'POST calendar/events/:id/move', 'DELETE calendar/events/:id',
   // media
