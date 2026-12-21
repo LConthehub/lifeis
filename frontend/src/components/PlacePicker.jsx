@@ -166,7 +166,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
       <div className="relative">
         <input ref={box} role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={t('Where')}
           aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined} autoComplete="off"
-          value={text ?? chosen?.path ?? ''} placeholder={t('Type a spot, like freezer')} className={`${inputClass} min-h-[44px]`}
+          value={text ?? chosen?.path ?? ''} placeholder={t('Type a spot, like freezer')} className={`${inputClass} min-h-[44px] scroll-mt-[calc(var(--header-height,6rem)+2.5rem)]`}
           onFocus={(e) => {
             setFocused(true);
             if (held === null) setText('');
