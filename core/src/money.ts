@@ -109,6 +109,8 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   /** The categories this person can see: their own, and those shared with them. */
   // Plain `?` marks only: each use of SEEN takes the person twice (`seen`), in the order the marks appear.
+  /** Entries paid through a bill are counted under Bills, not as spending. */
+  const BILL_PAID = "SELECT d.money_entry_id AS id FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.kind = 'bill' AND d.money_entry_id IS NOT NULL";
   const SEEN = `SELECT c.id FROM money_categories c WHERE c.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = c.id AND s.user_id = ?)`;
   const seen = [owner, owner];
 
@@ -229,9 +231,10 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
       const within = [`${month}-01`, `${month}-31`];
       const sign = await db.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
       const goalIds = await goalEntryIds(db, owner);
+      const billPaid = new Set((await db.all<{ id: number }>(`${BILL_PAID}`)).map((r) => r.id));
       const rows = await db.all<{ id: number; name: string; monthly_cents: number; owner_id: number; owner: string; spent: number }>(
         `SELECT c.id, c.name, c.monthly_cents, c.owner_id, ${shown('u')} AS owner,
-                COALESCE((SELECT SUM(CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END) FROM money_entries e WHERE e.category_id = c.id AND e.day BETWEEN ? AND ?${goalIds.size > 0 ? ` AND e.id NOT IN (${[...goalIds].map(() => '?').join(',')})` : ''}), 0) AS spent
+                COALESCE((SELECT SUM(CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END) FROM money_entries e WHERE e.category_id = c.id AND e.day BETWEEN ? AND ? AND e.id NOT IN (${BILL_PAID})${goalIds.size > 0 ? ` AND e.id NOT IN (${[...goalIds].map(() => '?').join(',')})` : ''}), 0) AS spent
          FROM money_categories c JOIN users u ON u.id = c.owner_id WHERE c.id IN (${SEEN}) ORDER BY c.sort_order, c.id`, [...within, ...goalIds, ...seen]);
       const shares = await db.all<{ category_id: number; id: number; username: string; name: string }>(
         `SELECT s.category_id, u.id, u.username, ${shown('u')} AS name FROM money_shares s JOIN users u ON u.id = s.user_id WHERE s.category_id IN (${SEEN}) ORDER BY u.username`, seen);
@@ -256,7 +259,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
          ORDER BY COALESCE(p.due_on, '9999'), p.id, k.sort_order, k.id`, [owner]))
         .map((c): ComingCost => ({ project_id: c.project_id, project: c.project, label: c.label, cents: c.cents, month: c.due_on ? c.due_on.slice(0, 7) : null }))
         .filter((c) => month >= thisMonth && (c.month ?? thisMonth) === month);
-      const uncategorised = entries.filter((e) => e.category_id === null && !goalIds.has(e.id)).reduce((sum, e) => sum + e.cents, 0);
+      const uncategorised = entries.filter((e) => e.category_id === null && !goalIds.has(e.id) && !billPaid.has(e.id)).reduce((sum, e) => sum + e.cents, 0);
       const onProjects = lines.reduce((sum, l) => sum + l.cents, 0);
       const planned = categories.reduce((sum, c) => sum + c.monthly_cents, 0);
       const spent = categories.reduce((sum, c) => sum + c.spent, 0) + uncategorised + onProjects;

@@ -1861,10 +1861,11 @@ it('licenses are kept over the web, with a renewal that follows them, and the nu
   expect((await admin.get(`/api/things/licenses/${made.json.id}`)).json.number).toBe('D123-4567');
   expect((await admin.get('/api/things/licenses/expiring?days=60')).json.map((l: { name: string }) => l.name)).toEqual(["Driver's license"]);
 
-  // "Remind me to renew": a renewal in upkeep, first due 30 days before, which follows the expiry day.
+  // "Remind me to renew": a renewal in upkeep, first due 30 days before, which follows the expiry day. That day has
+  // passed here, so the renewal is due by the day the license runs out, not past due before it.
   expect((await admin.post(`/api/things/licenses/${made.json.id}/reminder`, { lead_n: 5, lead_unit: 'fortnight' })).status).toBe(400);
   const set = (await admin.post(`/api/things/licenses/${made.json.id}/reminder`, { term_years: 4 })).json;
-  expect(set.reminder).toMatchObject({ lead: { n: 30, unit: 'day' }, term_years: 4, due_on: dayIn(-10), renewed: false });
+  expect(set.reminder).toMatchObject({ lead: { n: 30, unit: 'day' }, term_years: 4, due_on: dayIn(20), state: 'due', renewed: false });
   const job = (await admin.get(`/api/things/upkeep/${set.reminder.job_id}`)).json;
   expect([job.name, job.kind, job.first_due]).toEqual(["Renew Dana's driver's license", 'renewal', dayIn(-10)]);
   expect(JSON.stringify(job)).not.toContain('D123-4567');

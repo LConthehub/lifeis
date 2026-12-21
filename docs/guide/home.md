@@ -173,7 +173,7 @@ An entry can say where a thing is, using the places you already keep, and carry 
 Choose **More**, then **Print**, and choose how:
 
 - **Full manual:** letter pages with page numbers. Emergencies and who to call come first, then the Wi-Fi with a code a phone can read to join, the pets, how the house works, and your Home lab.
-- **Fridge sheet:** one page with emergency numbers, the Wi-Fi code, and how to feed the pets.
+- **Fridge sheet:** one page with emergency numbers, the Wi-Fi code, and the pets' food and medicines (any step in a pet's routine about food or a medicine).
 - **Pocket zine:** one sheet, printed on one side, with eight small panels. Fold it in half, cut the dashed line between the middle four panels, and fold it into a little book. Anything too long for a panel says "More in the full manual."
 
 Private entries are left off the paper unless you check the box. The Wi-Fi code is drawn on your device. Choose a **Print style** first: Life Is look, Plain chocolate or Plain black.

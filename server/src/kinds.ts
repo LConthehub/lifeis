@@ -86,6 +86,7 @@ export const RULES: Record<string, Rule> = {
   'kitchen/allergies': adults,
   'kitchen/allergies/recipes': kidOnly,
   'kitchen/allergies/status': kidOnly,
+  'kitchen/allergies/meals': kidOnly,
   // Recipes from a book (an epub): the switch and the import are for adults, and only on a Life Is the person hosts.
   'kitchen/book-import': adults,
   'kitchen/mealboard': adults,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { cardClass, errorMessage, quietButtonClass } from '../components/ui';
+import { cardClass, errorMessage, quietButtonClass, shortDay } from '../components/ui';
+import { todayHere } from '../ago';
 import { t } from '../lang.js';
 
 const whenWords = (due) => {
@@ -36,10 +37,12 @@ export default function SharedChores({ user }) {
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-medium text-gray-800 dark:text-life-50">{job.name}</p>
               <p className="text-xs text-gray-600 dark:text-life-200">
-                {[job.member ? t('For {name}', { name: job.member.name }) : null, whenWords(job.due), job.last_done ? t('Last done {when}', { when: job.last_done.day }) : null].filter(Boolean).join('. ')}
+                {[job.member ? t('For {name}', { name: job.member.name }) : null, whenWords(job.due), job.last_done ? t('Last done {when}', { when: shortDay(job.last_done.day) }) : null].filter(Boolean).join('. ')}
               </p>
             </div>
-            <button type="button" onClick={() => done(job)} aria-label={t('Done: {name}', { name: job.name })} className={`${quietButtonClass} min-h-[44px] flex-none px-4`}>{t('Done')}</button>
+            {job.last_done?.day === todayHere()
+              ? <span role="status" className="flex-none text-sm text-gray-700 dark:text-life-100" data-done-today>{t('Done today')}</span>
+              : <button type="button" onClick={() => done(job)} aria-label={t('Done: {name}', { name: job.name })} className={`${quietButtonClass} min-h-[44px] flex-none px-4`}>{t('Done')}</button>}
           </li>
         ))}
       </ul>

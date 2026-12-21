@@ -192,6 +192,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
   `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
   `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`
+- Typed words kept (`core/tests/typedWordsKept.test.ts`): `frontend/src/placeMatch.js` says which one spot typed words mean
+  (`PlacePicker.jsx` uses it when the box is left; words that fit none or several stay in the box with a line, and
+  the Add form will not save until they are settled). `inventory.namedLike` (route `/api/things/same-name`) finds what is
+  already owned under a typed name: "Fill this place" and box packing move it instead of adding a copy. `updateItem` takes
+  `kind_id`: details the new kind also has carry over, and the rest become the thing's own fields.
 - Vague scan names: `frontend/src/components/vagueName.js` (the guess) and `NameNowChoice.jsx` (Name it now / Save, rename
   later). Saved for later sets `needs_name` (migration 122, columns on `items` and `ingredients`); a new name clears it.
   Shown as a "Needs a name" chip on `Things.jsx` and `Pantry.jsx`. Walk-through: `name-it-now`
@@ -676,7 +681,7 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   when it opens (`CookingView.jsx`), never mid-cook. The kitchen's everyday pages show no trial banner; its paid tools (Prices, Plan 2 weeks,
   Preserving, Batches) show `AccessNote` inside their own sheet or page. The paid/free split by address is `PAID_KITCHEN` in `access.ts`.
 - Walk-throughs: also `free-recipes`
-- Tests: `core/tests/access.test.ts`
+- Tests: `core/tests/access.test.ts`, `core/tests/finishingAfterTrial.test.ts`, `server/tests/deviceFinishing.test.ts`
 - Walk-throughs: `trial`, `unlock`
 - Store words: `docs/store-listing.md`
 

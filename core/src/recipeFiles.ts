@@ -255,10 +255,33 @@ export function readGroceryList(pasted: string): string[] {
   return things;
 }
 
+/**
+ * The list Life Is shares as text starts with "Groceries (9 items)" (or "Groceries for Aldi (...)", or "Compras (9 cosas)")
+ * and has aisle or store headings with no colon. When pasted text is that, only the lines that start with a list mark
+ * are things to buy, and what was already in the buggy ("[x]", or under "In the buggy") is left out.
+ */
+const SHARE_HEAD = /^(?:Groceries|Compras)(?: (?:for|de|en|para) .+)? \([^()]*\)$/i;
+const SHARE_BOUGHT = /^(?:In the buggy|En el carrito)$/i;
+function ownShare(pasted: string): string {
+  const rows = pasted.split(/\r?\n/);
+  const first = rows.find((r) => r.trim());
+  if (!first || !SHARE_HEAD.test(first.trim())) return pasted;
+  const kept: string[] = [];
+  let bought = false;
+  for (const raw of rows) {
+    const line = raw.trim();
+    if (!line || line === first.trim()) continue;
+    if (!MARK.test(line)) { bought = SHARE_BOUGHT.test(line); continue; }
+    if (bought || /^\[[xX]\]/.test(line)) continue;
+    kept.push(line);
+  }
+  return kept.join('\n');
+}
+
 /** The lines of any pasted or read list, one thing each (what readGroceryList does, without the limits). Used for a scanned note too. */
 export function listPieces(pasted: string): string[] {
   const things: string[] = [];
-  for (const raw of pasted.replace(/^﻿/, '').split(/\r?\n/)) {
+  for (const raw of ownShare(pasted.replace(/^﻿/, '')).split(/\r?\n/)) {
     let line = raw.trim();
     for (let i = 0; i < 4; i += 1) {
       const before = line;

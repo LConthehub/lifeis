@@ -10,8 +10,11 @@
  * of the newer parts, only the money ones are covered (owner, Dec 4, 2026). The family screen is covered too (owner, Dec 13, 2026);
  * today it only runs on a Life Is someone hosts, so this matters once it reaches the app.
  *
+ * One clock covers all of them: a single 14-day trial for Life Is, counted from the first thing written in any covered part (owner, Dec 18, 2026).
+ *
  * The promise that matters: when the trial ends, nothing that was entered is hidden or taken away. Those
- * parts can still be read, searched and backed up; they just can't be changed until Life Is is unlocked.
+ * parts can still be read, searched and backed up. Finishing what is already there stays free too (FINISHING below: Done,
+ * Paid, back on the shelf, a guest who came, and undoing the same mark). Adding and changing need the unlock.
  *
  * None of this applies to a Life Is someone hosts themselves, or to the app when it is connected to one.
  * Nothing here talks to a shop: whether it has been unlocked, and when the trial began, are handed in.
@@ -37,6 +40,75 @@ const PAID_KITCHEN: readonly RegExp[] = [
   /^\/api\/kitchen\/pantry\/preserving(\/[0-9]+(\/(seal|next-year))?|\/supplies)?$/, // canning and preserving
   /^\/api\/prep\//,                                                             // prep and thaw reminders
 ];
+const ID = '[0-9]{1,15}';
+const at = (tail: string) => new RegExp(`^/api/${tail.replace(/:id/g, ID)}$`);
+/**
+ * Finishing, which stays free after the trial (owner, Dec 18, 2026): marking something already there as done, paid, returned or
+ * attended, and undoing that same mark. Nothing here adds a record or changes details. `only` lists the one or two fields a request
+ * may carry for it to count (a tick sends just that field); a request with anything else in it is a change, and is refused.
+ * The two mark-only requests that can't be told apart by their body alone are finishesProject() and the pages' own lists below.
+ */
+const FINISHING: readonly { method: string; path: RegExp; only?: readonly string[] }[] = [
+  // Upkeep jobs, chores, bills and pet care: Done, and taking it back; an allowance marked paid, and taken back.
+  { method: 'POST', path: at('things/upkeep/:id/done') },
+  { method: 'DELETE', path: at('things/upkeep/done/:id') },
+  { method: 'POST', path: at('things/upkeep/allowance/paid') },
+  { method: 'DELETE', path: at('things/upkeep/allowance/paid/:id') },
+  // A landlord's repair marked fixed.
+  { method: 'POST', path: at('things/renting/jobs/:id/fixed') },
+  // A garden plant's watering.
+  { method: 'POST', path: at('garden/plants/:id/water') },
+  // A project's cost marked paid, and taken back. Setting a project Finished is finishesProject().
+  { method: 'POST', path: at('projects/costs/:id/pay') },
+  { method: 'POST', path: at('projects/costs/:id/unpay') },
+  // A book, film or game put back on the shelf, and that taken back.
+  { method: 'POST', path: at('media/copies/:id/check-in') },
+  { method: 'POST', path: at('media/turns/:id/undo') },
+  // A shared cost settled, and taken back.
+  { method: 'POST', path: at('splits/shares/:id/settle') },
+  // A recall seen to, and taken back.
+  { method: 'POST', path: at('recalls/:id/dismiss') },
+  { method: 'POST', path: at('recalls/:id/restore') },
+  // A coupon used.
+  { method: 'POST', path: at('shopping/coupons/:id/use') },
+  // The family screen's grocery list: ticking a line.
+  { method: 'POST', path: at('family-screen/grocery/:id/tick') },
+  // Plans: a task or a dish ticked, a guest who came, a tradition kept, decorations put up, taken down and boxed; a year or trip finished.
+  { method: 'PUT', path: at('plans/items/:id'), only: ['done'] },
+  { method: 'PUT', path: at('plans/food-lines/:id'), only: ['done'] },
+  { method: 'PUT', path: at('plans/traditions/:id'), only: ['done'] },
+  { method: 'PUT', path: at('plans/holidays/people/:id'), only: ['done'] },
+  { method: 'PUT', path: at('plans/holidays/decor/:id'), only: ['put_up', 'taken_down', 'boxed', 'need_done'] },
+  { method: 'PUT', path: at('plans/holidays/years/:id/ticks'), only: ['key', 'done'] },
+  { method: 'POST', path: at('plans/holidays/years/:id/take-down-done') },
+  { method: 'POST', path: at('plans/holidays/years/:id/finish') },
+  { method: 'POST', path: at('plans/trips/years/:id/finish') },
+  { method: 'PUT', path: at('plans/trips/years/:id'), only: ['packed', 'returned', 'after_done'] },
+  { method: 'PUT', path: at('plans/trips/gear/:id'), only: ['packed', 'returned', 'after_done'] },
+  { method: 'PUT', path: at('plans/trips/plan-things/:id'), only: ['returned', 'after_done'] },
+];
+
+/** Whether a request is finishing with what is already there (Done, Paid, back on the shelf, came), which stays free after the trial. */
+export function isFinishing(method: string, path: string, body?: Record<string, unknown>): boolean {
+  return FINISHING.some((one) => {
+    if (one.method !== method || !one.path.test(path)) return false;
+    if (!one.only) return true;
+    const sent = body ? Object.keys(body) : [];
+    return sent.length > 0 && sent.every((key) => (one.only as readonly string[]).includes(key));
+  });
+}
+
+/**
+ * Setting a project Finished, or taking that back, sends the whole project again (name, kind, status, date, notes). It counts as
+ * finishing only when nothing but the status differs from what is kept, and either the new or the old status is Finished.
+ */
+export function finishesProject(body: Record<string, unknown> | undefined, kept: Record<string, unknown> | null | undefined): boolean {
+  if (!body || !kept || body.status === kept.status) return false;
+  if (body.status !== 'done' && kept.status !== 'done') return false;
+  const same = (a: unknown, b: unknown) => (a ?? '') === (b ?? '');
+  return ['name', 'activity', 'due_on', 'notes'].every((key) => same(body[key], kept[key]));
+}
+
 /** In /api/shopping, what the owner kept free: SNAP tags. Prices, trips, stores and coupons are covered. */
 const FREE_SHOPPING = /^\/api\/shopping\/snap(-fix|-food)?(\/[0-9]+)?$/;
 
@@ -93,7 +165,7 @@ export function isPaidPath(path: string): boolean {
   return (PAID_PARTS as readonly string[]).includes(part ?? '');
 }
 
-export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. Everything you entered is still here to read and to back up. Unlocking Life Is (${PRICE}, once) lets you change it again. Already bought it? Tap "Restore my purchase" in Settings.`;
+export const ENDED_MESSAGE = `Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock (${PRICE}, once). The kitchen by hand stays free. Already bought it? Tap "Restore my purchase" in Settings.`;
 
 /**
  * What to do with one request: 'go', 'start' (go, and the trial begins now), or 'read_only' (refuse: the
@@ -101,6 +173,8 @@ export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. 
  */
 export function decide(access: Access, method: string, path: string, body?: Record<string, unknown>): 'go' | 'start' | 'read_only' {
   if (access.state === 'unlocked' || !isPaidPath(path) || method === 'GET') return 'go';
+  // Finishing with what is already there never needs the unlock, and never starts the trial.
+  if (isFinishing(method, path, body)) return 'go';
   // Taking a leftover or a batch of jars off the list is finishing with it, not using the tool.
   if (method === 'DELETE' && path.startsWith('/api/kitchen/')) return 'go';
   // Taking every prep reminder off a recipe or a meal is the only way to stop them, so it always works.

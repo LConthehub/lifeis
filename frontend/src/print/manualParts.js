@@ -40,13 +40,16 @@ export function manualParts(manual, { includePrivate = false } = {}) {
   };
 }
 
-/** The feeding steps of the pets' routines, for the fridge sheet: [{ pet, time, steps: ["Feed 1 cup (Dog food)"] }]. */
+/** Words that mark a feeding step or a medicine step in a pet's routine. */
+const FEED_OR_MEDICINE = /\bfeed|\bfood|\bmeal|\bpills?\b|\bmedicines?\b|\bmeds?\b|\bdose|\btablets?\b|\bdrops?\b|\binsulin\b|\bshots?\b|\binjections?\b|\binhalers?\b|\bointments?\b/i;
+
+/** The feeding and medicine steps of the pets' routines, for the fridge sheet: [{ pet, time, steps: ["Feed 1 cup (Dog food)"] }]. */
 export function feedingFrom(routines) {
   const out = [];
   for (const r of routines ?? []) {
     if (r.for_pet == null) continue;
     for (const t of r.times) {
-      const steps = t.steps.filter((s) => /\bfeed|\bfood|\bmeal/i.test(s.words) || s.item).map((s) => `${s.words}${s.item && !s.words.toLowerCase().includes(s.item.toLowerCase()) ? ` (${s.item})` : ''}`);
+      const steps = t.steps.filter((s) => FEED_OR_MEDICINE.test(s.words) || s.item).map((s) => `${s.words}${s.item && !s.words.toLowerCase().includes(s.item.toLowerCase()) ? ` (${s.item})` : ''}`);
       if (steps.length) out.push({ pet: r.who, time: t.name, at: t.at_words, steps });
     }
   }

@@ -95,6 +95,7 @@ export default {
   'Who lives here?': '¿Quién vive aquí?',
   'First names are enough, and all of it is optional.': 'Basta con los nombres de pila, y todo es opcional.',
   'Sam, Alex': 'Sam, Alex',
+  "Their phones won't see this. To share, run Life Is at home and connect each phone.": 'Sus teléfonos no verán esto. Para compartir, usa Life Is en casa y conecta cada teléfono.',
   'This only names them; it does not make sign-ins.': 'Esto solo los nombra; no crea inicios de sesión.',
   'Children': 'Niños',
   'Hank, Loretta': 'Hank, Loretta',

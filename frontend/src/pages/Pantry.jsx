@@ -13,12 +13,12 @@ import { TagPicker, TagWords, saveTags } from '../components/tags';
 import { SnapChoice, SnapTag } from '../components/SnapTag';
 import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies';
 import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks, shortDay } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
-const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
+const dayWords = shortDay;
 const NO_SPOT = 'No spot yet';
 const toDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return toDay(d); };

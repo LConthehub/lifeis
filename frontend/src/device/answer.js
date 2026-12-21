@@ -8,7 +8,7 @@
  * There is no sign-in, because there is nobody to tell apart: the device belongs to one person, and the
  * device's own lock is the front door. So the few addresses about accounts answer for that one person.
  */
-import { accessNow, decide, earlierTrial, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, FREE_RECIPES, Problem, recipesKept, setRecipeLimit, WARN_FROM } from '../../../core/src/index.ts';
+import { accessNow, decide, earlierTrial, finishesProject, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, FREE_RECIPES, Problem, recipesKept, setRecipeLimit, WARN_FROM } from '../../../core/src/index.ts';
 import { everydayRoutes } from '../../../server/src/everydayRoutes.ts';
 import { Refusal } from '../../../server/src/http.ts';
 import { t } from '../lang.js';
@@ -97,12 +97,19 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       if (!route) throw new Refusal(405, 'Method not allowed');
       // The parts the unlock covers: the trial begins at the first thing written, and once it has ended they
       // can be read but not changed. Nothing is ever hidden.
-      const allowed = decide(access(), method, path, body && typeof body === 'object' ? body : undefined);
-      if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
-      reply = await route[2]({
+      const context = {
         path, query: url.searchParams, id: Number(route[1].exec(path)[1] ?? 0), body: body && typeof body === 'object' ? body : {},
         user, kitchen: kitchen(db, user.id, clock), clock, token: undefined, ip: '', https: true, local: true,
-      });
+      };
+      let allowed = decide(access(), method, path, body && typeof body === 'object' ? body : undefined);
+      // Setting a project Finished sends the whole project again, so it is only finishing if nothing else about it changed.
+      if (allowed === 'read_only' && method === 'PUT' && /^\/api\/projects\/[0-9]+$/.test(path)) {
+        const look = routes.find(([m, pattern]) => m === 'GET' && pattern.test(path));
+        const kept = look ? (await look[2](context)).json : null;
+        if (finishesProject(context.body, kept)) allowed = 'go';
+      }
+      if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
+      reply = await route[2](context);
       // The trial begins once something has really been written: a save that was refused (a form left blank) does not start it.
       if (allowed === 'start' && (reply.status ?? 200) < 300 && !standing.trial_started) {
         standing = { ...standing, trial_started: new Date().toISOString() };
@@ -110,7 +117,8 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
         await held.begin(standing.trial_started).catch((problem) => { console.error(problem); standing = { ...standing, trial_started: null }; });
       }
     } catch (problem) {
-      if (problem instanceof Problem || problem instanceof Refusal) reply = { status: problem.status, json: { detail: problem.message } };
+      // `trial_ended` lets the pages tell the end of the free trial from any other refusal, in any language (it opens the unlock dialog).
+      if (problem instanceof Problem || problem instanceof Refusal) reply = { status: problem.status, json: { detail: problem.message, ...(problem.message === ENDED_MESSAGE ? { trial_ended: true } : {}) } };
       else { console.error(problem); reply = { status: 500, json: { detail: t("That didn't work. Try again in a moment.") } }; }
     }
     return { status: reply.status ?? 200, data: reply.json !== undefined ? reply.json : reply.body ?? '', headers: reply.headers ?? {} };

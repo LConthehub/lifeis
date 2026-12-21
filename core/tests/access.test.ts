@@ -97,7 +97,8 @@ it('covers shared costs and savings pots, and keeps reading and working out a sp
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   for (const path of paths) {
     expect(decide(ended, 'GET', path)).toBe('go');
-    for (const method of ['POST', 'PUT', 'DELETE']) expect(decide(ended, method, path)).toBe('read_only');
+    // Settling a share is finishing, and stays free (finishingAfterTrial.test.ts); the rest is covered.
+    for (const method of ['POST', 'PUT', 'DELETE']) expect(decide(ended, method, path)).toBe(path.endsWith('/settle') && method === 'POST' ? 'go' : 'read_only');
   }
   // Working out what a split would come to writes nothing.
   expect(isPaidPath('/api/splits/preview')).toBe(false);

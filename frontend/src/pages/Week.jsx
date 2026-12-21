@@ -18,6 +18,7 @@ import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragT
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
+import { LineFlags, RecipeMark, useFlaggedRecipes, useMealFlags } from '../components/Allergies';
 import AskReminder, { askReminder } from '../components/AskReminder';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -35,6 +36,8 @@ function startOfWeek(d) {
 export default function Week() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState(null);
+  const mealFlags = useMealFlags(meals);
+  const flaggedRecipes = useFlaggedRecipes();
   const [adding, setAdding] = useState(null);
   const gate = useFeatureGate();
   const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list', 'names' or 'plan'
@@ -211,6 +214,8 @@ export default function Week() {
                           {m.leftover && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-leftover>· {t('Leftovers')}</span>}
                           {m.cooked_on && <span className="ml-1 text-xs text-life-600 dark:text-life-300">· {m.leftover_id ? t('eaten') : t('cooked')} ✓</span>}
                           {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note>{m.note}</span>}
+                          {m.recipe_id && flaggedRecipes.ids.includes(m.recipe_id) && <span className="ml-1"><RecipeMark /></span>}
+                          {!m.recipe_id && <LineFlags flags={mealFlags[m.id]} />}
                         </span>
                       </div>
                       {prepList.filter((p) => p.meal_id === m.id).map((p) => (

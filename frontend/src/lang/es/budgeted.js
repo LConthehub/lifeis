@@ -106,7 +106,7 @@ export default {
   'Money': 'Dinero',
   '{month} (now)': '{month} (ahora)',
   '{label}, whole year': '{label}, todo el año',
-  'Bills count from the month each was written down. From this month on, spending counts the larger of what is planned and what was spent, so months to come show your plan. Months gone by count only what was spent.': 'Las facturas cuentan desde el mes en que se anotó cada una. Desde este mes en adelante, el gasto cuenta lo que sea mayor entre lo planeado y lo gastado, así que los meses por venir muestran tu plan. Los meses pasados cuentan solo lo que se gastó.',
+  'Bills count from the month each was added, and never before its first due day. From this month on, spending counts the larger of what is planned and what was spent, so months to come show your plan. Months gone by count only what was spent.': 'Las facturas cuentan desde el mes en que se agregó cada una, y nunca antes de su primer día de pago. Desde este mes en adelante, el gasto cuenta lo que sea mayor entre lo planeado y lo gastado, así que los meses por venir muestran tu plan. Los meses pasados cuentan solo lo que se gastó.',
   'Spending by tag in {year}': 'Gastos por etiqueta en {year}',
   'No spending with a tag this year yet.': 'Aún no hay gastos con etiqueta este año.',
   '+ A goal': '+ Una meta',

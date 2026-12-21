@@ -43,6 +43,32 @@ export function useFlaggedRecipes() {
   return flagged;
 }
 
+/** The flags on meals typed by name (no recipe), by the meal's id. Asked again when the meals change. */
+export function useMealFlags(meals) {
+  const [flags, setFlags] = useState({});
+  const typed = (meals || []).filter((m) => !m.recipe_id && m.title);
+  const key = JSON.stringify(typed.map((m) => [m.id, m.title]));
+  useEffect(() => {
+    const list = JSON.parse(key);
+    if (list.length === 0) { setFlags({}); return undefined; }
+    let live = true;
+    axios.post(`${API}/meals`, { texts: list.map(([, title]) => title) }).then(({ data }) => {
+      if (!live) return;
+      const out = {};
+      list.forEach(([id], i) => { if (data.flags[i]?.length) out[id] = data.flags[i]; });
+      setFlags(out);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [key]);
+  return flags;
+}
+
+/** The app's own limit, once, where a list of food is shown and an allergen is watched. */
+export function AllergyLine({ status }) {
+  if (!status || !status.on || !status.line) return null;
+  return <p className="text-xs text-gray-600 dark:text-life-200" data-allergy-line>{said(status.line)}</p>;
+}
+
 /** Under one ingredient line: each watched word found, and its swap. */
 export function LineFlags({ flags }) {
   if (!flags || flags.length === 0) return null;

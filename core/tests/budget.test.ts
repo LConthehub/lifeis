@@ -181,7 +181,8 @@ it('paying a bill through spending does not count the bill twice', async () => {
   const rent = await jobs.create({ name: 'Rent', kind: 'bill', amount_cents: 120000, every_n: 1, every_unit: 'month', first_due: '2046-03-01' });
   await jobs.done(rent.id, { day: '2046-03-01', spend: {} });
   const spend = money(db, ana, clock);
-  expect((await spend.month()).total.spent).toBe(120000); // spending shows it, as it always did
+  expect((await spend.month()).total.spent).toBe(0); // the spending page leaves it out too: it is counted under Bills
+  expect((await spend.month()).entries.map((e) => e.label)).toEqual(["Rent"]); // but it is still listed
   const march = await of(ana).month();
   expect([march.bills.total, march.spent]).toEqual([120000, 0]);
   await spend.addEntry({ label: 'Coffee', cents: 400 });

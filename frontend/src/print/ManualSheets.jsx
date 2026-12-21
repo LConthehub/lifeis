@@ -91,7 +91,7 @@ function FullManual({ parts, services, wifiPicture }) {
   );
 }
 
-/** One page for the fridge: emergency numbers, the Wi-Fi with its code, and how to feed the pets. */
+/** One page for the fridge: emergency numbers, the Wi-Fi with its code, and the pets' food and medicine steps. */
 function FridgeSheet({ parts, feeding, wifiPicture }) {
   const numbers = [{ name: t('Emergency (fire, police, ambulance)'), phone: '911' }, ...parts.contacts.filter((c) => c.phone).slice(0, 6).map((c) => ({ name: c.title, phone: c.phone }))];
   const vets = parts.pets.filter((p) => p.vet_phone).map((p) => ({ name: p.vet_name ? t("{pet}'s vet: {name}", { pet: p.name, name: p.vet_name }) : t("{pet}'s vet", { pet: p.name }), phone: p.vet_phone }));
@@ -109,7 +109,7 @@ function FridgeSheet({ parts, feeding, wifiPicture }) {
       <div className="pm-cols">
         {parts.wifiEntry && <Part id="wifi" title={t('Wi-Fi')}><WifiBlock wifi={parts.wifi} entry={parts.wifiEntry} picture={wifiPicture} size="1.9in" /></Part>}
         {fed.length > 0 && (
-          <Part id="feeding" title={t('Feeding the pets')}>
+          <Part id="feeding" title={t('Pets: food and medicines')}>
             {fed.map((f) => (
               <div key={f.pet + (f.time ?? '')} className="pm-entry" data-feeding={f.pet}>
                 <b>{f.pet}</b>{f.time && <span> · {f.time}{f.at ? `, ${f.at}` : ''}</span>}

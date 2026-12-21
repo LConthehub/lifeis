@@ -1070,6 +1070,14 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
 
     getItem: (id: number) => item(db, id),
 
+    /** The things already owned whose whole name is this one (any case, extra spaces ignored), not counting guns and ammunition or what has gone. */
+    async namedLike(name: string): Promise<Item[]> {
+      const want = clean(name, 200)?.replace(/\s+/g, ' ').toLowerCase();
+      if (!want) return [];
+      const found = await items(db, ` AND k.guard IS NULL AND ${foundIn('i.name')}`, [globOf(want)], 'here');
+      return found.filter((one) => one.name.trim().replace(/\s+/g, ' ').toLowerCase() === want);
+    },
+
     createItem(input: ItemInput): Promise<Item> {
       return atomic(db, async (tx) => {
         const kind = await kindRow(tx, input.kind_id);
@@ -1097,11 +1105,38 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       });
     },
 
-    /** Change a thing. Its kind stays what it is: another kind has other fields. */
-    updateItem(id: number, input: Omit<ItemInput, 'kind_id'>): Promise<Item> {
+    /**
+     * Change a thing. Its kind can be changed too (`kind_id`): details the new kind also has (same name, same sort) carry over, and
+     * any other detail that had a value is kept as one of the thing's own fields, never thrown away. Guns and ammunition keep their kind.
+     */
+    updateItem(id: number, input: Omit<ItemInput, 'kind_id'> & { kind_id?: number | null }): Promise<Item> {
       return atomic(db, async (tx) => {
         const before = await item(tx, id);
-        const kind = await kindRow(tx, before.kind_id);
+        const kind = await kindRow(tx, input.kind_id ?? before.kind_id);
+        if (kind.id !== before.kind_id) {
+          if (kind.guard || before.guard) throw new Problem(400, 'Guns and ammunition stay the kind they are');
+          const from = await fieldsOf(tx, before.kind_id);
+          const to = await fieldsOf(tx, kind.id);
+          const sent = input.values ?? undefined;
+          const values: Record<string, unknown> = { ...(sent ?? {}) };
+          const left: OwnField[] = [];
+          for (const f of from) {
+            const had = before.values[String(f.id)];
+            if (had === undefined || had === '' || had === null) continue;
+            const same = to.find((g) => labelKey(g.name) === labelKey(f.name) && g.type === f.type && (f.type !== 'choice' || g.choices.some((c) => labelKey(c) === labelKey(String(had)))));
+            if (same) {
+              if (sent === undefined) values[String(same.id)] = had;
+            } else left.push({ name: f.name, value: f.type === 'yesno' ? (had ? 'Yes' : 'No') : String(had) });
+          }
+          if (sent === undefined) input = { ...input, values };
+          const own = [...(input.own_fields ?? before.own_fields)];
+          for (const f of left) {
+            if (own.some((o) => labelKey(o.name) === labelKey(f.name) && o.value === f.value)) continue;
+            own.push({ name: own.some((o) => labelKey(o.name) === labelKey(f.name)) ? `${f.name} (${before.kind})` : f.name, value: f.value });
+          }
+          input = { ...input, own_fields: own };
+          await tx.run('UPDATE items SET kind_id = ? WHERE id = ?', [kind.id, id]);
+        }
         await tx.run('UPDATE items SET name = ?, quantity = ?, unit = ?, place_id = ?, low_at = ?, note = ?, updated_at = ? WHERE id = ?',
           [...(await itemValues(tx, { ...input, kind_id: kind.id }, kind)), now(), id]);
         if (input.barcode !== undefined) await tx.run('UPDATE items SET barcode = ? WHERE id = ?', [plainBarcode(input.barcode), id]);
