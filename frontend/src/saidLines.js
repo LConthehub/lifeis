@@ -188,6 +188,9 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export function saidTicker(line) {
   if (!lang() || typeof line !== 'string') return line;
   let m;
+  // Private wording (the person turned off "Say what each thing is"): only how many.
+  if ((m = /^(\d+) (thing|things) to get ready$/.exec(line))) return m[1] === '1' ? '1 cosa que preparar' : `${m[1]} cosas que preparar`;
+  if ((m = /^(\d+) running low$/.exec(line))) return m[1] === '1' ? '1 se está acabando' : `${m[1]} se están acabando`;
   if ((m = /^Running low: ([\s\S]+)$/.exec(line))) {
     const list = m[1].replace(/ and (\d+) more$/, ' y $1 más').replace(/^([\s\S]*,[\s\S]*?) and ([^,]+)$/, '$1 y $2');
     return `Se está acabando: ${list}`;
@@ -201,7 +204,7 @@ export function saidTicker(line) {
     else if (when === 'Dinner tonight') head = 'Cena de esta noche';
     else if (/ (today|tomorrow)$/.test(when)) { const [word, day] = when.split(' '); head = `${capital(meal(word))} ${day === 'today' ? 'de hoy' : 'de mañana'}`; }
     else { const [day, word] = when.split(', '); head = capital(`${t(day)}${word ? `, ${meal(word)}` : ''}`); }
-    return `${head}: ${m[2]}`;
+    return `${head}: ${m[2] === 'on the plan' ? 'en el plan' : m[2]}`;
   }
   const at = line.lastIndexOf(': ');
   if (at > 0) { const when = saidWhen(line.slice(at + 2)); if (when !== line.slice(at + 2)) return `${saidStepWords(line.slice(0, at))}: ${when}`; }

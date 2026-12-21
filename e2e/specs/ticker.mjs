@@ -34,37 +34,64 @@ await send(page, 'PUT', '/api/kitchen/pantry', { name: 'Eggs', quantity: 1, unit
 
 await page.goto(base + '/settings#look'); await page.waitForTimeout(1800);
 const box = page.locator('[data-ticker-box]');
-say('the switch is in Settings, Look, and it is off', (await box.isVisible()) && !(await box.isChecked()) && (await page.locator('[data-ticker]').count()) === 0);
+say('the switch is in Settings, Look, and it is off', (await box.isVisible()) && !(await box.isChecked()));
 say('the switch row is at least 44px tall', (await box.locator('xpath=ancestor::label').boundingBox()).height >= 44);
+say('the top bar has no band any more', (await page.locator('header [data-ticker]').count()) === 0);
+await box.click(); await page.waitForTimeout(1200);
+const sayBox = page.locator('[data-ticker-say]');
+say('turned on, "Say what each thing is" shows, checked', (await sayBox.isVisible()) && (await sayBox.isChecked()));
 await page.screenshot({ path: shots + '/ticker-switch.png' });
-await box.click({ timeout: 5000 }).catch((e) => console.log('CLICK', e.message.slice(0, 600))); await page.waitForTimeout(1200);
+
+await page.goto(base + '/'); await page.waitForTimeout(1500);
 const band = page.locator('[data-ticker]');
-const said = await band.first().innerText();
-say('turned on, the band shows the next meal and what is low: ' + said.replace(/\n/g, ' | ').slice(0, 80), /Dinner tomorrow: Turkey and mash/.test(said) && /Running low: Eggs/i.test(said));
-say('it scrolls', await page.locator('.life-ticker-track').evaluate((e) => getComputedStyle(e).animationName === 'life-ticker' && getComputedStyle(e).animationPlayState === 'running'));
-await page.goto(base + '/'); await page.waitForTimeout(1200);
-say('the band stays on the front page', (await band.count()) === 1);
+const heard = await page.locator('[data-ticker-read] li').allInnerTexts();
+say('on Home, the line has the next meal and what is low: ' + heard.join(' | ').slice(0, 90), heard.some((l) => /Dinner tomorrow: Turkey and mash/.test(l)) && heard.some((l) => /Running low: Eggs/i.test(l)));
+say('a screen reader hears each line once; the moving copies are hidden from it', heard.length <= 3 && (await page.locator('.life-ticker-track').getAttribute('aria-hidden')) === 'true');
+say('it sits on Home, not in the top bar', (await page.locator('[data-home] [data-ticker]').count()) === 1 && (await page.locator('header [data-ticker]').count()) === 0);
+say('it moves', await page.locator('.life-ticker-track').evaluate((e) => getComputedStyle(e).animationName === 'life-ticker' && getComputedStyle(e).animationPlayState === 'running'));
+say('it is in the card colors, not gold', await band.evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(251, 243, 224)'));
 const pause = page.locator('[data-ticker-pause]');
 say('Pause is 44px tall', (await pause.boundingBox()).height >= 44);
 await pause.click(); await page.waitForTimeout(300);
 say('Pause stops it, and says Play', (await page.locator('.life-ticker-track').evaluate((e) => getComputedStyle(e).animationPlayState)) === 'paused' && (await pause.innerText()) === 'Play');
-await pause.click(); await page.mouse.move(5, 400); await page.waitForTimeout(300);
+await pause.click(); await page.locator('h1').first().click(); await page.mouse.move(5, 700); await page.waitForTimeout(300);
 say('Play starts it again', (await page.locator('.life-ticker-track').evaluate((e) => getComputedStyle(e).animationPlayState)) === 'running');
-say('the page still fits 375px with the band moving', await noSideways(page));
+await band.focus(); await page.waitForTimeout(200);
+say('a tap (focus) stops it', (await page.locator('.life-ticker-track').evaluate((e) => getComputedStyle(e).animationPlayState)) === 'paused');
+await page.locator('h1').first().click(); await page.mouse.move(5, 700); await page.waitForTimeout(200);
+say('the page still fits 375px with the line moving', await noSideways(page));
 await page.screenshot({ path: shots + '/ticker-running.png' });
 
-// Less motion: nothing scrolls, one line at a time.
+// Private wording: when and how many, never what.
+await page.goto(base + '/settings#look'); await page.waitForTimeout(1800);
+await page.locator('[data-ticker-say]').click(); await page.waitForTimeout(1000);
+say('unchecked, the line under it says only when and how many', await page.locator('[data-ticker-private]').isVisible());
+await page.goto(base + '/'); await page.waitForTimeout(1500);
+const quiet = (await page.locator('[data-ticker-read] li').allInnerTexts()).join(' | ');
+say('private, the line names nothing: ' + quiet, /Dinner tomorrow: on the plan/.test(quiet) && /1 running low/.test(quiet) && !/Turkey|Eggs/.test(quiet));
+await page.screenshot({ path: shots + '/ticker-private.png' });
+await page.goto(base + '/settings#look'); await page.waitForTimeout(1800);
+await page.locator('[data-ticker-say]').click(); await page.waitForTimeout(800);
+
+// Less motion: nothing moves, one line at a time.
 const calm = await signedIn({ reducedMotion: 'reduce' });
 await calm.goto(base + '/'); await calm.waitForTimeout(1500);
-say('with reduced motion nothing scrolls: one still line', (await calm.locator('.life-ticker-track').count()) === 0 && (await calm.locator('[data-ticker-line]').count()) === 1 && /Dinner tomorrow/.test(await calm.locator('[data-ticker-line]').innerText()));
+say('with reduced motion nothing moves: one still line', (await calm.locator('.life-ticker-track').count()) === 0 && (await calm.locator('[data-ticker-line]').count()) === 1 && /Dinner tomorrow/.test(await calm.locator('[data-ticker-line]').innerText()));
 say('and it fits 375px', await noSideways(calm));
 await calm.context().close();
 
+// Spanish.
+await page.evaluate(() => localStorage.setItem('lifeis.language', 'es'));
+await page.goto(base + '/'); await page.waitForTimeout(1500);
+const es = (await page.locator('[data-ticker-read] li').allInnerTexts()).join(' | ');
+say('in Spanish: ' + es.slice(0, 90), /Cena de mañana: Turkey and mash/.test(es) && /Se está acabando: Eggs/.test(es));
+await page.screenshot({ path: shots + '/ticker-spanish.png' });
+await page.evaluate(() => localStorage.removeItem('lifeis.language'));
+
 // Off again.
-await page.goto(base + '/settings#look'); await page.waitForTimeout(1500);
-await page.waitForTimeout(1500);
+await page.goto(base + '/settings#look'); await page.waitForTimeout(2500);
 await page.locator('[data-ticker-box]').click({ timeout: 8000 }); await page.waitForTimeout(800);
 await page.goto(base + '/'); await page.waitForTimeout(1200);
-say('turned off, the band is gone and the plain stripe is back', (await page.locator('[data-ticker]').count()) === 0 && (await page.locator('[data-stripe]').count()) === 1);
+say('turned off, the line is gone', (await page.locator('[data-ticker]').count()) === 0);
 say('no errors', bad.length === 0 || (console.log(bad), false));
 await browser.close();

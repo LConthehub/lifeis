@@ -14,6 +14,8 @@ import GardenCard from '../components/GardenCard';
 import { HolidayRow } from '../components/HolidayCard';
 import DontForget from '../components/DontForget';
 import JotLine from '../components/JotLine';
+import { TickerLine } from '../components/Ticker';
+import { refreshTicker } from '../tickerStore';
 import Icon, { hasIcon } from '../components/Icon';
 import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
 import { whoText, whenText } from './Mail';
@@ -161,7 +163,8 @@ export default function Home({ user }) {
   const [s, setS] = useState(null);
   const [loadWhy, setLoadWhy] = useState('');
   const [choosing, setChoosing] = useState(false);
-  const load = useCallback(() => { axios.get('/api/home').then(({ data }) => setS(data)).catch((err) => { setLoadWhy(errorDetails(err)); setS(false); }); }, []);
+  // The moving line's words are read with the page, so they follow what changed (tickerStore.js).
+  const load = useCallback(() => { refreshTicker(); axios.get('/api/home').then(({ data }) => setS(data)).catch((err) => { setLoadWhy(errorDetails(err)); setS(false); }); }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     window.addEventListener(START_CHANGED, load);
@@ -514,6 +517,7 @@ export default function Home({ user }) {
         </div>
       </div>
 
+      <TickerLine />
       <StartCard onChanged={load} />
       <WeeklyCard />
       <AskBackup summary={s} />
