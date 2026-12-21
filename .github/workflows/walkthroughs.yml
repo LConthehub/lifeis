@@ -26,6 +26,9 @@ concurrency:
 env:
   # The walk-throughs were written on a computer on Pacific time.
   TZ: America/Los_Angeles
+  # Real Chrome, which GitHub's computers already have. Playwright's own Chromium closed as soon as search opened
+  # (Dec 21, 2026), most likely because it has no speech service for the microphone check in Search.jsx.
+  E2E_CHANNEL: chrome
 
 jobs:
   build:
@@ -82,8 +85,7 @@ jobs:
         working-directory: frontend
       - run: npm ci
         working-directory: e2e
-      - run: npx playwright-core install --with-deps chromium
-        working-directory: e2e
+      - run: google-chrome --version
       - uses: actions/download-artifact@v4
         with:
           name: pages
