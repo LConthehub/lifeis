@@ -1298,7 +1298,7 @@ it('a grown-ups-only title stays grown-ups only through the download, and a copy
 // ==================== the download in Spanish ====================
 
 /** A file name or folder on its own needs no words (the spreadsheets keep their English names in every language). */
-const JUST_A_NAME = /^[\w-]+\.csv$|^[\w-]+\/$/;
+const JUST_A_NAME = /^[\w-]+\.(csv|json)$|^[\w-]+\/$/;
 
 it('has a Spanish line for every English sentence the README can say, and none left over', () => {
   const needed = readmeSentences().filter((english) => !JUST_A_NAME.test(english));
@@ -1366,4 +1366,15 @@ it('brings a Spanish download back in exactly like an English one', async () => 
   // And it adds nothing the second time, as with English.
   const again = await bringIn(second, spanish, chosen);
   for (const kind of again.kinds.filter((k) => k.found > 0)) expect(kind, kind.key).toMatchObject({ ok: true, fresh: 0, already: kind.found });
+});
+
+it('puts every spreadsheet in everything.json too, row for row', async () => {
+  await fill(ana);
+  const zip = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const all = JSON.parse(zip.files['everything.json']!);
+  expect(all.format).toBe('lifeis-everything');
+  const csvs = Object.keys(zip.files).filter((p) => p.endsWith('.csv') && !p.includes('/'));
+  expect(Object.keys(all.tables).length).toBe(csvs.length);
+  for (const path of csvs) expect(all.tables[path.replace(/\.csv$/, '')]).toBeDefined();
+  expect(all.tables.recipes.some((r: Record<string, unknown>) => String(r.Title).startsWith('Leek soup'))).toBe(true);
 });
