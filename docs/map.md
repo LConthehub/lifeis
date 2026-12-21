@@ -671,6 +671,10 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- iPhone and iPad only: the trial starts with a tap, as a $0 App Store purchase (`trial_14_day`). `trialStart.js` holds the question,
+  `device/adapter.js` holds the change that waits for the answer, `components/TrialStartDialog.jsx` and `TrialWords.jsx` are the step, and
+  `startTrial` in `device/unlock.js` keeps Apple's first day. Everywhere else the first change starts it. More in `docs/iphone.md`,
+  "The free trial". Test: `server/tests/iphoneTrial.test.ts`. Walk-through: `trial-iphone`
 - Free recipes (owner, Dec 12 and Dec 17, 2026): `core/src/recipeLimit.ts` keeps 25 recipes before the unlock, only in the app
   keeping data on the phone (`frontend/src/device/answer.js` sets it and takes it off once unlocked; the 14-day trial does not lift it).
   `GET /api/access` also answers `recipes: { kept, free, warn_from }`. The pages' side is `frontend/src/components/PaidGate.jsx`:

@@ -9,7 +9,8 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `living.lifeis.app`, name "Life Is", version 1.0.3, build 4, the same as Android.
 - `frontend/ios/App/App/LifeIsBilling.swift`: the pay screen, through the App Store (StoreKit 2). Same plugin
   name and same calls as `LifeIsBilling.java`: `buy({ product })` answers `{ purchased }`, `query()` answers
-  `{ purchased, windows }`. Same product id: `unlock_life_is`. No server, no outside library.
+  `{ purchased, windows }`. Same product id: `unlock_life_is`. No server, no outside library. The iPhone has one
+  product more, `trial_14_day`: see "The free trial" below.
   `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
 - `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
 - `frontend/ios/App/App/MainViewController.swift`: registers the plugins (the iPhone's `MainActivity.java`).
@@ -21,7 +22,7 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
 - `frontend/ios/App/WatchFace/`: the watch face piece "What's next", target `WatchFace` (WidgetKit), bundle id
   `living.lifeis.app.watchkitapp.face`, embedded in the watch app. See "What's next on the watch face" below.
-- `frontend/ios/App/LifeIs.storekit`: two pretend products, for trying the pay screen in the Simulator.
+- `frontend/ios/App/LifeIs.storekit`: two pretend products (the unlock and the $0 trial), for trying the pay screen in the Simulator.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
   signing. Runs by hand and on a push that changes the iPhone or phone code. Free while the repo is public.
 - `frontend/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`: the shared "App" scheme the build uses.
@@ -60,8 +61,30 @@ seller), the App ID `living.lifeis.app` with only In-App Purchase, the app in Ap
 & Home", a team API key named GitHub (Admin), and the four secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
 `ASC_KEY_P8`.
 
-Still to do in App Store Connect: the one product (`unlock_life_is`, non-consumable, with
-a price), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
+Still to do in App Store Connect: the two products (`unlock_life_is`, non-consumable, $14.99, and `trial_14_day`,
+non-consumable, $0, named "14-day Trial"; see "The free trial" below), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
+
+## The free trial (built Dec 21, 2026)
+
+Apple's review guideline 3.1.1 lets an app with no subscription offer a timed trial as a non-consumable purchase at
+$0 named "14-day Trial", if the app first says how long it lasts, what stops, and what it costs afterward. So on the
+iPhone and iPad the trial starts with a tap. On Android it still starts by itself at the first change.
+
+- The first change in a covered part, or opening cooking mode, shows the step: `TrialStartDialog.jsx`, with the words in
+  `TrialWords.jsx`. The change waits in `frontend/src/device/adapter.js` and is made after "Start free trial" or "Unlock
+  Life Is". After "Not now" the page gets it back unsaved, with the form as it was. Settings, Unlocking Life Is, has
+  the same words and button.
+- `accessNow` in `core/src/access.ts` adds `asks_first` here, and `decide` answers `ask` where Android gets `start`.
+- The trial's first day is Apple's original purchase date, kept under `trial_started` as on Android. After a reinstall
+  the app finds it when it opens, or with "Restore my purchase", so there is no second trial. A day already on the
+  phone (testers) is never moved.
+- `query()` answers the trial as `trial_started`, apart from `purchased`. Holding the trial never unlocks.
+- Printing a recipe or the week changes nothing, so it does not open the step.
+- In App Store Connect: In-App Purchases, +, Non-Consumable. Product ID `trial_14_day`, reference name and display name
+  `14-day Trial`, price $0.00, Family Sharing off. Add a review screenshot of the step, and send it for review with the app
+  version and `unlock_life_is`. Until it exists, the button says the App Store does not list it yet, and nothing starts.
+- Tests: `server/tests/iphoneTrial.test.ts`, walk-through `trial-iphone` (a pretend App Store in a browser).
+  The Swift has not been compiled since this change, and none of it has been tried on a real iPhone.
 
 ## Sending a build to TestFlight
 
@@ -290,8 +313,9 @@ TestFlight works.
   `capacitorDidLoad`, `Transaction.currentEntitlements`, `AppStore.sync()` and the Swift concurrency use may need
   small fixes the first time a Mac compiles them.
 - Printing uses the web view's print formatter. It may ignore the pages' print styles; I could not check.
-- Pending and cancelled both answer `purchased: false`, like Android. A refund on iPhone is seen by `query()`
-  (the entitlement is gone), and by the update listener, which finishes the transaction.
+- Pending and cancelled both answer `purchased: false`, like Android; pending also says `pending: true`. A refund on
+  iPhone is seen by `query()` (the entitlement is gone), and by the update listener, which finishes the transaction and
+  tells the pages to ask again (`purchaseCompleted`), as it does for a purchase approved later.
 - The camera line says nothing is sent anywhere. That matches how scanning works now (on the device).
 - Voice search is Android only in the code (`frontend/src/device/phoneVoice.js`). On iPhone the mic is not
   offered. Turning it on later needs two `Info.plist` lines (microphone, speech) and new words on screen,

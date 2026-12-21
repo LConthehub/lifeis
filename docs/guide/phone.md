@@ -32,6 +32,8 @@ Life Is sends nothing about you when you pay: Google Play handles the payment, u
 
 The 14 days start when you first add something in a part that is not free. That includes the house manual, home lab, shopping, cooking, keys, recalls, medicines, shared costs and savings pots. Adding a check-in, a checkup, an incident log entry or a jotting does not start them.
 
+On an iPhone or iPad, the 14 days start only when you tap **Start free trial**. Life Is asks the first time you add something in one of those parts, or open cooking mode, and says what the trial covers and what comes after. What you typed waits while you choose. The button is also in **Settings**, **Your data**, under **Unlocking Life Is**. The App Store handles it, for $0. After a reinstall, the trial keeps its first day.
+
 **When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Finishing what is already there stays free: a routine or chore checked off, a bill marked paid, a medicine taken, a donation dropped off, a box packed or unpacked. The kitchen by hand stays free too.
 
 ### Unlock the phone
