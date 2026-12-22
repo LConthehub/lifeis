@@ -40,6 +40,8 @@ struct CookTimer: Codable, Equatable, Identifiable {
     let id: String
     let label: String
     let dish: Int?
+    /// The step it was started from (a step's `p`), when that is known.
+    var p: Int?
     /// When it ends, in milliseconds since 1970.
     let ends: Double
 }
@@ -52,6 +54,8 @@ struct CookState: Codable, Equatable {
     var words: [String: String]?
     /// Whether names may show on the watch face. Optional, so an older picture still decodes; missing means no.
     var names: Bool?
+    /// The colors of the theme on the iPhone (Shared/Look.swift).
+    var colors: LookColors?
 
     static let empty = CookState(at: 0, active: nil, dishes: [], timers: [], words: nil, names: nil)
 }

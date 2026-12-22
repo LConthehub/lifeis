@@ -26,17 +26,22 @@
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
  * window.lifeisTryWatch (with show and addListener).
  *
+ * Each picture also carries `colors`, a few dark colors of the theme picked in Settings (watchColors.js), for the watch app,
+ * the Lock Screen and the Smart Stack. The pieces on the watch face keep the face's own colors.
+ *
  * Compiled in the cloud only; not yet tried on a real iPhone and watch.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { withoutNumber } from '../cookShape.js';
 import { t } from '../lang.js';
+import { WATCH_COLORS } from './watchColors.js';
 
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryWatch : undefined);
 const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
 export const WATCH = {
   name: 'Apple Watch',
-  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
+  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
 };
 export const LOCK = {
   name: 'Cooking on the Lock Screen',
@@ -120,7 +125,20 @@ const words = () => ({
   notCooking: t('Nothing cooking.'),
 });
 
-const timersFor = (timers) => timers.map((tm) => ({ id: String(tm.id), label: cut(tm.label, 60), dish: tm.recipeId ?? null, ends: tm.endsAt }));
+/** The colors of the theme showing on this device (public/theme.js puts it on the page), or the classic ones. */
+export const themeColors = () => WATCH_COLORS[document.documentElement.getAttribute('data-theme')] ?? WATCH_COLORS.classic;
+export const LOOK_CHANGED = 'lifeis-look';
+// Another theme picked while a step or a timer is showing outside cooking mode: its colors follow.
+if (typeof window !== 'undefined') window.addEventListener(LOOK_CHANGED, () => { if (lastCook && (lastCook.dishes.length || lastCook.timers.length)) showOnWatch({ ...lastCook, at: Date.now() }); });
+
+/** The step a timer was started from: a timer's name is the start of its step's words (shortName in CookTimers.jsx). */
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const stepOfTimer = (tm, dishes) => {
+  const name = oneLine(tm.label).replace(/…$/, '');
+  const steps = dishes.find((d) => Number(d.id) === Number(tm.recipeId))?.data?.steps ?? [];
+  return name ? steps.find((s) => !s.is_heading && oneLine(s.text).startsWith(name))?.position ?? null : null;
+};
+const timersFor = (timers, dishes = []) => timers.map((tm) => ({ id: String(tm.id), label: cut(withoutNumber(String(tm.label ?? '')), 60), dish: tm.recipeId ?? null, p: stepOfTimer(tm, dishes), ends: tm.endsAt }));
 
 /**
  * The picture of cooking mode for the watch. `dishes` and `timers` are the cooking view's own; `timerWords(minutes)`
@@ -137,14 +155,14 @@ export function watchPicture(dishes, activeId, timers, timerWords) {
         steps: all.filter((s) => !s.is_heading).map((s) => {
           const minutes = d.recipe?.steps?.[s.position]?.timer_minutes ?? null;
           return {
-            p: s.position, text: cut(s.text, 700), head: headingBefore(all, s.position),
+            p: s.position, text: cut(withoutNumber(s.text), 700), head: headingBefore(all, s.position),
             uses: (s.uses ?? []).slice(0, 12).map((u) => cut(u.text, 120)),
             min: minutes, tl: minutes ? timerWords(minutes) : null,
           };
         }),
       };
     }),
-    timers: timersFor(timers),
+    timers: timersFor(timers, dishes),
     words: words(),
   };
 }
@@ -169,7 +187,7 @@ function hand(picture) {
   const w = reachWatch();
   if (!w) return;
   lastCook = picture;
-  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names, lockNames: cookLockNames() }), watch: watchOn(), lock: cookLockOn() })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
+  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names, lockNames: cookLockNames(), colors: themeColors() }), watch: watchOn(), lock: cookLockOn() })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
 }
 
 /**

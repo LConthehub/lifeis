@@ -70,6 +70,11 @@ check('the step that names a time carries its minutes and its button words', dis
 check('the watch gets the words for its buttons', pic?.words?.next === 'Next step' && pic.words.back === 'Back' && pic.words.stepOf === 'Step {n} of {total}');
 check('the dish starts on its first step, with a time on its place', dish?.step === dish?.steps?.[0].p && dish.at > 0);
 
+// ---- The theme's colors, and the step number said once ----
+const WATCH_COLORS = (await import(new URL('../../frontend/src/device/watchColors.js', import.meta.url))).WATCH_COLORS;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+check('with no theme picked, the watch and Lock Screen get the classic colors', same(pic.colors, WATCH_COLORS.classic), JSON.stringify(pic.colors));
+
 // ---- Next step on the phone reaches the watch ----
 await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(500);
 pic = await last();
@@ -94,6 +99,7 @@ await wait(900);
 pic = await last();
 check('a timer asked for on the watch starts on the phone, for the minutes the step names (20, not what the watch sent)', (await view.locator('[data-timer]').count()) === 1 && /^(20:00|19:5\d)$/.test((await view.locator('[data-timer] [aria-label$="left"]').innerText()).trim()), await view.locator('[data-timers]').innerText().catch(() => 'none'));
 check('the watch is handed the running timer, with its dish and when it ends', pic.timers.length === 1 && pic.timers[0].dish === stew.id && pic.timers[0].ends > Date.now() + 19 * 60_000 && typeof pic.timers[0].id === 'string', JSON.stringify(pic.timers));
+check('the timer says which step it was started from, so the watch does not repeat that step beside it', pic.timers[0].p === dish.steps[2].p, JSON.stringify(pic.timers));
 await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
 check('stopping it on the phone takes it off the watch', (await last()).timers.length === 0);
 
@@ -185,6 +191,26 @@ await other.close();
 
 await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
 await send('DELETE', `/api/cooking/places/${stew.id}`);
+
+// ---- A recipe with numbers typed in front of its steps, and a theme picked in Settings ----
+const beans = await send('POST', '/api/kitchen/recipes', { title: 'Numbered Beans', servings: 2, ingredients_text: '1 can beans', steps_text: '1. Drain the beans.\n\n2. Simmer for 10 minutes.\n\n3. Serve.' });
+await page.goto(base + '/settings'); await wait(1200);
+await page.evaluate(() => { localStorage.setItem('lifeis.look', 'cyber'); window.lifeisApplyTheme(); });
+await page.goto(`${base}/recipes/${beans.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(300);
+let numbered = await last();
+check('a number typed in front of a step is left out: the watch says "Step 2 of 3" once', same(numbered.dishes[0].steps.map((s) => s.text), ['Drain the beans.', 'Simmer for 10 minutes.', 'Serve.']), JSON.stringify(numbered.dishes[0].steps.map((s) => s.text)));
+check("another theme's own dark colors go along", same(numbered.colors, WATCH_COLORS.cyber), JSON.stringify(numbered.colors));
+await page.evaluate(([id, p]) => window.playWatch.send({ kind: 'timer', id, p, minutes: 10 }), [beans.id, numbered.dishes[0].steps[1].p]); await wait(900);
+numbered = await last();
+check('its timer has no number either, and knows its step', numbered.timers.length === 1 && numbered.timers[0].label === 'Simmer for 10 minutes' && numbered.timers[0].p === numbered.dishes[0].steps[1].p, JSON.stringify(numbered.timers));
+const before = await page.evaluate(() => window.playWatch.count());
+await page.evaluate(() => { localStorage.removeItem('lifeis.look'); window.lifeisApplyTheme(); window.dispatchEvent(new Event('lifeis-look')); }); await wait(300);
+check('picking another theme recolors what is showing at once', (await page.evaluate(() => window.playWatch.count())) > before && same((await last()).colors, WATCH_COLORS.classic));
+await view.getByRole('button', { name: /^Stop/ }).click(); await wait(400);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await send('DELETE', `/api/cooking/places/${beans.id}`);
 
 // ---- The Lock Screen by its own switch, with no watch ----
 check('with Apple Watch on, the picture may go to the watch and the Lock Screen', (await last()).toWatch === true && (await last()).lock === true);

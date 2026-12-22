@@ -74,6 +74,8 @@ struct HomeState: Codable, Equatable {
     var faceWords: String?
     /// The day (the iPhone's own date, "2026-12-18") that `today` and the dinner were made for. Optional, so an older picture still decodes.
     var day: String?
+    /// The colors of the theme on the iPhone (Shared/Look.swift). Optional, so an older picture still decodes.
+    var colors: LookColors?
 
     static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, projects: nil, who: nil, next: nil, faceWords: nil, day: nil)
 }

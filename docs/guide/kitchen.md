@@ -64,6 +64,8 @@ In the iPhone app, turn on **Apple Watch** in Settings. Then, while you cook, th
 
 You can put **Cooking** and **Groceries** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. Cooking shows your step, or the timer that ends next. Groceries shows how many things are left to buy. A tap opens that page.
 
+The watch app and the Lock Screen use the colors of the theme you picked in Settings, in its dark version. The pieces on your watch face keep the colors of the face.
+
 Other people can see your watch face, so it shows no recipe names or steps unless your reminders say what each thing is.
 
 ### Timers

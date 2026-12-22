@@ -241,11 +241,17 @@ Compiles in the cloud check; not yet tried on a real iPhone or watch. The page s
   show only when the person chose "Say what each thing is" (`names` in the cooking picture, the same rule as `faceWords`).
   The Lock Screen and Smart Stack show them unless the person unchecks "Show the dish and step" (`lockNames`; owner, Dec 21, 2026). The
   watch app itself always shows the full step.
+- **Colors** (Dec 22, 2026). Each picture carries `colors`: page, words, small print, button, timers and rows from the dark
+  version of the theme picked in Settings (`frontend/src/device/watchColors.js`, made by `scripts/themes.mjs`, which checks
+  they can be read). `Shared/Look.swift` reads them; without them it is the classic look. The watch app, the Lock Screen and
+  the Smart Stack use them. The Dynamic Island stays black, with only its words and timer colored. The watch face pieces do not
+  use them. On the watch's cooking screen a number typed in front of a step is left out, and the open step's own timer shows
+  no name, so the step is said once.
 - **Signing.** TestFlight needs one new App ID, `living.lifeis.app.cooking`, with no extra capabilities. The upload job
   should register it by itself, as it did for the others.
 - **To check on a real iPhone and watch:** a running timer counts down in the Smart Stack; with no watch, the Lock Screen
   step still shows; the Lock Screen step appears and follows from both sides; it shows in the Smart
-  Stack; a tap there opens the step; "Timer done" shows when a timer ends with the phone locked; Leave takes it away;
+  Stack; a tap there opens the step; the theme's colors fill the watch pages, the Lock Screen card and the Smart Stack card, with the iPhone light and dark; "Timer done" shows when a timer ends with the phone locked; Leave takes it away;
   each face piece looks right on each kind of face, changes, and opens its page.
 
 ### What's next on the watch face (built Dec 18, 2026, on branch `watch-extras`)

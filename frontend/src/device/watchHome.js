@@ -43,6 +43,8 @@
  * The watch face drops the dinner line when that is not the watch's today, and shows only counts (no titles, no dinner)
  * when the copy is more than 3 hours old.
  *
+ * `colors`: a few dark colors of the theme picked in Settings, so the watch app matches (watchColors.js).
+ *
  * How often things are read (each is a quiet background request, X-Background, so it shows nothing and does not count
  * as the person using Life Is): the grocery list, today's plan and the pantry every 30 seconds while the page shows;
  * the reminders setting, the calendar and each event's "just me" flag at most every 5 minutes; the projects list every
@@ -59,7 +61,7 @@
  */
 import axios from 'axios';
 import { t } from '../lang.js';
-import { nothingCooking, onWatch, setWatchNames, showOnWatch, watchLink } from './watchCook.js';
+import { LOOK_CHANGED, nothingCooking, onWatch, setWatchNames, showOnWatch, themeColors, watchLink } from './watchCook.js';
 
 /** Background requests: no spinner, no "can't be reached" bar (reach.js). */
 const quietly = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ...(params ? { params } : {}) });
@@ -206,6 +208,7 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
     })),
     ...(Array.isArray(projects) ? { projects } : {}),
     words: words(),
+    colors: themeColors(),
     // The watch face. Without the person's yes to names, an item is only a time.
     faceWords: face?.names === true ? 'names' : 'counts',
     next: (Array.isArray(face?.next) ? face.next : []).slice(0, FACE_MOST).map((x) => (face.names === true && x.text
@@ -386,6 +389,8 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') { again = true; send(true); } };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', showing);
   const stopListening = onWatch(heard);
+  const recolor = () => send(false);   // another theme was picked in Settings
+  window.addEventListener(LOOK_CHANGED, recolor);
   // Changes made on the phone reach the watch: look again every so often while the page shows, and send only if it changed.
   const every = Number.isFinite(link.homeEvery) && link.homeEvery >= 100 ? link.homeEvery : EVERY;
   const timer = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState === 'visible') send(false); }, every);
@@ -393,6 +398,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   return () => {
     stopped = true;
     clearInterval(timer);
+    window.removeEventListener(LOOK_CHANGED, recolor);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', showing);
     stopListening();
     setWatchNames(false);

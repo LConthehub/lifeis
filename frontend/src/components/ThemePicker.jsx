@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { THEME_LIST } from '../themeList';
 import { UnlockLink, useAccess } from './PaidGate';
+import { LOOK_CHANGED } from '../device/watchCook.js';
 import { t } from '../lang.js';
 
 // Where the theme is kept: localStorage once it is yours, sessionStorage while you only try it (public/theme.js reads both).
@@ -13,7 +14,7 @@ const write = (key, value) => {
     if (value) store.setItem(key, value); else store.removeItem(key);
   } catch { /* storage is blocked: the choice lasts until this page closes */ }
 };
-const applyNow = () => { if (window.lifeisApplyTheme) window.lifeisApplyTheme(); };
+const applyNow = () => { if (window.lifeisApplyTheme) window.lifeisApplyTheme(); window.dispatchEvent(new Event(LOOK_CHANGED)); };
 
 const CLASSIC = { id: '', name: 'Classic', free: true, display: '"Fraunces Variable"', sans: '"Nunito Variable"',
   light: { page: '#f1e5c8', box: '#fbf3e0', bar: '#5f361b', barText: '#ffffff', title: '#c2470f', text: '#33291f' },

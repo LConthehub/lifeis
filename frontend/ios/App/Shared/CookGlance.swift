@@ -37,6 +37,8 @@ struct CookGlance: Codable, Hashable {
     var timers: [CookGlanceTimer]
     /// The few words needed, in the app's language.
     var words: [String: String]
+    /// The theme's colors, for the Lock Screen and the Smart Stack only (Look.swift). The watch face has its own.
+    var colors: LookColors? = nil
 
     static let nothing = CookGlance(at: 0, title: nil, text: nil, step: nil, total: nil, timers: [], words: [:])
 
@@ -80,6 +82,7 @@ struct CookGlance: Codable, Hashable {
         let words: [String: String]?
         let names: Bool?
         let lockNames: Bool?
+        let colors: LookColors?
     }
 
     /// A step moved on the watch that the pages have not answered yet.
@@ -118,7 +121,8 @@ struct CookGlance: Codable, Hashable {
             total: step == nil ? nil : open?.steps.count,
             timers: all.timers.filter { $0.ends > since }.sorted { $0.ends < $1.ends }.prefix(3)
                 .map { CookGlanceTimer(ends: $0.ends, label: names ? cut($0.label, 40) : nil) },
-            words: words
+            words: words,
+            colors: onLock ? all.colors : nil
         )
     }
 
