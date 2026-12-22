@@ -57,12 +57,12 @@ export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists'
 export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
-    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, or more of something in the pantry. ' +
+    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, more of something in the pantry, a thing, a project, a jotting or spending. ' +
     'With "It may add things" checked, it can also move pantry items to your trash, unless you uncheck "It may move pantry items to the trash". ' +
-    'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or move one to your trash. ' +
+    'With "It may change pantry amounts" checked, it can change a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or move one to your trash. ' +
     'With "Wishlist" and "It may add to and change the wishlist" checked, it can put a wish on someone\'s list, change a wish, and mark it got. It never reads or changes a wish meant as a gift for you, and it takes no wish off. ' +
-    'With "It may change things" checked, it can change an event, a meal, a recipe, a thing, a project, a jotting or spending in the sections you check, and check off a jotting, a project or a title on a list. ' +
-    'With "It may remove things (to the trash)" checked, it can remove those when you ask it to, and the person in charge sees a line on Home saying which AI app removed how many, and from where. ' +
+    'With "It may change things" checked, it can change an event, a meal, a recipe, a thing, a project, a jotting or spending in the sections you check, and check off a jotting, a project or a title on a list. That box covers pantry amounts and checking off grocery lines too. ' +
+    'With "It may remove things (to the trash)" checked, it can remove those, grocery lines and pantry items when you ask it to, and the person in charge sees a line on Home saying which AI app removed how many, and from where. ' +
     'What it removes stays in your trash for 30 days, where you can bring it back. It deletes nothing for good. ' +
     'Nothing is sent at any other time.',
 };
@@ -74,7 +74,7 @@ export const CONNECTOR_SECTIONS: readonly { id: SectionId; title: string; says: 
   { id: 'projects', title: 'Projects', says: 'Projects still going, what they use, and their budgets.' },
   { id: 'lists', title: 'Lists', says: 'Your lists of films, shows, music, books and games.' },
   { id: 'wishlist', title: 'Wishlist', says: 'Wishes for the people in your household, with price, link and note. Never a wish meant as a gift for you.' },
-  { id: 'money', title: 'Money', says: "This month's spending: what was bought, how much, and the budget for each category.",
+  { id: 'money', title: 'Money', says: 'Your spending, a month at a time: what was bought, how much, and the budget for each category.',
     warning: 'This is your spending, with names and amounts. Check it only if you are comfortable with the company that makes the AI app seeing it.' },
   { id: 'jottings', title: 'Jottings', says: 'Your own private jottings. With the boxes below, it can add, change, check off or remove one.',
     warning: 'Jottings are your own stray thoughts, and no one else in your household can see them. Check this only if you are comfortable with the company that makes the AI app reading them.' },
@@ -91,11 +91,11 @@ export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, 
 /** The rest of what "It may add things" means, kept behind "How this works". */
 export const CONNECTOR_ADDS_MORE = [
   'A pantry item it removes waits in your trash for 30 days, where you can bring it back. Uncheck "It may move pantry items to the trash" to stop it removing anything from the pantry.',
-  'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount.',
+  'Changing a pantry amount has its own box, "It may change pantry amounts".',
   'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
   'It can also add a thing, a project, a jotting or spending.',
-  'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things".',
-  'Removing has its own box too, "It may remove things (to the trash)". It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
+  'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things". That box covers pantry amounts and checking off grocery lines too.',
+  'Removing has its own box too, "It may remove things (to the trash)". That box covers grocery lines and pantry items too. It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
   'You can undo the grocery lines, events, reminders, titles, meals, recipes and wishes it added.',
   'Wishlist changes have their own box, "It may add to and change the wishlist". It can add a wish, change one and mark it got, and it never takes one off.',
 ];

@@ -156,12 +156,12 @@ check('the pantry box says what it allows, and that it never removes an item', /
 const formText = flat(await box.innerText());
 check('the line under "It may add things" is short, and says it can move pantry items to the trash', formText.includes('It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, pantry items, a thing, a project, a jotting or spending, and move pantry items to your trash.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
 const trashBox = box.getByRole('checkbox', { name: /^It may move pantry items to the trash/ });
-check('the trash box sits under "It may add things", checked, and says they wait 30 days', await trashBox.isChecked() && /They stay in your trash for 30 days, where you can bring them back\. Your AI app asks you first\./.test(formText));
+check('the trash box sits under "It may add things", checked, and says they wait 30 days', await trashBox.isChecked() && /They stay in your trash for 30 days, where you can bring them back\. Life Is tells your AI app to ask you first\./.test(formText));
 const how = box.locator('form [data-how]');
 check('the rest is behind How this works', (await how.count()) === 1);
 await how.locator('summary').click(); await wait(300);
 const opened2 = flat(await how.innerText());
-check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /A pantry item it removes waits in your trash for 30 days, where you can bring it back\./.test(opened2) && /You can undo the grocery lines, events, reminders, titles, meals, recipes and wishes it added\./.test(opened2), opened2);
+check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /Changing a pantry amount has its own box, "It may change pantry amounts"\./.test(opened2) && /A pantry item it removes waits in your trash for 30 days, where you can bring it back\./.test(opened2) && /You can undo the grocery lines, events, reminders, titles, meals, recipes and wishes it added\./.test(opened2), opened2);
 await how.locator('summary').click(); await wait(300);
 check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
 await pantryBox.check();
@@ -214,7 +214,7 @@ const tidyRefused = await mcp('tools/call', { name: 'check_off_groceries', argum
 check('checking off is refused in plain words that say where to turn it on', tidyRefused.json?.result?.isError === true && /It may check off and remove grocery lines/.test(tidyRefused.text) && /Settings/.test(tidyRefused.text), tidyRefused.text.slice(0, 200));
 await box.getByRole('button', { name: 'Change Claude on my phone' }).click(); await wait(500);
 const tidyBox = box.getByRole('checkbox', { name: /^It may check off and remove grocery lines/ });
-check('the form has the grocery box, off, and says the AI app asks first before removing', !(await tidyBox.isChecked()) && /It can also move a line to your trash, and your AI app asks you first\./.test(flat(await box.innerText())));
+check('the form has the grocery box, off, and says the AI app asks first before removing', !(await tidyBox.isChecked()) && /It can also move a line to your trash, and Life Is tells your AI app to ask you first\./.test(flat(await box.innerText())));
 check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
 await tidyBox.check();
 await box.locator('form').scrollIntoViewIfNeeded();
