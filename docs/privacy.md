@@ -90,9 +90,36 @@ The key is shown once, when you make it. Your Life Is keeps only a scrambled for
 
 ### Use Life Is from your AI app (only on a Life Is you host)
 
-This lets an AI app you already use, such as Claude, read parts of your Life Is, and add, change or remove things only with the boxes for those checked (what it removes goes to the trash for 30 days). It sends something only when the AI app asks. Then what Life Is holds in the sections you checked for that connection goes to the company that makes that AI app (Anthropic, for Claude), through that company's servers. That company's own privacy policy covers what it does with it. Nothing is sent at any other time.
+This lets an AI app you already use, such as Claude, read the parts of your Life Is you check, and add, change or remove things there with the boxes for those checked too. It is off until the person in charge turns it on, and each person then connects their own. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone.
 
-It is off until the person in charge turns it on, and each person then connects their own and checks what it may see. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone. It never includes guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. It can add only a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe or more of something in the pantry, and only with its own check box. It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may add things" and the box under it, "It may move pantry items to the trash", which is checked unless you uncheck it, it can remove a pantry item. With its own box, "It may check off and remove grocery lines", it can check a grocery line off or remove one. Your AI app asks you before it removes anything, and what it removes waits in your trash for 30 days, where you can bring it back. It deletes nothing for good. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either stops it at once.
+**What is sent, and to whom.** Something is sent only when the AI app asks. Then what Life Is holds in the parts you checked goes to the company that makes that AI app (Anthropic, for Claude), through that company's servers. That company's own privacy policy covers what it does with it. Nothing is sent at any other time.
+
+**What it can read.** Only the parts you check for that connection, and only what you can see yourself:
+
+- **Kitchen:** your recipes, pantry, grocery list and planned meals.
+- **Calendar:** events and plans. Calendars you follow show only as busy. Meals, chores and project dates show there only when Kitchen, Things or Projects is checked too.
+- **Things:** what you own and where it is kept.
+- **Projects:** your projects, with their steps, their notes, what they use, each cost, planned or paid, and the captions of their pictures. The pictures themselves are never sent. It can see how much more of something a project needs. How much you have, and where it is kept, show only when Things is checked too.
+- **Lists:** your lists of films, shows, music, books and games.
+- **Wishlist:** wishes for the people in your household.
+- **Money:** what you spent, a month at a time, and your budget for each category.
+- **Jottings:** your own private jottings.
+
+**What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
+
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
+- **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
+- **It may change pantry amounts:** set how much there is, or mark it used up.
+- **It may check off and remove grocery lines.**
+- **It may add to and change the wishlist:** add a wish, change one, or mark it got. It never takes one off.
+- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, check off grocery lines, and check off, change or move a project's steps, what it uses and its planned costs. A cost already paid is left alone. A change replaces what was there.
+- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, parts of a project (its steps, what it uses and its planned costs), titles on a list, jottings, spending, grocery lines and pantry items.
+
+What it removes waits in your trash for 30 days, where you can bring it back. After that, Life Is deletes it for good. The AI app itself can't delete anything for good. A title taken off a list stays in your collection if it is kept there. Life Is marks each removal so your AI app can ask you first, but whether it asks is up to that app. The person in charge sees a line on Home saying which AI app removed how many, from which part, and for whom. It does not say what they were.
+
+**What it never reaches, whatever you check.** Guns and ammunition, measures, medicines, checkups, daily check-ins, the incident log, gift ideas, any wish meant as a gift for you, spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.
+
+**What you can see and stop.** Settings lists what each connection read, added, changed and removed, for 90 days. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either takes effect at once. A connection nobody uses for 90 days ends by itself.
 
 Each connection in the second table is off until you turn it on, says what it sends, and connects your computer directly to the service you name. Settings lists them all, under Connections, AI and Your own tools.
 
@@ -120,7 +147,7 @@ Life Is is a household tool for general use and is not directed at children. Sin
 
 ## Your rights and your data
 
-Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. The same is true of jottings, checkups, the daily check-in and the incident log. Medicines are kept the same way, and a person may share one with chosen people in the house. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
+Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. The same is true of jottings, checkups, the daily check-in and the incident log. The one exception is jottings: the assistant, or an AI app you connect, can read your own if you check Jottings for it. Medicines are kept the same way, and a person may share one with chosen people in the house. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
 
 ## This website
 
