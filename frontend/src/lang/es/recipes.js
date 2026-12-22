@@ -260,6 +260,8 @@ export default {
   'No steps': 'Sin pasos',
   'Add a dish': 'Agregar un plato',
   'All steps': 'Todos los pasos',
+  'More': 'Más',
+  'Turn off Voice': 'Apagar la voz',
   'One big step': 'Un paso grande',
   'Sign in': 'Iniciar sesión',
   'Leave': 'Salir',

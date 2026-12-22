@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { onDevice } from '../where';
 import { useDialogFocus, errorMessage } from './ui';
-import { TimerStrip, minutesWords, shortName, useCookTimers } from './CookTimers';
+import { TimerNote, TimerStrip, minutesWords, shortName, useCookTimers } from './CookTimers';
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
+import { useCookShape } from '../cookShape';
 import { askToStart } from '../trialStart';
 import { nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
@@ -123,6 +124,10 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   const undoTimer = useRef(null);
   const [fixing, setFixing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [more, setMore] = useState(false);                  // a phone: the buttons that are not needed at every step
+  const shape = useCookShape();
+  const phone = shape !== 'tablet';
+  const tabRow = useRef(null);
   const [finished, setFinished] = useState(null);
   const box = useRef(null);
   const startsRef = useRef(starts);
@@ -291,12 +296,16 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   useEffect(() => () => leaveCooking(), []);
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) onDone(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) { if (more) setMore(false); else onDone(); } };
     document.addEventListener('keydown', onKey);
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = was; };
-  }, [onDone, fixing, adding, finished]);
+  }, [onDone, fixing, adding, finished, more]);
+
+  // The dishes are one row that slides on a phone: the open one is brought into sight. Turning to a tablet's size closes More.
+  useEffect(() => { tabRow.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [activeId, shape, dishes.length]);
+  useEffect(() => { if (!phone) setMore(false); }, [phone]);
 
   useEffect(() => {
     if (!signedOut) return undefined;
@@ -346,6 +355,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
       change(active.id, () => ({ ...before }));
     },
     openFix: () => setFixing(true),
+    openMore: () => setMore(true),
     finish: () => { if (active) finishDish(active); },
   };
 
@@ -518,27 +528,31 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   // Drawn on the page itself, not inside the app, so the sticky header cannot cover it.
   return createPortal(
     <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('Cooking {title}', { title })} {...(signedOut ? { 'data-cooking-kept': '' } : { 'data-cooking': '' })}
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-card text-gray-900 focus:outline-none dark:bg-life-800 dark:text-life-50">
-      <header className="shrink-0 space-y-2 border-b border-life-200 px-3 pb-2 pt-3 dark:border-life-600">
-        <div role="tablist" aria-label={t('Dishes')} className="flex flex-wrap gap-2">
+      className="safe-top safe-sides fixed inset-0 z-50 flex flex-col overflow-hidden bg-card text-gray-900 focus:outline-none dark:bg-life-800 dark:text-life-50">
+      <header className={`shrink-0 space-y-2 border-b border-life-200 px-3 dark:border-life-600 ${shape === 'wide' ? 'py-1.5' : phone ? 'pb-2 pt-2' : 'pb-2 pt-3'}`}>
+        <div className={phone ? 'flex items-center gap-2' : ''}>
+        <div ref={tabRow} role="tablist" aria-label={t('Dishes')} className={phone ? 'mr-auto flex min-w-0 gap-2 overflow-x-auto' : 'flex flex-wrap gap-2'}>
           {dishes.map((d) => {
             const { real, at } = stepsOf(d);
             return (
               <button key={d.id} type="button" role="tab" aria-selected={d.id === activeId} onClick={() => switchTo(d.id)} data-dish={d.id}
-                className={`min-h-[48px] min-w-0 max-w-full rounded-2xl border-2 px-3 py-1 text-left leading-tight ${d.id === activeId ? 'border-life-600 bg-life-700 text-white' : 'border-life-300 text-life-800 dark:border-life-500 dark:text-life-50'}`}>
-                <span className="block max-w-[15rem] truncate text-base font-semibold">{d.title}</span>
+                className={`rounded-2xl border-2 px-3 text-left leading-tight ${shape === 'wide' ? 'flex min-h-[44px] shrink-0 items-center gap-2' : phone ? 'min-h-[48px] shrink-0 py-1' : 'min-h-[48px] min-w-0 max-w-full py-1'} ${d.id === activeId ? 'border-life-600 bg-life-700 text-white' : 'border-life-300 text-life-800 dark:border-life-500 dark:text-life-50'}`}>
+                <span className={`block truncate ${phone ? 'max-w-[11rem]' : 'max-w-[15rem]'} text-base font-semibold`}>{d.title}</span>
                 <span className="block text-sm">{real.length ? t('{n} of {total}', { n: at + 1, total: real.length }) : t('No steps')}</span>
               </button>
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {phone && signedOut && <button type="button" onClick={onDone} className={`${small} shrink-0 bg-life-700 !text-white`}>{t('Sign in')}</button>}
+        {phone && <button type="button" onClick={onDone} className={`${small} shrink-0`}>{signedOut ? t('Close') : t('Leave')}</button>}
+        </div>
+        {!phone && <div className="flex flex-wrap items-center gap-2">
           {!signedOut && <button type="button" onClick={() => setAdding(true)} className={small}>{t('Add a dish')}</button>}
           <button type="button" onClick={flip} className={small}>{layout === 'one' ? t('All steps') : t('One big step')}</button>
           {voiceCan && !signedOut && <button type="button" onClick={voiceTap} aria-pressed={voiceOn} data-voice className={`${small} ${voiceOn ? 'bg-life-700 !text-white' : ''}`}>{voiceOn ? t('Voice on') : t('Voice')}</button>}
           {signedOut && <button type="button" onClick={onDone} className={`${small} bg-life-700 !text-white`}>{t('Sign in')}</button>}
           <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? t('Close') : t('Leave')}</button>
-        </div>
+        </div>}
         {signedOut && <p role="note" className="text-sm text-gray-700 dark:text-life-100" data-signed-out-note>{t('You were signed out because nobody was using Life Is.')} {t('Your open dishes stay here. Private notes are hidden, and nothing is saved until you sign in.')}</p>}
         {ended && !noteSeen && !signedOut && (
           <p role="note" data-kept-here className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
@@ -550,21 +564,32 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         {voiceSaid && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{voiceSaid}</p>}
         {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">{t('This screen may dim on its own; tap now and then to keep it on.')}</p>}
       </header>
-      <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} />
+      <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} shape={shape} />
       <div className="flex min-h-0 flex-1 flex-col">
         {loading && <p className="p-4 text-lg text-gray-700 dark:text-life-100">{t('Getting your dishes ready.')}</p>}
         {!loading && problem && <p role="alert" className="p-4 text-lg text-red-700 dark:text-red-300">{problem}</p>}
         {!loading && !active && !problem && <p className="p-4 text-lg text-gray-700 dark:text-life-100">{t('No dish is open. Choose Add a dish.')}</p>}
-        {active && layout === 'one' && <OneStep dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} showIng={showIng} undoReady={undoReady} />}
+        {!loading && !active && phone && !signedOut && <div className="px-4"><button type="button" onClick={() => setAdding(true)} className={small}>{t('Add a dish')}</button></div>}
+        {active && layout === 'one' && <OneStep dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} showIng={showIng} undoReady={undoReady} shape={shape} />}
         {active && layout === 'all' && (
           <>
-            <AllSteps dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} />
-            <div className="shrink-0 border-t border-life-200 px-4 py-2 dark:border-life-600">
+            <AllSteps dish={active} cook={cook} act={act} shape={shape} />
+            <div className="flex shrink-0 gap-2 border-t border-life-200 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 dark:border-life-600">
               <button type="button" onClick={act.finish} className="min-h-[56px] w-full rounded-full border-2 border-life-500 px-8 text-lg font-semibold text-life-700 dark:text-life-100">{t('Done cooking')}</button>
+              {phone && <button type="button" onClick={() => setMore(true)} className={`${small} shrink-0`}>{t('More')}</button>}
             </div>
           </>
         )}
       </div>
+      {more && phone && (
+        <MoreSheet onClose={() => setMore(false)} note={cook.timers.length > 0 ? <TimerNote cook={cook} /> : null} rows={[
+          active && [layout === 'one' ? t('All steps') : t('One big step'), flip],
+          active && layout === 'one' && stepInfo?.cur && who?.adult && !signedOut && [t('Fix amounts'), act.openFix],
+          !signedOut && [t('Add a dish'), () => setAdding(true)],
+          voiceCan && !signedOut && [voiceOn ? t('Turn off Voice') : t('Voice'), voiceTap],
+          active && layout === 'one' && stepInfo && stepInfo.at < stepInfo.real.length - 1 && [t('Done cooking'), act.finish],
+        ].filter(Boolean)} />
+      )}
       {fixing && active && stepInfo?.cur && who?.adult && <FixAmounts ended={ended} price={price} dish={active} step={stepInfo.cur} onSave={saveFix} onClear={clearFix} onClose={() => setFixing(false)} />}
       {adding && <DishPicker open={dishes.map((d) => d.id)} onPick={addDish} onClose={() => setAdding(false)} />}
       {finished && <DoneScreen finished={finished} onClose={afterDone} />}
@@ -573,11 +598,29 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   , document.body);
 }
 
+/** On a phone, what is not needed at every step: a short list from the bottom, so the step keeps its room. */
+function MoreSheet({ rows, note, onClose }) {
+  const first = useRef(null);
+  useEffect(() => { first.current?.focus(); }, []);
+  return (
+    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40" data-more onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="group" aria-label={t('More')} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50">
+        {rows.map(([words, go], i) => (
+          <button key={words} ref={i === 0 ? first : null} type="button" onClick={() => { onClose(); go(); }}
+            className="block min-h-[48px] w-full rounded-xl px-3 text-left text-lg font-semibold text-life-800 hover:bg-life-50 dark:text-life-50 dark:hover:bg-life-700">{words}</button>
+        ))}
+        {note && <div className="px-3 py-2">{note}</div>}
+        <button type="button" onClick={onClose} className="mt-1 min-h-[48px] w-full rounded-full border-2 border-life-500 px-5 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100">{t('Never mind')}</button>
+      </div>
+    </div>
+  );
+}
+
 /** Before Voice is turned on the first time: what it hears, and that the sound stays on the device. */
 function VoiceNote({ onYes, onClose }) {
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-voice-ask>
-      <div role="group" aria-label={t('Voice')} className="w-full space-y-3 rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+      <div role="group" aria-label={t('Voice')} className="max-h-[92vh] w-full space-y-3 overflow-y-auto rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{t('Voice')}</h2>
         <p className="text-base">{t('Say “Next step” or “Go back” while you cook, and the open dish moves.')}</p>
         <p className="text-base">{t('The microphone is on only while cooking mode is open with Voice on. The sound stays on this device. Nothing is sent or kept.')}</p>
@@ -598,7 +641,7 @@ function DishPicker({ open, onPick, onClose }) {
   const shown = (recipes ?? []).filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-picker>
-      <div role="group" aria-label={t('Add a dish')} className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+      <div role="group" aria-label={t('Add a dish')} className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="mb-2 text-lg font-semibold text-life-800 dark:text-life-50">{t('Add a dish')}</h2>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Find a recipe')} placeholder={t('Find a recipe')} autoFocus
           className="mb-2 min-h-[48px] w-full rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
@@ -643,7 +686,7 @@ function DoneScreen({ finished, onClose }) {
   };
   const started = noted || cooked;
   return (
-    <div className="fixed inset-0 z-[56] overflow-y-auto bg-card dark:bg-life-800" data-done-screen>
+    <div className="safe-top safe-sides safe-bottom fixed inset-0 z-[56] overflow-y-auto bg-card dark:bg-life-800" data-done-screen>
       <div role="group" aria-label={t('Done cooking')} className="mx-auto max-w-lg space-y-4 px-4 pb-10 pt-8">
         <h2 className="break-words text-2xl font-semibold text-life-800 dark:text-life-50">{t('{title} is done', { title: finished.title })}</h2>
         <p className="text-base text-gray-700 dark:text-life-100">{t('Its place is cleared. You can skip the rest.')}</p>

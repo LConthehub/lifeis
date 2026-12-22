@@ -44,6 +44,8 @@ const count = async () => (await view.locator('[data-step-count]').innerText()).
 const overflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth);
 const tall = async () => view.locator('button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden')
   .map((b) => [b.textContent.trim().slice(0, 24), Math.round(b.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
+// On a phone the buttons not needed at every step are behind More.
+const more = async (name) => { await view.getByRole('button', { name: 'More', exact: true }).click(); await wait(200); await page.locator('[data-more]').getByRole('button', { name, exact: true }).click(); await wait(300); };
 const open = async (id) => { await page.goto(`${base}/recipes/${id}`); await wait(900); await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(900); };
 
 // ---- One big step ----
@@ -51,14 +53,14 @@ await open(stew.id);
 check('"Start cooking" opens the cooking view', await view.isVisible());
 check('it starts with one big step: step 1 of 4 in large type', (await count()) === 'Step 1 of 4' && /^Melt the butter/.test(await stepText())
   && (await view.locator('[data-step-text]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))) >= 28, await count());
-check('the amounts the step uses show under it ("Butter: 2 tbsp in the recipe")', /Butter: 2 tbsp in the recipe/.test(await view.locator('[data-uses]').innerText().catch(() => '')));
+check('the amounts the step uses show under it ("Butter: 2 tbsp")', /Butter: 2 tbsp$/m.test(await view.locator('[data-uses]').innerText().catch(() => '')));
 check('one short line says these are the recipe\'s full amounts, once on the screen', (await view.innerText()).split('full amounts').length === 2);
 check('no line about numbers inside the words when the servings are the recipe\'s own', (await view.locator('[data-servings-line]').count()) === 0);
 check('the whole ingredient list is on the screen too (a phone opens it with a button)', (await view.getByRole('button', { name: 'Ingredients', exact: true }).count()) === 1);
 
 // Voice Control says the name on a button: each is used once.
 const names = (await view.locator('button:not([role=checkbox]):not([role=tab])').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
-check('every button on the screen has a short visible name used only once: ' + names.join(' | '), new Set(names).size === names.length && names.includes('Next step') && names.includes('Back') && names.includes('Done cooking'), names.join(' | '));
+check('every button on the screen has a short visible name used only once: ' + names.join(' | '), new Set(names).size === names.length && names.includes('Next step') && names.includes('Back') && names.includes('Leave') && names.includes('More'), names.join(' | '));
 
 // Touching the words does nothing.
 await view.locator('[data-step-text]').click(); await view.locator('[data-uses]').click(); await wait(300);
@@ -86,7 +88,7 @@ const bigNext = await next.evaluate((el) => Math.round(el.getBoundingClientRect(
 check('on a phone the Next step button is very tall (72px or more) and as wide as its column', bigNext >= 72, bigNext);
 
 // ---- A fix ----
-await view.getByRole('button', { name: 'Fix amounts', exact: true }).click(); await wait(400);
+await more('Fix amounts');
 const fix = page.locator('[data-fix]');
 check('"Fix amounts" opens a small form with a box for each ingredient', await fix.isVisible() && (await fix.locator('input[type=checkbox]').count()) === 5);
 await fix.getByRole('checkbox', { name: /olive oil/ }).check();
@@ -124,19 +126,19 @@ check('a timer step offers its timer: "Start 20 min timer"', (await view.getByRo
 await view.getByRole('button', { name: 'Back', exact: true }).click(); await wait(500);
 
 // ---- Two ways to lay it out ----
-await view.getByRole('button', { name: 'All steps', exact: true }).click(); await wait(500);
+await more('All steps');
 const allSteps = view.locator('[data-all-steps]');
 check('"All steps" shows every step with the ingredients and a box to tick', await allSteps.isVisible() && (await view.locator('ol [role=checkbox]').count()) === 4);
-check('each step shows what it uses', /Butter: 2 tbsp in the recipe/.test(await allSteps.innerText()));
+check('each step shows what it uses', /Butter: 2 tbsp/.test(await allSteps.innerText()));
 await shot('all-steps');
 await page.reload(); await wait(1000);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1000);
 check('the layout is remembered on this device', await view.locator('[data-all-steps]').isVisible());
-await view.getByRole('button', { name: 'One big step', exact: true }).click(); await wait(400);
+await more('One big step');
 check('and the button switches back', (await view.locator('[data-all-steps]').count()) === 0 && (await count()).startsWith('Step 3 of 4'));
 
 // ---- Two dishes ----
-await view.getByRole('button', { name: 'Add a dish', exact: true }).click(); await wait(500);
+await more('Add a dish');
 const picker = page.locator('[data-picker]');
 await picker.getByLabel('Find a recipe').fill('carrot'); await wait(300);
 check('"Add a dish" is a searchable list of the recipes', (await picker.getByRole('button', { name: /Quick Carrot Soup/ }).count()) === 1 && (await picker.getByRole('button', { name: /Slow Tomato Stew/ }).count()) === 0);
@@ -159,6 +161,54 @@ check('one timer bar for all dishes, naming the timer\'s dish, while the other d
 check('with two dishes the phone still fits and every button is 44px or taller', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
 await shot('dishes-timer');
 check('every place is on the server for each dish', (await send('GET', '/api/cooking/places')).length >= 2);
+
+// ---- Phones of every size, upright and sideways, with the room the phone's own clock and home bar take ----
+const long = await send('POST', '/api/kitchen/recipes', {
+  title: 'Weeknight Air Fryer Tofu Bowls', servings: 4, ingredients_text: '1 block tofu\n2 tbsp soy sauce\n1 tbsp cornstarch\n2 cups rice',
+  steps_text: '1. Press the tofu for 15 minutes.\n\n2. Cut the tofu into cubes, toss it gently with the soy sauce and the cornstarch until every side is coated, then spread it out in one layer with a little space around each piece so the edges turn crisp, and shake the basket now and then.\n\n3. Serve over the rice.',
+});
+const cdp = await context.newCDPSession(page);
+await page.goto(`${base}/recipes/${long.id}`); await wait(900); await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+const longTab = view.getByRole('tab', { name: /Tofu/ });
+check('a number typed in front of a step is not said twice', /^Press the tofu/.test(await stepText()) && (await count()) === 'Step 1 of 3', await stepText());
+for (const [name, width, height, insets] of [
+  ['phone-large', 430, 932, { top: 59, bottom: 34 }], ['phone-small', 320, 568, { top: 20 }],
+  ['phone-large-sideways', 932, 430, { left: 59, right: 59, bottom: 21 }], ['phone-small-sideways', 568, 320, {}], ['phone-android-sideways', 800, 360, { left: 32 }],
+]) {
+  await page.setViewportSize({ width, height });
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets }); await wait(500);
+  const wide = width > height;
+  const least = wide ? 0.4 : height < 600 ? 0.3 : 0.45;   // a timer is running all the while
+  for (const at of [1, 2]) {
+    if (at === 2) { await next.click(); await wait(400); }
+    const seen = await view.evaluate((root) => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, right: b.right, bottom: b.bottom, h: b.height, w: b.width }; };
+      const buttons = [...root.querySelectorAll('[data-footer] button, header button:not([role=tab])')].filter((b) => b.getClientRects().length).map((b) => ({ name: b.textContent.trim(), ...r(b) }));
+      return { area: r(root.querySelector('[data-step-area]')), words: r(root.querySelector('[data-step-text]')), foot: r(root.querySelector('[data-footer]')), buttons, tab: r(root.querySelector('[role=tab][aria-selected=true]')), side: root.querySelector('aside') ? r(root.querySelector('aside')) : null };
+    });
+    const inside = seen.buttons.filter((b) => b.bottom > height - (insets.bottom ?? 0) + 1 || b.right > width - (insets.right ?? 0) + 1 || b.x < (insets.left ?? 0) - 1 || b.y < (insets.top ?? 0) - 1);
+    const label = `${name} (${width}x${height}), step ${at}`;
+    check(`${label}: every button is on the screen, clear of the clock and the home bar`, inside.length === 0 && seen.tab.y >= (insets.top ?? 0), JSON.stringify(inside));
+    check(`${label}: the step's words start in sight, with at least ${Math.round(least * 100)}% of the height for the step`, seen.words.y >= seen.area.y - 1 && seen.words.y + 40 < seen.area.bottom && seen.area.h >= height * least, JSON.stringify([seen.area, seen.words]));
+    if (wide) check(`${label}: the ingredients are beside the step`, Boolean(seen.side) && seen.side.x >= seen.area.right - 1);
+    check(`${label}: nothing slides sideways and every button is 44px or taller`, await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
+    await shot(`${name}-${at}`);
+  }
+  await view.getByRole('button', { name: 'More', exact: true }).click(); await wait(250);
+  const sheet = await page.locator('[data-more] [role=group]').evaluate((el) => ({ top: el.getBoundingClientRect().top, names: [...el.querySelectorAll('button')].map((b) => b.textContent.trim()) }));
+  check(`${name}: More holds the rest`, sheet.top >= 0 && ['All steps', 'Fix amounts', 'Add a dish', 'Done cooking'].every((n) => sheet.names.includes(n)), JSON.stringify(sheet));
+  await shot(`${name}-more`);
+  await page.keyboard.press('Escape'); await wait(200);
+  check(`${name}: Esc closes More and not the dish`, (await page.locator('[data-more]').count()) === 0 && await view.isVisible());
+  await view.getByRole('button', { name: 'Back', exact: true }).click(); await wait(300);
+}
+await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(400);
+const nextAt = async () => Math.round((await next.boundingBox()).y);
+const spot = await nextAt(); await next.click(); await wait(300);
+check('Next step stays in the same place when a step has a timer and the next has none', Math.abs(spot - await nextAt()) <= 1, `${spot} ${await nextAt()}`);
+await longTab.click(); await wait(200); await more('Done cooking'); await page.getByRole('button', { name: 'Skip', exact: true }).click(); await wait(400);
+await open(stew.id);
 
 // ---- Dark ----
 await page.evaluate(() => document.documentElement.classList.add('dark')); await wait(300);
@@ -186,7 +236,7 @@ await page.setViewportSize({ width: 375, height: 812 }); await wait(400);
 
 // ---- Done cooking, with a note ----
 await tabs.nth(0).click(); await wait(300);
-await view.getByRole('button', { name: 'Done cooking', exact: true }).click(); await wait(700);
+await more('Done cooking'); await wait(700);
 const done = page.locator('[data-done-screen]');
 check('Done cooking shows one screen that can be skipped, offering a note for next time', await done.isVisible() && /A note for next time/.test(await done.innerText()) && (await done.getByRole('button', { name: 'Skip', exact: true }).count()) === 1);
 check('this dish came from the recipe page, so there is no offer to mark a meal cooked', !/Mark meal cooked/.test(await done.innerText()));
@@ -212,7 +262,7 @@ check('it opens every recipe on the meal as tabs', (await tabs.count()) === 2, a
 await next.click(); await wait(700);
 const placed = await send('GET', '/api/cooking/places');
 check('each dish keeps the meal it came from', placed.some((p) => p.recipe_id === stew.id && p.meal_plan_id === meal1.id), JSON.stringify(placed));
-await view.getByRole('button', { name: 'Done cooking', exact: true }).click(); await wait(700);
+await more('Done cooking'); await wait(700);
 const offer = page.locator('[data-done-screen]');
 check('a dish that came from the week offers to mark the meal cooked', /Mark meal cooked/.test(await offer.innerText()), await offer.innerText());
 await offer.getByRole('button', { name: 'Mark meal cooked' }).click(); await wait(900);

@@ -97,19 +97,23 @@ await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
 check('stopping it on the phone takes it off the watch', (await last()).timers.length === 0);
 
 // ---- Voice ----
-const voiceButton = view.locator('[data-voice]');
-check('a Voice button shows where the device can hear by itself, and it is off to begin with', (await voiceButton.innerText()).trim() === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
-await voiceButton.click(); await wait(300);
+// On a phone Voice is behind More; the row says what a tap does.
+const openMore = async () => { await view.getByRole('button', { name: 'More', exact: true }).click(); await wait(200); };
+const voiceButton = page.locator('[data-more] button', { hasText: 'Voice' });
+const voiceTap = async () => { await openMore(); await voiceButton.click(); };
+const voiceSays = async () => { await openMore(); const said = (await voiceButton.innerText()).trim(); await page.keyboard.press('Escape'); await wait(200); return said; };
+check('a Voice button shows where the device can hear by itself, and it is off to begin with', (await voiceSays()) === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await voiceTap(); await wait(300);
 const ask = page.locator('[data-voice-ask]');
 check('before it is turned on, the screen says what Voice hears and that the sound stays on the device', /Next step/.test(await ask.innerText()) && /The sound stays on this device\. Nothing is sent or kept\./.test(await ask.innerText()));
 check('nothing is listening until the person says yes', (await page.evaluate(() => window.playVoice.state().starts)) === 0);
 await ask.getByRole('button', { name: 'Not now' }).click(); await wait(300);
-check('"Not now" leaves Voice off', (await voiceButton.innerText()).trim() === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
-await voiceButton.click(); await wait(300);
+check('"Not now" leaves Voice off', (await voiceSays()) === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await voiceTap(); await wait(300);
 await ask.getByRole('button', { name: 'Turn on Voice' }).click(); await wait(600);
 let voice = await page.evaluate(() => window.playVoice.state());
 check('"Turn on Voice" starts listening for the two commands in English', voice.starts === 1 && voice.asked.next.includes('next step') && voice.asked.back.includes('go back') && /^en/.test(voice.asked.language), JSON.stringify(voice));
-check('while it listens the button says "Voice on" and one line says so', (await voiceButton.innerText()).trim() === 'Voice on' && /Listening for/.test(await view.locator('[data-voice-note]').innerText()));
+check('while it listens More offers "Turn off Voice" and one line says so', (await voiceSays()) === 'Turn off Voice' && /Listening for/.test(await view.locator('[data-voice-note]').innerText()));
 await page.evaluate(() => window.playVoice.say('next')); await wait(500);
 check('saying "Next step" goes to step 4', (await count()) === 'Step 4 of 4', await count());
 await page.evaluate(() => window.playVoice.say('back')); await wait(500);
@@ -139,13 +143,13 @@ check('leaving cooking mode stops listening', voice.stops === 1 && voice.listeni
 check('and clears the watch', (await last()).dishes.length === 0);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
 voice = await page.evaluate(() => window.playVoice.state());
-check('Voice is remembered on this device: it listens again when cooking opens', voice.starts === 2 && (await voiceButton.innerText()).trim() === 'Voice on', JSON.stringify(voice));
+check('Voice is remembered on this device: it listens again when cooking opens', voice.starts === 2 && (await voiceSays()) === 'Turn off Voice', JSON.stringify(voice));
 await page.evaluate(() => window.playVoice.taken()); await wait(400);
-check('if the microphone is taken away, the button goes back to "Voice" and one line says so', (await voiceButton.innerText()).trim() === 'Voice' && /Voice stopped/.test(await view.innerText()));
-await voiceButton.click(); await wait(300); await page.locator('[data-voice-ask]').getByRole('button', { name: 'Turn on Voice' }).click(); await wait(500);
-await voiceButton.click(); await wait(400);
+check('if the microphone is taken away, the button goes back to "Voice" and one line says so', (await voiceSays()) === 'Voice' && /Voice stopped/.test(await view.innerText()));
+await voiceTap(); await wait(300); await page.locator('[data-voice-ask]').getByRole('button', { name: 'Turn on Voice' }).click(); await wait(500);
+await voiceTap(); await wait(400);
 voice = await page.evaluate(() => window.playVoice.state());
-check('a tap on "Voice on" turns it off at once', voice.stops >= 2 && (await voiceButton.innerText()).trim() === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
+check('a tap on "Turn off Voice" turns it off at once', voice.stops >= 2 && (await voiceSays()) === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
 
 // ---- A second device with the same dish open follows along ----
 const other = await browser.newContext({ viewport: { width: 1024, height: 768 }, storageState: await context.storageState() });

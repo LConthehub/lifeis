@@ -77,7 +77,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   `frontend/src/components/CookingDish.jsx` and `frontend/src/cookingKeep.js` (the place kept on the device),
   routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
   and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
-  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`.
+  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`. Which
+  layout fits (a phone upright, a phone sideways, a tablet) is decided in `frontend/src/cookShape.js`.
 
 ### The week and prep reminders
 
