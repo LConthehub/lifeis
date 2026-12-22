@@ -118,6 +118,15 @@ describe('saying that Life Is is unlocked', () => {
     expect(unlockedSaying()).toBeNull();
   });
 
+  it('one purchase, found again by a look that was already under way, is said once', async () => {
+    await unlock.buy();
+    closeUnlocked();
+    store.delete('unlocked');   // as that look read it, before the purchase was kept
+    await unlock.check();
+    expect(await unlock.unlocked()).toBe(true);
+    expect(unlockedSaying()).toBeNull();
+  });
+
   it('says nothing about the Windows add-on, or when opening a phone that was already unlocked', async () => {
     await unlock.buyWindows();
     expect(unlockedSaying()).toBeNull();

@@ -28,8 +28,11 @@ export default function UnlockedDialog() {
       const at = stops.indexOf(document.activeElement);
       stops[(at + (event.shiftKey ? (at < 0 ? 0 : -1) : 1) + stops.length) % stops.length].focus();
     };
+    // The dialog it was bought from closes a moment later and hands focus back to the page behind: it comes back here.
+    const onFocus = (event) => { const mine = box.current?.closest('[role="dialog"]'); if (mine && !mine.contains(event.target)) mine.focus(); };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', onFocus);
+    return () => { window.removeEventListener('keydown', onKey, true); document.removeEventListener('focusin', onFocus); };
   }, [how]);
 
   if (!how) return null;

@@ -94,6 +94,7 @@ await dialog.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait
 say('unlocking from the dialog closes it, and a message says it went through', (await dialog.count()) === 0 && (await saidHow()) === 'bought' && /Your purchase went through\. Thank you\./.test(await said().innerText()));
 await page.screenshot({ path: shots + '/unlock-said-375.png' });
 await page.evaluate(() => window.lifeisApp.unlock.check()); await wait(3000);
+say('the keyboard and a screen reader stay in the message', await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')?.querySelector('[data-unlocked-said]'))));
 say('the message stays until it is closed, and fits', (await saidHow()) === 'bought' && await tidy());
 await page.keyboard.press('Escape'); await wait(400);
 say('Escape closes it', (await saidHow()) === null);
