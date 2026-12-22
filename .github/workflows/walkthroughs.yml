@@ -104,7 +104,7 @@ jobs:
           done
           echo "::notice title=Part ${{ matrix.part }}::$(grep -E 'checks passed' walk.log | tail -1)"
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: shots-${{ matrix.part }}
           retention-days: 3
