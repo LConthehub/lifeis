@@ -58,13 +58,15 @@ function beep(ctx) {
 }
 
 let localCount = 0;
+/** The timers of a phone that keeps its own data: there is no server to ask, so they are kept here while cooking mode is closed. */
+let localTimers = [];
 
 /**
  * What the cooking view needs to run timers. `initial` ({ timers, done }) is what a screen that stays up after the idle sign-out
  * carries over from the one before it.
  */
 export function useCookTimers({ signedOut = false, initial = null } = {}) {
-  const [timers, setTimers] = useState(() => initial?.timers ?? []);   // { id, label, recipeId, endsAt (ms, on this page's clock) }
+  const [timers, setTimers] = useState(() => initial?.timers ?? (onDevice() ? localTimers.filter((tm) => tm.endsAt > Date.now()) : []));   // { id, label, recipeId, endsAt (ms, on this page's clock) }
   const [done, setDone] = useState(() => initial?.done ?? []);         // { id, label, recipeId }: ended, with the notice still showing
   const [, tick] = useState(0);
   const [ways, setWays] = useState(null);            // { push, ntfy } when asked of the server; null while unknown
@@ -103,7 +105,7 @@ export function useCookTimers({ signedOut = false, initial = null } = {}) {
 
   // One beat a second: shows the time left, and notices a timer that has run out.
   const timersRef = useRef(timers);
-  useEffect(() => { timersRef.current = timers; }, [timers]);
+  useEffect(() => { timersRef.current = timers; if (local) localTimers = timers; }, [timers, local]);
 
   // While a timer runs here, the idle sign-out waits until the last one ends, so "Timer done" shows to someone still signed
   // in. Its clock starts again from that end. A timer stopped by hand, or leaving this view, ends the wait at that moment.

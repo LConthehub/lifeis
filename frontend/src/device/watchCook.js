@@ -76,7 +76,7 @@ export function setCookLock(on) {
 export function cookLockNames() { try { return localStorage.getItem(LOCK_NAMES_KEY) !== 'off'; } catch { return false; } }
 export function setCookLockNames(show) {
   try { if (show) localStorage.removeItem(LOCK_NAMES_KEY); else localStorage.setItem(LOCK_NAMES_KEY, 'off'); } catch { return; }
-  if (lastCook && cookShown()) hand({ ...lastCook, at: Date.now() });
+  if (cookShown()) hand({ ...(lastCook ?? nothingCooking()), at: Date.now() });   // with nothing shown yet, an old card with names goes
 }
 
 let plugin = null;
@@ -181,6 +181,28 @@ export function setWatchNames(may) {
 
 /** Hands over a picture (watchPicture or nothingCooking), for the watch, the Lock Screen or both. Quiet when neither is on. */
 export function showOnWatch(picture) { if (cookShown()) hand(picture); }
+
+/**
+ * The iPhone can close the page behind a locked screen and load it again, with the step it last showed still on the Lock Screen.
+ * If cooking mode has not said anything a while after the page opened, and the person is looking at it, that old step goes. Only the
+ * Lock Screen: someone may still be cooking from the watch. Gives back how to call it off.
+ */
+export function clearOldCooking() {
+  let timer = null;
+  const look = () => {
+    clearTimeout(timer);
+    if (lastCook || !cookLockOn() || document.visibilityState !== 'visible') return;
+    timer = setTimeout(() => {
+      if (lastCook || !cookLockOn() || document.visibilityState !== 'visible') return;
+      const w = reachWatch();
+      try { Promise.resolve(w?.show({ cook: JSON.stringify(nothingCooking()), watch: false, lock: true })).catch(() => {}); } catch { /* nothing to clear */ }
+    }, OLD_WAIT);
+  };
+  look();
+  document.addEventListener('visibilitychange', look);
+  return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); };
+}
+const OLD_WAIT = 10_000;
 
 /** `watch` and `lock` say where it may go: with `watch` false nothing is sent to the watch, with `lock` false the Lock Screen is cleared. */
 function hand(picture) {

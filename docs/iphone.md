@@ -232,7 +232,9 @@ Compiles in the cloud check; not yet tried on a real iPhone or watch. The page s
   itself; an app cannot stop that, so the switch says so. The watch look needs iOS 18; the Lock Screen needs 16.2. `WKSupportsLiveActivityLaunchAttributeTypes`
   in `Watch/Info.plist` makes a tap there open the watch app (watchOS 11.1 and up). It can start only with the app in
   front. A step moved on the watch changes it even while the iPhone is locked (`follow` in `LifeIsWatch.swift`). Swiped
-  away, it stays away until the next time cooking starts. Apple ends it after 8 hours.
+  away, it stays away until the next time cooking starts. Apple ends it after 8 hours. With two timers and the iPhone
+  asleep, only the first to end turns into "Timer done" there; the second waits at 0:00 until Life Is is opened. The timer's own
+  notice still comes for both.
 - **Face pieces.** Cooking: the timer that ends next, or the step. Groceries: how many lines are still to buy, counted on
   the watch. They read the App Group keys `glance` and `face`. When the watch app is closed the iPhone wakes the watch
   for a new step with `transferCurrentComplicationUserInfo` (Apple allows about 50 a day; after that it catches up when

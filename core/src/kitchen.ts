@@ -470,12 +470,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
 
   /**
    * Lines saved before ".5 cup milk" could be read (Dec 2026) have no amount and point at a food named ".5 cup milk". They are
-   * read again and pointed at the right food. The line's words are never changed. Costs one look when there are none.
+   * read again and pointed at the right food, also when a bullet or a word comes first ("- .5 cup milk"). The line's words are never changed. Costs one look when there are none.
    */
   async function mendPointAmounts(q: Queries) {
     const lines = await q.all<{ id: number; text: string }>(
       `SELECT l.id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
-       WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0 AND l.quantity IS NULL AND l.text GLOB '.[0-9]*'`);
+       WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0 AND l.quantity IS NULL AND l.text GLOB '*.[0-9]*'`);
     for (const line of lines) {
       const read = readIngredient(line.text);
       if (read.quantity === null) continue;

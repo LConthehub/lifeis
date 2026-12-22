@@ -46,8 +46,9 @@ enum CookingNow {
             for extra in shown.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
             return
         }
+        // A step, or a timer by itself (the switch turned on, or Apple Watch turned off, while one runs).
         // Apple lets it start only while the app is in front, and only if the person allows Live Activities.
-        guard !started, glance.step != nil, ActivityAuthorizationInfo().areActivitiesEnabled,
+        guard !started, glance.step != nil || glance.running(at: now) != nil, ActivityAuthorizationInfo().areActivitiesEnabled,
               UIApplication.shared.applicationState == .active else { return }
         if (try? Activity.request(attributes: CookingAttributes(), content: content, pushType: nil)) != nil { started = true }
     }

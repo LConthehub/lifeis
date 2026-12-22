@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ServiceRow from './ServiceRow';
 import { OnOffBox } from './OnOff';
 import { t, said } from '../lang.js';
-import { LOCK, WATCH, cookLockNames, cookLockOn, setCookLock, setCookLockNames, setWatchOn, watchOn } from '../device/watchCook';
+import { LOCK, WATCH, WATCH_CHANGED, cookLockNames, cookLockOn, setCookLock, setCookLockNames, setWatchOn, watchOn } from '../device/watchCook';
 
 /** The Apple Watch in Settings, in the iPhone app only: what is copied, and the switch, kept on this phone (device/watchCook.js). */
 export function WatchService() {
@@ -23,6 +23,8 @@ export function WatchService() {
 export function CookLockService() {
   const [on, setOn] = useState(cookLockOn);
   const [names, setNames] = useState(cookLockNames);
+  // Until the person makes a choice here it goes with the Apple Watch switch, which is on the same page.
+  useEffect(() => { const look = () => setOn(cookLockOn()); window.addEventListener(WATCH_CHANGED, look); return () => window.removeEventListener(WATCH_CHANGED, look); }, []);
   const turn = (next) => { setCookLock(next); setOn(next); };
   const name = (next) => { setCookLockNames(next); setNames(next); };
   return (

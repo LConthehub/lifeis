@@ -111,7 +111,7 @@ import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
 import { clearWatchHome, startWatchHome } from './device/watchHome';
-import { WATCH_CHANGED, watchOn } from './device/watchCook';
+import { WATCH_CHANGED, clearOldCooking, watchOn } from './device/watchCook';
 import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
@@ -389,8 +389,9 @@ export default function App() {
   const signedOutScreen = auth.user === null;
   useEffect(() => { setShareCovered(Boolean(cover)); }, [cover]);
   useEffect(() => { if (signedOutScreen || cover) clearSharePicture(); }, [signedOutScreen, cover]);
-  // The watch too: a session that ran out while the app was closed never got to empty it.
-  useEffect(() => { if (signedOutScreen) clearWatchHome(); }, [signedOutScreen]);
+  // The watch and the Lock Screen too, also a timer still running there: a session that ran out while the app was closed never got to
+  // empty them, and on a phone that keeps its own data Hide now signs nobody out.
+  useEffect(() => { if (signedOutScreen || cover) clearWatchHome(); }, [signedOutScreen, cover]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 
@@ -439,6 +440,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [watching, setWatching] = useState(watchOn);
   useEffect(() => { const look = () => setWatching(watchOn()); window.addEventListener(WATCH_CHANGED, look); return () => window.removeEventListener(WATCH_CHANGED, look); }, []);
   useEffect(() => (watching ? startWatchHome({ putAway: watchKind === 'adult', userId: user.id }) : undefined), [user.id, watchKind, watching]);
+  useEffect(clearOldCooking, []);
   // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
   useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

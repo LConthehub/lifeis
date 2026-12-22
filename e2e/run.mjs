@@ -179,6 +179,7 @@ const SUITE = [
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
   { specs: ['trial-iphone'], phone: true },
+  { specs: ['cooking-lock-phone'], phone: true },
   { specs: ['unlock'], phone: true },
   { specs: ['free-recipes'], phone: true },
   { specs: ['open-fails'], phone: true },
