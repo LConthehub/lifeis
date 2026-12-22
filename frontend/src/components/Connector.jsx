@@ -48,7 +48,7 @@ export function TrashTick({ checked, onChange }) {
   return (
     <label className="ml-8 flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />
-      <span>{t('It may move pantry items to the trash')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('They stay in your trash for 30 days, where you can bring them back. Your AI app asks you first.')}</span></span>
+      <span>{t('It may move pantry items to the trash')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('They stay in your trash for 30 days, where you can bring them back. Life Is tells your AI app to ask you first.')}</span></span>
     </label>
   );
 }
@@ -80,7 +80,7 @@ export function ConnectorService() {
   return (
     <ServiceRow icon="assistant" title={t('Use Life Is from your AI app')} line={t('Lets an AI app, such as Claude, look at the parts you pick.')} on={Boolean(c.household_on)} anchors={['ai-apps']} data-connector>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        {t('An AI app, such as Claude, can look at parts of your Life Is that you pick, and add a few things if you let it.')} <span className="font-medium">{t('What it does:')}</span> {said(c.service.sends)}
+        {t('An AI app, such as Claude, can look at parts of your Life Is that you pick, and add, change or remove things if you let it.')} <span className="font-medium">{t('What it does:')}</span> {said(c.service.sends)}
       </p>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{said(c.never)}</p>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t("A connection ends by itself if you don't use it for {days} days.", { days: c.unused_days })}</p>
@@ -138,7 +138,7 @@ export function ConnectorService() {
                             </label>
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_tidy_groceries} onChange={(e) => setEditing({ ...editing, may_tidy_groceries: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
-                              <span>{t('It may check off and remove grocery lines')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('It can check lines off and put them back. It can also move a line to your trash, and your AI app asks you first.')}</span></span>
+                              <span>{t('It may check off and remove grocery lines')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('It can check lines off and put them back. It can also move a line to your trash, and Life Is tells your AI app to ask you first.')}</span></span>
                             </label>
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_change_wishlist} onChange={(e) => setEditing({ ...editing, may_change_wishlist: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" data-may-wishlist />

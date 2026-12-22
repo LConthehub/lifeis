@@ -45,9 +45,9 @@ Only the sections you check for that connection, and only what you can see yours
 - **Kitchen:** the grocery list, the week's meals, the pantry, and recipes. A recipe the household starred as a go-to says so, and the app can list just those, so it can find your staple meals. Your own personal stars are never shown.
 - **Calendar:** events and plans coming up. Meals, chores and project dates show there only when their own section is checked too.
 - **Things:** what you own and where it is.
-- **Projects:** your projects.
+- **Projects:** your projects still going, what they use, their budgets, and the captions of their pictures. Never the pictures.
 - **Lists:** your lists of films, shows, books and music.
-- **Money:** this month's spending. This one carries its own warning on the page.
+- **Money:** your spending, a month at a time, and your budget for each category. This one carries its own warning on the page.
 - **Wishlist:** the wishlists of the people in your household, with price, link and note. A wish someone put on your own list as a gift for you is never shown.
 - **Jottings:** your own private jottings. This one carries its own warning on the page too.
 
@@ -77,13 +77,13 @@ Each grocery line, event, reminder, title, meal and recipe it adds is marked "Ad
 
 Under **It may add things** is one more box, **It may move pantry items to the trash**. It is checked when you connect, and you can uncheck it then or later. With it, and with Kitchen checked, your AI app can take an item out of your pantry, with all its batches.
 
-It finds an item by the id Life Is gives it, or by its exact name. If a name is only part of an item's name ("milk" for "Milk chocolate"), or fits more than one item, nothing is removed and it asks you which one. Removing is marked so your AI app asks you before it runs.
+It finds an item by the id Life Is gives it, or by its exact name. If a name is only part of an item's name ("milk" for "Milk chocolate"), or fits more than one item, nothing is removed and it asks you which one. Life Is marks removing so your AI app can ask you first. Whether it asks is up to that app.
 
 A removed item goes to your trash, in Settings under **Your data**. It waits there for 30 days, and **Bring back** puts it back as it was. After 30 days it is deleted for good. Your AI app never deletes anything for good.
 
 ## What it can change
 
-It changes nothing unless you check the separate box **It may change pantry amounts**, and also check Kitchen. Then it can set how much of one thing in the pantry there is, or mark it used up. Used up means the amount goes to 0 and the item stays in your pantry. It cannot make a new item this way, and it changes nothing else. Checking **It may add things** does not turn this on.
+This has its own box, **It may change pantry amounts**. It needs Kitchen checked too. Then it can set how much of one thing in the pantry there is, or mark it used up. Used up means the amount goes to 0 and the item stays in your pantry. It cannot make a new item this way, and it changes nothing else. Checking **It may add things** does not turn this on. **It may change things**, below, covers it too.
 
 ## Change and remove almost anything
 
@@ -99,10 +99,11 @@ Two more boxes, both off when you connect. You turn them on in Settings, under *
 - Mark a title on a list watched, read or played.
 - Change a jotting, or check it off.
 - Change a line of spending.
+- Change a pantry amount, and check off a grocery line.
 
-**It may remove things (to the trash)** lets it remove events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings and spending.
+**It may remove things (to the trash)** lets it remove events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings and spending. It covers grocery lines and pantry items too.
 
-It finds each one by the id Life Is gives it, never by a name. Removing is marked so your AI app asks you before it runs, and it should only remove something you asked it to. What it removes goes to your trash, in Settings under **Your data**, for 30 days, and **Bring back** puts it back. It never deletes anything for good, and it never takes a wish off a list.
+It finds each one by the id Life Is gives it, never by a name. Life Is marks removing so your AI app can ask you first, but whether it asks is up to that app. It should only remove something you asked it to. What it removes goes to your trash, in Settings under **Your data**, for 30 days, and **Bring back** puts it back. It never deletes anything for good, and it never takes a wish off a list.
 
 **The person in charge is told.** When an AI app or the built-in assistant moves something to the trash, Home shows the person in charge an **AI removals** line under **Don't forget** for a week, saying who it was for and how many. It does not say what was removed.
 
@@ -110,14 +111,14 @@ Reminders have no done mark, so it can change or remove a reminder but not check
 
 ## Check off and remove grocery lines
 
-This has its own box, **It may check off and remove grocery lines**. It needs Kitchen checked too, and neither of the other two boxes turns it on. Then your AI app can:
+This has its own box, **It may check off and remove grocery lines**. It needs Kitchen checked too. **It may change things** also covers checking off, and **It may remove things (to the trash)** also covers removing. Then your AI app can:
 
 - **Check off** a grocery line, as if you bought it. It changes nothing in your pantry. It can also **uncheck** a line, so it goes back to still to buy.
 - **Remove** a grocery line. It goes to your trash for 30 days, where you can bring it back.
 
 It finds a line by the id Life Is gives it. For checking off, it may also use the name. If a name fits more than one line, nothing changes and it asks you which one. It removes a line only by id, never by a name.
 
-Checking off happens at once. Removing is marked so your AI app asks you before it runs. Many apps show a button to allow or refuse. Whatever happens, the log shows it.
+Checking off happens at once. Life Is marks removing so your AI app can ask you first. Many apps show a button to allow or refuse. Whatever happens, the log shows it.
 
 It never removes anything without its box checked, and what it removes always goes to your trash first.
 
