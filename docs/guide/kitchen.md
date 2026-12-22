@@ -56,7 +56,7 @@ If Life Is signs you out because nobody was using it, the dishes you have open s
 
 ### On the iPhone's Lock Screen
 
-In the iPhone app, turn on **Cooking on the Lock Screen** in Settings. While you cook, your step and timer show there with the iPhone locked. You do not need a watch. If you have one, Apple shows them at the top of its Smart Stack too, and a tap there opens the step. This is on by itself when **Apple Watch** is on, until you turn it off.
+In the iPhone app, turn on **Cooking on the Lock Screen** in Settings. While you cook, the dish, your step and your timer show there with the iPhone locked. Other people can see your Lock Screen: uncheck **Show the dish and step** to show only "Step 3 of 8" and the timer. You do not need a watch. If you have one, Apple shows them at the top of its Smart Stack too, and a tap there opens the step. This is on by itself when **Apple Watch** is on, until you turn it off.
 
 ### On an Apple Watch
 
@@ -64,7 +64,7 @@ In the iPhone app, turn on **Apple Watch** in Settings. Then, while you cook, th
 
 You can put **Cooking** and **Groceries** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. Cooking shows your step, or the timer that ends next. Groceries shows how many things are left to buy. A tap opens that page.
 
-Other people can see your Lock Screen and watch face, so they show no recipe names or steps unless your reminders say what each thing is.
+Other people can see your watch face, so it shows no recipe names or steps unless your reminders say what each thing is.
 
 ### Timers
 

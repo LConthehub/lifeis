@@ -10,7 +10,7 @@ import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
 import { useCookShape } from '../cookShape';
 import { askToStart } from '../trialStart';
-import { cookShown, nothingCooking, onWatch, setWatchNames, showOnWatch, takeWatchPending, watchOffered, watchOn, watchPicture } from '../device/watchCook';
+import { cookShown, nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
@@ -456,14 +456,6 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     showOnWatch(pictureNow());
   }, [dishes, activeId, cook.timers, signedOut, loading]);
   useEffect(() => () => { if (cookShown()) showOnWatch(nothingCooking(signedOut ? [] : latest.current.cook.timers)); }, [signedOut]);
-  // Whether names may show on the Lock Screen: the person's reminders say so. With Apple Watch on, watchHome.js keeps this up to date;
-  // without it, it is read when cooking opens, and names go again on leaving, because nothing would notice a change after that.
-  useEffect(() => {
-    if (signedOut || watchOn() || !cookShown()) return undefined;
-    let live = true;
-    axios.get('/api/reminders', { headers: { 'X-Background': '1' }, quiet: true }).then(({ data }) => { if (live) setWatchNames(data?.settings?.say?.phone === true); }).catch(() => {});
-    return () => { live = false; if (!watchOn()) setWatchNames(false); };
-  }, [signedOut]);
 
   // What the person did on the watch: a step moved there is followed here (the newer place wins), and a step's timer is started.
   const fromWatch = (m) => {

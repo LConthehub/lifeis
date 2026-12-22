@@ -9,9 +9,10 @@
  *
  * The iPhone and the watch also boil each picture down to a few words for the places other people can see: the iPhone's
  * Lock Screen, the watch's Smart Stack and the "Cooking" piece on the watch face (frontend/ios/App/Shared/CookGlance.swift).
- * The picture's `names` says whether the dish and the step's words may show there. It is true only when this person chose
- * "Say what each thing is" for reminders (watchHome.js reads that and calls setWatchNames); otherwise only "Step 3 of 8"
- * and the timer show.
+ * The picture's `names` says whether the dish and the step's words may show on the watch face. It is true only when this person
+ * chose "Say what each thing is" for reminders (watchHome.js reads that and calls setWatchNames); otherwise only "Step 3 of 8"
+ * and the timer show. `lockNames` says the same for the Lock Screen and the Smart Stack: yes, unless the person unchecks
+ * "Show the dish and step" in Settings (owner, Dec 21, 2026).
  *
  * Nothing is sent until the person turns "Apple Watch" on in Settings (WATCH below), kept on this phone. That one switch
  * covers this and watchHome.js. Turning it off hands the watch an empty picture.
@@ -35,14 +36,15 @@ const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() =
 
 export const WATCH = {
   name: 'Apple Watch',
-  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. On the Lock Screen and the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
+  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
 };
 export const LOCK = {
   name: 'Cooking on the Lock Screen',
-  sends: "While you cook, Life Is shows your step and timers on your iPhone's Lock Screen. Apple also shows them on an Apple Watch paired with your iPhone, and may show them on a Mac or car screen you linked to it. Dish names and steps stay out unless your reminders say what each thing is.",
+  sends: "While you cook, Life Is shows the dish, your step and your timers on your iPhone's Lock Screen, where others can see them. Apple also shows them on an Apple Watch paired with your iPhone, and may show them on a Mac or car screen you linked to it. You can hide the dish and step.",
 };
 const KEY = 'lifeis.watchOn';
 const LOCK_KEY = 'lifeis.cookLock';
+const LOCK_NAMES_KEY = 'lifeis.cookLockNames';
 export const WATCH_CHANGED = 'lifeis-watch-on';
 /** Whether the person has turned the watch on, on this phone. Off until then. */
 export function watchOn() { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } }
@@ -64,6 +66,12 @@ export function cookLockOn() {
 export function setCookLock(on) {
   try { localStorage.setItem(LOCK_KEY, on ? 'on' : 'off'); } catch { return; }
   hand({ ...(lastCook ?? nothingCooking()), at: Date.now() });   // shows, or goes, at once
+}
+/** Whether the Lock Screen may name the dish and the step. Yes, unless the person hid them. With storage closed it says no. */
+export function cookLockNames() { try { return localStorage.getItem(LOCK_NAMES_KEY) !== 'off'; } catch { return false; } }
+export function setCookLockNames(show) {
+  try { if (show) localStorage.removeItem(LOCK_NAMES_KEY); else localStorage.setItem(LOCK_NAMES_KEY, 'off'); } catch { return; }
+  if (lastCook && cookShown()) hand({ ...lastCook, at: Date.now() });
 }
 
 let plugin = null;
@@ -146,7 +154,7 @@ export const nothingCooking = (timers = []) => ({ at: Date.now(), active: null, 
 
 let names = false;
 let lastCook = null;
-/** Whether names may show where other people can see (see the top). A change is sent at once, so names never linger. */
+/** Whether names may show on the watch face, where other people can see (see the top). A change is sent at once, so names never linger. */
 export function setWatchNames(may) {
   if (names === (may === true)) return;
   names = may === true;
@@ -161,7 +169,7 @@ function hand(picture) {
   const w = reachWatch();
   if (!w) return;
   lastCook = picture;
-  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names }), watch: watchOn(), lock: cookLockOn() })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
+  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names, lockNames: cookLockNames() }), watch: watchOn(), lock: cookLockOn() })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
 }
 
 /**

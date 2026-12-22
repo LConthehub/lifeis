@@ -237,8 +237,9 @@ Not yet compiled in the cloud or tried on a real iPhone or watch. The page side 
   the watch. They read the App Group keys `glance` and `face`. When the watch app is closed the iPhone wakes the watch
   for a new step with `transferCurrentComplicationUserInfo` (Apple allows about 50 a day; after that it catches up when
   the watch app opens). The grocery count has no such wake, so it can lag until the watch next hears from the iPhone.
-- **Names.** All of these can be seen by other people. The dish, the step's words and the timers' names are in them only
-  when the person chose "Say what each thing is" (`names` in the cooking picture, the same rule as `faceWords`). The
+- **Names.** All of these can be seen by other people. On the watch face, the dish, the step's words and the timers' names
+  show only when the person chose "Say what each thing is" (`names` in the cooking picture, the same rule as `faceWords`).
+  The Lock Screen and Smart Stack show them unless the person unchecks "Show the dish and step" (`lockNames`; owner, Dec 21, 2026). The
   watch app itself always shows the full step.
 - **Signing.** TestFlight needs one new App ID, `living.lifeis.app.cooking`, with no extra capabilities. The upload job
   should register it by itself, as it did for the others.

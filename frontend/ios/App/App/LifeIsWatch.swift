@@ -108,8 +108,9 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     /// Shows the few words about cooking outside cooking mode. `moved` is a step just moved on the watch: the pages may be
     /// asleep behind a locked screen, so it is followed here at once. They answer with a picture of their own later.
     private func glance(moved: CookGlance.Moved? = nil) {
-        guard let data = glanceText?.data(using: .utf8), let now = CookGlance.make(from: data, moved: moved) else { return }
-        if #available(iOS 16.2, *) { CookingNow.show(toLock ? now : .nothing) }
+        guard let data = glanceText?.data(using: .utf8), let locked = CookGlance.make(from: data, onLock: true, moved: moved),
+              let now = CookGlance.make(from: data, moved: moved) else { return }
+        if #available(iOS 16.2, *) { CookingNow.show(toLock ? locked : .nothing) }
         guard toWatch else { return }
         if moved == nil { tellFace(now) } else { faceSent = nil }   // the watch already shows its own move
     }

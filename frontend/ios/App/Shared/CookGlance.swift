@@ -3,7 +3,7 @@ import Foundation
 import ActivityKit
 #endif
 
-/// What is cooking, in a few words: "Step 3 of 8", the timers that are running and, only if the person's reminders say
+/// What is cooking, in a few words: "Step 3 of 8", the timers that are running and, only if the person lets names show,
 /// what each thing is, the dish's name, the step's words and the timers' names. Everything that shows cooking outside
 /// cooking mode uses this and nothing else, because other people can see those places:
 ///
@@ -12,7 +12,8 @@ import ActivityKit
 ///
 /// It is made from the picture the pages hand over (frontend/src/device/watchCook.js), on the iPhone by
 /// App/LifeIsWatch.swift and on the watch by Watch/CookStore.swift. This one file is built into all four pieces.
-/// `names` in the picture is the person's choice; anything but a plain yes leaves the names out here.
+/// The picture carries the person's two choices, `lockNames` for the Lock Screen and Smart Stack and `names` for the watch
+/// face; anything but a plain yes leaves the names out here.
 struct CookGlanceTimer: Codable, Hashable {
     /// When it ends, in milliseconds since 1970.
     let ends: Double
@@ -78,6 +79,7 @@ struct CookGlance: Codable, Hashable {
         let timers: [Timer]
         let words: [String: String]?
         let names: Bool?
+        let lockNames: Bool?
     }
 
     /// A step moved on the watch that the pages have not answered yet.
@@ -87,7 +89,7 @@ struct CookGlance: Codable, Hashable {
         let at: Double
     }
 
-    static func make(from picture: Data, moved: Moved? = nil, now: Date = Date()) -> CookGlance? {
+    static func make(from picture: Data, onLock: Bool = false, moved: Moved? = nil, now: Date = Date()) -> CookGlance? {
         guard let all = try? JSONDecoder().decode(Picture.self, from: picture) else { return nil }
         var open = all.dishes.first(where: { $0.id == all.active }) ?? all.dishes.first
         var place = open?.step
@@ -99,7 +101,7 @@ struct CookGlance: Codable, Hashable {
             place = moved.step
             made = max(made, moved.at)
         }
-        let names = all.names == true
+        let names = (onLock ? all.lockNames : all.names) == true
         let at = open?.steps.firstIndex(where: { $0.p == place }) ?? 0
         let step = open.flatMap { $0.steps.indices.contains(at) ? $0.steps[at] : nil }
         var words: [String: String] = [:]
