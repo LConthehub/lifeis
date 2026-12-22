@@ -1,0 +1,48 @@
+PASS 29 pages, none wider than a phone
+PASS every link between pages leads somewhere
+PASS the site loads nothing from anywhere else
+PASS the front page has no tester sign-up
+PASS the front page has the sections it always had
+PASS the front page says where to get Life Is — docs/getting-started
+PASS every place to follow has a real address — https://www.reddit.com/r/lifeisliving/
+PASS the ticker moves, and while it moves the page is no wider than the phone
+PASS the Pause button stops it until pressed again, and is 44px tall — {"x":280.828125,"y":574.234375,"width":94.171875,"height":44.796875}
+PASS the ticker stops while a pointer is on it
+PASS the ticker stops after a tap (it takes focus)
+PASS the ticker lines are read once by a screen reader
+PASS with less motion asked for, the ticker stays still and the page is no wider than the phone
+PASS the Compare page does not scroll sideways at 375px
+PASS the flyers' page has the same cards and fits a phone
+PASS Things to ask (phone): each request copies exactly, says Copied, names its boxes, and its button is 44px tall
+PASS Things to ask (phone): nothing is wider than the screen
+PASS Things to ask (ipad): each request copies exactly, says Copied, names its boxes, and its button is 44px tall
+PASS Things to ask (ipad): nothing is wider than the screen
+PASS Things to ask: when the browser refuses to copy, the words are selected and the button says so
+PASS it starts with the simplest setup
+PASS folders with spaces are quoted and written the way Docker wants —       - "D:/My Files/lifeis/data:/data"        # your records, encrypted |       - "D:/My Files/lifeis/keys:/keys"        # the key that opens them, kept apart
+PASS the port and never signing out are in it
+PASS the steps use the port chosen
+PASS home network: it answers other devices
+PASS a web address adds the small web server, and Life Is answers this computer alone
+PASS a media server on the same computer can be reached
+PASS the steps name the address
+PASS 2 code blocks on 1 guide pages each have a Copy button that copies exactly the block, says Copied, and is 44px tall
+PASS a block gets one button, a command in a sentence gets one, other bits of code do not
+PASS it copies the text as shown: no extra characters, "&" and "<" as typed — {"copied":"name: lifeis\nnote: \"two & three <ok>\"","label":"Copied"}
+PASS the word Copied is also announced to screen readers
+PASS after two seconds it says Copy again
+PASS a command in a sentence copies just the command — {"copied":"docker compose up -d","label":"Copied"}
+PASS the button can be used from the keyboard alone
+PASS on a phone nothing is wider than the screen (the long command scrolls inside its own box)
+PASS the buttons can be read in light colors
+PASS the buttons can be read in dark colors
+PASS when the browser refuses, the text is selected and the button says to press Ctrl+C
+PASS the setup file copies exactly as shown — Copied
+PASS after a change, it copies the new file
+PASS the step that says to run a command has one button, still there after a change
+PASS the command copies exactly as shown — {"copied":"docker compose up -d","label":"Copied"}
+PASS the setup file is selected when copying is refused
+PASS on a phone the setup page is no wider than the screen, and its buttons are 44px tall — 45.1875,44
+PASS without JavaScript the file can be read and there is no dead Copy button
+phone copied as shown true names Claude false wide false
+ipad copied as shown true names Claude false wide false
