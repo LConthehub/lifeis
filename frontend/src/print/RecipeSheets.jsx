@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ART } from '../art';
+import { withoutNumber } from '../cookShape';
 import Picture from '../components/Picture';
 import { minutesText } from '../components/ui';
 import PrintFrame from './PrintFrame';
@@ -25,7 +26,7 @@ export function recipeBlocks(r) {
   for (const l of lines) out.push(l.is_heading ? { kind: 'sub', text: l.text } : { kind: 'ing', text: ingredientText(l) });
   if ((r.steps ?? []).length) out.push({ kind: 'h', text: t('Method') });
   let n = 0;
-  for (const s of r.steps ?? []) out.push(s.is_heading ? { kind: 'sub', text: s.text } : { kind: 'step', text: `${++n}. ${s.text}` });
+  for (const s of r.steps ?? []) out.push(s.is_heading ? { kind: 'sub', text: s.text } : { kind: 'step', text: `${++n}. ${withoutNumber(s.text)}` });
   if (r.notes) { out.push({ kind: 'h', text: t('Notes') }); out.push({ kind: 'note', text: r.notes.trim() }); }
   return out;
 }
@@ -158,7 +159,7 @@ function RecipePageSheet({ r, servings, photo }) {
         <div className="pr-steps">
           <h3 className="font-display">{t('Method')}</h3>
           <ol>
-            {r.steps.map((s) => (s.is_heading ? <li key={s.id} className="pr-sub">{s.text}</li> : <li key={s.id}><span className="pr-n">{++n}</span><span>{s.text}</span></li>))}
+            {r.steps.map((s) => (s.is_heading ? <li key={s.id} className="pr-sub">{s.text}</li> : <li key={s.id}><span className="pr-n">{++n}</span><span>{withoutNumber(s.text)}</span></li>))}
           </ol>
         </div>
       </div>

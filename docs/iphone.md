@@ -218,7 +218,7 @@ getting around, and two more face pieces" below for the order and which one open
 
 ### Cooking that stays, getting around, and two more face pieces (built Dec 21, 2026, on branch `watch-cooking`)
 
-Not yet compiled in the cloud or tried on a real iPhone or watch. The page side is checked by `cooking-watch.mjs` and
+Compiles in the cloud check; not yet tried on a real iPhone or watch. The page side is checked by `cooking-watch.mjs` and
 `watch-home.mjs`.
 
 - **Where the watch opens.** On the open step while a dish is cooking; on Timers while only a timer is running;

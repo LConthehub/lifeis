@@ -118,6 +118,7 @@ const SUITE = [
   { specs: ['cooking'], account: TRIAL },
   { specs: ['cooking-mode'], account: TRIAL },
   { specs: ['cooking-watch'], account: TRIAL },
+  { specs: ['recipe-page'], account: TRIAL },
   { specs: ['watch-home'], account: TRIAL },
   { specs: ['share-cards'], account: TRIAL },
   { specs: ['mail'], account: TRIAL, docker: true },

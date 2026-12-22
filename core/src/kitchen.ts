@@ -468,6 +468,21 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     return q.all<RecipeCooked>('SELECT id, day, note FROM recipe_cooked WHERE recipe_id = ? ORDER BY day DESC, id DESC', [recipeId]);
   }
 
+  /**
+   * Lines saved before ".5 cup milk" could be read (Dec 2026) have no amount and point at a food named ".5 cup milk". They are
+   * read again and pointed at the right food. The line's words are never changed. Costs one look when there are none.
+   */
+  async function mendPointAmounts(q: Queries) {
+    const lines = await q.all<{ id: number; text: string }>(
+      `SELECT l.id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
+       WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0 AND l.quantity IS NULL AND l.text GLOB '.[0-9]*'`);
+    for (const line of lines) {
+      const read = readIngredient(line.text);
+      if (read.quantity === null) continue;
+      await q.run('UPDATE recipe_lines SET quantity = ?, unit = ?, ingredient_id = ? WHERE id = ?', [read.quantity, read.unit, await ingredientId(q, read.food), line.id]);
+    }
+  }
+
   async function readRecipe(q: Queries, id: number, servings?: number | null): Promise<Recipe> {
     const row = await q.get<RecipeRow>('SELECT r.*, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = r.id) AS photo_added_at FROM recipes r WHERE r.id = ? AND ' + mine('r.owner_id'), [id]);
     if (!row) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
@@ -1311,6 +1326,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
    * rest. Nothing is changed.
    */
   async function tripNeeds(q: Queries, start: string, days: number, trip: Trip) {
+    await mendPointAmounts(q);
     const [from, to] = planWindow(start, days);
     const all = await shoppingNeeds(q, from, to);
     if (trip === 'all' || days <= FIRST_TRIP_DAYS) return all;
@@ -2035,6 +2051,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     /** A recipe, with amounts for other servings shown beside the lines when asked. */
     async getRecipe(id: number, servings?: number | null): Promise<Recipe> {
       if (servings != null && !(servings > 0 && servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
+      await mendPointAmounts(db);
       return readRecipe(db, id, servings);
     },
 
@@ -2043,6 +2060,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * choices, when any one of the choices is. Lines Life Is could not read as a food are left out of the count.
      */
     async canMake(id: number): Promise<{ total: number; have: number; missing: string[] }> {
+      await mendPointAmounts(db);
       await readRecipe(db, id);
       const lines = await db.all<{ ingredient_id: number; text: string }>(
         "SELECT ingredient_id, text FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients' AND is_heading = 0 AND ingredient_id IS NOT NULL ORDER BY sort_order, id", [id]);
