@@ -81,7 +81,7 @@ Items can't be renamed from Home Assistant. Remove the item and add it again.
 
 ## Your calendar
 
-With **Read** on **Calendar**, Home Assistant shows the events and reminders you see in Life Is. Each key shows its own person's calendar, so add one key for each person who wants theirs on a dashboard.
+With **Read** on **Calendar**, Home Assistant shows the events and reminders you see in Life Is. That includes the events other adults at home put on the calendar, so one key is enough for the household. Anyone who can see the dashboard can see them.
 
 - The **Calendar** works with Home Assistant's calendar card and the **Calendar** page. It shows any month you open, read from Life Is when you open it.
 - **Today on the calendar** counts today's events and reminders. Its `items` attribute lists each one's `title` and `when` ("All day", "7:15 AM", or "Starts at 6:00 PM" on the first day of one that runs for several days), for a card or an automation.
@@ -91,6 +91,8 @@ With **Read** on **Calendar**, Home Assistant shows the events and reminders you
 - Meals, chores and plans are not added to this calendar.
 
 The calendar only reads. Add, change or remove events in Life Is.
+
+Already using the integration? Update it, set **Calendar** to **Read** on your key, then remove Life Is from Home Assistant's **Devices & services** and add it again. It looks at what a key can reach only when it is added.
 
 ## Movies by voice
 
