@@ -213,7 +213,7 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
             <h3 className="mb-1 text-sm font-semibold text-life-800 dark:text-life-50">{t('What will be sent')}</h3>
             {/* Closed, it plainly stops short, with a button for the rest. A box that scrolls inside the sheet hid its end on a phone. */}
             <div className="rounded-lg border border-life-200 bg-life-50 dark:border-life-600 dark:bg-life-900">
-              <pre data-app-request className={`${all ? '' : 'max-h-40 overflow-hidden'} whitespace-pre-wrap break-words px-3 pt-3 font-sans text-sm text-gray-800 dark:text-life-50`}>{text}</pre>
+              <pre data-app-request className={`${all ? 'pb-3' : 'max-h-40 overflow-hidden'} whitespace-pre-wrap break-words px-3 pt-3 font-sans text-sm text-gray-800 dark:text-life-50`}>{text}</pre>
               <button type="button" aria-expanded={all} onClick={() => setAll(!all)} data-app-all className="flex min-h-11 w-full items-center border-t border-life-200 px-3 text-sm font-medium text-life-700 underline dark:border-life-600 dark:text-life-200">{all ? t('Show less') : t('Show the whole request')}</button>
             </div>
           </section>

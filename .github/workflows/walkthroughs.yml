@@ -63,15 +63,12 @@ jobs:
 
   walk:
     needs: build
-    # Only on this branch, for the pictures of one walk-through. It comes out before a merge.
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     name: part ${{ matrix.part }} of 10
     steps:
       - uses: actions/checkout@v4
@@ -96,19 +93,7 @@ jobs:
       - name: Walk through
         run: |
           set -o pipefail
-          node e2e/run.mjs ask-app 2>&1 | tee walk.log
-      - name: Put the pictures on a branch of their own
-        if: always()
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          mkdir pictures
-          cp walk.log e2e/shots/ask-app-*.png pictures/
-          cd pictures
-          git init -q -b ask-app-pictures
-          git add .
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Pictures of the ask-app walk-through, made-up data'
-          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" ask-app-pictures
+          node e2e/run.mjs --part=${{ matrix.part }}/10 2>&1 | tee walk.log
       # The result becomes notes on the run page, readable without signing in.
       - name: Say what happened
         if: always()
