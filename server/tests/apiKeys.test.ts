@@ -286,6 +286,42 @@ it('a key never sees an amount or a gift in what comes back', async () => {
   expect(scrubbed({ steps: [{ words: 'Stretch', medicine_id: null }, { words: 'Pill', medicine_id: 4 }] })).toEqual({ steps: [{ words: 'Stretch', medicine_id: null }] });
 });
 
+it('a key with Calendar reads the events and reminders in a stretch of days, each once, and nothing borrowed from other parts', async () => {
+  const { admin, second } = await people();
+  // MONDAY is 2046-03-05.
+  expect((await admin.post('/api/calendar/events', { title: 'Dentist', day: '2046-03-06', time: '14:30', note: 'Bring the card' })).status).toBe(201);
+  expect((await admin.post('/api/calendar/events', { title: 'Take the trash out', day: '2046-03-06', time: '07:15' })).status).toBe(201);
+  expect((await admin.post('/api/calendar/events', { title: 'Beach week', day: '2046-03-04', end_day: '2046-03-09' })).status).toBe(201);
+  expect((await admin.post('/api/calendar/events', { title: 'Grandma turns', day: '1950-03-10', yearly: true })).status).toBe(201);
+  expect((await admin.post('/api/calendar/events', { title: 'My own fitting', day: '2046-03-07', just_me: true })).status).toBe(201);
+  expect((await second.post('/api/calendar/events', { title: 'Their surprise', day: '2046-03-07', just_me: true })).status).toBe(201);
+  expect((await admin.post('/api/calendar/events', { title: 'Too late', day: '2046-03-30' })).status).toBe(201);
+  // A meal on the week is on the calendar page, but it is not an event: it stays out.
+  expect((await admin.post('/api/kitchen/plan', { day: '2046-03-06', meal: 'dinner', title: 'Tacos' })).status).toBeLessThan(300);
+
+  const { key } = await makeKey(admin, { calendar: 'read' }, 'Home Assistant');
+  const s = script(key);
+  const got = await s.get('/api/calendar/events?start=2046-03-05&days=14');
+  expect(got.status).toBe(200);
+  expect(got.json.map((e: { title: string; day: string }) => `${e.day} ${e.title}`)).toEqual([
+    '2046-03-04 Beach week', '2046-03-06 Take the trash out', '2046-03-06 Dentist', '2046-03-07 My own fitting', '2046-03-10 Grandma turns',
+  ]);
+  expect(got.json[0]).toMatchObject({ end_day: '2046-03-09', time: null, yearly: false, just_me: false });
+  expect(got.json[2]).toMatchObject({ time: '14:30', note: 'Bring the card' });
+  expect(got.json[3]).toMatchObject({ just_me: true });
+  expect(got.json[4]).toMatchObject({ yearly: true, end_day: null });
+
+  // The stretch must be a real day and 1 to 62 days.
+  expect((await s.get('/api/calendar/events')).status).toBe(422);
+  expect((await s.get('/api/calendar/events?start=2046-3-5')).status).toBe(400);
+  expect((await s.get('/api/calendar/events?start=2046-03-05&days=63')).status).toBe(400);
+  // Read only: it can't add one.
+  expect((await s.post('/api/calendar/events', { title: 'x', day: '2046-03-06' })).status).toBe(403);
+  // A key without Calendar can't read them.
+  const other = script((await makeKey(admin, { groceries: 'read' }, 'Kitchen')).key);
+  expect((await other.get('/api/calendar/events?start=2046-03-05')).json.detail).toBe("This key can't reach calendar.");
+});
+
 it('a key with Change on media checks a movie out to a household member and back in, and a key that only reads cannot', async () => {
   const { admin } = await people();
   const kid = await admin.post('/api/things/upkeep/members', { name: 'Sam' });

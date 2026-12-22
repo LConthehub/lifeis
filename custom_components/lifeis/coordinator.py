@@ -10,9 +10,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import LifeIsBadKey, LifeIsClient, LifeIsError, LifeIsNoReach
-from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY, SCAN_INTERVAL
+from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CALENDAR, PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +34,8 @@ class LifeIsData:
     movies_out: list[dict[str, Any]] | None = None
     # How many copies that are out are of titles marked "grown-ups only". Their names are never kept, because a dashboard may be seen by kids.
     movies_hidden: int = 0
+    # The events and reminders from today for the next CALENDAR_DAYS days, as event_lines gives them.
+    events: list[dict[str, Any]] | None = None
     reached: set[str] = field(default_factory=set)
 
 
@@ -109,6 +112,55 @@ def movies_out(groups: Any) -> tuple[list[dict[str, Any]], int]:
     return out, hidden
 
 
+def clock_words(time: str) -> str:
+    """'18:30' as '6:30 PM', as Life Is says a time."""
+    try:
+        hours, minutes = (int(n) for n in time.split(":"))
+    except ValueError:
+        return time
+    return f"{(hours % 12) or 12}:{minutes:02d} {'AM' if hours < 12 else 'PM'}"
+
+
+def event_lines(events: Any) -> list[dict[str, Any]]:
+    """The events and reminders Life Is sent, as the few fields shown.
+
+    An event marked "Only me" in Life Is is left out: a dashboard may be seen by the whole household.
+    """
+    if not isinstance(events, list):
+        raise UpdateFailed("Life Is sent the calendar in a shape this integration doesn't know")
+    out = []
+    for e in events:
+        if not isinstance(e, dict) or not isinstance(e.get("id"), int) or not isinstance(e.get("day"), str) or e.get("just_me"):
+            continue
+        end_day = e.get("end_day") if isinstance(e.get("end_day"), str) and e["end_day"] > e["day"] else None
+        time = e.get("time") if isinstance(e.get("time"), str) else None
+        out.append({"id": e["id"], "title": str(e.get("title", "")), "day": e["day"], "end_day": end_day, "time": time,
+                    "note": str(e["note"]) if e.get("note") else None, "yearly": bool(e.get("yearly"))})
+    return out
+
+
+def events_on(events: list[dict[str, Any]], day: str) -> list[dict[str, Any]]:
+    """What is on the calendar on one day ('2026-12-08'): all-day ones first, then by time.
+
+    "when" is the time as Life Is says it ("6:30 PM"), "All day", or "Starts at 6:30 PM" on the first of several days.
+    """
+    out = []
+    for e in events:
+        last = e["end_day"] or e["day"]
+        if not e["day"] <= day <= last:
+            continue
+        timed = e["time"] is not None and day == e["day"]
+        if not timed:
+            when = "All day"
+        elif last == e["day"]:
+            when = clock_words(e["time"])
+        else:
+            when = f"Starts at {clock_words(e['time'])}"
+        out.append({"title": e["title"], "time": e["time"] if timed else None, "when": when})
+    out.sort(key=lambda e: (e["time"] is not None, e["time"] or "", e["title"].lower()))
+    return out
+
+
 def pantry_low(pantry: Any) -> list[str]:
     """The foods running low (at or under the low amount set on them in Life Is)."""
     if not isinstance(pantry, dict) or not isinstance(pantry.get("low"), list):
@@ -130,7 +182,7 @@ class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
         data = LifeIsData()
         for part in self.parts:
             try:
-                raw = await self.client.read_part(part)
+                raw = await self.client.read_part(part, dt_util.now().date())
             except LifeIsBadKey as err:
                 raise ConfigEntryAuthFailed("The Life Is key isn't working. It may be off, deleted or unused for a year.") from err
             except LifeIsNoReach:
@@ -154,5 +206,7 @@ class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
                 data.pantry_low = pantry_low(raw)
             elif part == PART_MEDIA:
                 data.movies_out, data.movies_hidden = movies_out(raw)
+            elif part == PART_CALENDAR:
+                data.events = event_lines(raw)
             data.reached.add(part)
         return data

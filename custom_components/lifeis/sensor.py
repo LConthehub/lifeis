@@ -1,4 +1,5 @@
-"""Three counts: chores due today or late, groceries still to buy, and pantry foods running low."""
+"""Counts for a dashboard: chores due today or late, groceries still to buy, pantry foods running low, movies checked out,
+and what is on the calendar today."""
 
 from __future__ import annotations
 
@@ -9,9 +10,10 @@ from typing import Any
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
-from .const import PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY
-from .coordinator import LifeIsConfigEntry, LifeIsCoordinator, LifeIsData
+from .const import PART_CALENDAR, PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY
+from .coordinator import LifeIsConfigEntry, LifeIsCoordinator, LifeIsData, events_on
 from .entity import LifeIsEntity
 
 PARALLEL_UPDATES = 0
@@ -58,6 +60,14 @@ SENSORS = (
         state_class=SensorStateClass.MEASUREMENT,
         items=lambda d: d.movies_out,
         hidden=lambda d: d.movies_hidden,
+    ),
+    LifeIsSensorDescription(
+        key="events_today",
+        part=PART_CALENDAR,
+        icon="mdi:calendar-today",
+        native_unit_of_measurement="events",
+        state_class=SensorStateClass.MEASUREMENT,
+        items=lambda d: None if d.events is None else events_on(d.events, dt_util.now().date().isoformat()),
     ),
 )
 
