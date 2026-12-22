@@ -31,6 +31,10 @@
  * log the person can read, and an add (except pantry amounts) can be undone (that removes exactly the rows it
  * added, if they are still there; a meal already cooked stays, and a recipe that a meal uses is refused).
  *
+ * A project can be set up whole: its steps, what it uses (linked to the person's own things when Things is checked too) and what
+ * it should cost. A cost that was paid is spending as well, so no tool marks a cost paid, or changes or removes a paid one.
+ * `connectorInstructions` is the text an AI app gets when it connects: how to set up a repair, for what this connection may do.
+ *
  * The person in charge has one household switch (off at first); turning it off ends every connection at once.
  * A connection that is not used for 90 days ends by itself. This file holds the rules and the reading and
  * adding; signing in (OAuth) and the web address are the server's.
@@ -46,7 +50,7 @@ import { kitchen } from './kitchen.ts';
 import { mediaLists } from './mediaLists.ts';
 import { money } from './money.ts';
 import { Problem } from './problem.ts';
-import { projects } from './projects.ts';
+import { MAX_STEPS, projects, type CostInput, type LineInput } from './projects.ts';
 import { addDays, clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
 import { matchesSearch, readSearch } from './searchQuery.ts';
@@ -71,7 +75,7 @@ export const CONNECTOR_SECTIONS: readonly { id: SectionId; title: string; says: 
   { id: 'kitchen', title: 'Kitchen', says: "Recipes, the pantry, the grocery list and the week's meals." },
   { id: 'calendar', title: 'Calendar', says: 'Events and plans coming up. Calendars you follow show only as busy.' },
   { id: 'things', title: 'Things', says: 'What you own and where it is kept.' },
-  { id: 'projects', title: 'Projects', says: 'Projects still going, what they use, and their budgets.' },
+  { id: 'projects', title: 'Projects', says: 'Your projects: their steps and notes, what they use, and what they cost.' },
   { id: 'lists', title: 'Lists', says: 'Your lists of films, shows, music, books and games.' },
   { id: 'wishlist', title: 'Wishlist', says: 'Wishes for the people in your household, with price, link and note. Never a wish meant as a gift for you.' },
   { id: 'money', title: 'Money', says: "This month's spending: what was bought, how much, and the budget for each category.",
@@ -94,6 +98,7 @@ export const CONNECTOR_ADDS_MORE = [
   'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount.',
   'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
   'It can also add a thing, a project, a jotting or spending.',
+  'A project can come with its steps, what it uses and what it should cost. It never marks a cost paid.',
   'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things".',
   'Removing has its own box too, "It may remove things (to the trash)". It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
   'You can undo the grocery lines, events, reminders, titles, meals, recipes and wishes it added.',
@@ -109,6 +114,8 @@ export const HOUSEHOLD_KEY = 'ai_connector';
 /** The log keeps a line this many days. */
 const LOG_DAYS = 90;
 const LOG_SHOWN = 100;
+/** How much of a project's notes is read out, and the most a tool may write there: the two are the same, so changing notes that were read loses none of them. */
+const NOTES_LIMIT = 8000;
 const DAY_MS = 86_400_000;
 
 export type ConnectionInfo = {
@@ -221,6 +228,10 @@ async function guarded(db: Db, owner: number): Promise<{ ids: Set<number>; names
   return { ids: new Set(rows.map((r) => r.id)), names: new Set(rows.map((r) => labelKey(r.name))) };
 }
 
+/** Whether a project's line may be named: never one for a gun or ammunition, linked or by its name. */
+const mayName = (never: { ids: Set<number>; names: Set<string> }, line: { item_id: number | null; label: string }) =>
+  !(line.item_id !== null && never.ids.has(line.item_id)) && !never.names.has(labelKey(line.label));
+
 const joined = (names: string[]) => names.join(', ');
 const marked = (name: string) => `Added by ${name}`;
 
@@ -297,6 +308,23 @@ async function tick(db: Db, clock: Clock, live: Live, args: Args, done: boolean)
   if (names.length === 0) return { text: `Nothing was changed. ${rest}`.trim(), what: `Tried to ${verb} grocery lines (nothing changed)` };
   return { text: `${done ? 'Checked off' : 'Unchecked'}: ${joined(names)}.${rest ? ` ${rest}` : ''}`, what: `${done ? 'Checked off' : 'Unchecked'} on the grocery list: ${joined(names)}` };
 }
+
+/** What a project can be given in one call, shared by add_project and add_to_project (checked in partsOf). */
+const PART_LISTS = {
+  steps: { type: 'array', items: { type: 'string' }, maxItems: 60, description: 'What to do, in order, one step to an entry, each 300 characters at most. Put a size, an amount or a torque in its step only when it is known, never a guess' },
+  uses: {
+    type: 'array', maxItems: 40, description: 'The tools, parts and supplies it needs. Each has a "thing_id" (something they own) or a "name" (something they still have to get), never both',
+    items: object({
+      thing_id: { type: 'integer', description: 'The id of a thing they own, from find_things' }, name: { type: 'string', description: 'What it is, when they do not have it yet' },
+      amount: { type: 'number', description: 'How much gets used up. Leave it out for a tool' }, unit: { type: 'string', description: 'Its unit, such as qt, ft or pc' },
+      note: { type: 'string', description: 'Such as the size or part number that fits' },
+    }),
+  },
+  costs: {
+    type: 'array', maxItems: 40, description: 'What they still have to pay for. Leave out what they already own',
+    items: object({ what: { type: 'string' }, planned_cents: { type: 'integer', minimum: 0, description: 'About how much, in cents (1299 is 12.99). Leave it out when it is not known' }, note: { type: 'string' } }, ['what']),
+  },
+};
 
 const TOOLS: ToolDef[] = [
   {
@@ -411,7 +439,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_projects', section: 'projects', add: false, title: 'Read projects', annotations: READ,
-    description: 'Projects still going: status, when wanted by, what each uses, its budget in cents, and the captions of its pictures (Idea or Mine). The pictures themselves are never shared. Each project has an id, which the tools that change one or take one away need.', inputSchema: object({}),
+    description: 'Projects still going: status, when wanted by, how many steps are done and the next one, what each uses, its budget in cents, and the captions of its pictures (Idea or Mine). The pictures themselves are never shared. Each project has an id, which get_project (the whole project, with its notes and every step) and the tools that change one or take one away need.', inputSchema: object({}),
     async run({ db, clock, live, today }) {
       const making = projects(db, live.owner, clock);
       const never = await guarded(db, live.owner);
@@ -420,7 +448,8 @@ const TOOLS: ToolDef[] = [
         const whole = await making.getProject(p.id);
         return {
           id: p.id, name: p.name, status: p.status, ...(p.activity ? { activity: p.activity } : {}), ...(p.due_on ? { wanted_by: p.due_on } : {}),
-          uses: whole.lines.filter((l) => !(l.item_id !== null && never.ids.has(l.item_id)) && !never.names.has(labelKey(l.label)))
+          ...(p.steps_total ? { steps_done: `${p.steps_done} of ${p.steps_total}` } : {}), ...(p.next_step ? { next_step: p.next_step.text } : {}),
+          uses: whole.lines.filter((l) => mayName(never, l))
             .map((l) => ({ what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.short ? { short_by: l.short_text } : {}), ...(l.used_on ? { used: true } : {}) })),
           ...(whole.costs.length ? { budget: { planned_cents: whole.budget.planned, spent_cents: whole.budget.spent, left_cents: whole.budget.left } } : {}),
           // Only each picture's caption and whether it is an idea or the person's own work. The pictures themselves never leave.
@@ -428,6 +457,36 @@ const TOOLS: ToolDef[] = [
         };
       }));
       return { text: answer(today, { projects: out }), what: 'Read your projects' };
+    },
+  },
+  {
+    name: 'get_project', section: 'projects', add: false, title: 'Read one project', annotations: READ,
+    description: 'One whole project, by its id from get_projects: its notes, its steps in order, what it uses, and what it costs, in cents. Each step, use and cost has an id, for the tools that change one or take one away. ' +
+      'In "uses", to_get marks something not linked to a thing the person owns, and short_by is how much more is needed. When Things is allowed too, a use that is one of their things also has its thing_id, how much they have, and where it is kept.',
+    inputSchema: object({ id: { type: 'integer', description: 'The project id from get_projects' } }, ['id']),
+    async run({ db, clock, live, today }, args) {
+      const p = await ownProject(projects(db, live.owner, clock), idOf(args, 'id', 'get_projects'));
+      const never = await guarded(db, live.owner);
+      // What a use has from Things (its id, how much there is, where it is kept) shows only when Things is ticked too.
+      const things = live.sections.includes('things');
+      const out = {
+        id: p.id, name: p.name, status: p.status, ...(p.activity ? { activity: p.activity } : {}), ...(p.due_on ? { wanted_by: p.due_on } : {}),
+        ...(p.started_on ? { started_on: p.started_on } : {}), ...(p.finished_on ? { finished_on: p.finished_on } : {}),
+        ...(p.notes ? { notes: p.notes.slice(0, NOTES_LIMIT) } : {}), ...((p.notes?.length ?? 0) > NOTES_LIMIT ? { notes_cut_short: true } : {}),
+        steps: p.steps.map((x) => ({ id: x.id, text: x.text, ...(x.done_on ? { done_on: x.done_on } : {}) })),
+        uses: p.lines.filter((l) => mayName(never, l)).map((l) => ({
+          id: l.id, what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.item_id === null && !l.used_on ? { to_get: true } : {}), ...(l.short ? { short_by: l.short_text } : {}),
+          ...(things && l.item_id !== null ? { thing_id: l.item_id, ...(l.have ? { have: l.have } : {}), ...(l.place ? { where: l.place } : {}) } : {}),
+          ...(l.used_on ? { used_on: l.used_on } : {}), ...(l.note ? { note: l.note } : {}),
+        })),
+        costs: p.costs.map((c) => ({
+          id: c.id, what: c.label, ...(c.planned_cents !== null ? { planned_cents: c.planned_cents } : {}),
+          ...(c.paid_on ? { paid_on: c.paid_on, paid_cents: c.actual_cents ?? 0 } : {}), ...(c.note ? { note: c.note } : {}),
+        })),
+        ...(p.costs.length ? { budget: { planned_cents: p.budget.planned, spent_cents: p.budget.spent, left_cents: p.budget.left } } : {}),
+        ...(p.pictures.length ? { pictures: p.pictures.slice(0, 40).map((x) => ({ kind: x.kind === 'idea' ? 'Idea' : 'Mine', ...(x.caption ? { caption: x.caption } : {}) })) } : {}),
+      };
+      return { text: answer(today, { project: out }), what: `Read a project: ${p.name}` };
     },
   },
   {
@@ -1128,23 +1187,50 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_project', section: 'projects', add: true, title: 'Add a project', annotations: ADD,
-    description: 'Start a new project. Status is idea, planned or active (planned if left out). "wanted_by" is a day, like 2046-03-05.',
+    description: 'Start a new project: a repair, something to make, or any job with steps. Give its "steps" in order, what it "uses" (tools, parts and supplies) and what it should cost in "costs", all in this one call. ' +
+      'Before a repair, look with find_things, if it is allowed, for what the person already owns, and link each with its thing_id. Name only what they still have to get, and give a cost only for that. ' +
+      'If one part is wrong, nothing is added. Status is idea, planned or active (planned if left out). "wanted_by" is a day, like 2046-03-05.',
     inputSchema: object({
-      name: { type: 'string' }, activity: { type: 'string', description: 'What kind of making, such as Sewing or Woodworking' },
-      status: { type: 'string', enum: ['idea', 'planned', 'active'] }, wanted_by: { type: 'string' }, notes: { type: 'string' },
+      name: { type: 'string', description: 'What it is, such as "Fix the leaky faucet"' },
+      activity: { type: 'string', description: 'What kind of project, such as Car repair, Home repair, Sewing or Woodworking. Use the word their other projects use, if one fits' },
+      status: { type: 'string', enum: ['idea', 'planned', 'active'] }, wanted_by: { type: 'string' },
+      notes: { type: 'string', description: 'The make, model and year, links to guides, and where a size or amount came from' }, ...PART_LISTS,
     }, ['name']),
-    async run({ db, clock, live }, args) {
+    async run(ctx, args) {
+      const { db, clock, live } = ctx;
       const name = text(args, 'name', 200, true)!;
       const status = text(args, 'status', 20) ?? 'planned';
       if (!['idea', 'planned', 'active'].includes(status)) throw new Problem(400, '"status" is idea, planned or active');
-      const notes = text(args, 'notes', 4000);
-      const made = await projects(db, live.owner, clock).createProject({ name, activity: text(args, 'activity', 60), status, due_on: text(args, 'wanted_by', 10), notes: [notes, marked(live.name)].filter(Boolean).join('\n') });
-      return { text: `Added the project ${made.name}. Its id is ${made.id}.`, what: `Added a project: ${made.name}` };
+      const notes = notesOf(args);
+      const parts = await partsOf(ctx, args);
+      const made = await projects(db, live.owner, clock).createProject({ name, activity: text(args, 'activity', 60), status, due_on: text(args, 'wanted_by', 10), notes: [notes, marked(live.name)].filter(Boolean).join('\n') }, parts);
+      const counts = countsOf(parts);
+      return { text: `Added the project ${made.name}${counts ? ` (${counts})` : ''}. Its id is ${made.id}.`, what: `Added a project: ${made.name}${counts ? ` (${counts})` : ''}` };
+    },
+  },
+  {
+    name: 'add_to_project', section: 'projects', add: true, title: 'Add to a project', annotations: ADD,
+    description: 'Put more "steps", "uses" (tools, parts and supplies) or "costs" on a project that is already there, by its id from get_projects. New steps go at the end. Read get_project first, so nothing is put on twice. ' +
+      'Link what the person owns with its thing_id from find_things; name only what they still have to get. If one part is wrong, nothing is added.',
+    inputSchema: object({ id: { type: 'integer', description: 'The project id from get_projects' }, ...PART_LISTS }, ['id']),
+    async run(ctx, args) {
+      const { db, clock, live } = ctx;
+      const id = idOf(args, 'id', 'get_projects');
+      const making = projects(db, live.owner, clock);
+      const before = await ownProject(making, id);
+      const parts = await partsOf(ctx, args, marked(live.name));
+      const counts = countsOf(parts);
+      if (!counts) throw new Problem(400, 'Say what to add: steps, uses or costs');
+      if (before.steps.length + parts.steps.length > MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most. Nothing was added.`);
+      const twice = parts.lines.find((l) => l.item_id != null && before.lines.some((b) => b.item_id === l.item_id && !b.used_on));
+      if (twice) throw new Problem(409, `The thing with the id ${twice.item_id} is already on this project. Change it with change_project_use, if it is allowed. Nothing was added.`);
+      await making.addParts(id, parts);
+      return { text: `Added to the project ${before.name} (${counts}). get_project shows it all, with the ids.`, what: `Added to a project: ${before.name} (${counts})` };
     },
   },
   {
     name: 'change_project', section: 'projects', add: false, edit: true, title: 'Change a project, or mark it done', annotations: ADD,
-    description: 'Change one project, found by its id from get_projects: name, status (idea, planned, active, paused, done or dropped; done marks it finished), what kind of making it is, when it is wanted by, or its notes. Only what is sent changes.',
+    description: 'Change one project, found by its id from get_projects: name, status (idea, planned, active, paused, done or dropped; done marks it finished), what kind of making it is, when it is wanted by, or its notes. Only what is sent changes. "notes" replaces all of them, so read get_project first and send back what should stay. Its steps, uses and costs have their own tools.',
     inputSchema: object({
       id: { type: 'integer', description: 'The project id from get_projects' }, name: { type: 'string' }, status: { type: 'string', enum: ['idea', 'planned', 'active', 'paused', 'done', 'dropped'] },
       activity: { type: ['string', 'null'] }, wanted_by: { type: ['string', 'null'] }, notes: { type: ['string', 'null'] },
@@ -1155,14 +1241,101 @@ const TOOLS: ToolDef[] = [
       const before = await ownProject(making, id);
       const changed = ['name', 'status', 'activity', 'wanted_by', 'notes'].filter((k) => args[k] !== undefined);
       if (changed.length === 0) throw new Problem(400, 'Say what to change: name, status, activity, wanted_by or notes');
+      if (args.notes !== undefined && (before.notes?.length ?? 0) > NOTES_LIMIT) throw new Problem(409, 'These notes are too long to change from here without losing part of them. The person can change them in Life Is.');
       const after = await making.updateProject(id, {
         name: args.name === undefined ? before.name : text(args, 'name', 200, true)!,
         status: args.status === undefined ? before.status : text(args, 'status', 20, true),
         activity: args.activity === undefined ? before.activity : text(args, 'activity', 60),
         due_on: args.wanted_by === undefined ? before.due_on : text(args, 'wanted_by', 10),
-        notes: args.notes === undefined ? before.notes : text(args, 'notes', 4000),
+        notes: args.notes === undefined ? before.notes : notesOf(args),
       });
       return { text: `Changed the project ${after.name}${args.status !== undefined ? `: it is now ${after.status}` : ''}.`, what: `Changed a project: ${after.name} (${changed.join(', ')})` };
+    },
+  },
+  {
+    name: 'change_project_step', section: 'projects', add: false, edit: true, title: 'Change or check off a project step', annotations: ADD,
+    description: 'Change one step of a project, by its id from get_project: check it off (done: true) or put it back (done: false), change its words, or move it to a place in the list, counted from 1. Check a step off only when the person says it is done.',
+    inputSchema: object({
+      id: { type: 'integer', description: 'The step id from get_project' }, text: { type: 'string', description: 'The new words' }, done: { type: 'boolean' },
+      place: { type: 'integer', minimum: 1, description: 'Where in the list it goes: 1 is first' },
+    }, ['id']),
+    async run({ db, clock, live }, args) {
+      const { id } = await ownPart(db, live, 'project_steps', idOf(args, 'id', 'get_project'));
+      if (args.done !== undefined && typeof args.done !== 'boolean') throw new Problem(400, '"done" is true or false');
+      if (args.text === undefined && args.done === undefined && args.place === undefined) throw new Problem(400, 'Say what to change: text, done or place');
+      const words = args.text === undefined ? null : upTo(text(args, 'text', LONG, true)!, 'text', 300);
+      const place = args.place === undefined ? null : whole(args, 'place', 1, 1, MAX_STEPS);
+      const making = projects(db, live.owner, clock);
+      if (words !== null) await making.renameStep(id, words);
+      if (place !== null) await making.placeStep(id, place);
+      if (args.done !== undefined) await making.checkStep(id, args.done as boolean);
+      const after = (await making.getProjectOfStep(id)).steps.find((x) => x.id === id)!;
+      const verb = args.done === true ? 'Checked off' : args.done === false ? 'Unchecked' : 'Changed';
+      return { text: `${verb} the step: ${after.text}.`, what: `${verb} a project step: ${after.text}` };
+    },
+  },
+  {
+    name: 'change_project_use', section: 'projects', add: false, edit: true, title: 'Change what a project uses', annotations: ADD,
+    description: 'Change one thing a project uses, by its id from get_project: its amount, unit or note. Only what is sent changes; send null to clear one. Send thing_id, from find_things, to link it to a thing the person owns, such as a part they now have. ' +
+      'An amount sets that much of the thing aside, so give one only for what gets used up, never for a tool. What was already used cannot be changed.',
+    inputSchema: object({
+      id: { type: 'integer', description: 'The use id from get_project' }, thing_id: { type: 'integer', description: 'The thing it is, from find_things' },
+      amount: { type: ['number', 'null'] }, unit: { type: ['string', 'null'] }, note: { type: ['string', 'null'] },
+    }, ['id']),
+    async run({ db, clock, live }, args) {
+      const { id, project_id } = await ownPart(db, live, 'project_items', idOf(args, 'id', 'get_project'));
+      if (['thing_id', 'amount', 'unit', 'note'].every((k) => args[k] === undefined)) throw new Problem(400, 'Say what to change: thing_id, amount, unit or note');
+      const making = projects(db, live.owner, clock);
+      const before = (await making.getProject(project_id)).lines.find((l) => l.id === id)!;
+      const next = {
+        quantity: args.amount === undefined ? before.quantity : amountOf(args), unit: args.unit === undefined ? before.unit : text(args, 'unit', 20),
+        note: args.note === undefined ? before.note : text(args, 'note', 1000),
+      };
+      const after = args.thing_id === undefined ? await making.updateLine(id, next)
+        : await making.linkLine(id, { ...next, item_id: (await linkable(db, live, idOf(args, 'thing_id', 'find_things'))).id });
+      const line = after.lines.find((l) => l.id === id)!;
+      return { text: `Changed what ${after.name} uses: ${[line.amount, line.label].filter(Boolean).join(' ')}.`, what: `Changed what a project uses: ${line.label}` };
+    },
+  },
+  {
+    name: 'change_project_cost', section: 'projects', add: false, edit: true, title: 'Change a project cost', annotations: ADD,
+    description: 'Change one planned cost of a project, by its id from get_project: what it is for, its planned_cents (1299 is 12.99) or its note. Only what is sent changes; send null for planned_cents or note to clear it. ' +
+      'It cannot mark a cost paid, and a paid cost cannot be changed here, because it is in their spending too. The person does that in Life Is.',
+    inputSchema: object({
+      id: { type: 'integer', description: 'The cost id from get_project' }, what: { type: 'string' }, planned_cents: { type: ['integer', 'null'], minimum: 0 }, note: { type: ['string', 'null'] },
+    }, ['id']),
+    async run({ db, clock, live }, args) {
+      const { id } = await ownPart(db, live, 'project_costs', idOf(args, 'id', 'get_project'));
+      if (['what', 'planned_cents', 'note'].every((k) => args[k] === undefined)) throw new Problem(400, 'Say what to change: what, planned_cents or note');
+      const label = args.what === undefined ? null : text(args, 'what', 200, true)!;
+      const after = await projects(db, live.owner, clock).updateCost(id, {
+        ...(label !== null ? { label } : {}),
+        ...(args.planned_cents !== undefined ? { planned_cents: args.planned_cents === null ? null : whole(args, 'planned_cents', 0, 0, MOST_CENTS) } : {}),
+        ...(args.note !== undefined ? { note: text(args, 'note', 1000) } : {}),
+      });
+      const cost = after.costs.find((c) => c.id === id)!;
+      return { text: `Changed the cost ${cost.label} on ${after.name}${cost.planned_cents !== null ? `: ${cost.planned_cents} cents planned` : ''}.`, what: `Changed a project cost: ${cost.label}` };
+    },
+  },
+  {
+    name: 'remove_from_project', section: 'projects', add: false, remove: true, title: 'Remove parts of a project', annotations: REMOVE,
+    description: 'Takes steps, uses or costs off a project, by their ids from get_project. Use it only when the person asked to remove these. A thing taken off a project stays in their things. A paid cost cannot be removed here, because it is in their spending too. ' +
+      'What is removed goes to the person\'s trash, where the person can bring it back for 30 days.',
+    inputSchema: object({ step_ids: idList('The step ids from get_project'), use_ids: idList('The use ids from get_project'), cost_ids: idList('The cost ids from get_project') }),
+    async run({ db, clock, live }, args) {
+      const making = projects(db, live.owner, clock);
+      const lists = [
+        { key: 'step_ids', table: 'project_steps', take: (id: number) => making.removeStep(id) },
+        { key: 'use_ids', table: 'project_items', take: (id: number) => making.removeLine(id) },
+        { key: 'cost_ids', table: 'project_costs', take: (id: number) => making.removeCost(id) },
+      ] as const;
+      // Every id is checked before the first is removed, so a bad one removes nothing.
+      const found: { table: PartTable; id: number; label: string; take: (id: number) => Promise<unknown> }[] = [];
+      for (const { key, table, take } of lists) if (args[key] !== undefined) for (const id of idsOf(args, 'get_project', key)) found.push({ table, take, ...(await ownPart(db, live, table, id)) });
+      if (found.length === 0) throw new Problem(400, 'Say what to remove: step_ids, use_ids or cost_ids');
+      for (const f of found) await deleting(db, { person: live.owner, area: 'Projects', table: f.table, ids: [f.id], label: f.label, now: clock() }, () => f.take(f.id));
+      const names = joined(found.map((f) => f.label));
+      return { text: `Removed from the project: ${names}. ${TRASH_NOTE}`, what: `Removed from a project (to the trash): ${names}`, removed: { area: 'Projects', count: found.length } };
     },
   },
   {
@@ -1302,10 +1475,10 @@ function idOf(args: Args, key: string, from: string): number {
   return id;
 }
 function idList(description: string) { return { type: 'array', items: { type: 'integer' }, minItems: 1, maxItems: 40, description }; }
-/** The "ids" list: whole numbers, at most 40, each once. */
-function idsOf(args: Args, from: string): number[] {
-  const given = args.ids;
-  if (!Array.isArray(given) || given.length === 0 || given.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 1)) throw new Problem(400, `"ids" is a list of ids from ${from}`);
+/** The "ids" list (or another list of ids, by its name): whole numbers, at most 40, each once. */
+function idsOf(args: Args, from: string, key = 'ids'): number[] {
+  const given = args[key];
+  if (!Array.isArray(given) || given.length === 0 || given.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 1)) throw new Problem(400, `"${key}" is a list of ids from ${from}`);
   if (given.length > 40) throw new Problem(400, 'At most 40 at a time');
   return [...new Set(given as number[])];
 }
@@ -1342,6 +1515,103 @@ async function ownThing(db: Db, live: Live, stuff: ReturnType<typeof inventory>,
 async function ownProject(making: ReturnType<typeof projects>, id: number) {
   try { return await making.getProject(id); } catch { throw new Problem(404, `No project has the id ${id}. Read get_projects for the ids.`); }
 }
+/** Text that is refused when it is too long, rather than cut: a step cut short could leave out the part that matters. */
+const LONG = 20_000;
+function upTo(words: string, key: string, most: number): string {
+  if (words.length > most) throw new Problem(400, `"${key}" is ${most} characters at most, and one is ${words.length}. Split it, or make it shorter. Nothing was changed.`);
+  return words;
+}
+function notesOf(args: Args): string | null {
+  const notes = text(args, 'notes', LONG);
+  return notes === null ? null : upTo(notes, 'notes', NOTES_LIMIT);
+}
+/** How much of something a project uses: more than 0, or null when it is only needed (a tool). */
+function amountOf(args: Args): number | null {
+  const amount = numberOf(args, 'amount');
+  if (amount === 0) throw new Problem(400, '"amount" is more than 0. Leave it out for something that is only needed, such as a tool.');
+  return amount;
+}
+/** A hundred million, in cents: the most projects.ts takes for one cost. */
+const MOST_CENTS = 100_000_000_00;
+
+/** One of the person's own things, still theirs, to link to a project. It needs Things ticked as well: a link shows its name. */
+async function linkable(db: Db, live: Live, id: number): Promise<{ id: number; name: string }> {
+  if (!live.sections.includes('things')) throw new Problem(403, 'This connection was not allowed to use Things, so it cannot link one. Give its name instead, or check Things for it in Settings, under AI.');
+  const thing = await ownThing(db, live, inventory(db, live.owner), id);
+  if (thing.gone) throw new Problem(404, `No thing has the id ${id}. Read find_things for the ids.`);
+  return { id: thing.id, name: thing.name };
+}
+
+type PartTable = 'project_steps' | 'project_items' | 'project_costs';
+/** One step, use or cost on the person's own project. A use of a gun or ammunition is not found at all, and a paid cost is refused. */
+async function ownPart(db: Db, live: Live, table: PartTable, id: number): Promise<{ id: number; project_id: number; label: string }> {
+  const kind = { project_steps: 'step', project_items: 'use', project_costs: 'cost' }[table];
+  const missing = new Problem(404, `No ${kind} has the id ${id}. Nothing was changed. Read get_project for the ids.`);
+  const row = await db.get<{ id: number; project_id: number; label: string; item_id: number | null; paid_on: string | null }>(
+    `SELECT x.id, x.project_id, ${table === 'project_steps' ? 'x.text' : 'x.label'} AS label, ${table === 'project_items' ? 'x.item_id' : 'NULL'} AS item_id, ${table === 'project_costs' ? 'x.paid_on' : 'NULL'} AS paid_on
+     FROM ${table} x JOIN projects p ON p.id = x.project_id WHERE x.id = ? AND p.owner_id = ?`, [id, live.owner]);
+  if (!row) throw missing;
+  if (table === 'project_items' && !mayName(await guarded(db, live.owner), row)) throw missing;
+  if (row.paid_on) throw new Problem(409, `${row.label} is already paid, so it is in their spending too. The person can change it in Life Is. Nothing was changed.`);
+  return { id: row.id, project_id: row.project_id, label: row.label };
+}
+
+/**
+ * The "steps", "uses" and "costs" lists, checked whole before anything is added. A use is one of the person's things (thing_id)
+ * or, by name, something they still have to get. A name that is exactly one of their things is sent back with its id, so
+ * what they own is linked and not bought again. `mark` goes on the note of each use and cost.
+ */
+async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null): Promise<{ steps: string[]; lines: LineInput[]; costs: CostInput[] }> {
+  const listOf = (key: string, most: number): unknown[] => {
+    const given = args[key];
+    if (given === undefined || given === null) return [];
+    if (!Array.isArray(given)) throw new Problem(400, `"${key}" is a list. Nothing was added.`);
+    if (given.length > most) throw new Problem(400, `Give at most ${most} in "${key}" at a time. Nothing was added.`);
+    return given;
+  };
+  const rows = (key: string, most: number): Args[] => {
+    const given = listOf(key, most);
+    if (given.some((x) => x === null || typeof x !== 'object' || Array.isArray(x))) throw new Problem(400, `Each of the "${key}" is an object. Nothing was added.`);
+    return given as Args[];
+  };
+  const noted = (one: Args) => [text(one, 'note', 900), mark].filter(Boolean).join('. ') || null;
+
+  const steps = listOf('steps', 60).map((x, at) => {
+    const words = typeof x === 'string' ? clean(x, LONG) : null;
+    if (!words) throw new Problem(400, `Step ${at + 1} has no words. Nothing was added.`);
+    return upTo(words, 'steps', 300);
+  });
+
+  const lines: LineInput[] = [];
+  const given = rows('uses', 40);
+  const owned = given.some((one) => one.thing_id == null) && live.sections.includes('things')
+    ? await db.all<{ id: number; name: string }>('SELECT i.id, i.name FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL', [live.owner]) : [];
+  for (const [at, one] of given.entries()) {
+    const name = text(one, 'name', 200);
+    const linked = one.thing_id != null;
+    if (linked === (name !== null)) throw new Problem(400, `Use ${at + 1}: give "thing_id" for something they own, or "name" for something they still have to get, and not both. Nothing was added.`);
+    const amount = amountOf(one);
+    const unit = text(one, 'unit', 20);
+    if (linked) {
+      const thing = await linkable(db, live, idOf(one, 'thing_id', 'find_things'));
+      if (lines.some((l) => l.item_id === thing.id)) throw new Problem(400, `${thing.name} is in "uses" twice. Nothing was added.`);
+      lines.push({ item_id: thing.id, quantity: amount, unit, note: noted(one) });
+    } else {
+      const have = owned.filter((t) => labelKey(t.name) === labelKey(name!));
+      if (have.length) throw new Problem(409, `They already own "${name}": give thing_id ${have.map((t) => t.id).join(' or ')} in place of the name. If this is one more to buy, say so in the name. Nothing was added.`);
+      lines.push({ label: name, quantity: amount, unit, note: noted(one) });
+    }
+  }
+
+  const costs = rows('costs', 40).map((one): CostInput => ({
+    label: text(one, 'what', 200, true), planned_cents: one.planned_cents == null ? null : whole(one, 'planned_cents', 0, 0, MOST_CENTS), note: noted(one),
+  }));
+  return { steps, lines, costs };
+}
+/** "steps: 8, uses: 5, costs: 2", or "" when there is none of any. */
+const countsOf = (parts: { steps: unknown[]; lines: unknown[]; costs: unknown[] }) =>
+  parts.steps.length + parts.lines.length + parts.costs.length === 0 ? '' : `steps: ${parts.steps.length}, uses: ${parts.lines.length}, costs: ${parts.costs.length}`;
+
 /** A spending entry the person may change: never one made for a gift (those stay out of reach), or a cost kept on a project. */
 async function ownEntry(db: Db, books: ReturnType<typeof money>, id: number) {
   const missing = new Problem(404, `No spending has the id ${id}. Read get_spending for the ids.`);
@@ -1410,6 +1680,25 @@ function refused(def: ToolDef, live: Ticks): string | null {
 /** The tools this connection may see: reads for its sections, and adds, changes and removals only with their ticks, and the section too. */
 export function connectionTools(live: Ticks): ToolInfo[] {
   return TOOLS.filter((t) => refused(t, live) === null).map(asInfo);
+}
+
+/**
+ * What an AI app is told when it connects: what these tools are, and how to set up a repair or any other project. Only what this
+ * connection may do is named, so an app is never sent to a tool it does not have.
+ */
+export function connectorInstructions(live: Ticks): string {
+  const has = (name: string) => TOOLS.some((t) => t.name === name && refused(t, live) === null);
+  const about = 'Life Is is a private home organizer. These tools read what the person allowed and, if they allowed it, add things, change things, and move things to the trash, each only with its own box checked. Removing is only on request, always goes to the trash for 30 days, and the person in charge sees it on Home. Nothing is deleted for good.';
+  if (!has('add_project')) return about;
+  const steps = [
+    `Look first. ${has('find_things') ? 'find_things shows the tools, parts and supplies they own and where each is kept, and get_projects' : 'get_projects'} shows whether the project is already there.`,
+    'Ask for what matters and is not known, such as the make, model and year.',
+    `Use add_project once, with the steps in order, what it uses and what it should cost.${has('find_things') ? ' Link what they own with its thing_id.' : ''} Name only what they still have to get, and give a cost only for that.`,
+    'Never guess a size, an amount or a torque. Take it from the maker\'s manual or from the person, and say in the notes where it came from.',
+    ...(has('add_thing') ? ['When they say they own something Life Is does not have, offer to add it with add_thing and the place it is kept, then link it.'] : []),
+    `Read get_project before adding more${has('change_project_step') ? ', and check a step off with change_project_step when they say it is done' : ''}.`,
+  ];
+  return `${about}\n\nTo set up a repair (a car, an appliance, a faucet) or any other project:\n${steps.map((s, at) => `${at + 1}. ${s}`).join('\n')}`;
 }
 
 /** Whether a tool reads only, adds, changes, or removes: the in-app assistant runs a read at once and asks Yes or No before the rest. */

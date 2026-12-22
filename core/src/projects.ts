@@ -130,6 +130,8 @@ export type Cost = {
   drawn_cents: number;
 };
 export type CostInput = { label?: string | null; planned_cents?: number | null; actual_cents?: number | null; note?: string | null };
+/** Several parts put on a project together, each list in order: its steps, what it uses, and what it should cost. */
+export type PartsInput = { steps?: string[]; lines?: LineInput[]; costs?: CostInput[] };
 /**
  * A project's money, in whole cents. `planned` is every line's plan. `spent` is what paid lines came to.
  * `expected` is the best guess at the final cost: what was paid, plus the plan for what isn't paid yet.
@@ -352,6 +354,34 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     return row;
   }
 
+  // One step, one line of what it uses, or one cost, put at the end of its list. The project is known to be the person's own.
+  async function putStep(q: Queries, projectId: number, text: string | null | undefined): Promise<void> {
+    const words = clean(text, 300);
+    if (!words) throw new Problem(400, 'Say what the step is');
+    const have = (await q.get<{ n: number; last: number | null }>('SELECT COUNT(*) AS n, MAX(position) AS last FROM project_steps WHERE project_id = ?', [projectId]))!;
+    if (have.n >= MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most`);
+    await q.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, NULL, ?)', [projectId, (have.last ?? -1) + 1, words, now()]);
+    await q.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), projectId]);
+  }
+  async function putLine(q: Queries, projectId: number, input: LineInput): Promise<void> {
+    const line = await checkedLine(q, input);
+    const next = (await q.get<{ n: number }>('SELECT COALESCE(MAX(sort_order) + 1, 0) AS n FROM project_items WHERE project_id = ?', [projectId]))!.n;
+    await q.run('INSERT INTO project_items (project_id, item_id, label, quantity, unit, note, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [projectId, line.itemId, line.label, line.quantity, line.unit, line.note, next]);
+  }
+  async function putCost(q: Queries, projectId: number, input: CostInput): Promise<void> {
+    const label = clean(input.label, 200);
+    if (!label) throw new Problem(400, 'Say what the money is for');
+    const next = (await q.get<{ n: number }>('SELECT COALESCE(MAX(sort_order) + 1, 0) AS n FROM project_costs WHERE project_id = ?', [projectId]))!.n;
+    await q.run('INSERT INTO project_costs (project_id, label, planned_cents, note, sort_order) VALUES (?, ?, ?, ?, ?)',
+      [projectId, label, cents(input.planned_cents, 'The planned cost'), clean(input.note, 1000), next]);
+  }
+  async function putParts(q: Queries, projectId: number, parts: PartsInput): Promise<void> {
+    for (const step of parts.steps ?? []) await putStep(q, projectId, step);
+    for (const line of parts.lines ?? []) await putLine(q, projectId, line);
+    for (const cost of parts.costs ?? []) await putCost(q, projectId, cost);
+  }
+
   /** The spending entry for a paid cost: made, or changed to what the cost says now. An unpaid cost has none. */
   async function syncEntry(q: Queries, costId: number, tripId: number | null = null): Promise<void> {
     const c = await q.get<{ id: number; project_id: number; label: string; actual_cents: number | null; paid_on: string | null }>(
@@ -436,13 +466,24 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     /** The project a step belongs to. */
     getProjectOfStep: async (stepId: number) => project(db, (await stepRow(db, stepId)).project_id),
 
-    async createProject(input: ProjectInput): Promise<Project> {
+    /** Start a project, with any parts it comes with. All of it is made, or none of it. */
+    async createProject(input: ProjectInput, parts: PartsInput = {}): Promise<Project> {
       const p = checkedProject(input);
       return atomic(db, async (tx) => {
         const made = await tx.run(
           'INSERT INTO projects (owner_id, name, activity, status, notes, due_on, started_on, finished_on, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [owner, p.name, await activityAs(tx, p.activity), p.status, p.notes, p.due, p.status === 'active' ? today() : null, p.status === 'done' ? today() : null, now(), now()]);
+        await putParts(tx, made.lastId, parts);
         return project(tx, made.lastId);
+      });
+    },
+
+    /** Put several steps, things it uses and costs on a project at once: all of them, or none. */
+    async addParts(projectId: number, parts: PartsInput): Promise<Project> {
+      return atomic(db, async (tx) => {
+        await projectRow(tx, projectId);
+        await putParts(tx, projectId, parts);
+        return project(tx, projectId);
       });
     },
 
@@ -526,10 +567,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     async addLine(projectId: number, input: LineInput): Promise<Project> {
       return atomic(db, async (tx) => {
         await projectRow(tx, projectId);
-        const line = await checkedLine(tx, input);
-        const next = (await tx.get<{ n: number }>('SELECT COALESCE(MAX(sort_order) + 1, 0) AS n FROM project_items WHERE project_id = ?', [projectId]))!.n;
-        await tx.run('INSERT INTO project_items (project_id, item_id, label, quantity, unit, note, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [projectId, line.itemId, line.label, line.quantity, line.unit, line.note, next]);
+        await putLine(tx, projectId, input);
         return project(tx, projectId);
       });
     },
@@ -541,6 +579,17 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
         if (before.used_on) throw new Problem(409, "That's already been used");
         const line = await checkedLine(tx, input, before);
         await tx.run('UPDATE project_items SET label = ?, quantity = ?, unit = ?, note = ? WHERE id = ?', [line.label, line.quantity, line.unit, line.note, id]);
+        return project(tx, before.project_id);
+      });
+    },
+
+    /** Say which of the person's things a line is: a part that was still to get, and is now theirs. The amount and note are the ones given. */
+    async linkLine(id: number, input: LineInput & { item_id: number }): Promise<Project> {
+      return atomic(db, async (tx) => {
+        const before = await lineRow(tx, id);
+        if (before.used_on) throw new Problem(409, "That's already been used");
+        const line = await checkedLine(tx, input);
+        await tx.run('UPDATE project_items SET item_id = ?, label = ?, quantity = ?, unit = ?, note = ? WHERE id = ?', [line.itemId, line.label, line.quantity, line.unit, line.note, id]);
         return project(tx, before.project_id);
       });
     },
@@ -561,12 +610,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     async addStep(projectId: number, text: string | null | undefined): Promise<Project> {
       return atomic(db, async (tx) => {
         await projectRow(tx, projectId);
-        const words = clean(text, 300);
-        if (!words) throw new Problem(400, 'Say what the step is');
-        const have = (await tx.get<{ n: number; last: number | null }>('SELECT COUNT(*) AS n, MAX(position) AS last FROM project_steps WHERE project_id = ?', [projectId]))!;
-        if (have.n >= MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most`);
-        await tx.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, NULL, ?)', [projectId, (have.last ?? -1) + 1, words, now()]);
-        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), projectId]);
+        await putStep(tx, projectId, text);
         return project(tx, projectId);
       });
     },
@@ -611,6 +655,19 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       });
     },
 
+    /** Put a step at a place in the list, counted from 1. Past the end, it goes last. */
+    async placeStep(id: number, place: number): Promise<Project> {
+      if (!Number.isInteger(place) || place < 1) throw new Problem(400, 'A place in the steps is a whole number, 1 or more');
+      return atomic(db, async (tx) => {
+        const before = await stepRow(tx, id);
+        const order = (await tx.all<{ id: number }>('SELECT id FROM project_steps WHERE project_id = ? ORDER BY position, id', [before.project_id])).map((x) => x.id).filter((x) => x !== id);
+        order.splice(place - 1, 0, id);
+        for (const [position, stepId] of order.entries()) await tx.run('UPDATE project_steps SET position = ? WHERE id = ?', [position, stepId]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
+        return project(tx, before.project_id);
+      });
+    },
+
     /** Take a step off the list. */
     async removeStep(id: number): Promise<Project> {
       return atomic(db, async (tx) => {
@@ -626,11 +683,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     async addCost(projectId: number, input: CostInput): Promise<Project> {
       return atomic(db, async (tx) => {
         await projectRow(tx, projectId);
-        const label = clean(input.label, 200);
-        if (!label) throw new Problem(400, 'Say what the money is for');
-        const next = (await tx.get<{ n: number }>('SELECT COALESCE(MAX(sort_order) + 1, 0) AS n FROM project_costs WHERE project_id = ?', [projectId]))!.n;
-        await tx.run('INSERT INTO project_costs (project_id, label, planned_cents, note, sort_order) VALUES (?, ?, ?, ?, ?)',
-          [projectId, label, cents(input.planned_cents, 'The planned cost'), clean(input.note, 1000), next]);
+        await putCost(tx, projectId, input);
         return project(tx, projectId);
       });
     },

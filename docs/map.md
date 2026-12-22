@@ -610,6 +610,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `edit` or `remove` are checked in `refused()`. Every remove goes to the trash, and `noteRemoval` writes one
   `ai_removals` row (kept 90 days); `core/src/dontForget.ts` shows the person in charge an "AI removals" line on
   Home for 7 days. Test `core/tests/connectorChanges.test.ts`.
+  Projects can be set up whole: `add_project` takes `steps`, `uses` and `costs`, `add_to_project` adds more, `get_project`
+  reads one back with the ids, `change_project_step`, `change_project_use` and `change_project_cost` change one, and
+  `remove_from_project` removes some. The lists are checked in `partsOf` and put on in one go by `createProject` and
+  `addParts` in `core/src/projects.ts`, so a bad part adds nothing. A link to a thing, and where it is kept, needs Things
+  checked too. No tool marks a cost paid or touches a paid one. What an AI app is told on connecting, with how to set up
+  a repair, is `connectorInstructions`. Test `core/tests/connectorProjects.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
