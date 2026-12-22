@@ -46,7 +46,7 @@ export default function UnlockedDialog() {
           {how === 'found' && t('Your purchase was found with {store}.', { store: t(storeName()) })}
           {how === 'code' && t('That code worked. Thank you.')}
         </p>
-        <p className={line}>{t('Every part of Life Is is yours on this device, for good. There is nothing to renew.')}</p>
+        <p className={line}>{t('Your unlock is yours on this device, for good. There is nothing to renew.')}</p>
         <div className="pt-1"><button type="button" onClick={closeUnlocked} className={`${buttonClass} min-h-[44px]`}>{t('Done')}</button></div>
       </div>
     </Modal>

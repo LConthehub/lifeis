@@ -54,7 +54,7 @@ export default {
   'Your purchase went through. Thank you.': 'Tu compra se completó. Gracias.',
   'Your purchase was found with {store}.': 'Tu compra se encontró en {store}.',
   'That code worked. Thank you.': 'Ese código funcionó. Gracias.',
-  'Every part of Life Is is yours on this device, for good. There is nothing to renew.': 'Cada parte de Life Is es tuya en este dispositivo, para siempre. No hay nada que renovar.',
+  'Your unlock is yours on this device, for good. There is nothing to renew.': 'Tu desbloqueo es tuyo en este dispositivo, para siempre. No hay nada que renovar.',
   'No purchase of Life Is was found with {store} for this account.': 'No se encontró una compra de Life Is en {store} para esta cuenta.',
   'Unlock Life Is': 'Desbloquear Life Is',
   '{price}, once, through {store}. It unlocks Life Is on this phone. No account needed, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.': '{price}, una sola vez, por {store}. Desbloquea Life Is en este teléfono. No necesitas una cuenta, y Life Is no envía nada sobre ti. ¿Ya lo compraste, en este teléfono o en otro? Recupéralo.',
