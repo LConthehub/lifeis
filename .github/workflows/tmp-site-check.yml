@@ -3,7 +3,7 @@ on:
   push:
     branches: ["claude/tmp-site-check"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   site:
     runs-on: ubuntu-latest
@@ -19,11 +19,8 @@ jobs:
         working-directory: e2e
       - run: node docs/build-site.mjs && git diff --stat -- docs/site
       - run: mkdir -p e2e/shots && set -o pipefail && node e2e/site.mjs 2>&1 | tee e2e/shots/site.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: site-shots
-          retention-days: 1
-          path: |
-            e2e/shots/site.log
-            e2e/shots/site-things-to-ask-*.png
+      - if: always()
+        run: |
+          mkdir -p tmp-out && cp e2e/shots/site.log e2e/shots/site-things-to-ask-*.png tmp-out/ || true
+          git config user.name LC && git config user.email hello@lifeis.living
+          git add -f tmp-out && git commit -qm "Temporary: pictures [skip ci]" && git push origin HEAD:refs/heads/claude/tmp-site-shots -f
