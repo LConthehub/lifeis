@@ -30,6 +30,7 @@ import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons from '../components/UnlockButtons';
+import { UnlockRow } from '../components/UnlockSpots';
 import TrialWords from '../components/TrialWords';
 import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
@@ -319,6 +320,8 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Settings')}</h1>
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">{rich(t('Signed in as {name}'), { name: <span className="font-medium">{user.username}</span> })}</p>}
       </div>
+
+      {adult && onDevice() && !matches && <UnlockRow className={group ? 'max-md:hidden' : ''} />}
 
       <div className={`max-w-2xl ${group ? 'hidden md:block' : ''}`} data-settings-search>{search}</div>
 

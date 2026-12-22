@@ -105,6 +105,7 @@ phone = await newPhone(APPLE);
 await saveProject('Bench');
 await tap('Unlock Life Is'); await wait(1000);
 say('Unlock Life Is from the step saves the change as well, with no trial', (await step().count()) === 0 && /Bench/.test(await text()) && (await keptDay()) === null);
+say('and a message says the purchase went through', /Your purchase went through/.test(await page.locator('[data-unlocked-said]').innerText()));
 await phone.close();
 
 // ---------- after a reinstall: Apple still holds the trial, from 10 days ago ----------

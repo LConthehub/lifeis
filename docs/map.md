@@ -673,6 +673,9 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- Easy to find (owner, Dec 22, 2026): `components/UnlockSpots.jsx` has the first row in Settings and the line on Home, which can be closed
+- After a purchase, a restore, or one approved later: `frontend/src/unlocked.js` holds the message and `components/UnlockedDialog.jsx`
+  shows it until it is closed. `device/unlock.js` is what says it
 - iPhone and iPad only: the trial starts with a tap, as a $0 App Store purchase (`trial_14_day`). `trialStart.js` holds the question,
   `device/adapter.js` holds the change that waits for the answer, `components/TrialStartDialog.jsx` and `TrialWords.jsx` are the step, and
   `startTrial` in `device/unlock.js` keeps Apple's first day. Everywhere else the first change starts it. More in `docs/iphone.md`,

@@ -95,6 +95,7 @@ import Search from './components/Search';
 import AccessNote from './components/AccessNote';
 import TrialEndedDialog from './components/TrialEndedDialog';
 import TrialStartDialog from './components/TrialStartDialog';
+import UnlockedDialog from './components/UnlockedDialog';
 import { coversPath } from './trialParts';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
@@ -528,6 +529,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         <AccessNote show={adult && coversPath(pathname)} pathname={pathname} />
         <TrialEndedDialog />
         <TrialStartDialog />
+        <UnlockedDialog />
         <Suspense fallback={<PageLoading />}>
         {!reachableBy(user, pathname) ? <ForAdults /> : (
         <Routes>

@@ -206,6 +206,7 @@ await page.goto(base + '/recipes'); await wait(1200);
 await page.getByText('Still free soup').first().click(); await wait(1200);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
 await page.locator('[data-paid-note]').getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(2000);
+say('buying from the note says it went through', /Your purchase went through/.test(await page.locator('[data-unlocked-said]').innerText()));
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByText('Still free soup').first().click(); await wait(1200);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);

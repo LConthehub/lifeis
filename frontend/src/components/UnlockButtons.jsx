@@ -12,7 +12,8 @@ const said = 'mt-2 text-sm text-life-800 dark:text-life-50';
 /**
  * On the phone: "Unlock Life Is" and "Restore my purchase". On the Windows version: the PC number and a field
  * for the code from the phone. On a hosted Life Is nothing shows (it is free there). Tells the rest of the page
- * to look again (the 'lifeis-access' event) once the answer changes. `trial` adds "Start free trial" in front (the iPhone, while the
+ * to look again (the 'lifeis-access' event) once the answer changes. Those places then take the buttons away, so the words after
+ * a purchase are not here: UnlockedDialog says them. `trial` adds "Start free trial" in front (the iPhone, while the
  * trial waits to be started): show it only beside TrialWords, which say what the trial is.
  */
 export default function UnlockButtons({ price, trial = false }) {
@@ -33,9 +34,9 @@ function PhoneButtons({ tools, price, trial }) {
     tell();
     if (got.problem) setNote(`${got.problem} ${t('Nothing was changed.')}`);
     else if (got.pending) setNote(t('This is waiting for approval in the App Store. Life Is unlocks once it is approved.'));
-    else if (what === 'buy') setNote(got.bought ? t('Life Is is unlocked on this phone. Thank you.') : t('The purchase was not finished. Nothing was charged.'));
+    else if (what === 'buy') setNote(got.bought ? '' : t('The purchase was not finished. Nothing was charged.'));
     else if (!got.unlocked && got.began) setNote(t('No unlock was found for this account. Your free trial was, and it keeps its first day.'));
-    else setNote(got.unlocked ? t('Your purchase is back. Life Is is unlocked on this phone.') : t('No purchase of Life Is was found with {store} for this account.', { store: t(storeName()) }));
+    else setNote(got.unlocked ? '' : t('No purchase of Life Is was found with {store} for this account.', { store: t(storeName()) }));
   };
   const start = async () => {
     setBusy(true); setNote('');
@@ -71,7 +72,7 @@ function WindowsCode({ tools }) {
     event.preventDefault();
     const got = await tools.enterCode(typed);
     tell();
-    setNote(got.unlocked ? t('Life Is is unlocked on this PC. Thank you.') : got.problem);
+    setNote(got.unlocked ? '' : got.problem);
   };
   return (
     <div data-unlock-windows className="mt-3">

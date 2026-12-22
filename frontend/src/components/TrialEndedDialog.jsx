@@ -35,7 +35,7 @@ export default function TrialEndedDialog() {
     return () => window.removeEventListener('lifeis-trial-ended', show);
   }, []);
 
-  // Bought or restored from here: Life Is is unlocked, so there is nothing left to say, and the dialog closes.
+  // Bought or restored from here: the dialog closes, and UnlockedDialog says Life Is is unlocked.
   useEffect(() => { if (access && access.state !== 'ended') setOpen(false); }, [access]);
 
   // Once the trial has ended, an add button on a covered page opens this instead of a form.
