@@ -12,7 +12,7 @@ import { LifeAreasPicker } from '../components/LifeAreas';
 import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
-import { inApp, linkedServer, oldData, onDevice, serverOrigin, unlockTools } from '../where';
+import { inApp, linkedServer, oldData, onDevice, serverOrigin } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService, HideAi } from '../components/Assistant';
@@ -31,7 +31,7 @@ import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons from '../components/UnlockButtons';
 import { UnlockRow } from '../components/UnlockSpots';
-import TrialWords from '../components/TrialWords';
+import UnlockWords from '../components/UnlockWords';
 import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
@@ -527,29 +527,17 @@ function Unlock() {
     return () => window.removeEventListener('lifeis-access', look);
   }, []);
   if (!access) return null;
-  const days = access.days_left;
-  const free = access.recipes?.free ?? 25;
   return (
     <section className={cardClass} data-access={access.state}>
       <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{access.state === 'unlocked' ? t('Life Is is unlocked') : t('Unlocking Life Is')}</h2>
       {access.state === 'unlocked' ? (
         <>
-          <p className="text-sm text-gray-600 dark:text-life-100">{t('Every part of Life Is is yours on this device, for good. Thank you.')}</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{t('The unlock is yours on this device, for good. Thank you.')}</p>
         </>
       ) : (
         <>
-          <p className="text-sm text-gray-600 dark:text-life-100">{t('Free for good: your first {free} recipes, the week, the grocery list, the pantry, the allergy check and backups.', { free })}</p>
-          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('The unlock adds more recipes, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving. It covers the rest of Life Is too.')}</p>
-          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{unlockTools()?.mode() === 'windows'
-            ? t('One payment (made on your phone). No subscription, nothing to renew.')
-            : t('One payment of {price}. No subscription, nothing to renew.', { price: access.price })}</p>
-          {access.asks_first && <div className="mt-2"><TrialWords access={access} /></div>}
-          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">
-            {access.state === 'unstarted' && !access.asks_first && t('You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.', { days: access.trial_days })}
-            {access.state === 'trial' && plural(days, 'Your free trial has {n} day left.', 'Your free trial has {n} days left.')}
-            {access.state === 'ended' && t('Your free trial has ended. Nothing you entered has been hidden or removed: it can all still be read and backed up, and can be changed again once unlocked.')}
-          </p>
-          <UnlockButtons price={access.price} trial={access.asks_first === true} />
+          <UnlockWords access={access} />
+          <UnlockButtons price={access.price} trial={access.asks_first === true} brief />
         </>
       )}
     </section>

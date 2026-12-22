@@ -672,7 +672,8 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 - Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
-- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is", with its words in
+  `UnlockWords.jsx`. The unlock covers what is in Life Is today: don't call it "everything"
 - Easy to find (owner, Dec 22, 2026): `components/UnlockSpots.jsx` has the first row in Settings and the line on Home, which can be closed
 - After a purchase, a restore, or one approved later: `frontend/src/unlocked.js` holds the message and `components/UnlockedDialog.jsx`
   shows it until it is closed. `device/unlock.js` is what says it

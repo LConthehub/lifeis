@@ -198,7 +198,7 @@ say('but adding to it opens the unlock dialog first, with no form', /free trial 
 await page.keyboard.press('Escape'); await wait(300);
 await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('[data-access]').filter({ hasText: 'Unlock' }).first();
-say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()) && /free for good/i.test(await card.innerText()));
+say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /You can still read what you added/.test(await card.innerText()) && /free for good/i.test(await card.innerText()));
 say('and a backup can still be made', await page.getByRole('button', { name: 'Make a backup' }).isVisible());
 // ---------- unlocking from the note itself: cooking mode then opens ----------
 await page.setViewportSize({ width: 375, height: 812 });

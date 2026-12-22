@@ -121,8 +121,8 @@ await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.inc
 await page.evaluate(async () => { await window.lifeisApp.unlock.check(); await window.lifeisApp.unlock.check(); }); await wait(1200);
 await page.goto(base + '/settings/data'); await wait(1500);
 card = page.locator('[data-access]').filter({ hasText: 'Unlocking Life Is' }).first();
-say('after the check the app is locked again, and what was entered is still there', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()));
-say('Settings says what is free, what the unlock adds, and that there is no subscription', /Free for good: your first 25 recipes/.test(await card.innerText()) && /cooking mode, printing/.test(await card.innerText()) && /No subscription/.test(await card.innerText()));
+say('after the check the app is locked again, and what was entered is still there', (await card.getAttribute('data-access')) === 'ended' && /You can still read what you added/.test(await card.innerText()));
+say('Settings says what is free, what the unlock adds, and that there is no subscription', /Free for good: 25 recipes/.test(await card.innerText()) && /\$14\.99, once: more recipes, cooking mode/.test(await card.innerText()) && /No subscription/.test(await card.innerText()));
 await page.goto(base + '/'); await wait(1800);
 say('closed during the trial, the line on Home comes back once it has ended', /Your trial has ended\. Unlock for \$14\.99/.test((await line().innerText()).replace(/\s+/g, ' ')));
 await page.goto(base + '/projects'); await wait(1200);

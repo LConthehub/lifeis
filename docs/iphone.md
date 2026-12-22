@@ -78,7 +78,7 @@ iPhone and iPad the trial starts with a tap. On Android it still starts by itsel
 - The first change in a covered part, or opening cooking mode, shows the step: `TrialStartDialog.jsx`, with the words in
   `TrialWords.jsx`. The change waits in `frontend/src/device/adapter.js` and is made after "Start free trial" or "Unlock
   Life Is". After "Not now" the page gets it back unsaved, with the form as it was. Settings, Unlocking Life Is, has
-  the same words and button.
+  the button too, and says the same in fewer words (`UnlockWords.jsx`).
 - `accessNow` in `core/src/access.ts` adds `asks_first` here, and `decide` answers `ask` where Android gets `start`.
 - The trial's first day is Apple's original purchase date, kept under `trial_started` as on Android. After a reinstall
   the app finds it when it opens, or with "Restore my purchase", so there is no second trial. If the phone already has a

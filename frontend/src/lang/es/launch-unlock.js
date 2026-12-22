@@ -25,11 +25,19 @@ export default {
   'Importing from a photo or a book page': 'Importar desde una foto o una página de libro',
 
   // ---- Settings > Unlocking Life Is ----
-  'Free for good: your first {free} recipes, the week, the grocery list, the pantry, the allergy check and backups.': 'Gratis para siempre: tus primeras {free} recetas, la semana, la lista de compras, la despensa, la revisión de alergias y las copias de seguridad.',
-  'The unlock adds more recipes, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving. It covers the rest of Life Is too.': 'El desbloqueo agrega más recetas y lo que te ahorra tiempo en la cocina: el modo de cocina, imprimir, planear 2 semanas, escanear, precios y conservas. También cubre el resto de Life Is.',
-  'One payment (made on your phone). No subscription, nothing to renew.': 'Un solo pago (se hace en tu teléfono). Sin suscripción, nada que renovar.',
-  'One payment of {price}. No subscription, nothing to renew.': 'Un solo pago de {price}. Sin suscripción, nada que renovar.',
-  'You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.': 'Puedes probar lo que te ahorra tiempo, y todo lo demás, gratis durante {days} días. Los días empiezan a contarse cuando agregas algo por primera vez. La prueba no quita el límite de recetas.',
+  'Free for good:': 'Gratis para siempre:',
+  '{free} recipes, the week, groceries, pantry, allergy check and backups.': '{free} recetas, la semana, las compras, la despensa, la revisión de alergias y las copias de seguridad.',
+  '{price}, once:': '{price}, una sola vez:',
+  'more recipes, cooking mode, scanning, belongings, upkeep, projects, calendar and money, as they are in Life Is today. No subscription.': 'más recetas, el modo de cocina, escanear, tus cosas, el mantenimiento, los proyectos, el calendario y el dinero, como están hoy en Life Is. Sin suscripción.',
+  'Also printing, plan 2 weeks, leftovers, prep reminders, recipes from a file or photo, store prices, preserving, the house manual, home services, keys, recalls, routines, garden, plans, mail, media, shared costs, savings pots, and tags outside recipes.': 'También imprimir, planear 2 semanas, las sobras, los recordatorios de preparación, las recetas desde un archivo o una foto, los precios de las tiendas, las conservas, el manual de la casa, los servicios de la casa, las llaves, los retiros de productos, las rutinas, el jardín, los planes, el correo, los medios, los gastos compartidos, los ahorros y las etiquetas fuera de las recetas.',
+  'Try the unlock free for {days} days:': 'Prueba el desbloqueo gratis durante {days} días:',
+  'all of it but the extra recipes.': 'todo menos las recetas adicionales.',
+  'The days start when you first add something there.': 'Los días empiezan cuando agregas algo ahí por primera vez.',
+  'After that you can still read what you added, but adding or changing in those parts needs the unlock.': 'Después puedes seguir leyendo lo que agregaste, pero agregar o cambiar en esas partes necesita el desbloqueo.',
+  "You're never charged automatically.": 'Nunca se te cobra automáticamente.',
+  'Your free trial has ended.': 'Tu prueba gratis terminó.',
+  'You can still read what you added, but adding or changing in those parts needs the unlock.': 'Puedes seguir leyendo lo que agregaste, pero agregar o cambiar en esas partes necesita el desbloqueo.',
+  'Paid through {store}. No account needed, and Life Is sends nothing about you. Already bought it, on this phone or another? Restore it.': 'Se paga por {store}. No necesitas una cuenta, y Life Is no envía nada sobre ti. ¿Ya lo compraste, en este teléfono o en otro? Recupéralo.',
 
   // ---- Starting the free trial, on the iPhone only (components/TrialWords.jsx, TrialStartDialog.jsx, AccessNote.jsx) ----
   'Start your free trial?': '¿Empezar tu prueba gratis?',
