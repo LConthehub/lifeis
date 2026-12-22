@@ -195,9 +195,12 @@ function lib() {
   };
   const SNAP = ['outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'backgroundColor', 'color', 'textDecorationLine', 'opacity', 'transform'];
   const snap = (el) => { const cs = getComputedStyle(el); const o = {}; for (const k of SNAP) o[k] = cs[k]; return o; };
+  // Chrome stops at each part of a date or time field (month, day, year, the calendar button), up to 7 in one field, and
+  // focus stays on the field meanwhile. Those stops are allowed for; more than that in one field is still a trap.
+  A.extraStops = (el) => (el?.tagName === 'INPUT' && ['date', 'time', 'month', 'week', 'datetime-local'].includes(el.type) ? 6 : 0);
   A.startKeys = () => {
     A.order = []; A.snaps = new Map(); A.pending = false; A.stuck = 0; A.maxStuck = 0;
-    document.addEventListener('keydown', (e) => { if (e.key === 'Tab') { if (A.pending) A.stuck += 1; A.maxStuck = Math.max(A.maxStuck, A.stuck); A.pending = true; } }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Tab') { if (A.pending) A.stuck += 1; A.maxStuck = Math.max(A.maxStuck, A.stuck - A.extraStops(document.activeElement)); A.pending = true; } }, true);
     document.addEventListener('focusin', (e) => {
       A.pending = false; A.stuck = 0;
       if (e.target === document.body || e.target === document.documentElement) return;
@@ -368,7 +371,8 @@ async function accessibleNames(page, cdp) {
 async function keyboard(page, label, mode, cap) {
   const want = await page.evaluate(() => window.__a11y.focusables().length);
   await page.evaluate(() => { window.scrollTo(0, 0); if (document.activeElement) document.activeElement.blur(); window.__a11y.startKeys(); });
-  const presses = Math.min(want + 6, cap ?? 900);
+  const extra = await page.evaluate(() => window.__a11y.focusables().reduce((n, el) => n + window.__a11y.extraStops(el), 0));
+  const presses = Math.min(want + extra + 6, cap ?? 900);
   for (let i = 0; i < presses; i += 1) await page.keyboard.press('Tab');
   counts.tabs += presses;
   const r = await page.evaluate((limit) => window.__a11y.finishKeys(limit), cap ? presses - 6 : undefined);
