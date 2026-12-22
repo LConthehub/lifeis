@@ -1,0 +1,121 @@
+name: iPhone pictures
+
+# What this does: runs the iPhone, iPad and watch app in Apple's simulators on one of GitHub's Macs, filled with the
+# made-up household, and takes pictures of it (App Store pictures, and the iPhone Duo closed and open). See
+# e2e/iphone-pictures/README.md. It signs nothing with an Apple account, needs no secret and uploads nothing to Apple.
+#
+# Cost: free on a public repository with the "xcode-27" label. Never change it to a larger runner such as
+# "xcode-27-xlarge": those are billed even on a public repository.
+#
+# The pictures and the log can be seen by anyone, so only made-up data may ever be shown.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "e2e/iphone-pictures/**"
+      - ".github/workflows/iphone-pictures.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            frontend/package-lock.json
+
+      - name: Core - install packages
+        working-directory: core
+        run: npm ci
+
+      - name: Frontend - install packages
+        working-directory: frontend
+        run: npm ci
+
+      - name: Get this copy ready for pictures
+        run: node e2e/iphone-pictures/prepare.mjs
+
+      - name: Build the device pages
+        working-directory: frontend
+        run: npm run build:app
+
+      - name: Copy the pages into the iPhone project
+        working-directory: frontend
+        run: npx cap sync ios
+
+      - name: Which Mac, Xcode and simulators
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -E 'iPhone (Duo|1[678])|iPad (Pro|Air) 13|Watch (Ultra|Series 1)' || true
+
+      # So the app says "Good morning" under a clock that says 9:41.
+      - name: Morning
+        run: |
+          hour=$((10#$(date -u +%H)))
+          shift=$((9 - hour))
+          if [ $shift -gt 12 ]; then shift=$((shift - 24)); fi
+          if [ $shift -lt -12 ]; then shift=$((shift + 24)); fi
+          # Etc/GMT names run backwards: GMT-9 is nine hours ahead.
+          if [ $shift -ge 0 ]; then zone="Etc/GMT-$shift"; else zone="Etc/GMT+$((-shift))"; fi
+          sudo ln -sf "/var/db/timezone/zoneinfo/$zone" /etc/localtime
+          date
+
+      - name: Reuse downloaded Swift packages
+        uses: actions/cache/restore@v4
+        with:
+          path: frontend/ios/App/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      # Signed only for this Mac ("-"), with no Apple account: the simulator's keychain needs a signature of some kind.
+      - name: Build for the simulators
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            ARCHS=arm64 \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            > xcodebuild.log 2>&1 || { grep -E 'error:' xcodebuild.log | sort -u | head -20; tail -n 40 xcodebuild.log; exit 1; }
+          find build/Build/Products -maxdepth 2 -name '*.app'
+          otool -l build/Build/Products/Debug-iphonesimulator/App.app/App | grep -A4 LC_BUILD_VERSION
+
+      - name: Take the pictures
+        run: |
+          products="$PWD/frontend/ios/App/build/Build/Products"
+          watch=$(find "$products" -maxdepth 2 -name 'WatchApp.app' | head -1)
+          node e2e/iphone-pictures/shoot.mjs "$products/Debug-iphonesimulator/App.app" "$watch" "$PWD/iphone-pictures"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-pictures
+          path: iphone-pictures
+          if-no-files-found: ignore
+          retention-days: 7
