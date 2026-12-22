@@ -82,7 +82,7 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 **Plan 2 weeks.** On the Week, an adult can choose **Plan 2 weeks** for dinners for 14 days from what is in the pantry. It lists saved recipes you can make with what you have, best first: ready ones, then ones that use food to use soon, then ones missing the fewest foods, then your stars. Tap a recipe to put it on a day. Days that already have a dinner are left alone. Nothing goes on the Week until you tap **Put on the Week**. It points out what is short, and the grocery list is made only if you tap that button and look it over first. If you set up the assistant, **Write a plan** asks your own AI model for a draft. The screen says exactly what is sent first: the days to fill, your pantry with amounts, the food to use soon and the names of your recipes.
 
-**Dinners from my AI app.** This works in the phone app with no server, and on a Life Is you host. On the Week, an adult opens **More** and chooses **Dinners from my AI app**. Life Is writes a request for the days that have no dinner, for 1 week or 2. Check **My pantry** or **My recipe names** if you want them to go along. Both start unchecked. The whole request shows before it goes anywhere.
+**Dinners from my AI app.** This works in the phone app with no server, and on a Life Is you host. On the Week, an adult opens **More** and chooses **Dinners from my AI app**. Life Is writes a request for the days that have no dinner, for 1 week or 2. Check **My pantry** or **My recipe names** if you want them to go along. Both start unchecked. **Show the whole request** opens every word of it before it goes anywhere.
 
 1. Choose **Share…** or **Copy**, and send the request to your AI app.
 2. Copy the whole answer there.

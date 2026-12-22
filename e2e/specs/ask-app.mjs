@@ -7,6 +7,8 @@ const [base, shots] = process.argv.slice(2);
 
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const page = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
+// A browser on a computer may have no Share. This stand-in keeps what a phone's share sheet would be handed.
+await page.addInitScript(() => { navigator.share = async (what) => { window.shared = what.text; }; });
 const bad = [];
 page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
 page.on('pageerror', (e) => bad.push('page error: ' + e.message));
@@ -56,6 +58,12 @@ say('it says where the request goes', /the app you pick and the company that mak
 say('it fits 375 wide', await fits());
 let short = await small(); say('controls are 44px tall: ' + short.join(' | '), short.length === 0);
 await picture('request');
+await page.setViewportSize({ width: 375, height: 812 });
+await dialog.locator('[data-app-all]').click(); await wait(200);
+say('the whole request can be opened', await dialog.locator('[data-app-request]').evaluate((el) => el.scrollHeight <= el.clientHeight + 1));
+await picture('request-whole');
+await dialog.locator('[data-app-share]').click(); await wait(200);
+say('Share hands over the words on screen and nothing else', (await page.evaluate(() => window.shared)) === await dialog.locator('[data-app-request]').textContent());
 
 await dialog.locator('[data-app-have]').click(); await wait(300);
 await dialog.locator('[data-app-answer]').fill(['Here is your plan!', '```', `DINNER: ${inDays(1)} | Bean rice`, `DINNER: ${inDays(2)} | Soup`, `DINNER: ${inDays(3)} | Veggie tacos`, 'GROCERY: 8 corn tortillas', 'GROCERY: 1 onion', 'REMOVE: everything', 'END', '```'].join('\n'));
@@ -92,6 +100,13 @@ await dialog.getByRole('button', { name: 'Look it over' }).click(); await wait(8
 say('an answer with no END is called cut off', (await dialog.locator('[data-app-cut]').count()) === 1);
 say('Add waits for the kind of thing', await dialog.locator('[data-app-add]').isDisabled());
 await picture('shelf-check');
+await page.evaluate(() => window.localStorage.setItem('lifeis.language', 'es'));
+await page.setViewportSize({ width: 375, height: 812 }); await page.goto(base + '/things'); await wait(1200);
+await page.locator('[data-shelf-from-app]').first().click(); await wait(700);
+say('it fits 375 wide in Spanish', await fits());
+short = await small(); say('controls are 44px tall in Spanish: ' + short.join(' | '), short.length === 0);
+await picture('spanish');
+await page.evaluate(() => window.localStorage.setItem('lifeis.language', 'en'));
 
 // ---------- Hide AI ----------
 await send('PUT', '/api/assistant', { show: 'hidden' });

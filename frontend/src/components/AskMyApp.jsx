@@ -30,7 +30,7 @@ function Row({ row, onChange, before, children }) {
   const n = row.id + 1;
   return (
     <li className="flex items-start gap-1 py-1" data-app-line>
-      <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+      <label className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center ${before ? 'mt-[18px]' : ''}`}>
         <input type="checkbox" checked={row.on} onChange={(e) => onChange({ on: e.target.checked })} aria-label={t('Add line {n}', { n })} className="h-5 w-5 accent-life-600" />
       </label>
       <div className="min-w-0 flex-1 space-y-0.5 pb-1">
@@ -53,6 +53,7 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
   const [facts, setFacts] = useState(null);
   const [parts, setParts] = useState({ pantry: false, recipes: false });   // nothing goes along until it is checked
   const [also, setAlso] = useState('');
+  const [all, setAll] = useState(false);                 // the whole request showing, or its first lines
   // The answer
   const [pasted, setPasted] = useState('');
   const box = useRef(null);
@@ -175,7 +176,7 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
   const askStep = () => (
     <>
       <AccessNote show kitchen={dinners} pathname="ask-my-app" />
-      <p className="text-sm text-gray-700 dark:text-life-100">{dinners
+      <p className="text-sm text-gray-700 dark:text-life-100"><AiBadge className="mr-1.5" />{dinners
         ? t('Send this request to your AI app. Then paste its answer back here.')
         : t('Send this request to your AI app, and add your photo there. Then paste its answer back here.')}</p>
       {dinners && (
@@ -208,16 +209,20 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
       {full && <p className="text-sm text-gray-700 dark:text-life-100" data-app-full>{t('Every day here already has a dinner. Pick a later first day.')}</p>}
       {text && (
         <>
-          <section aria-label={t('The whole request')}>
-            <h3 className="mb-1 text-sm font-semibold text-life-800 dark:text-life-50">{t('The whole request')}</h3>
-            <pre tabIndex={0} data-app-request className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-life-50 p-3 font-sans text-sm text-gray-800 dark:bg-life-900 dark:text-life-50">{text}</pre>
+          <section aria-label={t('What will be sent')}>
+            <h3 className="mb-1 text-sm font-semibold text-life-800 dark:text-life-50">{t('What will be sent')}</h3>
+            {/* Closed, it plainly stops short, with a button for the rest. A box that scrolls inside the sheet hid its end on a phone. */}
+            <div className="rounded-lg border border-life-200 bg-life-50 dark:border-life-600 dark:bg-life-900">
+              <pre data-app-request className={`${all ? '' : 'max-h-40 overflow-hidden'} whitespace-pre-wrap break-words px-3 pt-3 font-sans text-sm text-gray-800 dark:text-life-50`}>{text}</pre>
+              <button type="button" aria-expanded={all} onClick={() => setAll(!all)} data-app-all className="flex min-h-11 w-full items-center border-t border-life-200 px-3 text-sm font-medium text-life-700 underline dark:border-life-600 dark:text-life-200">{all ? t('Show less') : t('Show the whole request')}</button>
+            </div>
           </section>
           <p className="text-sm text-gray-700 dark:text-life-100" data-app-goes-to>{dinners
             ? t('It goes to the app you pick and the company that makes it, which may keep it. Life Is sends nothing on its own.')
             : t('It holds nothing from your Life Is. The request and your photo go to the app you pick and the company that makes it, which may keep them. Life Is never gets the photo.')}</p>
           <div className="flex flex-wrap items-center gap-2">
             {canShareText() && <button type="button" onClick={share} className={buttonClass} data-app-share>{t('Share…')}</button>}
-            <CopyButton text={text} what={t('the request')} />
+            <CopyButton text={text} what={t('the request')} className={canShareText() ? quietButtonClass : buttonClass} />
           </div>
         </>
       )}
@@ -249,15 +254,18 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
       {!answer.ended && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" data-app-cut>{t('This answer may be cut off. Check the last line, or go back and copy the whole answer.')}</p>}
       {!dinners && (
         <div className="space-y-3" data-app-where>
-          <KindPicker value={kindId} kinds={kinds} label={t('What kind of things are these?')}
-            onChange={(k) => { setKindId(k.id); setKinds((list) => (list.some((x) => x.id === k.id) ? list : [...list, k])); }} />
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-gray-600 dark:text-life-200">{t('What kind of things are these?')}</p>
+            <KindPicker value={kindId} kinds={kinds} label={t('What kind of things are these?')}
+              onChange={(k) => { setKindId(k.id); setKinds((list) => (list.some((x) => x.id === k.id) ? list : [...list, k])); }} />
+          </div>
           <div className="space-y-1">
             <p className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Where they are (optional)')}</p>
             <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} onPending={setTypedPlace} />
           </div>
         </div>
       )}
-      {missed.length > 0 && <p className="text-sm text-gray-700 dark:text-life-100" data-app-missed>{t('No dinner in this answer for: {days}.', { days: missed.map(dayWords).join(', ') })}</p>}
+      {missed.length > 0 && <p className="text-sm text-gray-700 dark:text-life-100" data-app-missed>{t('No dinner in this answer for: {days}.', { days: missed.map(dayWords).join('; ') })}</p>}
       {section('dinner', t('Dinners'), (r) => ({
         before: <span className={smallClass}>{dayWords(r.day)}</span>,
         under: (
@@ -275,7 +283,7 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
       {flags.on && <p className="text-xs text-gray-600 dark:text-life-200" data-app-allergy>{t("For allergens, only these words were checked. Life Is can't see what goes into a dinner that isn't a saved recipe.")}</p>}
       {answer.unread.length > 0 && (
         <details className="text-sm text-gray-600 dark:text-life-200" data-app-unread>
-          <summary className="inline-flex min-h-11 cursor-pointer items-center">{plural(answer.unread.length, '{n} line was not used', '{n} lines were not used')}</summary>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center underline">{plural(answer.unread.length, '{n} line was not used', '{n} lines were not used')}</summary>
           <ul className="list-disc space-y-0.5 break-words pl-5 text-xs">{answer.unread.map((line, i) => <li key={i}>{line}</li>)}</ul>
         </details>
       )}
@@ -296,7 +304,7 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
       groceries.length > 0 && plural(groceries.length, 'Added {n} grocery to your list.', 'Added {n} groceries to your list.'),
       things.length > 0 && plural(things.length, 'Added {n} thing.', 'Added {n} things.'),
       count === 0 && t('Nothing new was added.'),
-      done.skipped_days.length > 0 && t('Left alone, because they already had a dinner: {days}.', { days: done.skipped_days.map(dayWords).join(', ') }),
+      done.skipped_days.length > 0 && t('Left alone, because they already had a dinner: {days}.', { days: done.skipped_days.map(dayWords).join('; ') }),
       done.already > 0 && plural(done.already, '{n} grocery was already on your list.', '{n} groceries were already on your list.'),
     ].filter(Boolean);
     return (
@@ -314,7 +322,6 @@ export default function AskMyApp({ kind, onClose, onAdded }) {
   return (
     <Modal title={dinners ? t('Dinners from my AI app') : t("List what's on a shelf")} onClose={onClose}>
       <div className="space-y-3" data-ask-my-app={step}>
-        {step === 'ask' && <AiBadge />}
         {step === 'ask' ? askStep() : step === 'paste' ? pasteStep() : step === 'check' ? checkStep() : doneStep()}
       </div>
     </Modal>
