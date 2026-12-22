@@ -16,6 +16,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Website: a **Things to ask** page with 20 requests to copy into Claude once it is connected, each with the boxes it
+  needs. Linked from the AI app guide, the Meal plan prompt builder and the README.
 - **Wide** or **Normal** for each box in Customize Home.
 - Checking out a stack: pick who, then scan one thing after another. What is on the shelf is checked out, and what is
   out comes back, with **Undo** and **Change date**. **Checked out** is now its own page. Each check out is due in 14

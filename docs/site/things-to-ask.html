@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Things to ask Claude with Life Is connected</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Twenty requests to copy into Claude once it is connected to your Life Is: a photo of a shelf, food to use up, a family recipe card, a receipt, a trip, a birthday.">
+<link rel="icon" href="icon.png" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icon-dark.png" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Life Is">
+<meta property="og:title" content="Things to ask Claude with Life Is connected">
+<meta property="og:description" content="Twenty requests to copy: a photo of a shelf, food to use up, a family recipe card, a receipt, a trip, a birthday.">
+<meta property="og:url" content="https://lifeis.living/things-to-ask">
+<meta property="og:image" content="https://lifeis.living/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Requests people can copy into an AI app connected to Life Is. Each card says which boxes it needs:
+       data-boxes  the sections, plus add ("It may add things"), edit ("It may change things") and pantry ("It may change pantry amounts")
+       data-tools  the connection's tools it relies on (core/src/connector.ts)
+     core/tests/thingsToAsk.test.ts checks that those boxes are enough, that none is there for nothing, and that the page
+     names each box the way Settings does. Words inside <u> are the examples a person changes to their own.
+     The look is the Meal plan prompt builder's (meal-prompt.html). Nothing is loaded from anywhere else. -->
+<style>
+@font-face{font-family:"Fraunces";font-style:normal;font-display:swap;font-weight:100 900;src:url(fraunces-soft.woff2) format("woff2-variations")}
+@font-face{font-family:"Nunito";font-style:normal;font-display:swap;font-weight:200 1000;src:url(nunito.woff2) format("woff2-variations")}
+:root{
+  --brown:#5f361b; --cream:#f6ead0; --green:#3a742f; --yellow:#f2ce47;
+  --ground:#f6ead0; --card:#f1e5c8; --field:#fbf4e3; --text:#33291f; --text2:#5a4e40; --line:#dfcb9f; --under:#e7602c; --focus:#60304f;
+  --display:"Fraunces",Georgia,serif; --body:"Nunito",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{--ground:#2a1a0f; --card:#38251a; --field:#2a1a0f; --text:#f6ead0; --text2:#d3c4a2; --line:#6a4c33; --under:#f2a27f; --focus:#f2ce47; color-scheme:dark}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--ground);color:var(--text);font-family:var(--body);font-size:17px;line-height:1.5;overflow-wrap:break-word}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.2;margin:0;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.band{background:var(--brown);color:var(--cream)}
+.band :focus-visible{outline-color:var(--yellow)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header .wrap{padding-top:18px;padding-bottom:18px}
+header h1{font-size:1.9rem}
+header p{margin:6px 0 0;max-width:62ch}
+header .home{margin:0 0 6px;font-weight:700}
+header .home a{color:var(--yellow)}
+main{padding:20px 0 28px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.box h2{font-size:1.25rem}
+.box ul{margin:8px 0 0;padding-left:1.2rem}
+.box li{margin:4px 0}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+section{margin-top:30px}
+section>h2{font-size:1.5rem;scroll-margin-top:12px}
+.intro{margin:4px 0 14px;color:var(--text2);max-width:68ch}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.card{display:flex;flex-direction:column;gap:10px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;scroll-margin-top:12px}
+.card h3{font-size:1.2rem}
+.card p{margin:0}
+.why,.note{color:var(--text2)}
+.why{margin-top:-6px!important}
+.note{font-size:.95rem}
+.ask{padding:12px;border:2px solid var(--line);border-radius:8px;background:var(--field)}
+u{text-decoration:underline;text-decoration-color:var(--under);text-decoration-thickness:2px;text-underline-offset:3px}
+.boxes{font-size:.95rem;font-weight:700}
+.boxes ul{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0;padding:0;list-style:none}
+.boxes li{padding:2px 10px;border:1px solid var(--text2);border-radius:999px}
+.actions{margin-top:auto;padding-top:2px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;font:inherit;font-weight:700;text-decoration:none;border-radius:8px;border:2px solid var(--line);background:var(--field);color:var(--text);cursor:pointer}
+.btn:hover{border-color:var(--text2)}
+button.btn{background:var(--green);border-color:var(--green);color:#fff}
+@media (min-width:700px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+footer .wrap{padding-top:26px;padding-bottom:22px}
+footer p{margin:0 0 8px}
+footer .big{font-family:var(--display);font-weight:700;font-size:1.25rem}
+footer a{font-weight:800;color:var(--yellow)}
+footer .small{font-size:.95rem}
+.stripes{height:8px;background:linear-gradient(90deg,#5f361b 0 12.5%,#60304f 12.5% 25%,#5f361b 25% 37.5%,#3a742f 37.5% 50%,#5f361b 50% 62.5%,#f2ce47 62.5% 75%,#5f361b 75% 87.5%,#e7602c 87.5% 100%)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <p class="home"><a href="./">Life Is</a> · <a href="docs/ai-app">Use Life Is from your AI app</a></p>
+    <h1>Things to ask</h1>
+    <p>Life Is knows what is in your home: your things, food, plans and projects. Connect Claude to it, and you can ask for things like these.</p>
+    <p>Copy one and paste it into Claude. The underlined words are examples, so change them to yours.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="box">
+      <h2>What you need</h2>
+      <ul>
+        <li><b>A Life Is someone hosts</b>, at an https address the internet can reach. The phone app on its own won't work. <a href="docs/ai-app">How to connect Claude</a>.</li>
+        <li><b>The right boxes checked.</b> Everything starts unchecked. Each request below says which ones it needs.</li>
+        <li><b>Claude.</b> Other AI apps may work, but only Claude has been tested.</li>
+      </ul>
+      <p style="margin:10px 0 0">What Claude reads from the boxes you check goes to the company that makes it, Anthropic.</p>
+    </div>
+    <nav class="jump" aria-label="Kinds of requests"><a class="btn" href="#start">Good ones to start with</a><a class="btn" href="#looking">Only looking</a><a class="btn" href="#plan">Plan something</a><a class="btn" href="#change">Change what is there</a></nav>
+
+    <section aria-labelledby="start">
+      <h2 id="start">Good ones to start with</h2>
+      <p class="intro">A photo, a rambling list or a question. Requests that add things ask Claude to show you the list first.</p>
+      <div class="cards">
+        <article class="card" id="shelf" data-boxes="things add" data-tools="find_things add_thing">
+          <h3>Find it later</h3>
+          <p class="why">A photo of a shelf becomes a list of what you own and where it is.</p>
+          <p class="ask">Here is a photo of my <u>garage shelf</u>. List what you see, and how many of each. Let me fix anything you got wrong. When I say yes, add each one to my things, kept in <u>Garage, Shelf 2</u>.</p>
+          <div class="boxes"><span id="shelf-boxes">Boxes to check</span><ul aria-labelledby="shelf-boxes"><li>Things</li><li>It may add things</li></ul></div>
+          <p class="note">Make the place in Life Is first. Claude can only use one that is already there.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Find it later" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="use-up" data-boxes="kitchen add" data-tools="get_pantry find_recipes get_meals add_meals add_groceries">
+          <h3>Use it before it goes bad</h3>
+          <p class="why">Dinners built around the food that has the least time left.</p>
+          <p class="ask">What in my pantry needs using first? Plan <u>three dinners</u> around it, from my own recipes where you can. Show me the plan first. When I say yes, put the dinners on my meal plan and what I'm missing on my grocery list.</p>
+          <div class="boxes"><span id="use-up-boxes">Boxes to check</span><ul aria-labelledby="use-up-boxes"><li>Kitchen</li><li>It may add things</li></ul></div>
+          <p class="note">It goes by the use-by dates you have put in.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Use it before it goes bad" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="recipe-card" data-boxes="kitchen add" data-tools="add_recipe">
+          <h3>Save a family recipe</h3>
+          <p class="why">A handwritten card, typed out and kept with your other recipes.</p>
+          <p class="ask">Here is a photo of <u>my grandmother's</u> recipe card. Type it out word for word. Ask me about anything you can't read. When I say yes, save it to my recipes the same way.</p>
+          <div class="boxes"><span id="recipe-card-boxes">Boxes to check</span><ul aria-labelledby="recipe-card-boxes"><li>Kitchen</li><li>It may add things</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Save a family recipe" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="before-buying" data-boxes="things" data-tools="find_things">
+          <h3>Check before you buy</h3>
+          <p class="why">It looks through what you own first, so you buy only what is missing.</p>
+          <p class="ask">I want to <u>hang a heavy mirror</u>. What do I already own that would help, and where is it? Then tell me what I would still need to buy.</p>
+          <div class="boxes"><span id="before-buying-boxes">Boxes to check</span><ul aria-labelledby="before-buying-boxes"><li>Things</li></ul></div>
+          <p class="note">This one only looks. It adds nothing.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Check before you buy" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="receipt" data-boxes="kitchen money add" data-tools="get_spending add_spending get_pantry add_to_pantry">
+          <h3>Put a receipt to work</h3>
+          <p class="why">One photo covers the spending and the pantry.</p>
+          <p class="ask">Here is a photo of my grocery receipt. Show me the store, the date and the total, and a list of the food with amounts. When I say yes, write down the total under <u>Groceries</u> in my spending and put the food in my pantry.</p>
+          <div class="boxes"><span id="receipt-boxes">Boxes to check</span><ul aria-labelledby="receipt-boxes"><li>Kitchen</li><li>Money</li><li>It may add things</li></ul></div>
+          <p class="note">The category has to be in Life Is already.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Put a receipt to work" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="ramble" data-boxes="kitchen calendar projects add" data-tools="add_groceries add_reminder add_project">
+          <h3>Get it out of your head</h3>
+          <p class="why">Say it all in any order. It gets sorted for you.</p>
+          <p class="ask">I'm going to ramble. Sort what I say into reminders, groceries and projects, and ask me about anything unclear. Show me the list first, and add only what I say yes to. Here goes: <u>we're out of dish soap, the car goes in on Thursday at 8, and I want to paint the hall by spring</u>.</p>
+          <div class="boxes"><span id="ramble-boxes">Boxes to check</span><ul aria-labelledby="ramble-boxes"><li>Kitchen</li><li>Calendar</li><li>Projects</li><li>It may add things</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Get it out of your head" hidden>Copy</button></div>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="looking">
+      <h2 id="looking">Only looking</h2>
+      <p class="intro">These add nothing and change nothing. Leave <b>It may add things</b> unchecked if you like.</p>
+      <div class="cards">
+        <article class="card" id="tonight" data-boxes="kitchen" data-tools="get_pantry find_recipes">
+          <h3>What can I make tonight?</h3>
+          <p class="why">From your pantry and your own recipes.</p>
+          <p class="ask">What can I make tonight in <u>30 minutes</u> with what is in my pantry? Look at my saved recipes first. Tell me what I would have to do without.</p>
+          <div class="boxes"><span id="tonight-boxes">Boxes to check</span><ul aria-labelledby="tonight-boxes"><li>Kitchen</li></ul></div>
+          <p class="note">A recipe with no time set may be left out.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: What can I make tonight?" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="week" data-boxes="kitchen calendar" data-tools="get_calendar get_meals find_recipes">
+          <h3>Look over the week</h3>
+          <p class="why">Catches the big dinner planned for the busiest night.</p>
+          <p class="ask">Go through my next <u>7 days</u>, with meals. Which day is the busiest? Is there a night when the dinner I planned is too much work for that day?</p>
+          <div class="boxes"><span id="week-boxes">Boxes to check</span><ul aria-labelledby="week-boxes"><li>Kitchen</li><li>Calendar</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Look over the week" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="away" data-boxes="kitchen calendar" data-tools="get_calendar get_meals get_pantry">
+          <h3>Before a trip</h3>
+          <p class="why">What clashes, and what food to eat before you go.</p>
+          <p class="ask">We are away from <u>Friday</u> to <u>Monday</u>. Look at my calendar, my meal plan and my pantry. What clashes, which meals should move, and what food should we eat first?</p>
+          <div class="boxes"><span id="away-boxes">Boxes to check</span><ul aria-labelledby="away-boxes"><li>Kitchen</li><li>Calendar</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Before a trip" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="birthday" data-boxes="wishlist things" data-tools="get_wishlist find_things">
+          <h3>A birthday is coming</h3>
+          <p class="why">A gift from their list, checked against what you already own.</p>
+          <p class="ask"><u>Sam's</u> birthday is coming up. What is on <u>Sam's</u> wishlist for under <u>$40</u>? Check my things too, in case we already have one.</p>
+          <div class="boxes"><span id="birthday-boxes">Boxes to check</span><ul aria-labelledby="birthday-boxes"><li>Wishlist</li><li>Things</li></ul></div>
+          <p class="note">A wish meant as a gift for you never shows.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: A birthday is coming" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="money" data-boxes="money" data-tools="get_spending">
+          <h3>Where did the money go?</h3>
+          <p class="why">Two months side by side, in plain words.</p>
+          <p class="ask">Compare my spending this month with last month. What went up the most? Which budgets am I close to or over? Keep it short.</p>
+          <div class="boxes"><span id="money-boxes">Boxes to check</span><ul aria-labelledby="money-boxes"><li>Money</li></ul></div>
+          <p class="note">This sends names and amounts from your spending to the AI app's company.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Where did the money go?" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="films" data-boxes="lists" data-tools="get_lists">
+          <h3>Pick something to watch</h3>
+          <p class="why">From the lists you already keep.</p>
+          <p class="ask">Pick three films from my lists for tonight, all under <u>two hours</u>. Say in one line why each one suits <u>a tired Friday</u>.</p>
+          <div class="boxes"><span id="films-boxes">Boxes to check</span><ul aria-labelledby="films-boxes"><li>Lists</li></ul></div>
+          <p class="note">How long a film runs comes from Claude, not from Life Is.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Pick something to watch" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="thoughts" data-boxes="jottings" data-tools="get_jottings">
+          <h3>Sort out loose thoughts</h3>
+          <p class="why">Your jottings, put in groups.</p>
+          <p class="ask">Read my jottings. Group the ones that go together. Which ones are things to do, and which are ideas to keep?</p>
+          <div class="boxes"><span id="thoughts-boxes">Boxes to check</span><ul aria-labelledby="thoughts-boxes"><li>Jottings</li></ul></div>
+          <p class="note">Jottings are private to you. This sends them to the AI app's company.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Sort out loose thoughts" hidden>Copy</button></div>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="plan">
+      <h2 id="plan">Plan something</h2>
+      <p class="intro">Claude does the working out. Life Is keeps the plan where you will find it.</p>
+      <div class="cards">
+        <article class="card" id="one-dinner" data-boxes="kitchen add" data-tools="find_recipes get_pantry add_meals add_groceries">
+          <h3>One dinner, one shopping list</h3>
+          <p class="why">It buys only what you don't have.</p>
+          <p class="ask">I want to make <u>my chili</u> on <u>Saturday</u>. Find my recipe, check my pantry, and tell me what I'm missing. When I say yes, plan it for dinner that day and put what I'm missing on my grocery list.</p>
+          <div class="boxes"><span id="one-dinner-boxes">Boxes to check</span><ul aria-labelledby="one-dinner-boxes"><li>Kitchen</li><li>It may add things</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: One dinner, one shopping list" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="company" data-boxes="kitchen add" data-tools="find_recipes get_pantry add_meals add_groceries">
+          <h3>Company is coming</h3>
+          <p class="why">A menu from your recipes, the amounts, and what to do when.</p>
+          <p class="ask"><u>Eight people</u> are coming to dinner on <u>Saturday</u>. Pick a main dish and two sides from my recipes, and work out the amounts. Give me a plan for the day, hour by hour. When I say yes, add the dishes to my meal plan and the shopping to my grocery list.</p>
+          <div class="boxes"><span id="company-boxes">Boxes to check</span><ul aria-labelledby="company-boxes"><li>Kitchen</li><li>It may add things</li></ul></div>
+          <p class="note">Claude can't see the allergies you keep in Life Is. Say them yourself, and check every label.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Company is coming" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="flyer" data-boxes="calendar add" data-tools="get_calendar add_event add_reminder">
+          <h3>A flyer from school</h3>
+          <p class="why">Every date on it, on your calendar.</p>
+          <p class="ask">Here is a photo of a flyer from <u>school</u>. Show me every date on it, with the times. When I say yes, put them on my calendar, and add a reminder the day before anything I need to sign, pay or bring.</p>
+          <div class="boxes"><span id="flyer-boxes">Boxes to check</span><ul aria-labelledby="flyer-boxes"><li>Calendar</li><li>It may add things</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: A flyer from school" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="project" data-boxes="things projects add" data-tools="find_things add_project">
+          <h3>Start a project</h3>
+          <p class="why">A plan that begins with what is already in your garage.</p>
+          <p class="ask">I want to build <u>a raised garden bed</u>. Check what I already own for it. Write a short plan with the steps, what to buy and a rough cost. When I say yes, start the project in Life Is with the plan in its notes.</p>
+          <div class="boxes"><span id="project-boxes">Boxes to check</span><ul aria-labelledby="project-boxes"><li>Things</li><li>Projects</li><li>It may add things</li></ul></div>
+          <p class="note">The cost is Claude's guess.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Start a project" hidden>Copy</button></div>
+        </article>
+        <article class="card link">
+          <h3>A whole week of meals</h3>
+          <p class="why">Tap the days, the meals, who is eating and how long you have. It writes the request for you.</p>
+          <div class="actions"><a class="btn" href="meal-prompt">Open the Meal plan prompt builder</a></div>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="change">
+      <h2 id="change">Change what is there</h2>
+      <p class="intro">These need one more box. After you connect, open <b>Settings</b>, then <b>AI</b>, then <b>Use Life Is from your AI app</b>, and tap <b>Change</b> on that connection.</p>
+      <div class="cards">
+        <article class="card" id="moved-dinner" data-boxes="kitchen calendar edit" data-tools="get_meals get_calendar change_meal">
+          <h3>Dinner isn't happening</h3>
+          <p class="why">It finds another night, and shifts the rest.</p>
+          <p class="ask"><u>Tonight's</u> dinner isn't happening. Find a night this week with room for it, and move the other meals if you need to. Show me the new week first. Change it only when I say yes.</p>
+          <div class="boxes"><span id="moved-dinner-boxes">Boxes to check</span><ul aria-labelledby="moved-dinner-boxes"><li>Kitchen</li><li>Calendar</li><li>It may change things</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Dinner isn't happening" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="moved-things" data-boxes="things edit" data-tools="find_things change_thing">
+          <h3>You moved some things</h3>
+          <p class="why">So Life Is still knows where they are.</p>
+          <p class="ask">I moved <u>the camping gear</u> from <u>the garage</u> to <u>the basement</u>. Show me what you think that covers. When I say yes, change where each one is kept.</p>
+          <div class="boxes"><span id="moved-things-boxes">Boxes to check</span><ul aria-labelledby="moved-things-boxes"><li>Things</li><li>It may change things</li></ul></div>
+          <p class="note">The new place has to be in Life Is already.</p>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: You moved some things" hidden>Copy</button></div>
+        </article>
+        <article class="card" id="count" data-boxes="kitchen pantry" data-tools="get_pantry change_pantry">
+          <h3>Count the pantry together</h3>
+          <p class="why">You look. Claude keeps the list.</p>
+          <p class="ask">I'm standing at my pantry. Go through what you think is in it, one thing at a time. I'll say how much is left, and you fix the amount before the next one.</p>
+          <div class="boxes"><span id="count-boxes">Boxes to check</span><ul aria-labelledby="count-boxes"><li>Kitchen</li><li>It may change pantry amounts</li></ul></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Count the pantry together" hidden>Copy</button></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="box" aria-labelledby="limits">
+      <h2 id="limits">What it can't do</h2>
+      <ul>
+        <li><b>Save a picture in Life Is.</b> Claude reads the photo you give it. Only the words go into Life Is.</li>
+        <li><b>Keep you safe from an allergy.</b> It can't see the allergies you keep in Life Is. Always check the label.</li>
+        <li><b>Make a new place, kind of thing, spending category or list.</b> Make those in Life Is first.</li>
+        <li><b>See everything.</b> Some parts are never shared, whatever you check. <a href="docs/ai-app#what-it-never-reaches">What it never reaches</a>.</li>
+      </ul>
+      <p style="margin:10px 0 0">Claude can misread a photo or get something wrong, so look at the list before you say yes. A log in Settings shows what it read, added and changed.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <p class="big">Life Is keeps your things, recipes, plans and projects in one place, in your own home.</p>
+    <p><a href="./">lifeis.living</a> &nbsp; <a href="https://lifeis.living/demo/">Try the demo</a> &nbsp; <a href="docs/ai-app">Connect Claude</a> &nbsp; <a href="https://www.reddit.com/r/lifeisliving/">Life Is on Reddit</a></p>
+    <p class="small">Made by one person, a solo mom, for her own home first. No ads, no subscription.</p>
+  </div>
+  <div class="stripes"></div>
+</footer>
+<div class="sr" id="said" role="status" aria-live="polite"></div>
+
+<script>
+// The Copy buttons show only when scripts run. Without them the words are still there to select.
+{
+  const said = document.getElementById("said");
+  document.querySelectorAll(".card .actions button").forEach((button) => {
+    const ask = button.closest(".card").querySelector(".ask");
+    let timer = 0;
+    const say = (words, ms) => {
+      button.textContent = words;
+      said.textContent = words;
+      clearTimeout(timer);
+      timer = setTimeout(() => { button.textContent = "Copy"; said.textContent = ""; }, ms);
+    };
+    const byHand = () => {
+      const range = document.createRange();
+      range.selectNodeContents(ask);
+      const picked = window.getSelection();
+      picked.removeAllRanges();
+      picked.addRange(range);
+      say("Selected. Now copy it.", 6000);
+    };
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      try { navigator.clipboard.writeText(ask.textContent).then(() => say("Copied", 2000), byHand); } catch (e) { byHand(); }
+    });
+  });
+}
+</script>
+</body>
+</html>
