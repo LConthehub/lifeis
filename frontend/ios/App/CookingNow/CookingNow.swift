@@ -38,8 +38,18 @@ struct CookingNowWidget: Widget {
                 }
             }
         }
-        // The watch's Smart Stack gets its own layout, below.
-        .supplementalActivityFamilies([.small])
+        .withWatchLook()
+    }
+}
+
+private extension WidgetConfiguration {
+    /// From iOS 18 the watch's Smart Stack gets its own layout (WatchLook, below). An older iPhone has only the Lock Screen.
+    func withWatchLook() -> some WidgetConfiguration {
+        if #available(iOS 18.0, *) {
+            return supplementalActivityFamilies([.small])
+        } else {
+            return self
+        }
     }
 }
 
@@ -72,20 +82,36 @@ private struct CountDown: View {
 }
 
 private struct CookingNowView: View {
+    let glance: CookGlance
+
+    var body: some View {
+        if #available(iOS 18.0, *) { ByPlace(glance: glance) } else { PhoneLook(glance: glance) }
+    }
+}
+
+/// The Lock Screen or the watch's Smart Stack, whichever Apple is drawing.
+@available(iOS 18.0, *)
+private struct ByPlace: View {
     @Environment(\.activityFamily) private var family
     let glance: CookGlance
 
     var body: some View {
-        if family == .small { watch } else { phone }
+        if family == .small { WatchLook(glance: glance) } else { PhoneLook(glance: glance) }
     }
+}
 
+private extension CookGlance {
     /// The dish's name if names may show, or "Cooking".
-    private var name: String { glance.title ?? glance.word("cooking", "Cooking") }
+    var name: String { title ?? word("cooking", "Cooking") }
+}
 
-    private var phone: some View {
+private struct PhoneLook: View {
+    let glance: CookGlance
+
+    var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text(glance.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 if glance.step != nil { Text(glance.line).font(.headline) }
                 if let text = glance.text { Text(text).font(.body).lineLimit(3) }
             }
@@ -99,7 +125,17 @@ private struct CookingNowView: View {
         .padding()
     }
 
-    private var watch: some View {
+    private var underTimer: String? {
+        let now = Date()
+        if let timer = glance.running(at: now) { return timer.label }
+        return glance.timerDone(at: now) ? glance.word("done", "Timer done") : nil
+    }
+}
+
+private struct WatchLook: View {
+    let glance: CookGlance
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline) {
                 Text(glance.line).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
@@ -111,16 +147,10 @@ private struct CookingNowView: View {
             } else if let text = glance.text {
                 Text(text).font(.body).lineLimit(2)
             } else if glance.step != nil {
-                Text(name).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                Text(glance.name).font(.body).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
-    }
-
-    private var underTimer: String? {
-        let now = Date()
-        if let timer = glance.running(at: now) { return timer.label }
-        return glance.timerDone(at: now) ? glance.word("done", "Timer done") : nil
     }
 }

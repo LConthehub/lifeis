@@ -6,7 +6,7 @@
 // The watch app and the iPhone's own code are not run here.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
-const [base] = process.argv.slice(2);
+const [base, shots] = process.argv.slice(2);
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 400) : ''}`); };
 process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
@@ -16,10 +16,10 @@ const standIns = () => {
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ released: false, release: async () => {} }) } });
   // The pretend watch: keeps every picture it is shown, and lets the walk-through send what a watch would.
   const watch = { shown: [], listeners: [] };
-  try { localStorage.setItem('lifeis.watchOn', 'on'); } catch { /* blocked */ }   // Settings > Apple Watch, already turned on
+  try { if (!localStorage.getItem('test.noWatch')) localStorage.setItem('lifeis.watchOn', 'on'); } catch { /* blocked */ }   // Settings > Apple Watch, already turned on
   window.lifeisTryWatch = {
     homeEvery: 500, faceEvery: 500, showHome: async () => {},
-    show: async ({ cook }) => { watch.shown.push(JSON.parse(cook)); },
+    show: async ({ cook, watch: toWatch, lock }) => { watch.shown.push({ ...JSON.parse(cook), toWatch, lock }); },
     addListener: async (name, handler) => { watch.listeners.push(handler); return { remove: () => { watch.listeners = watch.listeners.filter((h) => h !== handler); } }; },
   };
   window.playWatch = { last: () => watch.shown[watch.shown.length - 1] ?? null, count: () => watch.shown.length, send: (m) => watch.listeners.forEach((h) => h(m)) };
@@ -184,6 +184,37 @@ check('and Back on the second moves the first', (await count()) === 'Step 3 of 4
 await other.close();
 
 await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await send('DELETE', `/api/cooking/places/${stew.id}`);
+
+// ---- The Lock Screen by its own switch, with no watch ----
+check('with Apple Watch on, the picture may go to the watch and the Lock Screen', (await last()).toWatch === true && (await last()).lock === true);
+await page.evaluate(() => { localStorage.setItem('test.noWatch', '1'); localStorage.removeItem('lifeis.watchOn'); });
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+const row = page.locator('[data-cook-lock-setting]');
+check('Settings has its own row for the Lock Screen, off with no choice made and no watch', (await row.getByRole('checkbox').isChecked()) === false);
+check('it says who sees what: the Lock Screen, a paired watch, a Mac or car screen, and names only by the reminders choice', /Lock Screen/.test(await row.innerText()) && /paired with your iPhone/.test(await row.innerText()) && /Mac or car screen/.test(await row.innerText()) && /unless your reminders say/.test(await row.innerText()));
+await page.screenshot({ path: `${shots}/cooking-lock-switch.png` });
+await page.goto(`${base}/recipes/${stew.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+check('with both off nothing is handed over at all', (await page.evaluate(() => window.playWatch.count())) === 0);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+await row.getByRole('checkbox').click(); await wait(400);
+await send('PUT', '/api/reminders', { say: { phone: true } });
+await page.goto(`${base}/recipes/${stew.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
+check('with only the Lock Screen on, the step goes there and never to the watch', (await last()).lock === true && (await last()).toWatch === false && (await last()).dishes.length === 1);
+check('and names follow the reminders choice there too', (await last()).names === true);
+await view.getByRole('button', { name: /Set a timer for step/ }).click(); await view.getByLabel('Minutes').fill('5');
+await view.getByRole('button', { name: 'Start', exact: true }).click(); await wait(700);
+check('a timer goes to the Lock Screen, with when it ends', (await last()).timers.length === 1 && (await last()).timers[0].ends > Date.now());
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
+check('leaving keeps the running timer there and takes the dish and the names away', (await last()).dishes.length === 0 && (await last()).timers.length === 1 && (await last()).names === false, JSON.stringify(await last()).slice(0, 200));
+for (const one of await send('GET', '/api/cooking/timers')) await send('DELETE', `/api/cooking/timers/${one.id}`);
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+await row.getByRole('checkbox').click(); await wait(400);
+check('turning it off clears the Lock Screen at once', (await last()).lock === false && (await last()).toWatch === false);
+await send('PUT', '/api/reminders', { say: { phone: false } });
 await send('DELETE', `/api/cooking/places/${stew.id}`);
 check('no failed requests or page errors', bad.length === 0, bad.join('; '));
 await browser.close();

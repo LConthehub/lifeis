@@ -8,7 +8,8 @@ import UIKit
 ///
 ///   status()          answers { supported, paired, installed, reachable }
 ///   show({ cook })    hands the watch what cooking mode is showing: the open dishes, their steps and the timers,
-///                     as one piece of JSON text. An empty list of dishes clears the watch.
+///                     as one piece of JSON text. An empty list of dishes clears the watch. With `watch` false nothing goes
+///                     to the watch; with `lock` false nothing shows on the iPhone's Lock Screen. Each is a switch in Settings.
 ///   showHome({ home }) hands the watch the grocery list and today's meals (JSON text, see watchHome.js). The last
 ///                     cook and home texts are both kept and always sent together.
 ///   event "fromWatch" what the person did on the watch: { kind: "place", id, step, cs, at } after Next step or
@@ -36,6 +37,10 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     /// the whole dictionary, so both are kept here and always sent together.
     private var cookText: String?
     private var homeText: String?
+    /// The newest cooking picture for the few words outside cooking mode, and where the person said those may go.
+    private var glanceText: String?
+    private var toWatch = false
+    private var toLock = false
     /// Something new has not been sent yet (kept until the link to the watch is up).
     private var waiting = false
     /// The last few words sent to the watch face, so the same thing is never sent twice.
@@ -69,10 +74,17 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
             call.reject("Nothing to show.")
             return
         }
+        let watch = call.getBool("watch") ?? false
+        let lock = call.getBool("lock") ?? false
         DispatchQueue.main.async {
-            self.cookText = text
-            self.waiting = true
-            self.push()
+            self.glanceText = text
+            self.toWatch = watch
+            self.toLock = lock
+            if watch {
+                self.cookText = text
+                self.waiting = true
+                self.push()
+            }
             self.glance()
             call.resolve()
         }
@@ -96,8 +108,9 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     /// Shows the few words about cooking outside cooking mode. `moved` is a step just moved on the watch: the pages may be
     /// asleep behind a locked screen, so it is followed here at once. They answer with a picture of their own later.
     private func glance(moved: CookGlance.Moved? = nil) {
-        guard let data = cookText?.data(using: .utf8), let now = CookGlance.make(from: data, moved: moved) else { return }
-        if #available(iOS 18.0, *) { CookingNow.show(now) }
+        guard let data = glanceText?.data(using: .utf8), let now = CookGlance.make(from: data, moved: moved) else { return }
+        if #available(iOS 16.2, *) { CookingNow.show(toLock ? now : .nothing) }
+        guard toWatch else { return }
         if moved == nil { tellFace(now) } else { faceSent = nil }   // the watch already shows its own move
     }
 
@@ -120,9 +133,9 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     /// left on the Lock Screen is over.
     @objc private func cameToFront() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-            if self.cookText != nil {
+            if self.glanceText != nil {
                 self.glance()   // a timer that ended while the app was away goes too
-            } else if #available(iOS 18.0, *) {
+            } else if #available(iOS 16.2, *) {
                 CookingNow.clearLeftOver()
             }
         }

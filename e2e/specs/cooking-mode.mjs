@@ -160,6 +160,43 @@ const bar = view.locator('[data-timers]');
 check('one timer bar for all dishes, naming the timer\'s dish, while the other dish is open', (await bar.count()) === 1 && /Quick Carrot Soup/.test(await bar.innerText()), await bar.innerText().catch(() => ''));
 check('with two dishes the phone still fits and every button is 44px or taller', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
 await shot('dishes-timer');
+
+// ---- Taking a dish off the screen ----
+const off = view.locator('[data-take-off]');
+const tookOff = view.locator('[data-took-off]');
+check('only the open dish has the button that takes it off, and it says what it does', (await off.count()) === 1 && (await off.getAttribute('aria-label')) === 'Take Slow Tomato Stew off');
+const offBox = await off.boundingBox();
+check('that button is 44px each way', offBox.width >= 43.5 && offBox.height >= 43.5, JSON.stringify(offBox));
+await off.click(); await wait(500);
+check('a dish with no timer comes off at once, the other dish opens, and one line says so', (await tabs.count()) === 1 && /Quick Carrot Soup/.test(await tabs.nth(0).innerText()) && /Took off Slow Tomato Stew\./.test(await tookOff.innerText()) && !(await where(stew.id)), await tookOff.innerText().catch(() => 'no line'));
+check('with that line showing the phone still fits', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
+await shot('took-off');
+await view.getByRole('button', { name: 'Put back', exact: true }).click(); await wait(900);
+check('Put back brings it back in its old spot, at its own step, and keeps the place again', (await tabs.count()) === 2 && /Slow Tomato Stew/.test(await tabs.nth(0).innerText()) && (await count()) === 'Step 3 of 4' && (await where(stew.id))?.position === 3 && (await tookOff.count()) === 0, await count());
+await tabs.nth(1).click(); await wait(300);
+await off.click(); await wait(300);
+const askOff = page.locator('[data-take-off-ask]');
+check('a dish with a timer running asks first, and says the timer stops and the recipe stays', (await tabs.count()) === 2 && /will stop\. The recipe stays/.test(await askOff.innerText()));
+await shot('take-off-ask');
+await askOff.getByRole('button', { name: 'Never mind' }).click(); await wait(300);
+check('Never mind keeps the dish and its timer', (await tabs.count()) === 2 && (await view.locator('[data-timer]').count()) === 1);
+await off.click(); await wait(300); await askOff.getByRole('button', { name: 'Take it off' }).click(); await wait(600);
+check('Take it off removes the dish and stops its timer', (await tabs.count()) === 1 && (await view.locator('[data-timer]').count()) === 0 && (await send('GET', '/api/cooking/timers')).length === 0);
+check('the recipe itself is still there', (await send('GET', `/api/kitchen/recipes/${soup.id}`)).title === 'Quick Carrot Soup');
+await off.click(); await wait(500);
+check('taking the last dish off leaves cooking open, with Put back and Add a dish', (await tabs.count()) === 0 && await view.isVisible() && (await view.getByRole('button', { name: 'Add a dish' }).count()) === 1);
+await view.getByRole('button', { name: 'Put back', exact: true }).click(); await wait(700);
+await more('Add a dish'); await picker.getByRole('button', { name: /Quick Carrot Soup/ }).click(); await wait(900);
+await next.click(); await wait(500);
+
+// ---- A step's own timer button is put away while that timer runs ----
+const startTen = view.getByRole('button', { name: 'Start 10 min timer', exact: true });
+check('the step offers its timer', (await startTen.count()) === 1);
+await startTen.click(); await wait(700);
+check('while it runs the button is put away, and Timer is still there for another', (await startTen.count()) === 0 && (await view.locator('[data-timer]').count()) === 1 && (await view.getByRole('button', { name: /Set a timer for step/ }).count()) === 1);
+await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
+check('once it is stopped the button is back', (await startTen.count()) === 1);
+await startTen.click(); await wait(600); await tabs.nth(0).click(); await wait(300);
 check('every place is on the server for each dish', (await send('GET', '/api/cooking/places')).length >= 2);
 
 // ---- Phones of every size, upright and sideways, with the room the phone's own clock and home bar take ----
@@ -190,6 +227,7 @@ for (const [name, width, height, insets] of [
     const label = `${name} (${width}x${height}), step ${at}`;
     check(`${label}: every button is on the screen, clear of the clock and the home bar`, inside.length === 0 && seen.tab.y >= (insets.top ?? 0), JSON.stringify(inside));
     check(`${label}: the step's words start in sight, with at least ${Math.round(least * 100)}% of the height for the step`, seen.words.y >= seen.area.y - 1 && seen.words.y + 40 < seen.area.bottom && seen.area.h >= height * least, JSON.stringify([seen.area, seen.words]));
+    if (wide) check(`${label}: what the step uses is said once, marked in the list and in sight there`, (await view.locator('[data-uses]').count()) === 0 && await view.locator('aside [data-used]').first().evaluate((el) => { const a = el.getBoundingClientRect(); const b = el.closest('.overflow-y-auto').getBoundingClientRect(); return a.top >= b.top - 1 && a.top < b.bottom; }));
     if (wide) check(`${label}: the ingredients are beside the step`, Boolean(seen.side) && seen.side.x >= seen.area.right - 1);
     check(`${label}: nothing slides sideways and every button is 44px or taller`, await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
     await shot(`${name}-${at}`);

@@ -261,6 +261,7 @@ export function TimerStrip({ cook, titleOf = () => '', onGo = null, shape = 'tab
 
 /**
  * Under a step: the one-tap button when the step names a time, and a small Timer button to type minutes. `recipeId` is the dish.
+ * The one-tap button is put away while a timer for this step is running.
  * `bare` drops the left space that lines it up under a step in the list. `around(timer, start)` lets a phone put the two buttons in its
  * own rows (`slim` is their look); the minutes are then typed on a row above them. `signedOut` shows nothing (a new timer needs a sign-in).
  */
@@ -274,6 +275,8 @@ export function StepTimer({ step, name, cook, recipeId = null, bare = false, aro
     if (said) setProblem(said); else { setTyping(false); setMinutes(''); }
   };
   const typed = Number(minutes);
+  const running = cook.timers.some((tm) => tm.recipeId === recipeId && tm.label === shortName(name));
+  const offered = running ? null : step.timer_minutes;
   const ok = Number.isFinite(typed) && typed >= 1 && typed <= 1440;
   const form = typing && (
     <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) go(Math.round(typed)); }}>
@@ -291,7 +294,7 @@ export function StepTimer({ step, name, cook, recipeId = null, bare = false, aro
         {(form || said) && <div className="mb-2 flex flex-wrap items-center gap-2">{form}{said}</div>}
         {around(
           typing ? null : <button type="button" onClick={() => setTyping(true)} className={slim} aria-label={t('Set a timer for step: {name}', { name })}>{t('Timer')}</button>,
-          step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${slim} bg-life-50 dark:bg-life-700`}>{t('Start {time} timer', { time: minutesWords(step.timer_minutes) })}</button> : null,
+          offered ? <button type="button" onClick={() => go(offered)} className={`${slim} bg-life-50 dark:bg-life-700`}>{t('Start {time} timer', { time: minutesWords(offered) })}</button> : null,
         )}
       </>
     );
@@ -300,7 +303,7 @@ export function StepTimer({ step, name, cook, recipeId = null, bare = false, aro
   return (
     <div className={`flex flex-wrap items-center gap-2 ${bare ? '' : 'pb-2 pl-16 pr-3'}`}>
       {!typing && <button type="button" onClick={() => setTyping(true)} className={`${buttonClass} ${bare ? 'min-h-[48px] flex-1' : ''}`} aria-label={t('Set a timer for step: {name}', { name })}>{t('Timer')}</button>}
-      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>{t('Start {time} timer', { time: minutesWords(step.timer_minutes) })}</button> : null}
+      {offered ? <button type="button" onClick={() => go(offered)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>{t('Start {time} timer', { time: minutesWords(offered) })}</button> : null}
       {form}
       {said}
     </div>

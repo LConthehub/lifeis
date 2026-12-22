@@ -10,7 +10,7 @@ import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
 import { useCookShape } from '../cookShape';
 import { askToStart } from '../trialStart';
-import { nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
+import { cookShown, nothingCooking, onWatch, setWatchNames, showOnWatch, takeWatchPending, watchOffered, watchOn, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
@@ -122,6 +122,9 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   const [showIng, setShowIng] = useState(false);
   const [undo, setUndo] = useState(null);
   const undoTimer = useRef(null);
+  const [askOff, setAskOff] = useState(null);               // a dish with a timer running: asked about before it is taken off
+  const [tookOff, setTookOff] = useState(null);             // the dish just taken off, for Put back
+  const offTimer = useRef(null);
   const [fixing, setFixing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [more, setMore] = useState(false);                  // a phone: the buttons that are not needed at every step
@@ -184,7 +187,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
           break;                                                            // no connection or a busy server: it is sent later
         }
         const now = readPlace(me.user, id);
-        if (!now) break;                                                    // the dish was finished while this was going
+        if (!now) { axios.delete(`/api/cooking/places/${id}`, { quiet: true }).catch(() => {}); break; } // finished or taken off while this was going: it must not come back
         if (now.place.updated_at !== p.updated_at) continue;                // changed again meanwhile: send that one
         if (answer && answer.saved === false && answer.place) { rememberPlace(me.user, id, { place: answer.place, title: now.title, pending: false }); adopt(id, answer.place); } else rememberPlace(me.user, id, { ...now, pending: false });
         break;
@@ -296,12 +299,12 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   useEffect(() => () => leaveCooking(), []);
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) { if (more) setMore(false); else onDone(); } };
+    const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) { if (askOff) setAskOff(null); else if (more) setMore(false); else onDone(); } };
     document.addEventListener('keydown', onKey);
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = was; };
-  }, [onDone, fixing, adding, finished, more]);
+  }, [onDone, fixing, adding, finished, more, askOff]);
 
   // The dishes are one row that slides on a phone: the open one is brought into sight. Turning to a tablet's size closes More.
   useEffect(() => { tabRow.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [activeId, shape, dishes.length]);
@@ -317,7 +320,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   // ---------- the buttons ----------
 
   const drop = () => { clearTimeout(undoTimer.current); setUndo(null); };
-  useEffect(() => () => clearTimeout(undoTimer.current), []);
+  useEffect(() => () => { clearTimeout(undoTimer.current); clearTimeout(offTimer.current); }, []);
   const stepInfo = active ? stepsOf(active) : null;
 
   const act = {
@@ -376,6 +379,35 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     else if (rest.length === 0) onDone();
     else setActiveId(rest[0].id);
   };
+  /** Takes a dish off this screen: its place is forgotten, the recipe is not touched. Put back brings it back as it was for a few seconds. */
+  const takeOff = (dish) => {
+    drop(); setAskOff(null); setShowIng(false); setFixing(false);
+    cook.timers.filter((tm) => tm.recipeId === dish.id).forEach((tm) => cook.stop(tm.id));
+    const at = dishesRef.current.findIndex((d) => d.id === dish.id);
+    const rest = dishesRef.current.filter((d) => d.id !== dish.id);
+    forgetPlace(whoRef.current.user, dish.id);
+    const request = axios.delete(`/api/cooking/places/${dish.id}`, { quiet: true }).catch(() => {}); // offline or refused: the dish just stays kept
+    setList(rest);
+    if (dish.id === activeId) setActiveId(rest[Math.min(at, rest.length - 1)]?.id ?? null);
+    clearTimeout(offTimer.current);
+    setTookOff({ dish, at, request });
+    offTimer.current = setTimeout(() => setTookOff(null), 8000);
+    box.current?.focus();
+  };
+  const askTakeOff = (dish) => { if (cook.timers.some((tm) => tm.recipeId === dish.id)) setAskOff(dish); else takeOff(dish); };
+  const putBack = () => {
+    const { dish, at, request } = tookOff;
+    clearTimeout(offTimer.current); setTookOff(null);
+    if (!dishesRef.current.some((d) => d.id === dish.id)) {
+      const list = [...dishesRef.current];
+      list.splice(at, 0, dish);
+      setList(list);
+      request.then(() => latest.current.change(dish.id, () => ({})));   // after it was forgotten, so the newer place is the one kept
+    }
+    switchTo(dish.id);
+    box.current?.focus();
+  };
+
   const afterDone = () => {
     const was = finished;
     setFinished(null);
@@ -417,13 +449,21 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   const pictureNow = () => (signedOut || loading ? nothingCooking() : watchPicture(dishesRef.current, activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
   latest.current = { act, change, drop, cook, setShowIng, setActiveId, pictureNow };
 
-  // The iPhone app hands the watch what is showing, each time it changes. Signed out, or on leaving, the watch is cleared;
-  // on leaving, timers that are still running stay on it (they still go off).
+  // The iPhone app hands the watch and the Lock Screen what is showing, each time it changes. Signed out, or on leaving, they are
+  // cleared; on leaving, timers that are still running stay (they still go off).
   useEffect(() => {
-    if (!watchOffered()) return;
+    if (!cookShown()) return;
     showOnWatch(pictureNow());
   }, [dishes, activeId, cook.timers, signedOut, loading]);
-  useEffect(() => () => { if (watchOffered()) showOnWatch(nothingCooking(signedOut ? [] : latest.current.cook.timers)); }, [signedOut]);
+  useEffect(() => () => { if (cookShown()) showOnWatch(nothingCooking(signedOut ? [] : latest.current.cook.timers)); }, [signedOut]);
+  // Whether names may show on the Lock Screen: the person's reminders say so. With Apple Watch on, watchHome.js keeps this up to date;
+  // without it, it is read when cooking opens, and names go again on leaving, because nothing would notice a change after that.
+  useEffect(() => {
+    if (signedOut || watchOn() || !cookShown()) return undefined;
+    let live = true;
+    axios.get('/api/reminders', { headers: { 'X-Background': '1' }, quiet: true }).then(({ data }) => { if (live) setWatchNames(data?.settings?.say?.phone === true); }).catch(() => {});
+    return () => { live = false; if (!watchOn()) setWatchNames(false); };
+  }, [signedOut]);
 
   // What the person did on the watch: a step moved there is followed here (the newer place wins), and a step's timer is started.
   const fromWatch = (m) => {
@@ -535,12 +575,17 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         <div ref={tabRow} role="tablist" aria-label={t('Dishes')} className={phone ? 'mr-auto flex min-w-0 gap-2 overflow-x-auto' : 'flex flex-wrap gap-2'}>
           {dishes.map((d) => {
             const { real, at } = stepsOf(d);
+            const open = d.id === activeId;
+            const canGo = open && !signedOut && !loading;
             return (
-              <button key={d.id} type="button" role="tab" aria-selected={d.id === activeId} onClick={() => switchTo(d.id)} data-dish={d.id}
-                className={`rounded-2xl border-2 px-3 text-left leading-tight ${shape === 'wide' ? 'flex min-h-[44px] shrink-0 items-center gap-2' : phone ? 'min-h-[48px] shrink-0 py-1' : 'min-h-[48px] min-w-0 max-w-full py-1'} ${d.id === activeId ? 'border-life-600 bg-life-700 text-white' : 'border-life-300 text-life-800 dark:border-life-500 dark:text-life-50'}`}>
+              <div key={d.id} role="presentation" className={`flex min-w-0 max-w-full items-stretch rounded-2xl border-2 ${phone ? 'shrink-0' : ''} ${open ? 'border-life-600 bg-life-700 text-white' : 'border-life-300 text-life-800 dark:border-life-500 dark:text-life-50'}`}>
+              <button type="button" role="tab" aria-selected={open} onClick={() => switchTo(d.id)} data-dish={d.id}
+                className={`min-w-0 rounded-2xl text-left leading-tight ${canGo ? 'pl-3 pr-1' : 'px-3'} ${shape === 'wide' ? 'flex min-h-[44px] items-center gap-2' : 'min-h-[48px] py-1'}`}>
                 <span className={`block truncate ${phone ? 'max-w-[11rem]' : 'max-w-[15rem]'} text-base font-semibold`}>{d.title}</span>
                 <span className="block text-sm">{real.length ? t('{n} of {total}', { n: at + 1, total: real.length }) : t('No steps')}</span>
               </button>
+              {canGo && <button type="button" onClick={() => askTakeOff(d)} aria-label={t('Take {title} off', { title: d.title })} data-take-off className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-2xl text-xl"><span aria-hidden="true">✕</span></button>}
+              </div>
             );
           })}
         </div>
@@ -565,6 +610,12 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         {voiceSaid && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{voiceSaid}</p>}
         {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">{t('This screen may dim on its own; tap now and then to keep it on.')}</p>}
       </header>
+      {tookOff && (
+        <div role="status" data-took-off className="flex shrink-0 items-center gap-3 border-b border-life-200 bg-life-50 px-4 py-1.5 dark:border-life-600 dark:bg-life-700">
+          <span className="mr-auto min-w-0 truncate text-base text-gray-900 dark:text-life-50">{t('Took off {title}.', { title: tookOff.dish.title })}</span>
+          <button type="button" onClick={putBack} className={`${small} shrink-0`}>{t('Put back')}</button>
+        </div>
+      )}
       <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} shape={shape} />
       <div className="flex min-h-0 flex-1 flex-col">
         {loading && <p className="p-4 text-lg text-gray-700 dark:text-life-100">{t('Getting your dishes ready.')}</p>}
@@ -594,6 +645,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
       {fixing && active && stepInfo?.cur && who?.adult && <FixAmounts ended={ended} price={price} dish={active} step={stepInfo.cur} onSave={saveFix} onClear={clearFix} onClose={() => setFixing(false)} />}
       {adding && <DishPicker open={dishes.map((d) => d.id)} onPick={addDish} onClose={() => setAdding(false)} />}
       {finished && <DoneScreen finished={finished} onClose={afterDone} />}
+      {askOff && <TakeOffAsk title={askOff.title} onYes={() => takeOff(askOff)} onClose={() => setAskOff(null)} />}
       {voiceAsk && <VoiceNote onYes={voiceYes} onClose={() => setVoiceAsk(false)} />}
     </div>
   , document.body);
@@ -612,6 +664,24 @@ function MoreSheet({ rows, note, onClose }) {
         ))}
         {note && <div className="px-3 py-2">{note}</div>}
         <button type="button" onClick={onClose} className="mt-1 min-h-[48px] w-full rounded-full border-2 border-life-500 px-5 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100">{t('Never mind')}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Before a dish with a timer running is taken off the screen: its timer stops with it. */
+function TakeOffAsk({ title, onYes, onClose }) {
+  const first = useRef(null);
+  useEffect(() => { first.current?.focus(); }, []);
+  return (
+    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-take-off-ask>
+      <div role="group" aria-label={t('Take {title} off', { title })} className="w-full space-y-3 rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+        <h2 className="break-words text-lg font-semibold text-life-800 dark:text-life-50">{t('Take {title} off?', { title })}</h2>
+        <p className="text-base">{t('Its timer is still running and will stop. The recipe stays in Life Is.')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onYes} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white">{t('Take it off')}</button>
+          <button ref={first} type="button" onClick={onClose} className="min-h-[48px] rounded-full px-5 text-base font-semibold text-life-700 underline dark:text-life-100">{t('Never mind')}</button>
+        </div>
       </div>
     </div>
   );

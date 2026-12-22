@@ -42,7 +42,7 @@ import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt 
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
-import { WatchService } from '../components/WatchSwitch';
+import { CookLockService, WatchService } from '../components/WatchSwitch';
 import { watchCould } from '../device/watchCook';
 import { shareCardsOffered } from '../device/shareCards';
 
@@ -101,6 +101,7 @@ const GROUPS = [
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
       { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, render: () => <Rowed><WatchService /></Rowed> },
+      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: watchCould, render: () => <Rowed><CookLockService /></Rowed> },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },

@@ -21,7 +21,7 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
 - `frontend/ios/App/Watch/`: the Apple Watch app, target `WatchApp` in the same Xcode project, bundle id
   `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
 - `frontend/ios/App/CookingNow/`: how cooking looks on the Lock Screen and in the watch's Smart Stack (a Live Activity),
-  target `CookingNow` (WidgetKit, iOS 18 and up), bundle id `living.lifeis.app.cooking`, embedded in the iPhone app.
+  target `CookingNow` (WidgetKit, iOS 16.2 and up), bundle id `living.lifeis.app.cooking`, embedded in the iPhone app.
   `App/LifeIsCooking.swift` starts and ends it. See "Cooking that stays" below.
 - `frontend/ios/App/Shared/CookGlance.swift`: the few words about cooking that may show outside cooking mode. Built into
   the iPhone app, `CookingNow`, the watch app and `WatchFace`.
@@ -226,8 +226,10 @@ Not yet compiled in the cloud or tried on a real iPhone or watch. The page side 
   order is Cooking, Timers, Groceries, Today, Out of it, Projects. A tap on a face piece wins over all of that.
 - **Timers stay.** Leaving cooking mode hands the watch the timers still running, so its notices are no longer taken
   back. Signing out or turning Apple Watch off clears them.
-- **Lock Screen and Smart Stack.** While a dish is open and Apple Watch is on in Settings, the iPhone runs a Live
-  Activity: "Step 3 of 8" and the timer. Apple shows it on the watch by itself. `WKSupportsLiveActivityLaunchAttributeTypes`
+- **Lock Screen and Smart Stack.** While a dish is open and "Cooking on the Lock Screen" is on in Settings, the
+  iPhone runs a Live Activity: "Step 3 of 8" and the timer. That switch follows Apple Watch until the person sets it, and
+  works with no watch (then `show` gets `watch: false` and nothing is sent to one). Apple shows it on a paired watch by
+  itself; an app cannot stop that, so the switch says so. The watch look needs iOS 18; the Lock Screen needs 16.2. `WKSupportsLiveActivityLaunchAttributeTypes`
   in `Watch/Info.plist` makes a tap there open the watch app (watchOS 11.1 and up). It can start only with the app in
   front. A step moved on the watch changes it even while the iPhone is locked (`follow` in `LifeIsWatch.swift`). Swiped
   away, it stays away until the next time cooking starts. Apple ends it after 8 hours.
@@ -240,7 +242,8 @@ Not yet compiled in the cloud or tried on a real iPhone or watch. The page side 
   watch app itself always shows the full step.
 - **Signing.** TestFlight needs one new App ID, `living.lifeis.app.cooking`, with no extra capabilities. The upload job
   should register it by itself, as it did for the others.
-- **To check on a real iPhone and watch:** the Lock Screen step appears and follows from both sides; it shows in the Smart
+- **To check on a real iPhone and watch:** a running timer counts down in the Smart Stack; with no watch, the Lock Screen
+  step still shows; the Lock Screen step appears and follows from both sides; it shows in the Smart
   Stack; a tap there opens the step; "Timer done" shows when a timer ends with the phone locked; Leave takes it away;
   each face piece looks right on each kind of face, changes, and opens its page.
 

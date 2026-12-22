@@ -3,12 +3,13 @@ import UIKit
 
 /// Cooking that stays: while a dish is open in cooking mode, its step and timer show on the iPhone's Lock Screen and in the
 /// Dynamic Island, and Apple shows the same thing at the top of the watch's Smart Stack. How it looks is in
-/// ../CookingNow; what it may say is in ../Shared/CookGlance.swift. LifeIsWatch.swift calls this, so it runs only
-/// while the person has "Apple Watch" on in Settings. Nothing goes through a server.
+/// ../CookingNow; what it may say is in ../Shared/CookGlance.swift. LifeIsWatch.swift calls this, and hands it
+/// something to show only while the person has "Cooking on the Lock Screen" on in Settings. It needs no watch. Nothing goes
+/// through a server.
 ///
-/// iOS 18 and up: the watch app needs watchOS 11, which needs iOS 18, so an older iPhone has no watch to show it on.
+/// iOS 16.2 and up. The watch's Smart Stack part needs iOS 18 and watchOS 11.
 /// Compiled in the cloud only; not yet tried on a real iPhone and watch.
-@available(iOS 18.0, *)
+@available(iOS 16.2, *)
 enum CookingNow {
     private static var last: Task<Void, Never>?
     /// It was started for this cooking. If the person swipes it away, it stays away until they cook again.

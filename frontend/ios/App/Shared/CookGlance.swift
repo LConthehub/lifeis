@@ -127,7 +127,7 @@ struct CookGlance: Codable, Hashable {
 
 #if os(iOS)
 /// What Apple calls a Live Activity. All of it changes as the person cooks, so nothing is fixed at the start.
-@available(iOS 18.0, *)
+@available(iOS 16.2, *)
 struct CookingAttributes: ActivityAttributes {
     typealias ContentState = CookGlance
 }

@@ -16,6 +16,10 @@
  * Nothing is sent until the person turns "Apple Watch" on in Settings (WATCH below), kept on this phone. That one switch
  * covers this and watchHome.js. Turning it off hands the watch an empty picture.
  *
+ * The Lock Screen has its own switch, "Cooking on the Lock Screen" (LOCK below), so it works with no watch. Until the person
+ * touches it, it goes with the Apple Watch switch. With only the Lock Screen on, the picture stays in the iPhone app
+ * (`watch: false` in show); Apple itself copies what is on the Lock Screen to a paired watch's Smart Stack.
+ *
  * Nothing goes anywhere but the person's own watch. With no watch, or the watch app not installed, nothing is sent.
  *
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
@@ -31,16 +35,35 @@ const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() =
 
 export const WATCH = {
   name: 'Apple Watch',
-  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. While you cook, your step and timers also show on your iPhone's Lock Screen. Apple may show them on a Mac or car screen you linked to your iPhone. On the Lock Screen and the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
+  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. On the Lock Screen and the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
+};
+export const LOCK = {
+  name: 'Cooking on the Lock Screen',
+  sends: "While you cook, Life Is shows your step and timers on your iPhone's Lock Screen. Apple also shows them on an Apple Watch paired with your iPhone, and may show them on a Mac or car screen you linked to it. Dish names and steps stay out unless your reminders say what each thing is.",
 };
 const KEY = 'lifeis.watchOn';
+const LOCK_KEY = 'lifeis.cookLock';
 export const WATCH_CHANGED = 'lifeis-watch-on';
 /** Whether the person has turned the watch on, on this phone. Off until then. */
 export function watchOn() { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } }
 export function setWatchOn(on) {
+  const before = lastCook;
   if (!on && watchOn()) showOnWatch(nothingCooking());   // the watch lets go of the recipe; watchHome.js empties the rest as it stops
   try { if (on) localStorage.setItem(KEY, 'on'); else localStorage.removeItem(KEY); } catch { return; /* storage closed: stays off */ }
+  if (!on) setWatchNames(false);
+  if (before && cookShown()) showOnWatch({ ...before, at: Date.now() });   // a timer still on the Lock Screen by its own switch stays
   window.dispatchEvent(new Event(WATCH_CHANGED));
+}
+
+/** Whether cooking shows on this iPhone's Lock Screen. The person's own choice, or the same as Apple Watch until they make one. */
+export function cookLockOn() {
+  let kept = null;
+  try { kept = localStorage.getItem(LOCK_KEY); } catch { /* storage closed: as the watch */ }
+  return kept === 'on' || (kept !== 'off' && watchOn());
+}
+export function setCookLock(on) {
+  try { localStorage.setItem(LOCK_KEY, on ? 'on' : 'off'); } catch { return; }
+  hand({ ...(lastCook ?? nothingCooking()), at: Date.now() });   // shows, or goes, at once
 }
 
 let plugin = null;
@@ -58,6 +81,8 @@ const watch = () => (watchOn() ? reachWatch() : null);
 export const watchCould = () => Boolean(reachWatch());
 /** Whether there is a watch to hand things to: the iPhone app, with the switch on. */
 export const watchOffered = () => Boolean(watch());
+/** Whether cooking shows anywhere outside cooking mode: on the watch, or on the Lock Screen. */
+export const cookShown = () => Boolean(reachWatch()) && (watchOn() || cookLockOn());
 
 /** The plugin (or the test stand-in) that talks to the watch, or null. Used by watchHome.js too. */
 export const watchLink = watch;
@@ -128,12 +153,15 @@ export function setWatchNames(may) {
   if (lastCook && (lastCook.dishes.length || lastCook.timers.length)) showOnWatch({ ...lastCook, at: Date.now() });
 }
 
-/** Hands the watch a picture (watchPicture or nothingCooking). Quiet when there is no watch. */
-export function showOnWatch(picture) {
-  const w = watch();
+/** Hands over a picture (watchPicture or nothingCooking), for the watch, the Lock Screen or both. Quiet when neither is on. */
+export function showOnWatch(picture) { if (cookShown()) hand(picture); }
+
+/** `watch` and `lock` say where it may go: with `watch` false nothing is sent to the watch, with `lock` false the Lock Screen is cleared. */
+function hand(picture) {
+  const w = reachWatch();
   if (!w) return;
   lastCook = picture;
-  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names }) })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
+  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names }), watch: watchOn(), lock: cookLockOn() })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
 }
 
 /**

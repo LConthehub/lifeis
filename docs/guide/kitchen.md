@@ -36,7 +36,7 @@ A recipe can say which pans and dishes it needs, from the things you keep. Plann
 
 ## The cooking view
 
-Open a recipe and choose **Start cooking**. It opens with **one big step**: the step you are on in large type, the amounts it uses under it, and the whole ingredient list beside it. On a tablet held upright the ingredients sit above the step. On a phone held upright, choose **Ingredients** to see them. Turn the phone sideways and they sit beside the step. If you set a number of servings first, the amounts are scaled.
+Open a recipe and choose **Start cooking**. It opens with **one big step**: the step you are on in large type, the amounts it uses under it, and the whole ingredient list beside it. On a tablet held upright the ingredients sit above the step. On a phone held upright, choose **Ingredients** to see them. Turn the phone sideways and they sit beside the step, with the ones it uses marked. If you set a number of servings first, the amounts are scaled.
 
 **Next step** is a very tall button, so it is easy to hit with messy hands. **Back** goes to the step before. After Next step, **Undo** stays for about 6 seconds. Touching the words of the recipe does nothing, so a thumb on the screen cannot check anything by mistake. **Next step** stays in the same place from step to step, and a long step scrolls above it. On a phone, **More** holds the buttons you need less often: **All steps**, **Fix amounts**, **Add a dish** and **Done cooking**. Every button has a short name, so Voice Control can "Tap Next step".
 
@@ -46,7 +46,7 @@ Open a recipe and choose **Start cooking**. It opens with **one big step**: the 
 
 **Your place.** Life Is keeps your place in each dish (the step, what you checked, the servings), so you can close the screen, reload, or pick it up on another device, and it opens where you left off. With no connection, cooking goes on and your place is kept on the device until the connection is back. **Leave** closes the screen and keeps your places.
 
-**More than one dish.** Each open dish is a tab with its name and step, such as "3 of 8". Choose **Add a dish** to pick another recipe. **Next step** changes only the dish that is open. On **The week**, **Cook this meal** opens every recipe on that meal as tabs.
+**More than one dish.** Each open dish is a tab with its name and step, such as "3 of 8". Choose **Add a dish** to pick another recipe. **Next step** changes only the dish that is open. To take a dish off the screen, choose the **✕** on its open tab. **Put back** stays for a few seconds. The recipe is not deleted, and a dish with a timer running asks first. On **The week**, **Cook this meal** opens every recipe on that meal as tabs.
 
 **Done cooking** ends one dish and clears its place. The others stay open. A screen follows that you can skip. An adult can add **A note for next time**, which is added to the recipe's notes. If the dish came from The week, you can also choose **Mark meal cooked**, which takes what it used out of the pantry and lists what to check by hand. Nothing changes unless you choose it.
 
@@ -54,11 +54,13 @@ Where the phone or browser allows it, the screen stays on while the view is open
 
 If Life Is signs you out because nobody was using it, the dishes you have open stay on the screen with **Next step**, the checks and their timers. Private notes are hidden, nothing is saved, and anything else needs you to sign in. They clear when you choose **Done cooking** or **Close**, when you leave or reload the page, or after 4 hours without a touch. **Sign out** and **Hide now** clear everything at once.
 
+### On the iPhone's Lock Screen
+
+In the iPhone app, turn on **Cooking on the Lock Screen** in Settings. While you cook, your step and timer show there with the iPhone locked. You do not need a watch. If you have one, Apple shows them at the top of its Smart Stack too, and a tap there opens the step. This is on by itself when **Apple Watch** is on, until you turn it off.
+
 ### On an Apple Watch
 
 In the iPhone app, turn on **Apple Watch** in Settings. Then, while you cook, the watch opens on your step, with **Next step**, **Back** and the step's timer. Swipe up or down, or turn the Crown, for **Timers**, **Groceries** and the other pages. Timers still running stay on the watch after you leave the cooking view.
-
-Your step and timer also show on the iPhone's Lock Screen and at the top of the watch's Smart Stack. A tap there on the watch opens the step.
 
 You can put **Cooking** and **Groceries** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. Cooking shows your step, or the timer that ends next. Groceries shows how many things are left to buy. A tap opens that page.
 
@@ -66,7 +68,7 @@ Other people can see your Lock Screen and watch face, so they show no recipe nam
 
 ### Timers
 
-A step that names a time, like "simmer 12 minutes" or "bake 25 to 30 minutes", has a button such as **Start 12 min timer** (a range uses the longer time). Any step also has a **Timer** button where you type the minutes. Several timers can run at once. One bar at the top of the cooking view holds them all, each with its dish, its step and a countdown, and **Stop** and **+1 min**. Tap a timer that has ended to go to that dish and step. A timer keeps running if you reload the page.
+A step that names a time, like "simmer 12 minutes" or "bake 25 to 30 minutes", has a button such as **Start 12 min timer** (a range uses the longer time). It is put away while that timer runs. Any step also has a **Timer** button where you type the minutes. Several timers can run at once. One bar at the top of the cooking view holds them all, each with its dish, its step and a countdown, and **Stop** and **+1 min**. Tap a timer that has ended to go to that dish and step. A timer keeps running if you reload the page.
 
 When a timer ends, the page shows a notice, beeps and buzzes where the browser allows it. Life Is also sends "Timer done" through the ways you turned on in Settings, Reminders: browser notifications and ntfy (never email). That way it reaches a locked iPhone and its Apple Watch. If you chose to send ntfy only counts, it says only that a timer ended. With none turned on, timers still work on the page. Timers are kept in memory, so a restart of Life Is loses the ones running. In the phone app that keeps everything on the phone, the phone itself shows the notice at the end.
 

@@ -62,6 +62,9 @@ function StepWords({ dish, shape, undo = null, end = null }) {
   const phone = shape !== 'tablet';
   const differs = dish.servings && dish.data?.recipe_servings && dish.servings !== dish.data.recipe_servings;
   const last = at >= real.length - 1;
+  // On a phone held sideways the whole list is beside the step with these lines marked, so they are not said twice. A fix, or
+  // something that is not a line of the list, still shows.
+  const showUses = (cur?.uses.length ?? 0) > 0 && (shape !== 'wide' || cur.fixed || cur.uses.some((u) => u.line === null));
   const size = shape === 'wide' ? 'mt-1 text-2xl' : phone ? 'mt-1 text-3xl' : 'mt-2 text-3xl md:text-4xl';
   return (
     <>
@@ -75,7 +78,7 @@ function StepWords({ dish, shape, undo = null, end = null }) {
           </div>
           {headingBefore(dish.data.steps, cur.position) && <p className="mt-2 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{headingBefore(dish.data.steps, cur.position)}</p>}
           <p className={`${size} whitespace-pre-wrap break-words leading-snug text-gray-900 dark:text-life-50`} data-step-text>{withoutNumber(cur.text)}</p>
-          {cur.uses.length > 0 && (
+          {showUses && (
             <div className={`${phone ? 'mt-3' : 'mt-4'} rounded-2xl bg-honey-100 px-4 py-3 text-gray-900 dark:bg-honey-700 dark:text-white`} data-uses>
               <ul className="space-y-1 text-xl">{cur.uses.map((u) => <li key={`${u.line}-${u.name}`}>{saidUse(u)}</li>)}</ul>
               <p className="mt-2 text-sm">{t('These are the recipe’s full amounts.')}</p>
@@ -113,6 +116,13 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady, shape }) {
   const undoButton = undoReady ? <button type="button" onClick={act.undo} className={`${slim} !min-h-[44px] !flex-none px-4`}>{t('Undo')}</button> : null;
   const doneButton = <button type="button" onClick={act.finish} className="mt-3 min-h-[48px] rounded-full border-2 border-life-500 px-6 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100">{t('Done cooking')}</button>;
   const minutes = cur ? timerMinutes(dish, cur.position) : null;
+  // Sideways on a phone the list says what the step uses, so its first marked line is brought into sight at each step.
+  const list = useRef(null);
+  useEffect(() => {
+    const box = list.current;
+    const line = shape === 'wide' ? box?.querySelector('[data-used]') : null;
+    if (line) box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [dish.id, cur?.position, shape]);
 
   // A phone: the step gets the room. Next step and one slim row under it; the rest is behind More.
   if (shape !== 'tablet') {
@@ -128,7 +138,7 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady, shape }) {
           {(wide || showIng) && (
             <aside aria-label={t('Ingredients')} className={`flex min-h-0 flex-col pt-2 ${wide ? 'w-[38%] border-l border-life-200 px-3 dark:border-life-600' : 'flex-1 px-4'}`}>
               <IngredientsHead dish={dish}>{!wide && <button type="button" onClick={() => act.setShowIng(false)} className={`${slim} !flex-none px-4`}>{t('Hide ingredients')}</button>}</IngredientsHead>
-              <div className="min-h-0 flex-1 overflow-y-auto pb-3"><IngredientsOne dish={dish} used={used} act={act} /></div>
+              <div ref={list} className="min-h-0 flex-1 overflow-y-auto pb-3"><IngredientsOne dish={dish} used={used} act={act} /></div>
             </aside>
           )}
         </div>
