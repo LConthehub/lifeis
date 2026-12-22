@@ -32,7 +32,11 @@ Kinds give every thing of that kind the same fields. When one thing needs someth
 
 Each thing gets an asset number when you add it, such as `000-012`. The numbers count up from the last one. The number shows on the thing's page and in the home inventory, and it is printed on the thing's sticker. The Find box on the Things page finds a thing by its number.
 
-### Chargers and cables
+### Power: batteries, chargers and cables
+
+A thing's page has one **Power** card: the batteries it takes, what it powers, and what charges it.
+
+On a thing's page, under **Power**, choose **+ Add batteries** to say what size it takes (AA, AAA, C, D, 9V, a coin cell, or one you type) and how many. The page then says "Takes 4 AA" and has **Add to grocery list**. It adds one line, such as "AA batteries", and says "Already on the list." if that size is waiting there. On the Things page, the **Batteries** chip lists what takes batteries by size, each with its own **Add to grocery list**.
 
 Link a charger or cable to the thing it powers, so you can find either one from the other. On the charger's page, **Powers** has **+ Link a thing**: search your things and tap one. On the phone's page, **Charged by** lists its chargers, and **+ Link a charger** adds one. **Remove** takes a link away and keeps both things. Only your own things can be linked, and deleting a thing removes its links. If two things have the same name and place, a link brought back from a download goes to the older one. The **Fits** box on a charger is still just a note.
 
@@ -169,7 +173,7 @@ An entry can say where a thing is, using the places you already keep, and carry 
 Choose **More**, then **Print**, and choose how:
 
 - **Full manual:** letter pages with page numbers. Emergencies and who to call come first, then the Wi-Fi with a code a phone can read to join, the pets, how the house works, and your Home lab.
-- **Fridge sheet:** one page with emergency numbers, the Wi-Fi code, and how to feed the pets.
+- **Fridge sheet:** one page with emergency numbers, the Wi-Fi code, and the pets' food and medicines (any step in a pet's routine about food or a medicine).
 - **Pocket zine:** one sheet, printed on one side, with eight small panels. Fold it in half, cut the dashed line between the middle four panels, and fold it into a little book. Anything too long for a panel says "More in the full manual."
 
 Private entries are left off the paper unless you check the box. The Wi-Fi code is drawn on your device. Choose a **Print style** first: Life Is look, Plain chocolate or Plain black.

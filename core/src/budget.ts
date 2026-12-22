@@ -24,6 +24,7 @@
  * Money is whole cents. An amount "per month" is rounded to the nearest cent.
  */
 import { atomic, type Db, type Queries } from './db.ts';
+import { BILL_PAID } from './money.ts';
 import { Problem } from './problem.ts';
 import { goalEntryIds, fmt, monthlyAsk, pace, planSpending, progressOf, type Progress } from './goalFigures.ts';
 import { spendingByTag, span, type TagSpend } from './tags.ts';
@@ -184,8 +185,6 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   // Plain `?` marks only: the person twice, as in money.ts.
   const SEEN = 'SELECT c.id FROM money_categories c WHERE c.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = c.id AND s.user_id = ?)';
-  /** Entries paid through a bill are the bill's, not spending. */
-  const BILL_PAID = "SELECT d.money_entry_id FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.kind = 'bill' AND d.money_entry_id IS NOT NULL";
 
   async function currency(): Promise<string> {
     return (await db.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]))?.value ?? '$';
@@ -231,7 +230,7 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
       const savedBefore = mine.filter((p) => p.day < `${thisMonth}-01`).reduce((n, p) => n + p.cents, 0);
       const setAside = mine.filter((p) => p.day >= `${thisMonth}-01` && p.day <= lastOf(thisMonth)).reduce((n, p) => n + p.cents, 0);
       const ask = monthlyAsk(g.target_cents, savedBefore, g.by_day, thisMonth, late);
-      const { even, behind: slip } = pace(g.target_cents, g.by_day, madeMonth(g.made_on, g.created_at), thisMonth, savedBefore);
+      const { even, behind: slip } = pace(g.target_cents, g.by_day, madeMonth(g.made_on, g.created_at), thisMonth, saved);
       const behind = left > 0 && !late ? slip : 0;
       const spent = (spends.get(g.id) ?? []).reduce((n, e) => n + e.cents, 0);
       const rest = saved - spent;
@@ -293,8 +292,18 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
     const jobs = (await upkeep(db, owner, clock).list()).filter((j) => j.kind === 'bill');
     if (jobs.length === 0) return [];
     const made = new Map((await db.all<{ id: number; made_on: string | null; created_at: string }>(`SELECT id, made_on, created_at FROM upkeep_jobs WHERE id IN (${jobs.map(() => '?').join(',')})`, jobs.map((j) => j.id))).map((r) => [r.id, madeMonth(r.made_on, r.created_at)]));
-    // A bill is counted from the month it was written down: Life Is does not guess what came before.
-    return jobs.map((job) => ({ job, floor: `${made.get(job.id) ?? today().slice(0, 7)}-01` }));
+    // Each payment moved the due day one round on, so stepping back once per payment finds the first due day.
+    const paid = new Map((await db.all<{ job_id: number; n: number }>(`SELECT job_id, COUNT(*) AS n FROM upkeep_done WHERE job_id IN (${jobs.map(() => '?').join(',')}) GROUP BY job_id`, jobs.map((j) => j.id))).map((r) => [r.job_id, r.n]));
+    // A bill is counted from the month it was written down (Life Is does not guess what came before), and never
+    // before its first due day.
+    return jobs.map((job) => {
+      const month = `${made.get(job.id) ?? today().slice(0, 7)}-01`;
+      // The stored due day, not the one shown: a bill that pays itself shows its next day with no payment recorded.
+      const next = job.first_due ?? job.due.next_day;
+      const rounds = paid.get(job.id) ?? 0;
+      const first = next && job.every ? addInterval(next, -rounds * job.every.n, job.every.unit as 'day' | 'week' | 'month' | 'year', job.due_day) : next;
+      return { job, floor: first && first > month ? first : month };
+    });
   }
   const dueOf = (b: BillJob, from: string, to: string) => billDates(b.job.every, b.job.due.next_day, from, to, b.floor, b.job.due_day);
 

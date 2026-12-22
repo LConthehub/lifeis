@@ -124,3 +124,9 @@ describe('the same answers as backend/units.py', () => {
     }
   });
 });
+
+it('a count after the food is read, and a size such as 2 x 4 is left in the name', () => {
+  for (const [line, quantity, name] of [['milk x2', 2, 'milk'], ['Pizza x 2', 2, 'Pizza'], ['puré x3', 3, 'puré'], ['milk 2% x 2', 2, 'milk 2%'], ['lumber 2 x 4', null, 'lumber 2 x 4']] as const) {
+    expect([line, parseLine(line).quantity, parseLine(line).name]).toEqual([line, quantity, name]);
+  }
+});

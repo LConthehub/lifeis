@@ -61,8 +61,9 @@ describe('the AI reading is part of the trial', () => {
     expect(isPaidPath('/api/assistant/read-note')).toBe(true);
     expect(decide(ended, 'POST', '/api/assistant/read-note')).toBe('read_only');
     expect(decide(unlocked, 'POST', '/api/assistant/read-note')).toBe('go');
-    // Turning typed or read words into lines, and adding to groceries and jottings, are never locked.
-    expect(decide(ended, 'POST', '/api/kitchen/grocery/note/read')).toBe('go');
+    // Scanning a handwritten note is part of the unlock (owner, Dec 12, 2026). Pasting a list, and adding to groceries and
+    // jottings, are never locked.
+    expect(decide(ended, 'POST', '/api/kitchen/grocery/note/read')).toBe('read_only');
     expect(decide(ended, 'POST', '/api/kitchen/grocery/paste')).toBe('go');
     expect(decide(ended, 'POST', '/api/jottings')).toBe('go');
   });

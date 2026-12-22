@@ -59,7 +59,7 @@ export function gardenRoutes(db: Db, options: { fetcher?: Fetcher; photos?: Phot
     ['PUT', at('/plants/:id'), async (c) => ({ json: await mine(c).updatePlant(c.id, plantFrom(c.body)) })],
     ['DELETE', at('/plants/:id'), async (c) => { await mine(c).removePlant(c.id); return { json: { removed: true } }; }],
     // One tap: watered. A child can be credited, and earns the points the chore carries.
-    ['POST', at('/plants/:id/water'), async (c) => ({ json: await mine(c).water(c.id, { by_member: read.maybeWhole(c.body, 'by_member'), day: read.maybeText(c.body, 'day') }) })],
+    ['POST', at('/plants/:id/water'), async (c) => ({ json: await mine(c).water(c.id, { by_member: read.maybeWhole(c.body, 'by_member'), by_me: read.yesNo(c.body, 'by_me', false), day: read.maybeText(c.body, 'day') }) })],
     ['POST', at('/plants/:id/planted'), async (c) => ({ json: await mine(c).planted(c.id, read.maybeText(c.body, 'day')) })],
     ['PUT', at('/plants/:id/how-it-did'), async (c) => ({ json: await mine(c).howItDid(c.id, read.maybeText(c.body, 'text')) })],
     ['POST', at('/plants/:id/harvests'), async (c) => ({ status: 201, json: await mine(c).harvest(c.id, {

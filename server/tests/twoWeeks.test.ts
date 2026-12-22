@@ -104,14 +104,28 @@ it('the AI draft needs the assistant turned on, shows a draft only, and sends no
   expect((await owner.get('/api/kitchen/plan?start=2046-03-06&days=14')).json).toEqual([]);
 });
 
-it('after the trial ends, the AI draft is locked like other AI features, and the list without AI keeps working', () => {
+it('after the trial ends, the AI draft is locked like other AI features, and so is filling in two weeks; looking at them is not', () => {
   const ended: Access = { state: 'ended', days_left: 0, trial_days: 14, price: '$14.99' };
   const trial: Access = { ...ended, state: 'trial', days_left: 3 };
   expect(isPaidPath('/api/assistant/two-weeks')).toBe(true);
   expect(decide(ended, 'POST', '/api/assistant/two-weeks')).toBe('read_only');
   expect(decide(trial, 'POST', '/api/assistant/two-weeks')).toBe('go');
-  for (const free of ['/api/kitchen/two-weeks', '/api/kitchen/two-weeks/gaps', '/api/kitchen/two-weeks/put']) {
-    expect(isPaidPath(free)).toBe(false);
-    expect(decide(ended, 'POST', free)).toBe('go');
+  // Planning two weeks is part of the unlock (owner, Dec 12, 2026): it can still be looked at, and nothing planned goes away.
+  expect(decide(ended, 'GET', '/api/kitchen/two-weeks')).toBe('go');
+  for (const paid of ['/api/kitchen/two-weeks/gaps', '/api/kitchen/two-weeks/put']) {
+    expect(decide(ended, 'POST', paid)).toBe('read_only');
+    expect(decide(trial, 'POST', paid)).toBe('go');
   }
+});
+
+it('plans 1 week or 2, and the first trip list of a 2 week plan is offered', async () => {
+  const owner = visitor();
+  await owner.post('/api/auth/setup', { username: 'Owner', password: PASSWORD });
+  expect((await owner.get('/api/kitchen/two-weeks?days=7')).json.days).toHaveLength(7);
+  expect((await owner.get('/api/kitchen/two-weeks')).json.days).toHaveLength(14);
+  expect((await owner.get('/api/kitchen/two-weeks?days=10')).status).toBe(400);
+  expect((await owner.get('/api/kitchen/plan/needs?start=2046-03-06&days=14&trip=first')).status).toBe(200);
+  expect((await owner.get('/api/kitchen/plan/needs?start=2046-03-06&days=14&trip=later')).status).toBe(400);
+  expect((await owner.post('/api/kitchen/grocery/from-plan', { start: '2046-03-06', days: 14, trip: 'first' })).status).toBe(200);
+  expect(errors).toEqual([]);
 });

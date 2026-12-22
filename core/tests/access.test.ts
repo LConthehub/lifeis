@@ -97,7 +97,8 @@ it('covers shared costs and savings pots, and keeps reading and working out a sp
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   for (const path of paths) {
     expect(decide(ended, 'GET', path)).toBe('go');
-    for (const method of ['POST', 'PUT', 'DELETE']) expect(decide(ended, method, path)).toBe('read_only');
+    // Settling a share is finishing, and stays free (finishingAfterTrial.test.ts); the rest is covered.
+    for (const method of ['POST', 'PUT', 'DELETE']) expect(decide(ended, method, path)).toBe(path.endsWith('/settle') && method === 'POST' ? 'go' : 'read_only');
   }
   // Working out what a split would come to writes nothing.
   expect(isPaidPath('/api/splits/preview')).toBe(false);
@@ -115,4 +116,50 @@ it('keeps check-ins, checkups, the incident log and jottings free, even after th
   }
   // Jot it down (a line on the front page) does not begin the trial.
   expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/jottings')).toBe('go');
+});
+
+it('lets prep reminders be taken off after the trial, and nothing else about them', () => {
+  const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
+  for (const path of ['/api/prep/recipes/4', '/api/prep/meals/4']) {
+    expect(decide(ended, 'PUT', path, { steps: [] })).toBe('go');
+    for (const body of [undefined, {}, { steps: [{ words: 'Thaw' }] }, { steps: [], eat_time: '18:00' }, { steps: 'none' }]) expect(decide(ended, 'PUT', path, body)).toBe('read_only');
+  }
+});
+
+it('keeps the kitchen by hand free, and covers its time and money savers with the same trial', () => {
+  const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
+  const fresh = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));
+  const free: [string, string][] = [
+    ['POST', '/api/kitchen/recipes'], ['PUT', '/api/kitchen/recipes/4'], ['POST', '/api/kitchen/recipes/from-web'], ['POST', '/api/kitchen/recipes/read'], ['POST', '/api/kitchen/recipes/import'],
+    ['POST', '/api/kitchen/recipes/file/read'], ['POST', '/api/kitchen/recipes/4/cooked'], ['PUT', '/api/kitchen/recipes/4/star'], ['POST', '/api/kitchen/plan'], ['POST', '/api/kitchen/plan/copy'],
+    ['POST', '/api/kitchen/plan/templates'], ['POST', '/api/kitchen/meal-names'], ['POST', '/api/kitchen/grocery'], ['POST', '/api/kitchen/grocery/4/tick'], ['POST', '/api/kitchen/grocery/from-plan'],
+    ['POST', '/api/kitchen/grocery/paste'], ['POST', '/api/kitchen/grocery/from-pantry-low'], ['POST', '/api/kitchen/next-trip'], ['PUT', '/api/kitchen/pantry'], ['POST', '/api/kitchen/pantry/4/move'],
+    ['POST', '/api/kitchen/pantry/4/batch'], ['PUT', '/api/kitchen/allergies/watch'], ['PUT', '/api/shopping/snap'], ['PUT', '/api/shopping/snap-fix/4'], ['PUT', '/api/shopping/snap-food/4'],
+    // Finishing with what is already there.
+    ['POST', '/api/kitchen/leftovers/4/close'], ['DELETE', '/api/kitchen/leftovers/4'], ['POST', '/api/kitchen/pantry/preserving/4/open-one'], ['DELETE', '/api/kitchen/pantry/preserving/4'], ['POST', '/api/kitchen/pantry/scan/undo'],
+  ];
+  for (const [method, path] of free) expect([path, decide(ended, method, path), decide(fresh, method, path)]).toEqual([path, 'go', 'go']);
+  const paid: [string, string][] = [
+    ['POST', '/api/kitchen/recipes/file'], ['POST', '/api/kitchen/mealboard'], ['POST', '/api/kitchen/mealboard/paste'], ['POST', '/api/kitchen/book-import/save'], ['POST', '/api/kitchen/two-weeks/put'],
+    ['POST', '/api/kitchen/leftovers'], ['PUT', '/api/kitchen/leftovers/4'], ['POST', '/api/kitchen/grocery/note/read'], ['POST', '/api/kitchen/pantry/scan'], ['POST', '/api/kitchen/pantry/preserving'],
+    ['POST', '/api/kitchen/pantry/preserving/4/seal'], ['PUT', '/api/prep/meals/4'], ['PUT', '/api/prep/recipes/4'], ['POST', '/api/shopping/coupons'], ['POST', '/api/shopping/stores'], ['POST', '/api/shopping/prices'],
+  ];
+  for (const [method, path] of paid) {
+    expect([path, decide(ended, method, path), decide(fresh, method, path)]).toEqual([path, 'read_only', 'start']);
+    expect(decide(ended, 'GET', path)).toBe('go');
+  }
+});
+
+it('on the iPhone an unstarted trial asks instead of starting, for exactly the requests that would have started it', () => {
+  const android = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));
+  const iphone = accessNow({ trial_started: null, unlocked: false, asks_first: true }, at(BEGAN));
+  expect(android).not.toHaveProperty('asks_first');
+  expect(iphone).toMatchObject({ state: 'unstarted', asks_first: true });
+  expect([decide(android, 'POST', '/api/projects'), decide(iphone, 'POST', '/api/projects')]).toEqual(['start', 'ask']);
+  // Reading, the free kitchen, finishing and backups never ask.
+  expect([decide(iphone, 'GET', '/api/projects'), decide(iphone, 'POST', '/api/kitchen/recipes'), decide(iphone, 'POST', '/api/things/upkeep/4/done'), decide(iphone, 'POST', '/api/device/backup')]).toEqual(['go', 'go', 'go', 'go']);
+  // Once started, ended or unlocked it is the same everywhere.
+  for (const [held, now] of [[{ trial_started: BEGAN, unlocked: false }, '2046-03-05T00:00:00Z'], [{ trial_started: BEGAN, unlocked: false }, '2046-06-01T00:00:00Z'], [{ trial_started: null, unlocked: true }, BEGAN]] as const) {
+    expect(accessNow({ ...held, asks_first: true }, at(now))).toEqual(accessNow(held, at(now)));
+  }
 });

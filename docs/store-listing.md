@@ -13,8 +13,7 @@ the closed test (Play held 1.0.2 (3) before it).
 - The closed test is approved and published (2026-12-01). App ID `living.lifeis.app`, final.
 - Before applying for the full store: 12 testers opted in for 14 days in a row.
 - Website: https://lifeis.living  Privacy policy: https://lifeis.living/privacy  Contact: `hello@lifeis.living`
-- Price: free to install, one in-app purchase, "Unlock Life Is", $14.99 once. A second one, "Add the Windows
-  version", $5 once.
+- Price: free to install, one in-app purchase, "Unlock Life Is", $14.99 once.
 
 ## Still to decide
 
@@ -74,10 +73,9 @@ the closed test (Play held 1.0.2 (3) before it).
 
     ONE FAIR PRICE
 
-    • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
-    • Everything else is free to try for 14 days.
+    • Your first 25 recipes, the week, groceries, the pantry and backups are free, for good.
+    • Cooking mode, printing, scanning, prices, plan 2 weeks, more recipes and everything else are free to try for 14 days.
     • Unlock Life Is is one payment of $14.99, through Google Play. No subscription and no limits on how much you keep.
-    • A Windows version is coming later, for $5 more, once.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
 
     RUN YOUR OWN
@@ -203,11 +201,11 @@ Very difficult].
 
 **Tester engagement. Did testers use all the features? Did their use match what you expect in production?**
 
-    [Number] testers were opted in for the full 14 days. They were asked to set Life Is up for their own home and use it as they normally would: add recipes, plan a week of meals, build a grocery list, add a few belongings and try a routine or an upkeep reminder. Most use was in the kitchen (recipes, the week, groceries and the pantry), which is also what we expect from people after launch, since that part is free. [Say which other parts testers tried, and any part nobody opened.] One difference from production: testers were asked to try the unlock with a promo code, so the purchase screen was used more often than it will be by the public.
+    [Number] testers were opted in for the full 14 days. They were asked to set Life Is up for their own home and use it as they normally would: add recipes, plan a week of meals, build a grocery list, add a few belongings and try a routine or an upkeep reminder. Most use was in the kitchen (recipes, the week, groceries and the pantry), which is also what we expect from people after launch, since that part is free. [Say which other parts testers tried, and any part nobody opened.] [Only if testers were asked to try the unlock: say so, since that made the purchase screen busier than it will be for the public.]
 
 **Summarize the feedback you received and how you collected it.**
 
-    Feedback came by email to hello@lifeis.living, through the testers' Google Group, and through Google Play's private feedback. [Two or three sentences on what testers said: what they liked, what confused them, what broke.] A cooking timer that ended while the screen was idle was reported in the first days and fixed in an update during the test.
+    Testers left written comments all through the test, [number] in all. [Say where they left them.] They liked the quick notes, the week's meals, the clear privacy message and starting without an account. They reported a blank screen at first start, dates in the phone's language instead of the app's, a bottom bar that covered content while typing, an empty grocery list with no reason given, and a week that did not start on today. Some asked for other colors or languages.
 
 ### Part 2: About your app
 
@@ -225,7 +223,7 @@ Very difficult].
 
 **What changes did you make based on what you learned from your closed test?**
 
-    During the test, updates fixed what testers and our own checks found: a cooking timer that was cut off by the idle sign-out, a phone camera reader that could get stuck when scanning a receipt, and a new look for the top of each page. Three faults found in our own review of backups were also fixed: a backup made by an older version is now upgraded when it is brought back, a restore that cannot finish now leaves everything as it was, and the free trial now starts only when something is really saved. [Add anything changed because a tester asked for it.]
+    From testers: an "Opening" line replaced the blank screen at first start, dates follow the language chosen in the app, the bottom bar moves out of the way while typing, the grocery list says why it is empty, the whole app is in Spanish, the week starts with today, the first screen gives the trial and the one-time price before anyone starts, and people can pick a color theme. From our own checks: a cooking timer cut off by the idle sign-out, a camera reader that could get stuck on a receipt, and three faults in backups.
 
 **How did you decide that your app is ready for production?**
 
@@ -233,8 +231,8 @@ Very difficult].
 
 Notes for the day:
 - "We" is fine in Google's private form; the voice rules are for the app and the store page.
-- The update lines above are true only once those fixes are in the build testers have. On 2026-12-04 the timer
-  fix is in main and the three backup fixes are on a branch. Take out any that did not ship.
+- The update lines above are true only once those fixes are in the build testers have. The week starting today, the
+  trial and price on the first screen, and the color themes are in 1.0.11 (12) and later. Take out any that did not ship.
 - Google says a common reason for "keep testing" is fewer than 12 testers or little use. Check the count first.
 
 ## Before applying for the full store
@@ -244,7 +242,8 @@ Notes for the day:
 - [ ] Data safety answer chosen (the judgment call above) and saved
 - [ ] The Open-Meteo question settled
 - [ ] The purchase tried with a license tester account, and "Restore my purchase" tried after a reinstall
-- [ ] Publisher name in the privacy policy
+- [x] Publisher name in the privacy policy ("Published by Life Is")
+- [x] A link to the privacy policy inside the app (Settings)
 - [x] App icon and splash screen are the real ones
 - [x] Camera permission in the Android app
 - [x] Privacy policy lists every outside connection

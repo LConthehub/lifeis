@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Icon from '../components/Icon';
 import ScanToPantry from '../components/ScanToPantry';
+import AccessNote from '../components/AccessNote';
 import UseItUp from '../components/UseItUp';
 import { LeftoversSection } from '../components/Leftovers';
 import Art from '../components/Art';
@@ -12,12 +13,12 @@ import { TagPicker, TagWords, saveTags } from '../components/tags';
 import { SnapChoice, SnapTag } from '../components/SnapTag';
 import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies';
 import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks, shortDay } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
-const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
+const dayWords = shortDay;
 const NO_SPOT = 'No spot yet';
 const toDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return toDay(d); };
@@ -80,6 +81,7 @@ export default function Pantry() {
         </p>
       )}
       {log && <SealCheck seals={log.seals} onChanged={() => { loadLog(); load(); }} />}
+      {view === 'batches' && <AccessNote show kitchen pathname="batches" />}
       {view === 'batches' && log && <BatchesView data={log} adult={adult} onMakeAgain={(b) => setPutting(again(b))} onChanged={loadLog} />}
       {view === 'food' && <LeftoversSection adult={adult} onChanged={load} />}
       {view === 'food' && <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />}
@@ -338,6 +340,7 @@ function SplitForm({ item, batch, send, error, back }) {
 function MoveForm({ item, batch, fridges, send, error, back }) {
   const [many, setMany] = useState(batch.quantity !== null ? String(batch.quantity) : '');
   const [place, setPlace] = useState('');
+  const [typed, setTyped] = useState(null);   // words typed that fit no one spot yet: Move waits for them
   const [places, setPlaces] = useState([]);
   useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {}); }, []);
   const target = places.find((p) => p.id === place);
@@ -347,7 +350,7 @@ function MoveForm({ item, batch, fridges, send, error, back }) {
     <Sheet title={t('Move')} sub={t('From {what}. The part you move becomes its own batch.', { what: batchName(item, batch) })} back={back} error={error}>
       <HowMany batch={batch} value={many} onChange={setMany} label={t('How many to move')} />
       <Field label={t('To')}>
-        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={(id) => setPlace(id)} />
+        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={(id) => setPlace(id)} onPending={setTyped} />
       </Field>
       {batch.in_freezer && fridges.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -355,7 +358,7 @@ function MoveForm({ item, batch, fridges, send, error, back }) {
         </div>
       )}
       {toFridge && <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">{t('It starts to thaw.')} {useBy ? t('Use by {day}.', { day: useBy }) : t('No use-by is set. You can type one after.')}</p>}
-      <button type="button" disabled={typeof place !== 'number' || (batch.quantity !== null && !(Number(many) > 0))}
+      <button type="button" disabled={typeof place !== 'number' || !!typed || (batch.quantity !== null && !(Number(many) > 0))}
         onClick={() => send('move', { batch_id: batch.id, place_id: place, ...(batch.quantity !== null && Number(many) < batch.quantity ? { quantity: Number(many) } : {}) })}
         className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>{t('Move')}</button>
     </Sheet>

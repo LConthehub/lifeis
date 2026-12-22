@@ -77,9 +77,13 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'peanuts', label: 'Peanuts',
-    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil', 'peanutbutter', 'ground nut', 'peanutoil', 'peanutflour'],
+    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil', 'peanutbutter', 'ground nut', 'peanutoil', 'peanutflour',
+      'satay', 'trail mix', 'granola', 'mixed nuts', 'nut mix', 'skippy', 'jif', 'peter pan', 'planters', 'nutter butter', 'reese', 'reeses',
+      'snickers', 'pad thai', 'mole', 'mazapan'],
     except: ['peanut free'],
     swaps: {
+      'satay': 'a sauce made with sunflower seed butter',
+      'trail mix': 'a mix of sunflower seeds, pumpkin seeds and dried fruit',
       'peanut': 'sunflower seeds or pumpkin seeds, same amount',
       'peanut butter': 'sunflower seed butter, same amount',
       'peanut oil': 'canola oil or sunflower oil, same amount',
@@ -87,9 +91,13 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'tree-nuts', label: 'Tree nuts',
-    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract', 'almondmilk', 'treenut', 'pignoli'],
+    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract', 'almondmilk', 'treenut', 'pignoli',
+      'pesto', 'pine kernel', 'trail mix', 'mixed nuts', 'nut mix', 'granola', 'nougat', 'frangipane', 'amaretti', 'amaretto', 'baklava', 'planters'],
     except: ['water chestnut', 'water chestnuts', 'nut free'],
     swaps: {
+      'pesto': 'a pesto made with sunflower seeds instead of pine nuts, same amount',
+      'pine kernel': 'sunflower seeds, same amount',
+      'trail mix': 'a mix of sunflower seeds, pumpkin seeds and dried fruit',
       'almond': 'sunflower seeds, same amount',
       'walnut': 'sunflower seeds or pumpkin seeds, same amount',
       'pecan': 'sunflower seeds, same amount',
@@ -177,11 +185,11 @@ const SPANISH: Record<string, { words: string[]; except: string[] }> = {
     except: ['mayonesa vegana', ...NO('huevo')],
   },
   peanuts: {
-    words: ['cacahuate', 'cacahuete', 'mani', 'aceite de cacahuate'],
+    words: ['cacahuate', 'cacahuete', 'mani', 'aceite de cacahuate', 'mezcla de frutos secos', 'mazapan', 'mole'],
     except: NO('cacahuate', 'cacahuete', 'mani'),
   },
   'tree-nuts': {
-    words: ['nuez', 'almendra', 'maranon', 'anacardo', 'pistache', 'pistacho', 'avellana', 'pacana', 'pecana', 'pinon', 'castana', 'marzapan', 'mazapan', 'frutos secos', 'fruto seco', 'nuez de la india', 'nuez de brasil', 'nuez de castilla'],
+    words: ['pesto', 'turron', 'baklava', 'nuez', 'almendra', 'maranon', 'anacardo', 'pistache', 'pistacho', 'avellana', 'pacana', 'pecana', 'pinon', 'castana', 'marzapan', 'mazapan', 'frutos secos', 'fruto seco', 'nuez de la india', 'nuez de brasil', 'nuez de castilla'],
     except: ['nuez moscada', 'castana de agua', ...NO('nueces', 'nuez', 'frutos secos')],
   },
   wheat: {
@@ -585,6 +593,14 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
       return findWords(text, terms).map((h) => ({ allergen: h.allergen, label: byKey.get(h.allergen)!.label, word: h.word, swap: swapFor(swaps, h.allergen, h.word) }));
     },
 
+    /** The flags on each of several short texts (meals typed by name), in the same order. Empty while nothing is watched. */
+    async textFlags(texts: string[]): Promise<{ on: boolean; flags: Flag[][] }> {
+      const { terms, watching } = await termsOf(db);
+      const swaps = terms.length > 0 ? await swapRows(db) : [];
+      const flags = texts.slice(0, 500).map((text) => terms.length === 0 ? [] : findWords(text, terms).map((h) => ({ allergen: h.allergen, label: byKey.get(h.allergen)!.label, word: h.word, swap: swapFor(swaps, h.allergen, h.word) })));
+      return { on: watching.length > 0, flags };
+    },
+
     /** The flags on each ingredient line of a recipe, by the line's id. Empty while nothing is watched. */
     async recipe(recipeId: number) {
       const ids = await reach(db);
@@ -596,16 +612,25 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
       return { on: watching.length > 0, flags, people: watching.filter((w) => w.person).map((w) => ({ allergen: w.allergen, person: w.person })) };
     },
 
-    /** The recipes that hold a watched word in an ingredient line. */
-    async recipeIds(): Promise<{ on: boolean; ids: number[] }> {
+    /**
+     * The recipes that hold a watched word in an ingredient line, and, by recipe id, the words found for each allergen, so a
+     * planned meal can say what it holds ("Dairy: milk, butter").
+     */
+    async recipeIds(): Promise<{ on: boolean; ids: number[]; found: Record<string, { allergen: string; label: string; words: string[] }[]> }> {
       const { terms, watching } = await termsOf(db);
-      if (terms.length === 0) return { on: false, ids: [] };
+      if (terms.length === 0) return { on: false, ids: [], found: {} };
       const ids = await reach(db);
       const lines = await db.all<{ recipe_id: number; text: string }>(
-        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.part = 'ingredients' AND l.is_heading = 0 AND ${within('r.owner_id', ids)}`);
-      const hit = new Set<number>();
-      for (const l of lines) if (!hit.has(l.recipe_id) && findWords(l.text, terms).length > 0) hit.add(l.recipe_id);
-      return { on: watching.length > 0, ids: [...hit] };
+        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.part = 'ingredients' AND l.is_heading = 0 AND ${within('r.owner_id', ids)} ORDER BY l.recipe_id, l.sort_order`);
+      const hit = new Map<number, Map<string, Set<string>>>();
+      for (const l of lines) {
+        for (const h of findWords(l.text, terms)) {
+          const recipe = hit.get(l.recipe_id) ?? hit.set(l.recipe_id, new Map()).get(l.recipe_id)!;
+          (recipe.get(h.allergen) ?? recipe.set(h.allergen, new Set()).get(h.allergen)!).add(h.word);
+        }
+      }
+      const found = Object.fromEntries([...hit].map(([id, by]) => [String(id), [...by].map(([allergen, words]) => ({ allergen, label: byKey.get(allergen)!.label, words: [...words] }))]));
+      return { on: watching.length > 0, ids: [...hit.keys()], found };
     },
 
     /**
@@ -655,7 +680,7 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
       if (watching.length > 0) for (const l of lines) {
         if ((l.ingredient_id !== null && flaggedBefore.has(l.ingredient_id)) || findWords(l.label, terms).length > 0) check.push(l.id);
       }
-      return { on: watching.length > 0, foods, grocery_ids: check };
+      return { on: watching.length > 0, line: ALLERGY_LINE, foods, grocery_ids: check };
     },
   };
   return api;

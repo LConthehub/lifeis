@@ -18,7 +18,8 @@ export type Snap = 'yes' | 'no';
 
 export const SNAP_ON = 'snap_on';
 
-const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Lower case, accents taken off ("jamón" is "jamon", "pañales" is "panales"), anything else but letters and digits a space. */
+const words = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const has = (list: string[], text: string) => new RegExp(`(^| )(${list.join('|')})( |$)`).test(text);
 
 /** Things that are not food, or are food the program does not cover, by name. Checked before anything says "yes". */
@@ -64,6 +65,62 @@ const YES_NAMES: string[] = [
   'juice', 'orange juice', 'apple juice', 'soda', 'water', 'coffee', 'tea', 'chips', 'popcorn', 'cookies', 'candy', 'chocolate', 'ice cream', 'frozen vegetables', 'frozen fruit', 'frozen pizza', 'pizza',
 ];
 
+// ---------- Spanish ----------
+// The same rules for groceries typed in Spanish, written without accents (words() takes them off). A word that is also a
+// word in English, or a different thing in the two languages, is not listed by itself: "pan" (a cookware pan in English),
+// "sal", "te", "cola" and "vela" get no tag alone (the aisle can still say). "pan" counts in a longer name that makes the
+// meaning clear ("pan integral", "pan de caja"); a bare "pan" needs its aisle.
+
+const NO_NAMES_ES: string[] = [
+  // Alcohol
+  'cerveza', 'cervezas', 'vino', 'vinos', 'vino tinto', 'vino blanco', 'ginebra', 'ron (blanco|oscuro|dorado|anejo|anejado|de cana|con coca)', '(de|con|al) ron', 'licor', 'licores', 'aguardiente', 'bebidas alcoholicas',
+  // Tobacco
+  'cigarro', 'cigarros', 'cigarrillo', 'cigarrillos', 'tabaco', 'puros', 'papel para fumar',
+  // Vitamins and supplements
+  'vitamina', 'vitaminas', 'multivitaminico', 'suplemento', 'suplementos', 'aceite de pescado', 'probioticos', 'melatonina', 'creatina',
+  // Hot food
+  'comida caliente', 'comida preparada caliente',
+  // Paper goods, cleaning, laundry, home
+  'papel higienico', 'papel de bano', 'papel sanitario', 'toallas de papel', 'toalla de papel', 'servilleta', 'servilletas', 'panuelos desechables', 'kleenex',
+  'platos de papel', 'vasos de papel', 'vasos desechables', 'platos desechables', 'papel aluminio', 'papel de aluminio', 'papel encerado', 'papel film', 'plastico adherente',
+  'bolsas de basura', 'bolsas para basura', 'bolsas de plastico', 'bolsas para sandwich', 'bolsas ziploc',
+  'detergente', 'suavizante', 'suavizante de telas', 'cloro', 'blanqueador', 'limpiador', 'limpiadores', 'desinfectante', 'toallitas desinfectantes', 'jabon', 'jabones', 'jabon de manos',
+  'jabon liquido', 'jabon para trastes', 'jabon de trastes', 'lavavajillas', 'esponja', 'esponjas', 'estropajo', 'desodorante ambiental', 'ambientador', 'velas', 'pilas', 'baterias', 'focos', 'bombillas', 'fosforos', 'cerillos', 'encendedor',
+  // Hygiene, health, baby care
+  'champu', 'shampoo', 'acondicionador', 'pasta dental', 'pasta de dientes', 'cepillo de dientes', 'enjuague bucal', 'hilo dental', 'desodorante', 'rastrillo', 'rastrillos', 'crema de afeitar', 'crema corporal', 'locion', 'protector solar', 'bloqueador solar',
+  'tampones', 'toallas sanitarias', 'panales', 'panal', 'toallitas humedas', 'algodon', 'curitas', 'banditas', 'aspirina', 'ibuprofeno', 'medicina', 'medicinas', 'medicamento', 'jarabe para la tos', 'maquillaje', 'perfume', 'balsamo labial',
+  // Pets
+  'comida para perros', 'comida para perro', 'comida de perro', 'comida para gatos', 'comida para gato', 'comida de gato', 'comida para mascotas', 'alimento para perros', 'alimento para gatos', 'alimento para mascotas', 'arena para gatos', 'arena de gato', 'premios para perros', 'premios para gatos',
+  // Not food, though the word is
+  'aceite de motor', 'aceite para motor',
+];
+
+const FOOD_IN_NO_ES = /(^| )(vino|cerveza|ron|ginebra|licor)( |$)/;
+/** Whole words only ("España" is not "pan"). A sweet or a bread counts when the name starts with it: "helado de ron" is food, "licor de chocolate" is not. */
+const FOOD_FORMS_ES = /(^| )(vinagre|vinagres|extracto|extractos|saborizante|saborizantes|salsa|salsas|condimento|condimentos|aderezo|aderezos|mostaza|cerveza de raiz|cerveza de jengibre|sin alcohol)( |$)|^(mezcla|jalea|mermelada|mantequilla|pan|panes|pastel|pasteles|galletas|helado|helados|chocolate|chocolates|cereal|barras)( |$)/;
+
+const YES_NAMES_ES: string[] = [
+  // Produce
+  'manzana', 'manzanas', 'platano', 'platanos', 'banana', 'bananas', 'naranja', 'naranjas', 'limon', 'limones', 'lima', 'limas', 'uva', 'uvas', 'fresa', 'fresas', 'moras', 'arandanos', 'frambuesas', 'sandia', 'melon', 'pera', 'peras', 'durazno', 'duraznos', 'melocoton', 'ciruela', 'ciruelas', 'mango', 'mangos', 'pina', 'papaya', 'aguacate', 'aguacates',
+  'tomate', 'tomates', 'jitomate', 'jitomates', 'papa', 'papas', 'patata', 'patatas', 'camote', 'camotes', 'batata', 'cebolla', 'cebollas', 'ajo', 'ajos', 'zanahoria', 'zanahorias', 'apio', 'lechuga', 'espinaca', 'espinacas', 'repollo', 'brocoli', 'coliflor', 'pepino', 'pepinos',
+  'chile', 'chiles', 'jalapeno', 'jalapenos', 'pimiento', 'pimientos', 'calabaza', 'calabacita', 'calabacitas', 'calabacin', 'hongos', 'champinones', 'setas', 'elote', 'elotes', 'maiz', 'chicharos', 'guisantes', 'ejotes', 'judias verdes', 'cilantro', 'perejil', 'albahaca', 'jengibre', 'ensalada',
+  'verdura', 'verduras', 'vegetales', 'fruta', 'frutas', 'frutas y verduras', 'hierbas',
+  // Dairy and eggs
+  'leche', 'leche entera', 'leche descremada', 'queso', 'quesos', 'queso fresco', 'queso crema', 'queso rallado', 'requeson', 'yogur', 'yogurt', 'mantequilla', 'crema', 'crema agria', 'media crema', 'huevo', 'huevos', 'lacteos',
+  // Meat, fish
+  'pollo', 'pechuga de pollo', 'pechugas de pollo', 'muslos de pollo', 'alitas de pollo', 'carne', 'carne molida', 'carne de res', 'carne de puerco', 'carne de cerdo', 'res', 'puerco', 'cerdo', 'chuleta', 'chuletas', 'bistec', 'costillas', 'jamon', 'tocino', 'salchicha', 'salchichas', 'chorizo', 'pavo', 'cordero',
+  'pescado', 'salmon', 'atun', 'camaron', 'camarones', 'bacalao', 'tilapia', 'carnes', 'mariscos',
+  // Grains, bread, pantry
+  'pan de [a-z]+', 'pan integral', 'pan blanco', 'pan bimbo', 'pan tajado', 'pan dulce', 'pan de caja', 'pan molido', 'pan tostado', 'pan de hamburguesa', 'pan para hot dog', 'bolillo', 'bolillos', 'bagels', 'tortilla', 'tortillas', 'tortillas de harina', 'tortillas de maiz', 'pasta', 'espagueti', 'fideos', 'macarrones',
+  'arroz', 'arroz blanco', 'arroz integral', 'harina', 'harina de trigo', 'avena', 'cereal', 'granola', 'galletas', 'galletas saladas', 'azucar', 'sal de mesa', 'sal de mar', 'sal kosher', 'aceite', 'aceite de oliva', 'aceite vegetal', 'aceite de cocinar', 'vinagre', 'miel', 'mantequilla de cacahuate', 'mermelada', 'jalea',
+  'frijol', 'frijoles', 'frijoles negros', 'frijoles refritos', 'lentejas', 'garbanzos', 'caldo', 'caldo de pollo', 'sopa', 'sopas', 'especias', 'polvo para hornear', 'bicarbonato', 'levadura', 'maicena', 'nueces', 'almendras', 'cacahuates', 'pasas', 'tofu', 'salsa', 'salsa picante', 'catsup', 'ketchup', 'mostaza', 'mayonesa',
+  // Drinks and snacks
+  'jugo', 'jugo de naranja', 'jugo de manzana', 'refresco', 'refrescos', 'agua', 'agua mineral', 'cafe', 'papas fritas', 'botanas', 'palomitas', 'helado', 'helados', 'dulces', 'chocolate', 'pizza congelada', 'verduras congeladas',
+];
+
+const NO_AISLE_ES = /limpieza|hogar|papel|lavander[ií]a|mascotas?|salud|belleza|higiene|cuidado personal|\bbebes?\b|farmacia|vitaminas|suplementos|alcohol|cervezas?|vinos?|licor|tabaco/i;
+const YES_AISLE_ES = /frutas|verduras|l[aá]cteos|huevos|leche|quesos?|carnes?|pollo|pescado|mariscos|panader[ií]a|congelados?|despensa|enlatados|granos|arroz|abarrotes|especias|condimentos|salsas|aceites|desayuno|cereales|botanas|bebidas|jugos|refrescos|internacional|org[aá]nico|a granel|nueces/i;
+
 /** Aisle names, in the words a grocery store uses. */
 const NO_AISLE = /household|cleaning|clean|paper|laundry|\bpets?\b|health|beauty|toiletr|personal|hygiene|baby|pharmacy|vitamin|supplement|alcohol|\bbeer|\bwine|liquor|spirits|tobacco|general merchandise|\bhome\b|garden|cards|party|electronics|kitchenware/i;
 const YES_AISLE = /produce|fruit|vegetable|dairy|egg|milk|cheese|yogurt|yoghurt|meat|poultry|seafood|fish|butcher|bakery|bread|frozen|freezer|ice cream|pantry|canned|dry goods|grain|rice|pasta|baking|spice|condiment|sauce|oil|breakfast|cereal|snack|beverage|drink|juice|soda|coffee|tea|international|ethnic|organic|natural|bulk|nuts/i;
@@ -77,20 +134,21 @@ export function snapRule(name: string | null | undefined, aisle?: string | null)
   const place = aisle ? aisle.trim() : '';
   // A name that says what it is wins over the aisle: "wine vinegar" in Pantry is food; a "Pantry" aisle with "dog food" is not.
   if (text) {
-    const no = has(NO_NAMES, text);
+    const no = has(NO_NAMES, text) || has(NO_NAMES_ES, text) || /^ron( (?!s )|$)/.test(text);   // "ron" first is rum ("Ron Bacardi"); later in a name it may be a person's ("Uncle Ron's sauce")
     if (no) {
       // Wine vinegar, ginger beer, root beer, beer batter mix and the like are food.
       if (FOOD_IN_NO.test(text) && FOOD_FORMS.test(text)) return 'yes';
+      if (FOOD_IN_NO_ES.test(text) && FOOD_FORMS_ES.test(text)) return 'yes';
       return 'no';
     }
   }
   if (place) {
     if (/hot (food|bar|deli)/i.test(place)) return 'no';
-    if (NO_AISLE.test(place)) return 'no';
-    if (/prepared/i.test(place)) return null;
-    if (YES_AISLE.test(place)) return 'yes';
+    if (NO_AISLE.test(place) || NO_AISLE_ES.test(place)) return 'no';
+    if (/prepared|preparad/i.test(place)) return null;
+    if (YES_AISLE.test(place) || YES_AISLE_ES.test(place)) return 'yes';
   }
-  if (text && has(YES_NAMES, text)) return 'yes';
+  if (text && (has(YES_NAMES, text) || has(YES_NAMES_ES, text))) return 'yes';
   return null;
 }
 

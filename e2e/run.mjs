@@ -9,6 +9,7 @@
 //   node e2e/run.mjs --slow          also every page at every screen size (several minutes)
 //   node e2e/run.mjs --docker        also mail and photos, which need the stand-in mail server and Immich
 //                                    from the Docker test setup (mailtest.internal, photos.internal)
+//   node e2e/run.mjs --part=2/10     only the second of ten equal parts (.github/workflows/walkthroughs.yml runs all ten at once)
 //   node e2e/run.mjs --build         build the pages (and the phone app's pages) first
 //
 // The pages are served from frontend/dist, so build them (--build) after changing them.
@@ -69,6 +70,7 @@ const SUITE = [
   { specs: ['caring'] },
   { specs: ['letterboxd'] },
   { specs: ['packing'] },
+  { specs: ['typed-words'] },
   { specs: ['search'] },
   { specs: ['records'] },
   { specs: ['things-kept'] },
@@ -92,6 +94,7 @@ const SUITE = [
   { specs: ['keys'] },
   { specs: ['assistant'] },
   { specs: ['claude-chat'] },
+  { specs: ['phone-feedback'] },
   { specs: ['ask-photo'], account: TRIAL },
   { specs: ['connector'] },
   { specs: ['privacy-check'] },
@@ -114,6 +117,9 @@ const SUITE = [
   { specs: ['recipe-photos'], account: TRIAL },
   { specs: ['cooking'], account: TRIAL },
   { specs: ['cooking-mode'], account: TRIAL },
+  { specs: ['cooking-watch'], account: TRIAL },
+  { specs: ['watch-home'], account: TRIAL },
+  { specs: ['share-cards'], account: TRIAL },
   { specs: ['mail'], account: TRIAL, docker: true },
   { specs: ['media-servers'], account: TRIAL, fixtures: [['jellyfin', 8097]] },
   { specs: ['recalls'], account: TRIAL, fixtures: [['nhtsa', 8100]], env: { NHTSA_API: 'http://127.0.0.1:8100' } },
@@ -144,6 +150,7 @@ const SUITE = [
   { specs: ['shopping-home'], account: TRIAL },
   { specs: ['you-have-this'], account: TRIAL },
   { specs: ['note-scan'], account: TRIAL },
+  { specs: ['first-weeks'], account: TRIAL },
   { specs: ['shopping-lists'], account: TRIAL },
   { specs: ['next-trip'], account: TRIAL },
   { specs: ['checkout'], account: TRIAL },
@@ -151,6 +158,7 @@ const SUITE = [
   { specs: ['prep'], account: TRIAL },
   { specs: ['routines'], account: TRIAL },
   { specs: ['pet-routines'], account: TRIAL },
+  { specs: ['laundry-routine'], account: TRIAL },
   { specs: ['workouts'], account: TRIAL },
   { specs: ['measures'], account: TRIAL },
   { specs: ['jot'], account: TRIAL },
@@ -169,8 +177,11 @@ const SUITE = [
   { specs: ['unreached'], account: TRIAL },
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
+  { specs: ['trial-iphone'], phone: true },
   { specs: ['unlock'], phone: true },
+  { specs: ['free-recipes'], phone: true },
   { specs: ['open-fails'], phone: true },
+  { specs: ['phone-reminder-buttons'], phone: true },
   { specs: ['privacy-screen-phone'], phone: true },
   { specs: ['privacy-screen-leave'], phone: true },
   { specs: ['privacy-screen-demo'], demo: true },
@@ -187,9 +198,13 @@ if (unknown.length) {
   console.error(`No walk-through called ${unknown.join(', ')}. There are: ${SUITE.flatMap((g) => g.specs).join(', ')}`);
   process.exit(2);
 }
-const chosen = SUITE.filter((g) => (named.length ? g.specs.some((s) => named.includes(s))
+const wanted = SUITE.filter((g) => (named.length ? g.specs.some((s) => named.includes(s))
   : !g.audit && (!g.online || flags.has('--online')) && (!g.slow || flags.has('--slow')) && (!g.docker || flags.has('--docker'))));
-const left = SUITE.filter((g) => !chosen.includes(g)).flatMap((g) => g.specs);
+const partFlag = args.find((a) => a.startsWith('--part'));
+const part = partFlag ? /^--part=([1-9]\d*)\/([1-9]\d*)$/.exec(partFlag) : null;
+if (partFlag && (!part || Number(part[1]) > Number(part[2]))) { console.error('Write the part as --part=2/10'); process.exit(2); }
+const chosen = part ? wanted.filter((_, i) => i % Number(part[2]) === Number(part[1]) - 1) : wanted;
+const left = SUITE.filter((g) => !wanted.includes(g)).flatMap((g) => g.specs);
 
 if (flags.has('--build')) {
   for (const script of ['build', 'build:app']) {

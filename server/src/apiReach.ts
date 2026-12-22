@@ -22,6 +22,7 @@ const SHARING = 'who can see what is chosen only on the page';
 const HOUSEHOLD = 'who is in the household is changed only in Settings';
 const PHOTO = 'a shelf photo, read on its page with a look before anything is saved';
 const PAGE = 'a step of a page (a camera scan or a cooking screen), not a record';
+const TURNS = 'who had what over time is read only on its page';
 
 /** Each address a key may use, as "METHOD path" (routeKey's shape: :id for a number). */
 export const OPEN = new Set<string>([
@@ -46,7 +47,7 @@ export const OPEN = new Set<string>([
   // leftovers
   'GET kitchen/leftovers', 'POST kitchen/leftovers', 'PUT kitchen/leftovers/:id', 'POST kitchen/leftovers/:id/close', 'DELETE kitchen/leftovers/:id',
   // groceries
-  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'GET kitchen/grocery/have', 'POST kitchen/grocery/:id/have-ok', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
+  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'GET kitchen/grocery/have', 'POST kitchen/grocery/:id/have-ok', 'GET kitchen/grocery/needs', 'POST kitchen/grocery/:id/keep', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
   'POST kitchen/grocery/from-pantry-low', 'POST kitchen/grocery/:id/tick', 'DELETE kitchen/grocery/:id', 'POST kitchen/grocery/paste',
   'GET kitchen/next-trip', 'POST kitchen/next-trip', 'PUT kitchen/next-trip/:id', 'POST kitchen/next-trip/:id/now', 'DELETE kitchen/next-trip/:id',
   'GET shopping/stores', 'POST shopping/stores', 'PUT shopping/stores/:id', 'DELETE shopping/stores/:id', 'GET shopping/stores/:id/aisles', 'PUT shopping/stores/:id/aisles',
@@ -77,13 +78,15 @@ export const OPEN = new Set<string>([
   'POST projects/:id/pictures', 'GET projects/pictures/:id', 'PUT projects/pictures/:id', 'DELETE projects/pictures/:id',
   'POST projects/:id/lines', 'PUT projects/lines/:id', 'DELETE projects/lines/:id', 'POST projects/lines/:id/use',
   'POST projects/:id/sessions', 'DELETE projects/sessions/:id',
+  'POST projects/:id/steps', 'PUT projects/steps/:id', 'POST projects/steps/:id/move', 'DELETE projects/steps/:id',
   // calendar
-  'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'POST calendar/events/:id/move', 'DELETE calendar/events/:id',
+  'GET calendar/events', 'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'POST calendar/events/:id/move', 'DELETE calendar/events/:id',
   // media
   'GET media', 'GET media/lists', 'POST media/lists', 'POST media/wanted', 'GET media/lists/:id', 'PUT media/lists/:id', 'DELETE media/lists/:id',
   'POST media/lists/:id/titles', 'POST media/lists/:id/take', 'POST media/lists/:id/watched', 'POST media/lists/:id/move',
   'POST media', 'GET media/formats', 'GET media/:id', 'PUT media/:id', 'DELETE media/:id',
   'GET media/out', 'GET media/borrowers', 'POST media/copies/:id/check-out', 'POST media/copies/:id/check-in',
+  'PUT media/copies/:id/due', 'GET media/loan-days',
   'POST media/:id/copies', 'PUT media/copies/:id', 'POST media/copies/:id/move', 'GET media/copies/:id/history', 'DELETE media/copies/:id',
   'GET media/shelves', 'POST media/shelves/:id/add', 'POST media/copies/:id/shelf-move',
   'PUT media/:id/stars', 'POST media/:id/log', 'DELETE media/log/:id',
@@ -118,6 +121,9 @@ export const OPEN = new Set<string>([
 
 /** Each address in a part that a key may not use, and why. */
 export const SHUT: Record<string, string> = {
+  'POST media/scan': PAGE, 'POST media/turns/:id/undo': PAGE,
+  'GET media/history': TURNS, 'GET media/:id/history': TURNS,
+  'PUT media/loan-days': 'a setting, changed only on the Checked out page',
   // The allergy watch (/api/kitchen/allergies...) is in no part a key can be given, so no key ever reaches it; it is not listed here.
   'GET cooking/timers': PAGE, 'POST cooking/timers': PAGE, 'POST cooking/timers/:id/more': PAGE, 'DELETE cooking/timers/:id': PAGE,
   'PUT cooking/recipes/:id/steps/:id/fix': PAGE, 'DELETE cooking/recipes/:id/steps/:id/fix': PAGE,
@@ -127,10 +133,10 @@ export const SHUT: Record<string, string> = {
   'POST kitchen/cook/look': PAGE, 'POST kitchen/cook': PAGE, 'POST kitchen/cook/undo': PAGE,
   'POST kitchen/mealboard/read': IMPORT, 'POST kitchen/mealboard': IMPORT, 'POST kitchen/mealboard/paste/read': IMPORT, 'POST kitchen/mealboard/paste': IMPORT,
   'GET kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan/undo': PAGE,
-  'POST kitchen/grocery/paste/read': PAGE, 'POST kitchen/grocery/note/read': PAGE,
+  'POST kitchen/grocery/paste/read': PAGE, 'POST kitchen/grocery/once': PAGE, 'POST kitchen/grocery/note/read': PAGE,
   'GET shopping': 'the shopping page, with prices and savings',
   'PUT shopping/settings': 'a setting, changed only in Settings',
-  'PUT shopping/budget': MONEY, 'PUT shopping/marks/:id': MONEY,
+  'PUT shopping/budget': MONEY, 'PUT shopping/period': MONEY, 'PUT shopping/marks/:id': MONEY,
   'PUT shopping/prices/:id': MONEY, 'POST shopping/receipt': MONEY, 'GET shopping/trips/:id/receipt': MONEY, 'GET shopping/savings': MONEY,
   'GET shopping/trends': MONEY, 'GET shopping/prices/:id/history': MONEY, 'GET shopping/drops': MONEY, 'POST shopping/drops/:id/claim': MONEY,
   'POST shopping/coupons': MONEY, 'PUT shopping/coupons/:id': MONEY, 'DELETE shopping/coupons/:id': MONEY, 'POST shopping/coupons/:id/use': MONEY,

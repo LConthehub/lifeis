@@ -4,10 +4,8 @@ Read this before changing anything. It applies to every session and every subage
 
 ## What it is
 
-A private home organizer. TypeScript core in `core/` (all the logic), a Node 24 server in `server/` (no framework,
-runs `.ts` directly), React 18 + Vite + Tailwind 3 pages in `frontend/`, a Capacitor 8 phone app in
-`frontend/android` (no iOS project yet), and the website built by `node docs/build-site.mjs` into `docs/site`.
-The owner's list of ideas is a Claude Doc (see "The ideas list" below).
+A private home organizer. `MAP.md` says where everything is and how it is built. The owner's list is a Claude Doc
+(see "The ideas list" below).
 
 ## Hard rules
 
@@ -56,13 +54,6 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
 - **TMDB film lookups** are offered only on a Life Is the person hosts (never in the phone app keeping data on the
   phone); see the comment in `frontend/src/pages/Settings.jsx`.
 
-## This PC
-
-- Windows, 16 GB RAM, running many other services. Run one heavy job at a time. No Android build without asking.
-- The Bash tool is Git Bash: shell heredocs and `sed` mangle apostrophes and backslashes. Edit files with the
-  Edit/Write tools. Prefix Docker commands that carry container paths with `MSYS_NO_PATHCONV=1`.
-- Never touch `D:\needtogothrough\Downloads\Dropbox`.
-
 ## Tests
 
 ```
@@ -81,8 +72,8 @@ A single walk-through failure that passes when rerun alone is a flake; anything 
 Only when the owner says so ("deploy", "merge and deploy"). Then, from the branch to deploy:
 
 ```
-bash scripts/deploy.sh            # build image, back up, start, health check, merge to main, push, demo, website
-bash scripts/deploy.sh --check    # the same, but runs every test first and stops if any fails
+bash scripts/deploy.sh            # every test first, then build image, back up, start, health check, merge to main, push, demo, website
+bash scripts/deploy.sh --quick    # skips the tests; only when they already passed on this exact commit
 ```
 
 **One path for every release** (owner, Dec 8, 2026): merge into `main`, deploy the self-hosted Life Is, then build the
@@ -96,18 +87,16 @@ Save deploy and test logs as `private/logs/<what>-<date>.log` and keep only the 
 
 ## Subagents
 
-- Give each one a short brief: the task, the exact files it may and may not edit, what done looks like, and which
-  tests and walk-throughs to run. Point it at this file for everything else instead of repeating these rules.
-- Haiku for small, exact fixes; Sonnet for anything needing judgment or touching several parts.
-- **Reports are short:** at most about ten lines: what changed (files), what passed (the result lines), and anything
-  uncertain or not verified. No essays, no repeating the brief. Details only when asked.
-- Check their work yourself before trusting it: read the diff and look at screenshots for what tests cannot see.
+The owner's global rules cover briefs, models and short reports. For Life Is: point each helper at this file instead
+of repeating these rules, and look at the walk-through screenshots yourself for what tests cannot see.
 
 ## The ideas list
 
 The owner's list is a Claude Doc: https://claude.ai/artifact/Cgmy3UDTx19AtZuzvbDgfM (doc id
 5ea23e64-e16f-46a2-8e03-12460407518c, body node fe4476cd-6b94). Read it with the docs tools, never web-fetch it.
+It is the one list (owner, Dec 18, 2026): the List tab's "Status" table says what is planned, building, waiting for
+the owner, or live. Keep each row current when work changes state. Ideas sent from the phone land in the notes repo
+`ideas.md`; move them into the Inbox.
 "Work the list" means: read the Inbox, ask about anything unclear, hand the ready items to subagents, check their work,
-run the tests, report briefly, and ask before deploying. A nightly run (about 3 am) does the same on a branch and
-never deploys; a Sunday review checks the week's work. Keep sessions short: start a fresh one per day or batch; the
-doc and memory carry everything over.
+run the tests, report briefly, and ask before deploying. A Sunday review checks the week's work. Keep sessions short:
+start a fresh one per day or batch; the doc and memory carry everything over.

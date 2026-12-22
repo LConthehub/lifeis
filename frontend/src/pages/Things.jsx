@@ -10,6 +10,7 @@ import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
 import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unreadableTemp, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
+import { BatteriesView } from '../components/Batteries';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { rich } from '../components/Rich';
@@ -118,6 +119,7 @@ export default function Things() {
   const matches = (item) => !word || [item.name, item.note, item.place, item.asset_no, ...Object.values(item.values), ...(item.own_fields || []).flatMap((f) => [f.name, f.value])].some((v) => String(v ?? '').toLowerCase().includes(word));
   const shownItems = items.filter((i) => (chosenKind === null || i.kind_id === chosenKind) && inGroup.some((k) => k.id === i.kind_id) && matches(i) && (!onlyUnnamed || i.needs_name));
   const donateCount = items.filter(waitingToDonate).length;
+  const batteryCount = items.filter((i) => i.batteries && !i.gone).length;
   const unnamedCount = items.filter((i) => i.needs_name && !i.gone).length;
   // The Collection chip: with it on, the physical copies are rows among the things and are counted in the totals. Off: nothing changes.
   const copyRows = collection.copies.filter((c) => !word || [c.title, c.format, c.place, c.type].some((v) => String(v ?? '').toLowerCase().includes(word)));
@@ -127,6 +129,7 @@ export default function Things() {
   const safeFound = safeAsk ? items.filter((i) => !i.gone && !i.guard && i.safe_for_on && i.safe_for?.some((a) => a.use === safeAsk.use && a.answer === safeAsk.answer)) : [];
   const low = items.filter((i) => i.low && !i.gone).map((i) => i.name);
   const chip = (on) => `min-h-[44px] rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const batteryChip = <button type="button" onClick={() => setView((v) => (v === 'batteries' ? null : 'batteries'))} aria-pressed={view === 'batteries'} className={chip(view === 'batteries')} data-batteries-chip>{t('Batteries')}{batteryCount > 0 && <> <span className="opacity-80">{batteryCount}</span></>}</button>;
   // Kinds are one drop-down, not a row of chips, so they take one line on a phone.
   const kindSelect = (list, label, all, ariaLabel = t('Show')) => (
     <select value={chosenKind === null ? '' : String(chosenKind)} aria-label={ariaLabel}
@@ -212,10 +215,12 @@ export default function Things() {
         {(donateCount > 0 || view === 'donate') && (
           <button type="button" onClick={() => setView((v) => (v === 'donate' ? null : 'donate'))} aria-pressed={view === 'donate'} className={chip(view === 'donate')}>{t('To donate')} <span className="opacity-80">{donateCount}</span></button>
         )}
+        {(batteryCount > 0 || view === 'batteries') && batteryChip}
         {(collection.total.copies > 0 || showCollection) && (
           <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>{t('Collection')} <span className="opacity-80">{collection.total.copies}</span></button>
         )}
-        <MoreTools startOpen={showGone || view === 'donated' || Boolean(tag) || sel.on}>
+        <MoreTools startOpen={showGone || view === 'donated' || view === 'batteries' || Boolean(tag) || sel.on}>
+          {batteryCount === 0 && view !== 'batteries' && batteryChip}
           <button type="button" onClick={() => setView((v) => (v === 'donated' ? null : 'donated'))} aria-pressed={view === 'donated'} className={chip(view === 'donated')}>{t('Donated')}</button>
           <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>{t('No longer have')}</button>
           <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>{t('Licenses')}</Link>
@@ -232,7 +237,7 @@ export default function Things() {
           {t('{n} things in all, {copies} of them from your Collection, worth {worth}.', { n: items.filter((i) => !i.gone).length + collection.total.copies, copies: collection.total.copies, worth: money(collection.total.worth_cents) })}
         </p>
       )}
-      {view ? (view === 'donate' ? <DonatePile onChanged={load} /> : <DonatedList onChanged={load} />) : safeAsk ? (
+      {view ? (view === 'batteries' ? <BatteriesView items={items} /> : view === 'donate' ? <DonatePile onChanged={load} /> : <DonatedList onChanged={load} />) : safeAsk ? (
         <section className={cardClass} aria-label={t('Safe for')} data-safe-found>
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{safeAsk.answer === 'no' ? t('{n} marked not {use} safe', { n: safeFound.length, use: t(safeAsk.use) }) : t('{n} marked {use} safe', { n: safeFound.length, use: t(safeAsk.use) })}</h2>
           {safeFound.length === 0 ? (
@@ -337,6 +342,24 @@ function hiddenIds(fields, values) {
   return hidden;
 }
 
+/**
+ * A thing's details when its kind changes: a detail the new kind also has (same name, same sort) goes along; any other detail
+ * that had a value is not thrown away but listed, to be kept as one of the thing's own fields.
+ */
+export function carryDetails(from, to, values) {
+  const out = {};
+  const left = [];
+  for (const f of from?.fields || []) {
+    const had = values[f.id];
+    if (had === undefined || had === null || had === '') continue;
+    const same = (to?.fields || []).find((g) => keyOf(g.name) === keyOf(f.name) && g.type === f.type
+      && (f.type !== 'choice' || g.choices.some((c) => keyOf(c) === keyOf(String(had)))));
+    if (same) out[same.id] = f.type === 'choice' ? same.choices.find((c) => keyOf(c) === keyOf(String(had))) : had;
+    else left.push({ name: f.name, value: f.type === 'yesno' ? (had ? t('Yes') : t('No')) : String(had) });
+  }
+  return { values: out, left };
+}
+
 export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const [form, setForm] = useState({
     kind_id: item.kind_id ?? '', name: item.name || '', quantity: item.quantity ?? '', unit: item.unit || '', place_id: item.place_id ?? '',
@@ -348,6 +371,8 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   });
   const [tags, setTags] = useState(item.tag_list || []);
   const [error, setError] = useState('');
+  const [spotTyped, setSpotTyped] = useState(null);   // words typed under "Where it is" that fit no one spot yet
+  const [carried, setCarried] = useState([]);          // details the new kind does not have: kept as this thing's own fields
   // The kinds this form knows: the person's, and any made just now from the picker.
   const [madeNow, setMadeNow] = useState([]);
   const all = [...kinds, ...madeNow.filter((m) => !kinds.some((k) => k.id === m.id))];
@@ -359,10 +384,25 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const pickKind = (picked) => {
     setMadeNow((list) => (list.some((k) => k.id === picked.id) ? list : [...list, picked]));
-    if (picked.id !== Number(form.kind_id)) {
+    if (picked.id !== Number(form.kind_id) && !item.id) {
       // Another kind has other details: what was typed for the first kind does not carry over (as before).
       setForm((f) => ({ ...f, kind_id: picked.id, values: {} }));
       setSafe(startSafe(null));
+      setChanged([]);
+    } else if (picked.id !== Number(form.kind_id)) {
+      // A saved thing changing kind: the details both kinds have go along, and the rest are kept as its own fields, never dropped.
+      const back = picked.id === item.kind_id;
+      const next = back ? { values: { ...(item.values || {}) }, left: [] } : carryDetails(kind, picked, form.values);
+      const own = (back ? (item.own_fields || []) : form.own).map((o) => ({ ...o }));
+      const added = [];
+      for (const l of next.left) {
+        if (own.some((o) => keyOf(o.name) === keyOf(l.name) && o.value === l.value)) continue;
+        const entry = { name: own.some((o) => keyOf(o.name) === keyOf(l.name)) ? `${l.name} (${kind?.name || ''})`.trim() : l.name, value: l.value };
+        own.push(entry); added.push(entry.name);
+      }
+      setCarried(added);
+      setForm((f) => ({ ...f, kind_id: picked.id, values: next.values, own }));
+      setSafe(startSafe(back ? item : null));
       setChanged([]);
     }
   };
@@ -379,6 +419,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!kind) { setError(t('Choose a kind of thing first.')); return; }
+    if (spotTyped) { setError(t('"{name}" is not a spot yet. Add it under "Where it is", or choose a spot. Nothing was saved yet.', { name: spotTyped })); return; }
     const badTemp = kind.safe_for ? unreadableTemp(safe, changed) : null;
     if (badTemp) { setError(t('Type only the number for the {temp}, like 450. Nothing was saved yet.', { temp: badTemp })); return; }
     const values = {};
@@ -400,7 +441,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
         ...(item.serial_kept && !item.records?.serial ? {} : { serial: form.serial || null }) };
     }
     try {
-      const { data } = item.id ? await axios.put(`/api/things/items/${item.id}`, body) : await axios.post('/api/things/items', { ...body, kind_id: kind.id });
+      const { data } = item.id ? await axios.put(`/api/things/items/${item.id}`, kind.id === item.kind_id ? body : { ...body, kind_id: kind.id }) : await axios.post('/api/things/items', { ...body, kind_id: kind.id });
       await saveTags('thing', data.id, tags);
       onDone(data);
     } catch (err) {
@@ -414,8 +455,13 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      {!item.id && (
-        <Field label={t('Kind of thing')}><KindPicker value={form.kind_id} kinds={all} onChange={pickKind} /></Field>
+      {(!item.id || !item.guard) && (
+        <Field label={t('Kind of thing')}><KindPicker value={form.kind_id} kinds={item.id ? all.filter((k) => !k.guard) : all} onChange={pickKind} /></Field>
+      )}
+      {carried.length > 0 && (
+        <p className="-mt-1 text-xs text-gray-700 dark:text-life-100" data-carried>
+          {t('{kind} does not have: {names}. They are kept under "Your own fields on this one".', { kind: saidStarter(kind?.name || ''), names: carried.join(', ') })}
+        </p>
       )}
       <Field label={t('What *')}><input required autoFocus={!item.id} value={form.name} onChange={set('name')} placeholder={t('e.g. Blue linen')} className={inputClass} /></Field>
       {!item.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">{t('Only the name is needed. Add details later.')}</p>}
@@ -426,7 +472,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       <datalist id="thing-units">{['yd', 'm', 'cm', 'in', 'ft', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'skein', 'spool', 'packet', 'box', 'piece'].map((u) => <option key={u} value={u} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('Where it is')}>
-          <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
+          <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onPending={setSpotTyped} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
         </Field>
         <Field label={t('Running low at')}><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>

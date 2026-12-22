@@ -7,6 +7,7 @@ import { LifeAreasPicker } from './LifeAreas';
 import HobbyLines from './HobbyLines';
 import { onDevice } from '../where';
 import AiBadge from './AiBadge';
+import { visibleAi } from './useAi';
 import { plural, t, said } from '../lang.js';
 import { saidSetup, saidCleared } from '../saidLines.js';
 
@@ -63,7 +64,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const [parts, setParts] = useState(null);
   const [hobbies, setHobbies] = useState([]);
   const [hasCar, setHasCar] = useState(null);
-  const [sets, setSets] = useState(['house']);
+  const [sets, setSets] = useState([]);
   const [sample, setSample] = useState(false);
   const [problem, setProblem] = useState(null);
   // The first question, before the numbered steps: shown until it is answered or passed by.
@@ -97,7 +98,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   // Once finished, ask about AI only when this Life Is can use one and it isn't on yet. Above the early return, as hooks must be.
   useEffect(() => {
     if (!finished) return;
-    axios.get('/api/assistant').then(({ data }) => setAi(data?.available && !data.enabled ? 'ask' : null)).catch(() => setAi(null));
+    axios.get('/api/assistant').then(({ data }) => setAi(visibleAi(data)?.available && !data.enabled ? 'ask' : null)).catch(() => setAi(null));
   }, [finished]);
 
   if (!s) return <Shell title={t('A two-minute start')} onClose={onClose}>{error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p className="text-sm text-gray-500">{t('One moment…')}</p>}</Shell>;
@@ -266,6 +267,9 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
             <span className="block text-sm font-medium text-gray-700 dark:text-life-100">{t('Adults')}</span>
             <input value={adults} onChange={(e) => setAdults(e.target.value)} placeholder={t('Sam, Alex')} autoComplete="off" className={field} />
             <span className="block text-xs text-gray-500 dark:text-life-300">{t('This only names them; it does not make sign-ins.')}</span>
+            {onDevice() && names(adults).length > 1 && (
+              <span data-two-phones className="block text-xs text-gray-500 dark:text-life-300">{t("Their phones won't see this. To share, run Life Is at home and connect each phone.")}</span>
+            )}
           </label>
           <label className="block space-y-1">
             <span className="block text-sm font-medium text-gray-700 dark:text-life-100">{t('Children')}</span>

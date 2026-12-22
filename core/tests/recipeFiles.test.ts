@@ -194,8 +194,9 @@ it('looks a pasted list over, then adds it by the same path as a typed line, ski
   expect((await k.addGroceries(['limes', 'milk']))).toMatchObject({ added: 0, already: 2 });
 });
 
-it('keeps the new routes free in the phone app after its trial, like the rest of the kitchen', () => {
-  for (const path of ['/api/kitchen/recipes/file', '/api/kitchen/recipes/file/read', '/api/kitchen/grocery/paste', '/api/kitchen/grocery/paste/read']) {
+it('keeps pasting a list free in the phone app after its trial; bringing in many recipes from a file is part of the unlock', () => {
+  expect(isPaidPath('/api/kitchen/recipes/file')).toBe(true);
+  for (const path of ['/api/kitchen/recipes/file/read', '/api/kitchen/grocery/paste', '/api/kitchen/grocery/paste/read']) {
     expect(isPaidPath(path), path).toBe(false);
   }
 });

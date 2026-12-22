@@ -122,6 +122,28 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   at the store being shopped at (`tick` in `core/src/kitchen.ts`), reads them trip by trip with newer trips counting more, and `summary` in
   `core/src/shopping.ts` uses it only when no hand-set order exists (`aisle_order_from: 'learned'`). The one line and **Set it by hand** are in
   `Groceries.jsx` (`data-learned-note`). Tests: `core/tests/aisleLearn.test.ts`, walk-through `aisle-learned`
+- Shopping for a real trip (Dec 19, 2026, from the Dec 18 trip; migration 143):
+  - Which meal each line is for, and lines left over: `groceryNeeds` and `keepGrocery` in `core/src/kitchen.ts` (`mealFoods` reads planned meals with
+    a recipe, not cooked, from 2 days back to 35 ahead; `markForMeals` sets `grocery.for_meals` on a line typed by hand or by the AI connector while a
+    meal needs its food). A line is `meal_gone` when it was for meals (`from_plan` or `for_meals`) and none needs it now, and `old` when it was put on by
+    hand 14 days ago or more (`STALE_DAYS`, counted from `grocery.kept_on` once kept) and no meal needs it. Nothing is taken off by itself: **Take off**
+    is the usual delete, so the line goes to the trash. Addresses `GET /api/kitchen/grocery/needs`, `POST /api/kitchen/grocery/:id/keep`. Page: the
+    "For Tamale pie on Tue, Dec 23" line (`data-needed-for`) and the **Left over on the list?** box (`data-stale`) in `Groceries.jsx`
+  - Only one store: the **Only {store}** box in `Groceries.jsx` (`justHere`, remembered on the device as `grocery-just-here`), in both layouts. Lines
+    with no store are folded at the end (`data-no-store`); other stores are counted with **Show all** (`data-elsewhere`)
+  - The checkout check: `left` on the plan in `core/src/trips.ts` (still to get at this store, then lines with no store), shown first in `TripDone`
+    (`data-left`, **Got it** ticks it into the buggy). The buggy bar names what is still to get where you are (`data-left-here`)
+  - Off budget: `off_budget` on `ingredients` (or `grocery` for a line with no food), set through `setMarks` (`PUT /api/shopping/marks/:id`). The summary
+    gives `trip.outside_cents` and counts the trip budget without it; `trips.ts` gives the plan's `outside_cents`, an `outside` part for the split, and
+    keeps `shopping_trips.outside_cents`. Page: the **Off budget** mark on lines in the buggy and the box in `UsualForm`
+  - The pay period plan: `setPeriod` in `core/src/shopping.ts` (`user_settings` key `shopping_period`, `{ cents, days, start }`), `period` on the
+    summary (`PayPeriod`: trips written down in this period less what they kept out, plus the buggy). `PUT /api/shopping/period`. Page: `TripMoneyForm`
+    and the line in the buggy bar (`data-period-line`)
+  - The receipt check: `tieCounts` in `core/src/receipt.ts` ties a second receipt line for the same thing to a list line that asks for a count;
+    `count` on each plan line (`trips.ts`). `frontend/src/components/receiptGaps.js` (pure) names lines checked off but not matched and counts that came
+    short; shown under **Check what was read** (`data-receipt-gaps`). Two receipt lines for one list line add up to its price.
+  - Tests: `core/tests/shoppingTrip.test.ts`, `server/tests/shoppingTrip.test.ts`
+- Download everything also holds `everything.json`: every CSV in the zip as rows keyed by column, one table per CSV, named by the file without ".csv" (`Out.json()` in `core/src/exportAll.ts`; read only, bring-in still uses the CSVs). Test: "puts every spreadsheet in everything.json too" in `core/tests/exportAll.test.ts`
 - Download everything holds wishlists as `wishlists.csv` (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
 - Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`, `aisle-learned`
 
@@ -143,6 +165,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
+  `components/Batteries.jsx` (a thing's batteries: size and count, Add to grocery list, and the Batteries view on Things;
+  `items.battery_size` and `battery_count`, migration 144; the line goes through `kitchen.addGroceryOnce`, route `POST /api/kitchen/grocery/once`),
   `components/ListPicker.jsx` (the one picker for a kind of thing or a recipe), `SafeFor.jsx` (oven, microwave,
   dishwasher and so on), `ThingPieces.jsx` (a thing's small parts that go missing)
 - Routes: `server/src/makingRoutes.ts` (`/api/things`, `/api/things/catalog` for the shared list of kinds)
@@ -168,6 +192,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
   `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
   `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`
+- Typed words kept (`core/tests/typedWordsKept.test.ts`): `frontend/src/placeMatch.js` says which one spot typed words mean
+  (`PlacePicker.jsx` uses it when the box is left; words that fit none or several stay in the box with a line, and
+  the Add form will not save until they are settled). `inventory.namedLike` (route `/api/things/same-name`) finds what is
+  already owned under a typed name: "Fill this place" and box packing move it instead of adding a copy. `updateItem` takes
+  `kind_id`: details the new kind also has carry over, and the rest become the thing's own fields.
 - Vague scan names: `frontend/src/components/vagueName.js` (the guess) and `NameNowChoice.jsx` (Name it now / Save, rename
   later). Saved for later sets `needs_name` (migration 122, columns on `items` and `ingredients`); a new name clears it.
   Shown as a "Needs a name" chip on `Things.jsx` and `Pantry.jsx`. Walk-through: `name-it-now`
@@ -249,7 +278,8 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Page: `frontend/src/pages/Calendar.jsx`. Pieces: `frontend/src/components/BusyLink.jsx`, `DragToDay.jsx` (drag a date to another
   day; Move button)
-- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`, and `POST /api/calendar/events/:id/move`, which changes only the day:
+- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`; `GET /api/calendar/events?start=&days=`, the events and reminders
+  in a stretch of up to 62 days, each once, for scripts and Home Assistant through an API key with Calendar; and `POST /api/calendar/events/:id/move`, which changes only the day:
   a several-day date shifts whole, a yearly date takes the new month and day every year); `server/src/everydayRoutes.ts` (`/api/busy/link`)
 - Core: `core/src/calendar.ts` (gathers each day from other sections), `feed.ts` (the link a phone's calendar app
   reads), `follow.ts` (other calendars shown busy-only), `busy.ts` (a link of busy and free blocks and nothing else,
@@ -307,14 +337,23 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Tests: `core/tests/mediaCheckout.test.ts`, `mediaLists.test.ts`, `libraries.test.ts`, `letterboxd.test.ts`, `audiobooks.test.ts`,
   `lookups.test.ts`, `enjoying.test.ts`; `server/tests/connections.test.ts`, `libraries.test.ts`,
   `letterboxd.test.ts`
-- Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `checkedOut`,
-  `borrowers`; `media_copies.lent_member` (migration 126; `lent_to` keeps the name); addresses `GET /api/media/out`,
-  `GET /api/media/borrowers`, `POST /api/media/copies/:id/check-out` and `check-in` (also open to API keys with Media);
-  the picker, the Checked out list and the scan offer in `Media.jsx`; the long-loan reminder in `reminders.ts`.
+- Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `scan` (one
+  barcode of a stack), `undoTurn`, `setDue`, `loanDays`, `history`, `checkedOut`, `borrowers`;
+  `media_copies.lent_member` (migration 126; `lent_to` keeps the name); due days in `media_copies.due_on` and the
+  turns in `media_turns` (migration 141, written on every way out and back, the copy form too); the household's number
+  of days is `media_loan_days` in `settings`. Addresses: `GET /api/media/out`, `GET /api/media/borrowers`,
+  `POST /api/media/copies/:id/check-out` and `check-in`, `PUT /api/media/copies/:id/due`, `GET /api/media/loan-days`
+  (all open to API keys with Media); `POST /api/media/scan`, `POST /api/media/turns/:id/undo`, `GET /api/media/history`,
+  `GET /api/media/:id/history`, `PUT /api/media/loan-days` (shut to keys). Pages: `frontend/src/pages/Checkout.jsx`
+  (Checked out at `/media/out`, the stack at `/media/out/stack`, Who had what before, Who had it); the one-tap picker
+  and the scan offer are in `Media.jsx`; the heading colors are `co-` in `index.css`; the past-due reminder is in
+  `reminders.ts`. The download has `checkout-history.csv` and a "Due back" column in `copies.csv`. Tests:
+  `core/tests/mediaCheckout.test.ts`, `server/tests/grownUps.test.ts`, walk-through `movie-checkout`.
 - Grown-ups only (migration 127, `media.grown_ups`): `media.ts` `setGrownUps`, `GROWN_UPS_ONLY`, the kid view
   (`media(db, owner, clock, {kid})` filters every read and refuses every other method); `POST /api/media/grown-ups`
   (bulk, adults only); `mediaLists.ts` and `letterboxd.ts` take an `asKid` flag. A kid sign-in reaches only the
-  addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out and in for themselves). Tests:
+  addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out, check in and scan for themselves,
+  and their own turns). Tests:
   `core/tests/grownUps.test.ts`, `server/tests/grownUps.test.ts`, walk-through `grown-ups`.
 - Shelves view (migration 135, `media_copies.shelf_order`; a copy's place is the existing `media_copies.place_id`): `media.ts`
   `shelves`, `shelfMove`, `shelfAdd`; addresses `GET /api/media/shelves`, `POST /api/media/shelves/:id/add`,
@@ -322,7 +361,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `frontend/src/components/Shelves.jsx`, opened by the Titles / Shelves buttons in `Media.jsx`. `roomMap.ts` `find` also
   lights the spot a title is kept in. The download keeps it in `copies.csv` ("Order on the shelf"). Tests:
   `core/tests/mediaShelves.test.ts`, `exportAll.test.ts`, `server/tests/grownUps.test.ts`; walk-through `media-shelf`.
-- Reading the spines (no migration): "Read the spines" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
+- Reading the spines (no migration): "Add from a photo" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
   to the model the person chose in Settings (`POST /api/assistant/read-spines`, `assistant.ts` `readSpines`, same rules as the
   recipe and store-sign photos: assistant on, an address model, a cloud model only when allowed; the photo alone goes). With no
   model, the on-device reader (`readPhoto.js`) gives lines that become candidate titles. Matching is in `spines.ts`
@@ -439,6 +478,9 @@ Three private lists. Each belongs to one person and nobody else reads it.
   (`/api/paused`) switch a connection off and keep its setup; test `core/tests/paused.test.ts`.
 - Also: `core/src/displayName.ts` (the name shown for a person), `core/src/life.ts` (what a person wants Life Is to
   look after, which decides which sections show)
+- Also: "Life Is on Reddit", a link to r/lifeisliving under the Settings menu (below the list of groups on a phone,
+  under the side menu on wider screens), for adults only. It opens in the browser; in the phone app it
+  leaves the app. `REDDIT` and `RedditLink` in `Settings.jsx`; the website's footer uses the same address.
 
 ### Sign-in and security
 
@@ -514,10 +556,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Routes: `server/src/exportRoutes.ts` (`/api/export`), `server/src/backupCopyRoutes.ts` (`/api/backup-copy`: carries
   the copy to a WebDAV folder or a second drive)
 - Core: `core/src/backup.ts` (one locked file, opened only by a passphrase), `core/src/exportAll.ts` (everything
-  as open files: spreadsheets, recipes, pictures), `core/src/backupCopy.ts` (the second copy; the newest three are kept)
+  as open files: spreadsheets, recipes, pictures; the README's words come out in the page's language when it is Spanish:
+  the page sends `?lang=` on `/api/export/everything.zip`, the Spanish lines are in `core/src/exportAllEs.ts`, keyed by the
+  English sentence, and a test fails when an English line has no Spanish), `core/src/backupCopy.ts` (the second copy; the newest three are kept)
 - Tables: `backup_copy`
 - Phone: `frontend/src/device/autoBackup.js`, `handOver.js`
-- Tests: `core/tests/backup.test.ts`, `exportAll.test.ts`; `server/tests/backupCopy.test.ts`
+- Tests: `core/tests/backup.test.ts`, `exportAll.test.ts`; `server/tests/backupCopy.test.ts`, `exportLanguage.test.ts`
 - Walk-throughs: `backup` (on the phone app's pages), `export`, `backup-copy`
 
 ### The first-run start
@@ -539,12 +583,11 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Assistant: `frontend/src/components/Assistant.jsx`, `server/src/assistantRoutes.ts`, `core/src/assistant.ts`,
   `frontend/src/device/phoneModel.js` (the phone's own AI); test `core/tests/assistant.test.ts`; walk-through
-  `assistant`, `ask-photo`. The camera button in the Ask box reads a photo on the device first (`components/photoKind.js` decides receipt, recipe,
-  note or unsure from the words; test `core/tests/photoKind.test.ts`). When unsure and an AI at an address is on, the photo
-  goes once to `POST /api/assistant/read-photo` (`readPhoto`, `photoReading` in `core/src/assistant.ts`; test
+  `assistant`, `ask-photo`. The camera button is in the search window (`components/PhotoSearch.jsx`, used by `components/Search.jsx`), for every adult, AI or not. It reads a photo on the device first (`components/photoKind.js` decides receipt, recipe,
+  note or unsure from the words; test `core/tests/photoKind.test.ts`). When unsure, the person is asked; the photo goes to an AI only when they tap "Ask my AI what it is" or "Price sign or item" (offered only with an AI at an address turned on and not hidden), once, to `POST /api/assistant/read-photo` (`readPhoto`, `photoReading` in `core/src/assistant.ts`; test
   `server/tests/readPhoto.test.ts`), which says what it is; a price sign or item is offered for Wanted (`/api/media/wanted`,
-  `core/src/mediaLists.ts` `wish`; the choice row still uses `/api/assistant/read-sign`). Otherwise the person is asked
-  (`components/PhotoChoice.jsx`). A receipt, recipe or note is handed, with the words already read, in memory only (`frontend/src/photoHandoff.js`, cleared by `clearChat`) to the reader that
+  `core/src/mediaLists.ts` `wish`; the choice row still uses `/api/assistant/read-sign`). An answer about a price sign goes into the shared chat and the chat button opens (`OPEN_CHAT`). The choice row is `components/PhotoChoice.jsx`.
+  **Hide AI** (Settings, AI) saves the assistant's `show: 'hidden'` (`core/src/assistant.ts`); every place that shows AI asks the one hook in `components/useAi.js` (`useAi`, `visibleAi`), and keeps the setup. A receipt, recipe or note is handed, with the words already read, in memory only (`frontend/src/photoHandoff.js`, cleared by `clearChat`) to the reader that
   already exists: `TripDone` in `pages/Groceries.jsx`, `FromPhoto` in `pages/Recipes.jsx`, `components/ScanNote.jsx`. `components/AiBadge.jsx` is the one AI mark on every AI action.
   The chat uses the connector's own tools (`assistantTools` in `core/src/connector.ts`): reads run at once, and every
   add, change or remove comes back as a `tool` suggestion the person must tap Yes on, which calls
@@ -583,14 +626,14 @@ Settings, Your own tools, Webhooks (`frontend/src/components/Webhooks.jsx`). Tes
 ### Home Assistant (a separate piece, in Python)
 
 This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
-Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media.
+Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media. It shows the calendar's events and reminders too, read only.
 
 - The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` talks to Life Is (reads, plus the grocery add, tick and delete),
   `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods (grown-ups only titles are counted, never named), `sensor.py` and
-  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `calendar.py` is the calendar (it reads 14 days on each check for the next event and the Today on the calendar sensor, and asks Life Is for a calendar card's stretch in pieces of 62 days, a year at most; Only me events are left out), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
 - `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
 - What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
-  from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).
+  from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry), `core/src/calendar.ts` (`events`: the events and reminders).
 - Guide: `docs/guide/home-assistant.md`. Tests: `home-assistant-tests` (run with a Python that has Home Assistant:
   `python -m unittest discover -s home-assistant-tests`); `home-assistant-tests/live_check.py` tries it against a real
   Life Is and prints what the sensors show.
@@ -604,8 +647,11 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
   section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
-- Core: `core/src/search.ts`
-- Tests: `core/tests/search.test.ts`
+- Core: `core/src/search.ts`; how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
+  "quotes") is `core/src/searchQuery.ts`, shared with the boxes that narrow one list (`listRecipes` in `kitchen.ts`,
+  `list` in `media.ts`, `listItems` in `inventory.ts`), the family screen's find, the AI-app tools `find_recipes` and
+  `find_things` in `connector.ts`, and the assistant's `get_media`. A plain search there still matches as it did.
+- Tests: `core/tests/search.test.ts`, `core/tests/searchQuery.test.ts`, `core/tests/connectorSearch.test.ts`
 - Walk-throughs: `search`, `friendly-search` (the phone part uses a stand-in for the plugin, `window.lifeisTryPhoneVoice`)
 
 ### Tags
@@ -624,9 +670,23 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   Is keeps its data on the device.
 - Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
-  the Windows version, with no account and no server)
+  a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
-- Tests: `core/tests/access.test.ts`
+- iPhone and iPad only: the trial starts with a tap, as a $0 App Store purchase (`trial_14_day`). `trialStart.js` holds the question,
+  `device/adapter.js` holds the change that waits for the answer, `components/TrialStartDialog.jsx` and `TrialWords.jsx` are the step, and
+  `startTrial` in `device/unlock.js` keeps Apple's first day. Everywhere else the first change starts it. More in `docs/iphone.md`,
+  "The free trial". Test: `server/tests/iphoneTrial.test.ts`. Walk-through: `trial-iphone`
+- Free recipes (owner, Dec 12 and Dec 17, 2026): `core/src/recipeLimit.ts` keeps 25 recipes before the unlock, only in the app
+  keeping data on the phone (`frontend/src/device/answer.js` sets it and takes it off once unlocked; the 14-day trial does not lift it).
+  `GET /api/access` also answers `recipes: { kept, free, warn_from }`. The pages' side is `frontend/src/components/PaidGate.jsx`:
+  `useAccess`, `useRecipeRoom` (the quiet "{n} free recipes left" line from 20, in `pages/Recipes.jsx`; at 25 adding and importing open
+  the note with `UnlockButtons`; a refused save keeps the form and its words), `TooMany` (a file or MealBoard paste that would go over,
+  said before the import), and `useFeatureGate` / `PaidNote` for features with no request behind them (print a recipe, print the week,
+  importing from a photo, cooking mode): open while the state is unstarted or trial, a short note once ended. Cooking mode checks only
+  when it opens (`CookingView.jsx`), never mid-cook. The kitchen's everyday pages show no trial banner; its paid tools (Prices, Plan 2 weeks,
+  Preserving, Batches) show `AccessNote` inside their own sheet or page. The paid/free split by address is `PAID_KITCHEN` in `access.ts`.
+- Walk-throughs: also `free-recipes`
+- Tests: `core/tests/access.test.ts`, `core/tests/finishingAfterTrial.test.ts`, `server/tests/deviceFinishing.test.ts`
 - Walk-throughs: `trial`, `unlock`
 - Store words: `docs/store-listing.md`
 
@@ -643,17 +703,6 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 - The look's stripe, headings and soft boxes are in `frontend/src/look.css`: headings and boxes change under any element
   with `data-look`, the box itself is `cardClass` in `frontend/src/components/ui.jsx` (marked `app-box`), and
   `frontend/src/components/look.js` makes section headings take turns, green then plum.
-- Colors: every Tailwind color is `rgb(var(--c-NAME))`, with the values in `frontend/src/colors.css` (the usual browns
-  first, then Azalea Swamp Princess under `[data-colors='azalea']`, light and dark). A few colors that are not Tailwind
-  names (the top bar, field edges, the stripe, dividers, the ticker) are `--bar`, `--field-edge`, `--stripe-1`... in the
-  same file. `frontend/public/theme.js` puts `data-colors` on `<html>` from `lifeis.colors` in the browser's storage, so
-  the right colors show from the first moment; the choice is in Settings, Look, Colors. On the phone, Azalea Swamp
-  Princess follows the one-time unlock (`colorsOpen` in `frontend/src/colors.js`): open during the trial and once
-  unlocked; if the trial ends without an unlock, the pick is kept but `lifeis.colors-held` brings the browns back. A Life Is
-  someone hosts has no unlock, so it is always open. Azalea's colors are used for what reads clearly: in light, buttons
-  and the top bar are cypress green and azalea pink is for big headings, ticks and the stripe; in dark, the main button
-  is azalea pink with swamp-night words. Pictures, a contrast check, and the same pictures in the browns to hold against
-  older ones: `node e2e/azalea-shots.mjs`.
 - Pictures are only the owner's own files, listed in `frontend/src/art.js`. A slot with no file shows nothing.
 - Printing: `frontend/src/print` (`PrintFrame.jsx`, `printStyle.js`, the sheets). The trial line stays off paper.
 - Tests: `core/tests/zine.test.ts`, `printParts.test.ts`. Walk-throughs: `printouts`, `filled-prints`,
@@ -692,7 +741,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
-| `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for the Windows version (see "Free versus unlocked"). |
+| `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
 | `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |
 | `phoneContacts.js` | Choosing one person from the phone's contacts, for a "who to call" entry. |
 | `phoneModel.js` | The phone's built-in AI, for the assistant. |
@@ -761,7 +810,7 @@ Deploying is `bash scripts/deploy.sh`. Only when the owner says "deploy". In ord
 5. After a good start, merges to `main` and pushes. GitHub then publishes the website and the browser demo from that
    push, and the script checks that both answer.
 
-`bash scripts/deploy.sh --check` runs every test above first and stops if any fails. After a good deploy only the 5
+`bash scripts/deploy.sh` runs every test above first and stops if any fails (`--quick` skips them). After a good deploy only the 5
 newest `before-*.tgz` backups are kept. `scripts/deploy-test.sh` tries the deploy script on a pretend copy. It
 changes nothing real.
 
@@ -792,6 +841,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |
 | "Download everything" is missing something | `core/src/exportAll.ts`, `server/src/exportRoutes.ts` |
+| The README of "Download everything" has English where it should be Spanish | `core/src/exportAllEs.ts` (add the Spanish under the English sentence) |
 | Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `server/src/singleSignOn.ts`, `frontend/src/pages/Login.jsx` |
 | The server says the database cannot be opened | `server/src/database.ts`, `server/src/keys.ts` (is the keys volume attached?) |
 | A medicine, checkup or care page is missing on the Android app | `frontend/src/storeHold.js` (it is held back on purpose) |
@@ -803,6 +853,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The calendar is missing something, or the phone calendar link is empty | `core/src/calendar.ts`, `core/src/feed.ts`, `server/src/enjoyingRoutes.ts` |
 | A shared house manual link does not work | `core/src/manual.ts`, `server/src/app.ts`, `frontend/src/pages/Manual.jsx` |
 | Search misses something | `core/src/search.ts` |
+| AND, OR, NOT, + or - or "quotes" in a search do the wrong thing | `core/src/searchQuery.ts` (`readSearch` reads it, `searchWhere` turns it into SQL, `matchesSearch` checks text), tests in `core/tests/searchQuery.test.ts` |
 | Things or places: wrong place, sticker will not scan | `core/src/inventory.ts`, `core/src/whereabouts.ts`, `frontend/src/pages/Places.jsx`, `ThingStickers.jsx` |
 | A film, show or book lookup finds nothing | `core/src/lookups.ts`, `frontend/src/pages/Media.jsx` (lookups are off until turned on in Settings) |
 | The assistant or the AI-app connector will not answer | `core/src/assistant.ts`, `server/src/assistantRoutes.ts`, `core/src/connector.ts`, `server/src/connectorRoutes.ts` |

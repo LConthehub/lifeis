@@ -373,10 +373,24 @@ it('can be tagged, filtered by tag, found by search, and its links go when it is
 });
 
 it('offers ready-made routines, once each by name', async () => {
-  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'skincare', 'dog-daily', 'cat-daily', 'skin-cycle']);
+  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'skincare', 'laundry', 'dog-daily', 'cat-daily', 'skin-cycle']);
+  const wash = await mine().addStarter('laundry');
+  expect([wash.who_kind, wash.times[0]!.name]).toEqual(['me', 'Laundry']);
+  expect(wash.times[0]!.steps.map((s) => [s.words, s.days, s.wait_seconds])).toEqual([
+    ['Gather and sort the clothes', 'Wed and Sat', null], ['Start the washer', 'Wed and Sat', 2700], ['Move it to the dryer', 'Wed and Sat', 3600],
+    ['Fold it', 'Wed and Sat', null], ['Put it away', 'Wed and Sat', null],
+  ]);
+  // For a household member instead, it goes on the chore chart.
+  const sam = (await upkeep(db, owner, clock).addMember('Sam'))[0]!;
+  const kid = await mine().addStarter('laundry', null, sam.id);
+  expect([kid.who_kind, kid.who]).toEqual(['member', 'Sam']);
+  // Wednesday's front page has it, Monday's does not.
+  expect((await mine().today('2046-03-07')).map((v) => [v.routine, v.total])).toEqual([['Laundry', 5]]);
+  expect(await mine().today('2046-03-05')).toEqual([]);
   const skin = await mine().addStarter('skincare');
   expect(skin.times.map((t) => [t.name, t.steps.length])).toEqual([['Morning', 3], ['Evening', 2]]);
-  expect((await mine().starters()).filter((s) => s.have).map((s) => s.slug)).toEqual(['skincare']);
+  // Laundry stays on offer once added (one per person or load); the page shows a kept one again when `many` is set.
+  expect((await mine().starters()).filter((s) => s.have).map((s) => [s.slug, s.many ?? false])).toEqual([['skincare', false], ['laundry', true]]);
   const cycle = await mine().addStarter('skin-cycle');
   expect([cycle.cycle_length, cycle.times[0]!.steps.map((s) => s.days)]).toEqual([4, ['every day', 'night 1 of 4', 'night 2 of 4', 'night 3 of 4', 'night 4 of 4', 'every day']]);
   await expect(mine().addStarter('nope')).rejects.toEqual(problem(404));
@@ -510,8 +524,20 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('DROP TABLE project_steps');
+
+  await db.run('ALTER TABLE items DROP COLUMN battery_count');
+
+  await db.run('ALTER TABLE items DROP COLUMN battery_size');
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
+  await db.run('ALTER TABLE ingredients DROP COLUMN off_budget');
+  await db.run('ALTER TABLE grocery DROP COLUMN off_budget');
+  await db.run('ALTER TABLE grocery DROP COLUMN kept_on');
+  await db.run('ALTER TABLE grocery DROP COLUMN for_meals');
+  await db.run('DROP TABLE media_turns');
+  await db.run('ALTER TABLE media_copies DROP COLUMN due_on');
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
   await db.run('ALTER TABLE money_entries DROP COLUMN refund');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN due_day');
@@ -744,8 +770,20 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('DROP TABLE project_steps');
+
+  await db.run('ALTER TABLE items DROP COLUMN battery_count');
+
+  await db.run('ALTER TABLE items DROP COLUMN battery_size');
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
+  await db.run('ALTER TABLE ingredients DROP COLUMN off_budget');
+  await db.run('ALTER TABLE grocery DROP COLUMN off_budget');
+  await db.run('ALTER TABLE grocery DROP COLUMN kept_on');
+  await db.run('ALTER TABLE grocery DROP COLUMN for_meals');
+  await db.run('DROP TABLE media_turns');
+  await db.run('ALTER TABLE media_copies DROP COLUMN due_on');
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
   await db.run('ALTER TABLE money_entries DROP COLUMN refund');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN due_day');

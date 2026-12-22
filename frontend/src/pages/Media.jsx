@@ -8,6 +8,7 @@ import BookList from '../components/BookList';
 import StarRating from '../components/StarRating';
 import BulkScan from '../components/BulkScan';
 import Shelves from '../components/Shelves';
+import AddShelf from '../components/AddShelf';
 import CollectionSummary from '../components/CollectionSummary';
 import Art from '../components/Art';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -18,7 +19,7 @@ import { onDevice } from '../where';
 import { useSignInKind } from '../components/signInKind';
 import { HistoryList } from './Thing';
 import { stickerCode } from './Places';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools, shortDay } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { plural, t, said as sayIt } from '../lang.js';
@@ -143,7 +144,6 @@ export default function MediaPage({ library = null }) {
   const [titles, setTitles] = useState(null);
   const [type, setType] = useState(lib?.type ?? '');
   const [format, setFormat] = useState(lib?.group ?? '');   // a group from formatGroups.js, or '' for all of them
-  const [show, setShow] = useState('');     // '' or 'lent' (what is wanted is on the Wanted list)
   const [q, setQ] = useState('');
   const [genre, setGenre] = useState('');
   const [from, setFrom] = useState('');     // the years asked for: from, and to
@@ -164,6 +164,8 @@ export default function MediaPage({ library = null }) {
   }, [kid, view]);
   const sel = useSelecting();
   const [adding, setAdding] = useState(null);       // null, or what the new title starts with
+  const [wholeShelf, setWholeShelf] = useState(false);
+  const [shelfSaves, setShelfSaves] = useState(0);  // changes after a whole shelf is saved, so Shelves reads again
   const [scanning, setScanning] = useState(false);
   const [scanMany, setScanMany] = useState(false);
   const [listing, setListing] = useState(false);
@@ -175,7 +177,7 @@ export default function MediaPage({ library = null }) {
   const word = q.trim().toLowerCase();
   const lo = from === '' ? null : Number(from);
   const hi = to === '' ? null : Number(to);
-  const matching = mine.filter((m) => (!type || m.type === type) && (!type || inFormatGroup(m, format)) && (show !== 'lent' || m.lent_to.length > 0)
+  const matching = mine.filter((m) => (!type || m.type === type) && (!type || inFormatGroup(m, format))
     && (!genre || m.genres.some((g) => labelKey(g) === labelKey(genre)))
     && (lo === null || (m.year != null && m.year >= lo)) && (hi === null || (m.year != null && m.year <= hi))
     && (!word || [m.title, m.creator, ...m.genres, ...m.formats, ...(spots[m.id] || []).map((s) => s.place)].some((v) => String(v ?? '').toLowerCase().includes(word))));
@@ -183,12 +185,12 @@ export default function MediaPage({ library = null }) {
   const genres = [...new Map(mine.flatMap((m) => m.genres).map((g) => [labelKey(g), g])).values()].sort((a, b) => labelKey(a).localeCompare(labelKey(b)));
   const decades = [...new Set(mine.filter((m) => m.year != null).map((m) => decadeOf(m.year)))].sort((a, b) => b - a);
   const decade = from !== '' && to !== '' && Number(from) % 10 === 0 && Number(to) === Number(from) + 9 ? String(from) : '';
-  const filtering = Boolean(type || show || word || genre || from !== '' || to !== '' || tag);
-  const clearFilters = () => { setType(''); setFormat(''); setShow(''); setQ(''); setGenre(''); setFrom(''); setTo(''); setTag(''); };
+  const filtering = Boolean(type || word || genre || from !== '' || to !== '' || tag);
+  const clearFilters = () => { setType(''); setFormat(''); setQ(''); setGenre(''); setFrom(''); setTo(''); setTag(''); };
   // The print page reads the tab, the filters and the sort back from the address.
   // A new title starts on the format the chosen chip names, when it names one (eBook, Audiobook).
   const addFormat = type === 'book' ? ({ ebook: 'eBook', audio: 'Audiobook' }[format] ?? '') : '';
-  const printAddress = `/media/print?${new URLSearchParams(Object.entries({ type, format: type ? format : '', show, q: q.trim(), genre, from, to, sort }).filter(([, v]) => v !== '' && v != null))}`;
+  const printAddress = `/media/print?${new URLSearchParams(Object.entries({ type, format: type ? format : '', q: q.trim(), genre, from, to, sort }).filter(([, v]) => v !== '' && v != null))}`;
   const count = (id) => titles.filter((m) => m.type === id).length;
   const pickType = (id) => { setType(id); setFormat(''); };
   const chips = type ? formatChips(titles, type, format) : [];
@@ -253,7 +255,10 @@ export default function MediaPage({ library = null }) {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Collection')}</h1>
         {lib && <span hidden data-title-part>{t(lib.title)}</span>}
         {!kid && <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>{t('+ Add')}</button>}
+        {/* Always here, even with nothing on a shelf yet (owner, Dec 10, 2026). */}
+        {!kid && <button type="button" onClick={() => setWholeShelf(true)} className={`${quietButtonClass} ${control}`} data-whole-shelf>{t('Add a whole shelf')}</button>}
       </div>
+      {wholeShelf && <AddShelf onClose={() => setWholeShelf(false)} onSaved={() => { setView('shelves'); setShelfSaves((x) => x + 1); load(); }} />}
       {!kid && (
         <div className="flex gap-2" role="group" aria-label={t('View')}>
           {[['titles', t('Titles')], ['shelves', t('Shelves')]].map(([id, label]) => (
@@ -262,7 +267,7 @@ export default function MediaPage({ library = null }) {
           ))}
         </div>
       )}
-      {view === 'shelves' && !kid ? <Shelves /> : mine.length === 0 && tag ? (
+      {view === 'shelves' && !kid ? <Shelves key={shelfSaves} /> : mine.length === 0 && tag ? (
         <>
           <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
           <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing with that tag.')}</div>
@@ -288,7 +293,7 @@ export default function MediaPage({ library = null }) {
               <option value="">{t('Everything ({n})', { n: titles.length })}</option>
               {TYPES.filter(([id]) => count(id) > 0 || id === type).map(([id, label]) => <option key={id} value={id}>{t(label)} ({count(id)})</option>)}
             </select>
-            {mine.some((m) => m.lent_to.length) && <button type="button" onClick={() => setShow(show === 'lent' ? '' : 'lent')} aria-pressed={show === 'lent'} className={chip(show === 'lent')} data-checked-out>{t('Checked out')}</button>}
+            <Link to="/media/out" className={chip(false)} data-checked-out>{t('Checked out')}</Link>
           </div>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('{type}, by format', { type: t(typeOf(type)[1]) })} data-formats>
@@ -308,8 +313,8 @@ export default function MediaPage({ library = null }) {
             {filtering && <button type="button" onClick={clearFilters} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{t('Clear filters')}</button>}
           </p>
           {!kid && <BulkBar sel={sel} kind="title" list={shown.map((m) => m.id)} noun="titles" onDone={load} extra={(bar) => <GrownUpsButtons ids={bar.ids} onDone={bar.done} />} />}
-          {show !== 'lent' && !kid && <CollectionSummary titles={shown} />}
-          {show === 'lent' ? <CheckedOutList onChanged={load} kid={kid} /> : shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing matches.')}</div> : (
+          {!kid && <CollectionSummary titles={shown} />}
+          {shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing matches.')}</div> : (
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((m) => (
                 <li key={m.id} className="min-w-0">
@@ -506,7 +511,7 @@ function ScanToFind({ onAdd, kid = false }) {
  * Who a copy goes to: one tap on a person in the household, or a name typed for someone outside the house.
  * Checking out is the one tap; the day it went is today.
  */
-function CheckOutTo({ copyId, name, onDone, onCancel }) {
+export function CheckOutTo({ copyId, name, onDone, onCancel }) {
   const [people, setPeople] = useState(null);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
@@ -530,40 +535,6 @@ function CheckOutTo({ copyId, name, onDone, onCancel }) {
       </form>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="text-right"><button type="button" onClick={onCancel} className={`${quietButtonClass} min-h-11`}>{t('Cancel')}</button></div>
-    </div>
-  );
-}
-
-/** What is checked out, by person: who has what, and since when. Each has a one-tap way back on the shelf. */
-function CheckedOutList({ onChanged, kid = false }) {
-  const [groups, setGroups] = useState(null);
-  const [error, setError] = useState('');
-  const load = useCallback(() => { axios.get('/api/media/out').then(({ data }) => setGroups(data)).catch(() => setGroups([])); }, []);
-  useEffect(() => { load(); }, [load]);
-  if (!groups) return null;
-  if (groups.length === 0) return <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing is checked out. Everything is on the shelf.')}</div>;
-  const back = async (item) => {
-    try { await axios.post(`/api/media/copies/${item.copy_id}/check-in`); setError(''); load(); onChanged(); } catch (err) { setError(errorMessage(err, t("Couldn't check it in"))); }
-  };
-  return (
-    <div className="space-y-3" data-checked-out-list>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {groups.map((g) => (
-        <section key={g.person} className={cardClass} aria-label={g.person}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{g.person} <span className="text-sm font-normal text-gray-500 dark:text-life-300">({g.items.length})</span></h2>
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {g.items.map((item) => (
-              <li key={item.copy_id} className="flex items-center gap-2">
-                <Link to={`/media/${item.media_id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1">
-                  <span className="break-words text-sm text-life-800 dark:text-life-50">{item.title}{item.year ? ` (${item.year})` : ''}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{saidFormat(item.format)}{item.format && item.since ? ' · ' : ''}{item.since && <span className="whitespace-nowrap">{t('since {day}', { day: item.since })}</span>}</span>
-                </Link>
-                {(!kid || g.yours) && <button type="button" onClick={() => back(item)} className={`${quietButtonClass} min-h-11 whitespace-nowrap`}>{t('Back on the shelf')}</button>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
     </div>
   );
 }
@@ -845,6 +816,7 @@ export function MediaTitlePage() {
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{kid ? t('Copies') : t('Your copies')}</h2>
+            <Link to={`/media/${title.id}/history`} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('Who had it')}</Link>
             {!kid && <button type="button" onClick={() => setModal({ copy: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add')}</button>}
           </div>
           {said && <p className="mb-1 text-sm text-red-600" role="alert">{said}</p>}
@@ -867,7 +839,7 @@ export function MediaTitlePage() {
                         {[copy.cost_cents != null && (copy.bought_on ? t('cost {amount} on {day}', { amount: dollarsText(copy.cost_cents), day: copy.bought_on }) : t('cost {amount}', { amount: dollarsText(copy.cost_cents) })), copy.value_cents != null && (copy.valued_on ? t('worth {amount} on {day}', { amount: dollarsText(copy.value_cents), day: copy.valued_on }) : t('worth {amount}', { amount: dollarsText(copy.value_cents) }))].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('with {name} since {day}', { name: copy.lent_to, day: copy.lent_on })}</span>}
+                    {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('with {name} since {day}', { name: copy.lent_to, day: shortDay(copy.lent_on) })}</span>}
                   </button>
                   {copy.lent_to
                     ? (!kid || copy.with_you) && <button type="button" onClick={() => checkIn(copy)} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">{t('Back on the shelf')}</button>

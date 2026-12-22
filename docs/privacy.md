@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 14 December 2026
+Last updated: 21 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -22,7 +22,11 @@ Nothing.
 
 You choose one of two places the first time you open the app.
 
-**On your device.** Everything is stored in a database on the device, encrypted with a key that is made on the device and held in its secure key storage (the Android Keystore, and the Apple Keychain when the app comes to Apple devices). The key never leaves the device. The app asks the device not to include its data in automatic cloud backups or device-to-device transfers, with one exception that is off unless you turn it on: if you turn on weekly backups and check "Let this phone's own backup carry it", your newest weekly backup file, locked with your passphrase, is placed where the device's own backup (Google's, on an Android phone) can take it to your account and bring it back to a new phone. Whoever holds that file cannot read it without your passphrase. Uncheck it and the file is taken back out.
+**On your device.** Everything is stored in a database on the device, encrypted with a key that is made on the device and held in its secure key storage (the Android Keystore, or the Apple Keychain). Life Is never sends the key anywhere. On an Android phone, the app asks the device not to include its data in automatic cloud backups or device-to-device transfers, with one exception that is off unless you turn it on: if you turn on weekly backups and check "Let this phone's own backup carry it", your newest weekly backup file, locked with your passphrase, is placed where the device's own backup (Google's, on an Android phone) can take it to your account and bring it back to a new phone. Whoever holds that file cannot read it without your passphrase. Uncheck it and the file is taken back out.
+
+On an iPhone or iPad, Apple's own backup works differently. If you have it on (iCloud Backup, or a backup to a computer), it can include the locked database and your weekly backup files. Depending on how the backup is made, it may also carry what is in the Keychain, under Apple's own protection. That copy is yours, kept with Apple or on your computer. We never receive it. You can turn it off for Life Is in the device's iCloud settings.
+
+Two iPhone features keep a small copy outside the locked database, still on your own devices. "Messages cards", off until you turn it on, keeps a plain copy of a few lists, meals, events and recipes on the iPhone, so the Messages app can show them. Turning it off deletes that copy. While it is on, Apple's own backup can include that copy too, and it is not locked with your Life Is key. A card goes to someone only when you send it, through Apple's Messages. "Apple Watch", also off until you turn it on, copies these from your iPhone to your own watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. An event is only a time unless your reminders say what each thing is. Turning it off, or signing out, empties the watch the next time it hears from your iPhone.
 
 **On a Life Is you host yourself.** If you run the free Life Is software on your own computer, the app can sign in to it. Your information is then kept on that computer, under your control. The app stores only that computer's address and your sign-in, in the device's secure key storage, and talks to that address and no other.
 
@@ -86,9 +90,36 @@ The key is shown once, when you make it. Your Life Is keeps only a scrambled for
 
 ### Use Life Is from your AI app (only on a Life Is you host)
 
-This lets an AI app you already use, such as Claude, read parts of your Life Is, and add, change or remove things only with the boxes for those checked (what it removes goes to the trash for 30 days). It sends something only when the AI app asks. Then what Life Is holds in the sections you checked for that connection goes to the company that makes that AI app (Anthropic, for Claude), through that company's servers. That company's own privacy policy covers what it does with it. Nothing is sent at any other time.
+This lets an AI app you already use, such as Claude, read the parts of your Life Is you check, and add, change or remove things there with the boxes for those checked too. It is off until the person in charge turns it on, and each person then connects their own. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone.
 
-It is off until the person in charge turns it on, and each person then connects their own and checks what it may see. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone. It never includes guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. It can add only a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe or more of something in the pantry, and only with its own check box. It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may add things" and the box under it, "It may move pantry items to the trash", which is checked unless you uncheck it, it can remove a pantry item. With its own box, "It may check off and remove grocery lines", it can check a grocery line off or remove one. Your AI app asks you before it removes anything, and what it removes waits in your trash for 30 days, where you can bring it back. It deletes nothing for good. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either stops it at once.
+**What is sent, and to whom.** Something is sent only when the AI app asks. Then what Life Is holds in the parts you checked goes to the company that makes that AI app (Anthropic, for Claude), through that company's servers. That company's own privacy policy covers what it does with it. Nothing is sent at any other time.
+
+**What it can read.** Only the parts you check for that connection, and only what you can see yourself:
+
+- **Kitchen:** your recipes, pantry, grocery list and planned meals.
+- **Calendar:** events and plans. Calendars you follow show only as busy. Meals, chores and project dates show there only when Kitchen, Things or Projects is checked too.
+- **Things:** what you own and where it is kept.
+- **Projects:** projects still going, what they use, their budgets, and the captions of their pictures. The pictures themselves are never sent.
+- **Lists:** your lists of films, shows, music, books and games.
+- **Wishlist:** wishes for the people in your household.
+- **Money:** what you spent, a month at a time, and your budget for each category.
+- **Jottings:** your own private jottings.
+
+**What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
+
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects, jottings and spending.
+- **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
+- **It may change pantry amounts:** set how much there is, or mark it used up.
+- **It may check off and remove grocery lines.**
+- **It may add to and change the wishlist:** add a wish, change one, or mark it got. It never takes one off.
+- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, and check off grocery lines. A change replaces what was there.
+- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings, spending, grocery lines and pantry items.
+
+What it removes waits in your trash for 30 days, where you can bring it back. After that, Life Is deletes it for good. The AI app itself can't delete anything for good. A title taken off a list stays in your collection if it is kept there. Life Is marks each removal so your AI app can ask you first, but whether it asks is up to that app. The person in charge sees a line on Home saying which AI app removed how many, from which part, and for whom. It does not say what they were.
+
+**What it never reaches, whatever you check.** Guns and ammunition, measures, medicines, checkups, daily check-ins, the incident log, gift ideas, any wish meant as a gift for you, spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.
+
+**What you can see and stop.** Settings lists what each connection read, added, changed and removed, for 90 days. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either takes effect at once. A connection nobody uses for 90 days ends by itself.
 
 Each connection in the second table is off until you turn it on, says what it sends, and connects your computer directly to the service you name. Settings lists them all, under Connections, AI and Your own tools.
 
@@ -98,13 +129,17 @@ The phone app can also show its own morning reminders as notifications made on t
 
 When you take or choose a photo of a recipe, a food label, a handwritten note or a shelf of spines, the words are read from it on your device. The photo is not sent anywhere and is not kept.
 
-If you set up the assistant with an AI model that can look at pictures, you can choose to have that model read a handwritten recipe card, a handwritten note or a shelf of spines instead, and a photo you take in the Ask box goes to it when your device can't tell what the photo is. Then the photo alone goes to that model, at the address you gave, and none of your records go with it. With a model on your own network, it doesn't leave home. Each screen says where the photo goes before you choose it.
+If you set up the assistant with an AI model that can look at pictures, you can choose to have that model read a handwritten recipe card, a handwritten note or a shelf of spines instead, and a photo you take with the camera in search goes to it only when you tap one of the two AI choices after your device can't tell what it is. Then the photo alone goes to that model, at the address you gave, and none of your records go with it. With a model on your own network, it doesn't leave home. Each screen says where the photo goes before you choose it.
 
 The camera is used only when you choose to scan a barcode or take a photo.
 
+## The microphone
+
+On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", only after you turn on Voice there. The sound is turned into words on the device. It is not sent anywhere and is not kept. On an Android phone, voice search is the one listed in the first table above.
+
 ## Payments
 
-The phone app has a free trial. Unlocking it, and adding the Windows version, are one-time payments made through Google Play, under its own terms and privacy policy. We do not receive your card details. The Windows version unlocks with a code that your phone makes from the PC's number, so nothing about you is sent to us. A Life Is you host yourself is free.
+The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment. We do not receive your card details. A Life Is you host yourself is free.
 
 ## Children
 
@@ -112,7 +147,7 @@ Life Is is a household tool for general use and is not directed at children. Sin
 
 ## Your rights and your data
 
-Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. The same is true of jottings, checkups, the daily check-in and the incident log. Medicines are kept the same way, and a person may share one with chosen people in the house. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
+Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. The same is true of jottings, checkups, the daily check-in and the incident log. The one exception is jottings: the assistant, or an AI app you connect, can read your own if you check Jottings for it. Medicines are kept the same way, and a person may share one with chosen people in the house. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
 
 ## This website
 

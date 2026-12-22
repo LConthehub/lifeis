@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, errorMessage } from './ui';
 import { plural, t } from '../lang.js';
+import { TooMany, useRecipeRoom } from './PaidGate';
 
 const boxClass = 'h-5 w-5 shrink-0 rounded border-life-300 text-life-600';
 
@@ -18,6 +19,7 @@ export default function MealBoardPaste({ onDone }) {
   const [done, setDone] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const room = useRecipeRoom();
 
   const read = async (e) => {
     e.preventDefault();
@@ -82,6 +84,7 @@ export default function MealBoardPaste({ onDone }) {
     const refused = recipes.filter((r) => r.why);
     const thereThings = things.filter((g) => g.already);
     const count = chosenRecipes.length + chosenThings.length;
+    const over = room.limited && room.kept + chosenRecipes.length > room.free;
     return (
       <div className="space-y-3" data-look="mealboard-paste">
         <p className="text-sm font-medium text-life-800 dark:text-life-50">
@@ -118,9 +121,10 @@ export default function MealBoardPaste({ onDone }) {
         {refused.length > 0 && <p className="break-words text-xs text-red-700 dark:text-red-300">{t("Can't be kept: {list}", { list: refused.map((r) => `${r.title} (${r.why})`).join('; ') })}</p>}
         {look.skipped > 0 && <p className="text-xs text-gray-500 dark:text-life-300">{plural(look.skipped, "{n} part of the paste couldn't be read and will be left out.", "{n} parts of the paste couldn't be read and will be left out.")}</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
+        {over && <TooMany n={chosenRecipes.length} free={room.free} price={room.price} />}
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={() => setLook(null)} className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-200">{t('Back')}</button>
-          <button type="button" onClick={bringIn} disabled={busy || count === 0} className={`${buttonClass} min-h-[44px]`}>{busy ? t('Bringing in…') : t('Bring in {n}', { n: count })}</button>
+          {!over && <button type="button" onClick={bringIn} disabled={busy || count === 0} className={`${buttonClass} min-h-[44px]`}>{busy ? t('Bringing in…') : t('Bring in {n}', { n: count })}</button>}
         </div>
       </div>
     );

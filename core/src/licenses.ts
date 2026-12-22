@@ -112,10 +112,19 @@ const LEAD_KEY = (id: number) => `license_lead_${id}`;
 /** The day a renewal is first due: a lead before the license runs out. */
 export const dueBefore = (expires: string, lead: Lead): string => (lead.unit === 'day' ? addDays(expires, -lead.n) : addInterval(expires, -lead.n, lead.unit));
 
-/** What the renewal is called: "Renew Dana's driver's license". */
+/** Whether a name already says whose it is: "Emma's passport", with either apostrophe, "James' passport", "Pasaporte de Emma". */
+export function namesHolder(name: string, who: string): boolean {
+  const said = name.toLowerCase().replace(/’/g, "'");
+  const holder = who.toLowerCase().replace(/’/g, "'");
+  return said.startsWith(`${holder}'s `) || said.startsWith(`${holder}' `) || said.endsWith(` de ${holder}`);
+}
+
+/** What the renewal is called: "Renew Dana's driver's license". A name that already has the holder ("Emma's passport") is kept as it is. */
 export function renewalName(name: string, holder: string | null): string {
-  const what = /[A-Z]/.test(name.slice(1)) || /^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
-  return `Renew ${holder ? `${holder}'s ` : ''}${what}`.slice(0, 200);
+  const who = holder?.trim() ?? '';
+  const has = who !== '' && namesHolder(name, who);
+  const what = has ? name : /[A-Z]/.test(name.slice(1)) || /^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+  return `Renew ${who && !has ? `${who}'s ` : ''}${what}`.slice(0, 200);
 }
 
 function leadFrom(n: number | null | undefined, unit: string | null | undefined): Lead | null {

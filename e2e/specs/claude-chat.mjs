@@ -33,15 +33,18 @@ await page.route('**/api/assistant', async (route) => {
 });
 const asked = [];
 const answers = [
-  { answer: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**.",
+  { answer: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**.\n\nNo milk? A splash of water works in an omelette.",
+    sources: [{ where: 'Recipes', names: ['Omelette'] }, { where: 'Pantry', names: ['eggs', 'butter'] }],
+    parts: [{ from: 'records', text: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**." }, { from: 'general', text: 'No milk? A splash of water works in an omelette.' }],
     given: { question: '', earlier_messages_sent: 0, looked_up: [{ tool: 'get_recipes', asked: { search: 'dinner' }, returned: { recipes: [{ title: 'Omelette' }] } }, { tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }, { name: 'butter' }] } }] }, suggestions: [] },
   { answer: 'Here are both. Tap Yes on each one you want.',
+    parts: [{ from: 'general', text: 'Here are both. Tap Yes on each one you want.' }],
     given: { question: '', earlier_messages_sent: 2, looked_up: [{ tool: 'suggest_meal', asked: { day: today, meal: 'dinner', recipe: 'Omelette' }, returned: { shown: 'The suggestion is shown with Yes and No.' } }, { tool: 'suggest_grocery_item', asked: { item: 'milk' }, returned: { shown: 'The suggestion is shown with Yes and No.' } }] },
     suggestions: [
       { kind: 'meal', day: today, meal: 'dinner', recipe_id: omelette, title: 'Omelette', text: 'Plan Omelette for dinner, today' },
       { kind: 'grocery', label: 'milk', text: 'Add "milk" to the grocery list' },
     ] },
-  { answer: "Your records don't hold anything to watch yet.",
+  { answer: "Your records don't hold anything to watch yet.", parts: [{ from: 'records', text: "Your records don't hold anything to watch yet." }],
     given: { question: '', earlier_messages_sent: 4, looked_up: [{ tool: 'get_media', asked: { type: 'film' }, returned: { media: [] } }] }, suggestions: [] },
 ];
 await page.route('**/api/assistant/ask', async (route) => {
@@ -64,12 +67,16 @@ const ask = async (words) => {
 await ask('What can I make for dinner tonight?');
 const first = page.locator('[data-answer]').first();
 say('the answer shows bold and a list, with no stars left', (await first.locator('strong').count()) === 2 && (await first.locator('li').count()) === 2 && !/\*/.test(await first.innerText()));
+say('each part is labeled: From your records, then General idea', /From your records/.test(await chat.locator('[data-from="records"]').first().innerText()) && /General idea/.test(await chat.locator('[data-from="general"]').first().innerText()));
+const bars = await page.addStyleTag({ content: 'header, nav { visibility: hidden !important }' });
+await chat.screenshot({ path: shots + '/claude-chat-labels-375.png' });
+await bars.evaluate((el) => el.remove());
 await chat.getByText('What was sent to the model').first().click(); await wait(300);
 say('what was sent lists each look-up and what it returned', /get_pantry/.test(await chat.innerText()) && /"eggs"/.test(await chat.innerText()));
 await chat.getByText('What was sent to the model').first().click(); await wait(200);
 
 await ask("Put it on tonight's dinner, and add milk to the list");
-say('a follow-up sends the earlier question and answer with it', asked[1]?.history?.length === 2 && asked[1].history[0].text === 'What can I make for dinner tonight?' && asked[1].history[1].role === 'assistant');
+say('a follow-up sends the earlier question and answer with it', asked[1]?.history?.length === 2 && asked[1].history[0].text === 'What can I make for dinner tonight?' && asked[1].history[1].role === 'assistant' && /^\[records\]/.test(asked[1].history[1].text) && /\[general\]/.test(asked[1].history[1].text));
 const cards = page.locator('[data-suggestion]');
 say('two suggested changes, each with Yes and No', (await cards.count()) === 2 && (await cards.nth(0).getByRole('button', { name: 'Yes' }).count()) === 1);
 const groceryBefore = await page.evaluate(async () => (await (await fetch('/api/kitchen/grocery')).json()).length);
@@ -159,6 +166,38 @@ say('opening puts focus in the question box', await page.evaluate(() => document
 await inApp('/money');
 say('going to another page (the back button, say) closes the panel', (await page.getByRole('dialog', { name: 'Ask Life Is' }).count()) === 0);
 
+// "That's wrong": one tap, and that answer's words are not sent with the next question.
+await page.unroute('**/api/assistant/ask');
+await page.route('**/api/assistant/ask', async (route) => { asked.push(route.request().postDataJSON()); await route.fulfill({ json: answers[0] }); });
+await inApp('/'); await wait(500);
+await ask('What can I make for dinner tonight?');
+const checkedBox = page.locator('[data-chat] [data-checked]').last();
+say('a records answer says where it looked', /Looked at: Recipes \(Omelette\)/.test(await checkedBox.innerText()));
+await checkedBox.getByRole('button', { name: "That's wrong" }).click(); await wait(300);
+const tapSize = (await page.locator('[data-chat] [data-checked]').last().innerText());
+say('the answer is marked wrong', /Marked wrong/.test(tapSize));
+await ask('Try again?');
+say('the wrong answer is not sent back', /said this answer was wrong/.test(asked.at(-1).history.at(-1).text) && !/Omelette/.test(asked.at(-1).history.at(-1).text));
+
+// A long list that was only partly looked at says so under the answer.
+await page.unroute('**/api/assistant/ask');
+await page.route('**/api/assistant/ask', async (route) => route.fulfill({ json: { answer: 'You have 75 films.', parts: [{ from: 'records', text: 'You have 75 films. Here are some: **Paddington**.' }], sources: [{ where: 'Media', names: ['Paddington'] }], cut: [{ where: 'Media', shown: 60, total: 75 }], given: {}, suggestions: [] } }));
+await inApp('/'); await wait(500);
+await page.getByRole('textbox', { name: /Ask/ }).first().fill('What films do I have?');
+await page.getByRole('button', { name: 'Ask', exact: true }).first().click(); await wait(800);
+say('a cut-short list says how much was looked at', /Cut short: Media, 60 of 75 looked at\./.test(await page.locator('[data-cut]').last().innerText()));
+await page.locator('[data-checked]').last().screenshot({ path: shots + '/claude-chat-cut-375.png' });
+
+// An answer that follows from one part to the next: it says everywhere it looked, and a meal still waits for a tap.
+await page.unroute('**/api/assistant/ask');
+await page.route('**/api/assistant/ask', async (route) => route.fulfill({ json: { answer: '', parts: [{ from: 'records', text: 'Your **spinach** goes first, in 2 days.\n**Omelette** uses it, and Tuesday dinner is open.' }], sources: [{ where: 'Pantry', names: ['spinach'] }, { where: 'Recipes', names: ['Omelette'] }, { where: 'Meal plan', names: [] }], given: {}, suggestions: [{ kind: 'meal', day: '2046-03-06', meal: 'dinner', recipe_id: null, title: 'Omelette', text: 'Plan Omelette for dinner, Tue, Mar 6' }] } }));
+await inApp('/'); await wait(500);
+await page.getByRole('textbox', { name: /Ask/ }).first().fill("Use up what's about to go bad");
+await page.getByRole('button', { name: 'Ask', exact: true }).first().click(); await wait(800);
+say('an answer across areas says each place it looked', /Looked at: Pantry \(spinach\) \u00b7 Recipes \(Omelette\) \u00b7 Meal plan/.test(await page.locator('[data-checked]').last().innerText()));
+await page.locator('[data-checked]').last().evaluate((e) => e.scrollIntoView({ block: 'center' })); await wait(400);
+await page.screenshot({ path: shots + '/claude-chat-linked-375.png' });
+
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/ai'); await wait(1500);
 await openRow(page, '[data-assistant-settings]');
@@ -170,7 +209,7 @@ say('Settings says which model reads photos', /photos read by claude-sonnet-5-5/
 await card.getByRole('button', { name: 'Change' }).click(); await wait(400);
 say('the setup has a model for photos and a Media part', await card.locator('[data-photo-model]').isVisible() && (await card.locator('[data-photo-model]').inputValue()) === 'claude-sonnet-5-5' && /Media/.test(await card.innerText()));
 await card.getByText('How this works', { exact: true }).first().click(); await wait(300);
-say('what it sends (behind How this works) mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes adds it/.test(await card.innerText()));
+say('what it sends (behind How this works) mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes does it/.test(await card.innerText()));
 await card.locator('[data-photo-model]').scrollIntoViewIfNeeded();
 await page.screenshot({ path: shots + '/claude-chat-settings-375.png' });
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');

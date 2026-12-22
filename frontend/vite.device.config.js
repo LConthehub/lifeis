@@ -6,7 +6,11 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  build: { outDir: 'dist-device', rollupOptions: { input: 'device.html' }, target: 'es2022' },
+  build: {
+    // A font packed into the styles is blocked by Life Is's own page rule (font-src 'self'), so fonts always stay files.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
+    outDir: 'dist-device', rollupOptions: { input: 'device.html' }, target: 'es2022',
+  },
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   // The core and the handlers live beside this folder, not inside it.
   server: { fs: { allow: ['..'] } },

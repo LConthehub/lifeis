@@ -74,7 +74,11 @@ export async function projectsYear(c: YearContext, ago: Ago): Promise<void> {
 
   // The summer dress the demo already has: an earlier evening to pick the pattern.
   const dress = (await making.listProjects()).find((p) => p.name === 'Linen summer dress');
-  if (dress) await sessionOn(c, dress.id, ago(25), 45, 'Chose the pattern, traced it out');
+  if (dress) {
+    await sessionOn(c, dress.id, ago(25), 45, 'Chose the pattern, traced it out');
+    // It was started before its first evening of work, not on the day the demo was made.
+    await c.db.run("UPDATE projects SET started_on = ? WHERE id = ? AND started_on > ?", [ago(27), dress.id, ago(25)]);
+  }
 }
 
 // ---------- the calendar, and plans, with a bigger crop at the end of the year ----------

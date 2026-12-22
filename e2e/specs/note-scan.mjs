@@ -22,6 +22,7 @@ page.on('dialog', (d) => d.accept());
 const wait = (ms = 700) => page.waitForTimeout(ms);
 const send = (method, address, body) => page.evaluate(async ([m, a, b]) => { const r = await fetch(a, { method: m, headers: { 'Content-Type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) }); return r.status === 204 ? null : r.json(); }, [method, address, body]);
 const dialog = page.getByRole('dialog');
+const scanNote = async () => { if (!(await page.locator('[data-scan-note]').count())) await page.getByRole('button', { name: 'More', exact: true }).click(); await page.locator('[data-scan-note]').click(); };
 const text = async (selector = 'main') => (await page.locator(selector).first().innerText()).replace(/\s+/g, ' ');
 const sideways = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 const shoot = (name) => page.screenshot({ path: `${shots}/note-scan-${name}-375.png`, fullPage: true });
@@ -56,8 +57,10 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 // ---- groceries: a photo of a handwritten list ----
 await page.goto(base + '/groceries'); await wait(1500);
-check('Groceries has a Scan a note button', await page.locator('[data-scan-note]').count() === 1);
-await page.locator('[data-scan-note]').click(); await wait(800);
+// An empty list keeps Scan a note under More; with something on the list it sits beside More.
+check('an empty Groceries keeps Scan a note under More', await page.locator('[data-scan-note]').count() === 0);
+await scanNote(); await wait(800);
+check('Groceries has a Scan a note button', true);
 const intro = await dialog.innerText();
 check('the first screen says the photo is read on this device and is not sent or kept', /here on this device/.test(intro) && /not sent anywhere and is not kept/.test(intro), intro);
 check('with no AI turned on it says how to get one, and offers typing', /turn on the assistant in Settings/.test(intro) && await dialog.getByLabel('Or type or paste the note').count() === 1, intro);
@@ -111,7 +114,7 @@ check('nothing went onto Jottings from the grocery note', (await send('GET', '/a
 
 // ---- to-do: Jottings ----
 await page.goto(base + '/jottings'); await wait(1200);
-await page.locator('[data-scan-note]').click(); await wait(600);
+await scanNote(); await wait(600);
 await dialog.getByLabel('Choose or take a photo of a note').setInputFiles({ name: 'note.jpg', mimeType: 'image/jpeg', buffer: await picture(['call the vet', 'fix the porch light', 'return library books']) });
 for (let i = 0; i < 40 && await page.locator('[data-scan-review]').count() === 0 && !/sharper photo|couldn't be read|No lines/.test(await dialog.innerText()); i += 1) await wait(2000);
 let todoRead = await page.locator('[data-scan-review="todo"]').count() === 1 && (await lineTexts()).length === 3;
@@ -131,7 +134,7 @@ check('Add put the three lines on Jottings', jots.length === 3 && ['call the vet
 check('Jottings shows them and says what was added', /Added 3 to your to-do list/.test(await text('main')) && /fix the porch light/i.test(await text('main')), await text('main'));
 check('the grocery list is unchanged by the to-do note', (await send('GET', '/api/kitchen/grocery')).length === 3);
 // A shopping note scanned on the to-do page is guessed as groceries and can be switched.
-await page.locator('[data-scan-note]').click(); await wait(500);
+await scanNote(); await wait(500);
 await dialog.getByLabel('Or type or paste the note').fill('bread, butter, 3 cans tomatoes');
 await dialog.getByRole('button', { name: 'Look it over' }).click(); await wait(1000);
 check('a shopping note on the to-do page is guessed as Groceries', await page.locator('[data-scan-review="groceries"]').count() === 1);
@@ -141,7 +144,7 @@ await dialog.getByRole('button', { name: 'Close' }).click().catch(() => {}); awa
 await page.addInitScript(() => { window.lifeisApp = { place: { kind: 'device' } }; });
 await page.route('**/api/access', (route) => route.fulfill({ json: { state: 'ended', days_left: 0, trial_days: 14, price: '$14.99' } }));
 await page.goto(base + '/groceries'); await wait(1500);
-await page.locator('[data-scan-note]').click(); await wait(800);
+await scanNote(); await wait(800);
 check('after the trial there is no AI button, and no nagging before a photo is tried', await dialog.locator('[data-scan-ai]').count() === 0 && await dialog.locator('[data-scan-unlock]').count() === 0, await dialog.innerText());
 await dialog.getByLabel('Choose or take a photo of a note').setInputFiles({ name: 'blank.jpg', mimeType: 'image/jpeg', buffer: await picture([], true) });
 for (let i = 0; i < 40 && await dialog.locator('[data-scan-unlock]').count() === 0; i += 1) await wait(2000);

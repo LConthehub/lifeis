@@ -17,6 +17,7 @@ export function allergyRoutes(db: Db): Route[] {
     ['DELETE', at('/words/:id'), async (c) => ({ json: await mine(c).removeWord(c.id) })],
     ['PUT', at('/swaps'), async (c) => ({ json: await mine(c).setSwap(read.text(c.body, 'allergen'), read.text(c.body, 'word'), read.maybeText(c.body, 'swap')) })],
     ['POST', at('/swaps/reset'), async (c) => ({ json: await mine(c).resetSwap(read.text(c.body, 'allergen'), read.text(c.body, 'word')) })],
+    ['POST', at('/meals'), async (c) => ({ json: await mine(c).textFlags(read.texts(c.body, 'texts')) })],
     ['GET', at('/recipes'), async (c) => ({ json: await mine(c).recipeIds() })],
     ['GET', at('/recipes/:id'), async (c) => ({ json: await mine(c).recipe(c.id) })],
     ['GET', at('/status'), async (c) => {

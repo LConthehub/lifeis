@@ -39,6 +39,11 @@ export type EventInput = {
   just_me?: boolean;
 };
 export type Event = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; travel_minutes: number | null; just_me: boolean; /** Made by the viewer. */ mine: boolean; tag_list: TagRef[] };
+/**
+ * One event or reminder in a stretch of days, said once (an event over several days is one line, not one a day). A
+ * yearly date is one line for each time it comes round. For scripts and Home Assistant, through an API key.
+ */
+export type EventLine = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; just_me: boolean };
 /** One coming round of a date that returns every year. */
 export type YearlyDate = { id: number; title: string; day: string; time: string | null; note: string | null; /** How many years since the first. */ years: number };
 
@@ -219,6 +224,30 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     getEvent: event,
+
+    /**
+     * The events and reminders the viewer sees in the `days` days from `start`, each once, soonest first and all-day ones
+     * first on their day. Nothing borrowed from other parts (meals, chores, plans, care): only what is on the calendar itself.
+     */
+    async events(start: string, days = 14): Promise<EventLine[]> {
+      dayNumber(start);
+      if (!(Number.isInteger(days) && days >= 1 && days <= 62)) throw new Problem(400, '1 to 62 days');
+      const end = addDays(start, days - 1);
+      const line = (e: Kept, day: string): EventLine => ({
+        id: e.id, title: e.title, day, end_day: e.yearly === 1 ? null : e.end_day, time: e.time, note: e.note, yearly: e.yearly === 1, just_me: e.just_me === 1,
+      });
+      const out: EventLine[] = [];
+      for (const e of await db.all<Kept>(
+        `SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [end, start])) out.push(line(e, e.day));
+      for (const e of await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 1 AND day <= ?`, [end])) {
+        const first = Number(e.day.slice(0, 4));
+        for (let year = Math.max(first, Number(start.slice(0, 4))); year <= Number(end.slice(0, 4)); year += 1) {
+          const day = year === first ? e.day : inYear(e.day, year);
+          if (day >= start && day <= end) out.push(line(e, day));
+        }
+      }
+      return out.sort((a, b) => inOrder(a.day, b.day) || inOrder(a.time ?? '', b.time ?? '') || a.id - b.id);
+    },
 
     /** The birthdays, anniversaries and other yearly dates in the `days` days from `start`. */
     async yearly(start: string, days = 30): Promise<YearlyDate[]> {

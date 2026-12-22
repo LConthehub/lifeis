@@ -11,6 +11,8 @@ import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/i
 import App from '../App';
 import '../index.css';
 import '../look.css';
+import '../themes.css';
+import '../themeTouches.css';
 import '../timeZone.js';
 import '../reachSetup.js';
 import { answerInside } from './adapter.js';
@@ -22,11 +24,18 @@ import { printOnPhone } from './phonePrint.js';
 import { clearSignOutState } from '../screenGuard.js';
 import { leaveForFresh, olderOnes, switchToOld } from './oldData.js';
 import { t } from '../lang.js';
+import { onApple } from '../where.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
-// Printing works the same wherever the household is kept. Only Android needs this, and only it has the plugin.
-if (Capacitor.getPlatform() === 'android') printOnPhone();
+// The phone's own reminders. In a browser, where the app is only tried out, a walk-through can hand in a stand-in.
+const remindsHere = onPhone || (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && Boolean(window.lifeisTryNotifications));
+// A tap on a reminder, or on its "Later" button, may be the only reason the phone wakes the app (on the lock screen or
+// from a watch), so this listens from the first moment, before the database is opened or anything else is waited on.
+if (remindsHere) import('./phoneReminders.js').then((m) => m.followReminderTaps(goTo)).catch((problem) => console.error(problem));
+// Printing works the same wherever the household is kept. Only the phone apps need this: Android's plugin is
+// LifeIsPrint.java, the iPhone's is LifeIsPrint.swift. A browser prints by itself.
+if (['android', 'ios'].includes(Capacitor.getPlatform())) printOnPhone();
 /** The one-time unlock (unlock.js), once Life Is is keeping things on this device. */
 let unlock = null;
 
@@ -66,9 +75,10 @@ async function onThisPhone() {
   // When the free trial began is kept in the phone's keystore, not the database, so bringing a backup back
   // neither restarts it nor ends it. Whether it is unlocked comes from Google Play (unlock.js); only the answer is kept here.
   // The keystore turns a stored date back into a Date, so it is made text again here.
+  // On the iPhone the trial waits for a tap (asks_first), and unlock.js keeps the day Apple says it began.
   const trialDay = async () => { const day = await kept.get('trial_started'); return day instanceof Date ? day.toISOString() : day ?? null; };
   const held = {
-    read: async () => ({ trial_started: await trialDay(), unlocked: [true, 'true'].includes(await kept.get('unlocked')) }),
+    read: async () => ({ trial_started: await trialDay(), unlocked: [true, 'true'].includes(await kept.get('unlocked')), asks_first: onApple() }),
     begin: (iso) => kept.set('trial_started', iso),
   };
   const answer = await deviceAnswers(db, outside, held);
@@ -147,10 +157,8 @@ async function start() {
   };
   root.render(<React.StrictMode><App /></React.StrictMode>);
   if (place.kind === 'device') { weeklyBackup(); lookAtUnlock(); }
-  if (onPhone) {
-    await followLinks();
-    await phoneReminders();
-  }
+  if (onPhone) await followLinks();
+  if (remindsHere) await phoneReminders();
 }
 
 /**
@@ -180,11 +188,13 @@ async function useOldData() {
 
 /** The morning reminders made on the phone: scheduled now, again whenever the app comes back, and when changed. */
 async function phoneReminders() {
-  const { scheduleReminders, followReminderTaps } = await import('./phoneReminders.js');
+  const tools = await import('./phoneReminders.js');
+  const { scheduleReminders } = tools;
+  // Only a walk-through's stand-in is given the module (to set a timer notice) and the app's own requests (to set things up).
+  if (!Capacitor.isNativePlatform() && window.lifeisTryNotifications) Object.assign(window.lifeisTryNotifications, { module: tools, axios });
   const { App: Phone } = await import('@capacitor/app');
   // A change of what reminders say (Settings) sets them all again at once, so no old words are left waiting.
   const again = (event) => scheduleReminders({ reword: Boolean(event?.detail?.reword) }).catch((problem) => console.error(problem));
-  followReminderTaps(goTo);
   Phone.addListener('appStateChange', ({ isActive }) => { if (isActive) again(); });
   window.addEventListener('lifeis-reminders', again);
   await again();

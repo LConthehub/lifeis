@@ -30,6 +30,7 @@ const itemFrom = (body: Body) => ({
   ...(sent(body, 'barcode') ? { barcode: read.maybeText(body, 'barcode') } : {}),
   ...(sent(body, 'activities') ? { activities: read.texts(body, 'activities') } : {}),
   ...(sent(body, 'records') ? { records: recordsFrom(read.record(body, 'records')) } : {}),
+  ...(sent(body, 'batteries') ? { batteries: body.batteries === null ? null : (r => ({ size: read.maybeText(r, 'size'), count: read.maybeWhole(r, 'count') }))(read.record(body, 'batteries')) } : {}),
   ...(sent(body, 'insured') ? { insured: read.yesNo(body, 'insured') } : {}),
   ...(sent(body, 'needs_name') ? { needs_name: read.yesNo(body, 'needs_name') } : {}),
   ...(sent(body, 'own_fields') ? { own_fields: read.records(body, 'own_fields').map((f) => ({ name: read.maybeText(f, 'name') ?? '', value: read.maybeText(f, 'value') ?? '' })) } : {}),
@@ -238,6 +239,12 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       if (!one) return { status: 404, json: { detail: 'Not found' } };
       return { json: one };
     }],
+    // What is already owned under this exact name (any case): "Fill this place" and packing move it instead of adding a copy.
+    ['GET', at('things/same-name'), async (c) => {
+      const name = c.query.get('name') ?? '';
+      if (!name.trim() || name.length > 200) throw notUnderstood('name');
+      return { json: await things(c).namedLike(name) };
+    }],
     ['GET', at('things/items/:id/sharing'), async (c) => ({ json: await things(c).sharing(c.id) })],
     ['PUT', at('things/items/:id/sharing'), async (c) => ({ json: await things(c).shareWith(c.id, read.wholes(c.body, 'people')) })],
     ['POST', at('things/items'), async (c) => {
@@ -333,7 +340,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     }],
     ['DELETE', at('things/items/:id/links/[0-9]{1,15}'), async (c) => ({ json: await links(c).remove(c.id, Number(/\/([0-9]{1,15})$/.exec(c.path)?.[1] ?? 0)) })],
     ['GET', at('things/items/:id'), async (c) => ({ json: await things(c).getItem(c.id) })],
-    ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, itemFrom(c.body)) })],
+    ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, { ...itemFrom(c.body), ...(sent(c.body, 'kind_id') ? { kind_id: read.maybeWhole(c.body, 'kind_id') } : {}) }) })],
     ['DELETE', at('things/items/:id'), async (c) => (await things(c).deleteItem(c.id), { status: 204 })],
 
     // ==================== UPKEEP ====================
@@ -372,6 +379,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
         json: await jobs(c).done(c.id, {
           day: read.maybeText(c.body, 'day'), reading: read.maybeNumber(c.body, 'reading'), minutes: read.maybeWhole(c.body, 'minutes'),
           cost_cents: read.maybeWhole(c.body, 'cost_cents'), note: read.maybeText(c.body, 'note'), by_member: read.maybeWhole(c.body, 'by_member'),
+          by_me: read.yesNo(c.body, 'by_me', false),
           spend: spend ? { category_id: read.maybeWhole(spend, 'category_id') } : null,
         }),
       };
@@ -474,6 +482,14 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     })],
     ['DELETE', at('projects/pictures/:id'), async (c) => ({ json: await making(c).removePicture(c.id) })],
 
+    ['POST', at('projects/:id/steps'), async (c) => ({ status: 201, json: await making(c).addStep(c.id, read.text(c.body, 'text')) })],
+    ['PUT', at('projects/steps/:id'), async (c) => {
+      // Either or both: new words, and checked or unchecked.
+      if (sent(c.body, 'text')) await making(c).renameStep(c.id, read.text(c.body, 'text'));
+      return { json: sent(c.body, 'done') ? await making(c).checkStep(c.id, read.yesNo(c.body, 'done')) : await making(c).getProjectOfStep(c.id) };
+    }],
+    ['POST', at('projects/steps/:id/move'), async (c) => ({ json: await making(c).moveStep(c.id, read.text(c.body, 'direction') as 'up' | 'down') })],
+    ['DELETE', at('projects/steps/:id'), async (c) => ({ json: await making(c).removeStep(c.id) })],
     ['POST', at('projects/:id/lines'), async (c) => ({ status: 201, json: await making(c).addLine(c.id, lineFrom(c.body)) })],
     ['PUT', at('projects/lines/:id'), async (c) => ({ json: await making(c).updateLine(c.id, lineFrom(c.body)) })],
     ['DELETE', at('projects/lines/:id'), async (c) => ({ json: await making(c).removeLine(c.id) })],

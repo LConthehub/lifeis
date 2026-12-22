@@ -11,6 +11,7 @@ import { searchNow } from '../browserDemo.js';
 import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { saidAmount, saidStarter, saidUnit } from '../saidThings.js';
 import { rich } from '../components/Rich';
+import AskReminder, { askReminder } from '../components/AskReminder';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
 export const KINDS = { job: [t('Jobs'), 'upkeep', t('Done')], bill: [t('Bills'), 'bill', t('Paid')], renewal: [t('Renewals'), 'renewal', t('Renewed')], chore: [t('Chores'), 'chore', t('Done')] };
@@ -197,6 +198,7 @@ export default function UpkeepPage() {
       const group = groupOf(j);
       const { data } = await axios.post(`/api/things/upkeep/${j.id}/done`, {});
       swap(data.job); rescore();
+      if (!data.added) return; // already done today: nothing new to undo
       setDidToday((m) => ({ ...m, [j.id]: { rec: Math.max(...data.done.map((d) => d.id)), group, details: false } }));
     } catch (err) { setDidError(errorMessage(err, t("That didn't save. Try again."))); }
   };
@@ -217,6 +219,7 @@ export default function UpkeepPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Upkeep')}</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>{t('+ New')}</button>
       </div>
+      <AskReminder />
       <div className="flex flex-wrap items-center gap-2">
       <div className="contents" role="group" aria-label={t('What to show')}>
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t('Show')} className={`${inputClass} min-h-11 !w-auto max-w-full`}>
@@ -505,7 +508,7 @@ function JobForm({ job, onDone }) {
       tools: form.tools, supplies: form.supplies.map((s) => ({ item_id: s.item_id, quantity: s.quantity === '' ? null : Number(s.quantity), unit: s.unit || null })),
       ...(making && !dated && form.last_day ? { last_done: { day: form.last_day, reading: form.last_reading === '' ? null : Number(form.last_reading) } } : {}),
     };
-    try { const { data } = job.id ? await axios.put(`/api/things/upkeep/${job.id}`, body) : await axios.post('/api/things/upkeep', body); data.tag_list = await saveTags('job', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); }
+    try { const { data } = job.id ? await axios.put(`/api/things/upkeep/${job.id}`, body) : await axios.post('/api/things/upkeep', body); data.tag_list = await saveTags('job', data.id, tags); onDone(data); if (!job.id) askReminder(); } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); }
   };
 
   const dated = form.kind === 'bill' || form.kind === 'renewal';
@@ -641,7 +644,7 @@ function DoneForm({ job, onDone, replace = null }) {
       if (replace && !cleared.current) { await axios.delete(`/api/things/upkeep/done/${replace}`); cleared.current = true; }
       onDone((await axios.post(`/api/things/upkeep/${job.id}/done`, {
         day: form.day, reading: form.reading === '' ? null : Number(form.reading), minutes: form.minutes === '' ? null : Number(form.minutes),
-        cost_cents: cents, note: form.note || null, by_member: who === '' ? null : Number(who), spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
+        cost_cents: cents, note: form.note || null, by_member: who === '' ? null : Number(who), by_me: who === '', spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
       })).data);
     } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); setBusy(false); }
   };

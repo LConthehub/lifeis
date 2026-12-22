@@ -66,6 +66,48 @@ const OWN = new Map<string, string>([
   ['dozen', 'dozen'], ['dozens', 'dozen'], ['doz', 'dozen'],
 ]);
 
+// Spanish unit words, for families who type groceries and recipes in Spanish. Each one is another name for a unit above, so
+// "2 tazas" and "2 cups" add up. Only read after a number, like every unit. Left out on purpose, because they are also
+// plain words or foods: "hoja", "rama" (bay leaf and branch), "vaso", "cuarto", "once", "sal", "pan", "vela".
+const SPANISH = new Set<string>();
+const spanish = (canonicalName: string, ...words: string[]) => {
+  const base = TABLE.get(canonicalName);
+  for (const word of words) {
+    SPANISH.add(word);
+    if (base) TABLE.set(word, base);
+    else OWN.set(word, canonicalName);
+  }
+};
+spanish('cup', 'taza', 'tazas');
+spanish('tbsp', 'cucharada', 'cucharadas', 'cda', 'cdas');
+spanish('tsp', 'cucharadita', 'cucharaditas', 'cdta', 'cdtas');
+spanish('lb', 'libra', 'libras');
+spanish('oz', 'onza', 'onzas');
+spanish('gallon', 'galón', 'galon', 'galones');
+spanish('pint', 'pinta', 'pintas');
+spanish('l', 'litro', 'litros', 'lt', 'lts');
+spanish('ml', 'mililitro', 'mililitros');
+spanish('g', 'gramo', 'gramos', 'grs');
+spanish('kg', 'kilo', 'kilos', 'kilogramo', 'kilogramos');
+spanish('can', 'lata', 'latas');
+spanish('clove', 'diente', 'dientes');
+spanish('pinch', 'pizca', 'pizcas');
+spanish('package', 'paquete', 'paquetes');
+spanish('packet', 'sobre', 'sobres');
+spanish('bag', 'bolsa', 'bolsas');
+spanish('box', 'caja', 'cajas');
+spanish('jar', 'frasco', 'frascos');
+spanish('bunch', 'manojo', 'manojos');
+spanish('slice', 'rebanada', 'rebanadas', 'rodaja', 'rodajas', 'lonja', 'lonjas');
+spanish('dozen', 'docena', 'docenas');
+spanish('bar', 'barra', 'barras');
+spanish('handful', 'puñado', 'puñados', 'punado', 'punados');
+spanish('bottle', 'botella', 'botellas');
+spanish('carton', 'cartón', 'carton', 'cartones');
+spanish('head', 'cabeza', 'cabezas');
+spanish('sprig', 'ramita', 'ramitas');
+spanish('piece', 'trozo', 'trozos', 'pieza', 'piezas');
+
 const FRACTIONS = new Map<string, number>([
   ['½', 0.5], ['⅓', 1 / 3], ['⅔', 2 / 3], ['¼', 0.25], ['¾', 0.75], ['⅕', 0.2], ['⅖', 0.4], ['⅗', 0.6], ['⅘', 0.8],
   ['⅙', 1 / 6], ['⅚', 5 / 6], ['⅛', 0.125], ['⅜', 0.375], ['⅝', 0.625], ['⅞', 0.875],
@@ -154,6 +196,21 @@ export function nameKey(name: string): string {
   return [...words.slice(0, -1), last].join(' ');
 }
 
+const UNIT_WORDS = [...SPANISH].sort((x, y) => y.length - x.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const SPANISH_COUNTS: Record<string, string> = { un: '1', una: '1', uno: '1', dos: '2', tres: '3', cuatro: '4', cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9', diez: '10', once: '11', doce: '12', media: '1/2', medio: '1/2' };
+// "una taza", "dos latas", "media docena": a number word, but only right before a Spanish unit word, so "un pollo" is left alone.
+// ("once" is Spanish for eleven and English for one time: it only counts here, in front of a unit, where it can't be English.)
+const SPANISH_COUNT = new RegExp(`^(${Object.keys(SPANISH_COUNTS).join('|')})\\s+(?=(?:${UNIT_WORDS})\\.?(?:\\s|$|,))`, 'i');
+// "1 y 1/2 tazas", "2 y media tazas": one and a half.
+const SPANISH_AND = new RegExp(`^(\\d+)\\s+y\\s+(\\d+/\\d+|media|medio|[${F}])(?=\\s)`, 'i');
+// Words after a Spanish unit that belong to the measure, then "de": "1 cucharada sopera de aceite", "2 tazas de arroz".
+const SPANISH_OF = /^(?:(?:soperas?|rasas?|colmadas?)\s+)?(?:(?:(?:grandes?|peque[ñn]as?|medianas?|llenas?)\s+)?(?:de\s+(?:la|los|las)|del|de)\s+(?=\S)|(?=\S))/i;
+// "diente de león" is a dandelion, not a clove.
+const NOT_A_UNIT = /^dientes?\s+de\s+le[oó]n\b/i;
+// "milk x2", "eggs x 12": a count after the food. Up to two digits, so a model such as "x64" is not read as a count.
+// Right after a number it is a size, not a count ("lumber 2 x 4").
+const TIMES_AFTER = /^(.*[^\W\d_](?:.*[^\d\s])?)\s+[x×]\s?(\d{1,2})$/i;
+
 /**
  * The amount, unit, name and note read from an ingredient line. Anything not understood is left out:
  * "Salt to taste" has no quantity and the name "Salt".
@@ -161,6 +218,8 @@ export function nameKey(name: string): string {
 export function parseLine(line: string): ParsedLine {
   let rest = line.trim();
   let quantity: number | null = null;
+  rest = rest.replace(SPANISH_AND, (_all, whole: string, part: string) => `${whole} ${/^(media|medio)$/i.test(part) ? '1/2' : part}`);
+  rest = rest.replace(SPANISH_COUNT, (_all, word: string) => `${SPANISH_COUNTS[word.toLowerCase()]!} `);
   const m = AMOUNT.exec(rest);
   if (m?.groups) {
     try {
@@ -173,6 +232,7 @@ export function parseLine(line: string): ParsedLine {
     }
   }
   let unitName: string | null = null;
+  let inSpanish = false;
   if (quantity !== null) {
     // A size in brackets after the number ("1 (14 oz) can tomatoes") belongs to the note.
     const size = /^\(([^)]*)\)\s*/.exec(rest);
@@ -187,6 +247,8 @@ export function parseLine(line: string): ParsedLine {
     }
     for (const { word, starts } of unitName ? [] : CANDIDATES) {
       if (starts.test(lowered)) {
+        if (SPANISH.has(word) && NOT_A_UNIT.test(lowered)) continue;
+        inSpanish = SPANISH.has(word);
         unitName = canonical(word);
         rest = rest.slice(word.length).replace(/^[. ]+/, '');
         break;
@@ -195,6 +257,11 @@ export function parseLine(line: string): ParsedLine {
     if (bracket) rest = `${rest} (${bracket})`;
   }
   rest = rest.trim().replace(/^of\s+/i, '');
+  if (inSpanish) rest = rest.replace(SPANISH_OF, '');
+  if (quantity === null) {
+    const times = TIMES_AFTER.exec(rest);
+    if (times) { quantity = Number(times[2]); rest = times[1]!; }
+  }
   const comma = rest.indexOf(',');
   let name = comma === -1 ? rest : rest.slice(0, comma);
   let note = comma === -1 ? '' : rest.slice(comma + 1);

@@ -26,6 +26,10 @@ const ProjectPage = lazyPage(() => import('./pages/Projects').then((m) => ({ def
 const Calendar = lazyPage(() => import('./pages/Calendar'));
 const MediaPage = lazyPage(() => import('./pages/Media'));
 const MediaTitlePage = lazyPage(() => import('./pages/Media').then((m) => ({ default: m.MediaTitlePage })));
+const CheckedOutPage = lazyPage(() => import('./pages/Checkout'));
+const StackPage = lazyPage(() => import('./pages/Checkout').then((m) => ({ default: m.StackPage })));
+const HadItPage = lazyPage(() => import('./pages/Checkout').then((m) => ({ default: m.HadItPage })));
+const BeforePage = lazyPage(() => import('./pages/Checkout').then((m) => ({ default: m.BeforePage })));
 const Servers = lazyPage(() => import('./pages/Servers'));
 const ListsPage = lazyPage(() => import('./pages/Lists'));
 const ListPage = lazyPage(() => import('./pages/Lists').then((m) => ({ default: m.ListPage })));
@@ -89,12 +93,14 @@ const DoAction = lazyPage(() => import('./pages/DoAction'));
 import { LifeFirstRun } from './components/LifeAreas';
 import Search from './components/Search';
 import AccessNote from './components/AccessNote';
+import TrialEndedDialog from './components/TrialEndedDialog';
+import TrialStartDialog from './components/TrialStartDialog';
+import { coversPath } from './trialParts';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
 import { useHeadingTones } from './components/look';
-import { TickerBand } from './components/Ticker';
-import { refreshTicker } from './tickerStore';
+import { ThemeRain } from './components/ThemeTouches';
 import PageLoading from './components/PageLoading';
 import { useKeyboardOpen } from './keyboard.js';
 import { t } from './lang.js';
@@ -104,10 +110,12 @@ import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
+import { clearWatchHome, startWatchHome } from './device/watchHome';
+import { WATCH_CHANGED, watchOn } from './device/watchCook';
+import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
-import { watchColorsAccess } from './colors.js';
 
 /** The phone app keeping its own data, and the demo that runs in a browser: no sign-in, so Hide now only covers the screen. */
 const deviceOnly = () => onDevice() || isBrowserDemo;
@@ -142,7 +150,7 @@ const SECTIONS = [
   { word: 'spending', shown: 'budgeted', icon: 'bill', home: '/money', owns: (path) => path.startsWith('/money'), tabs: [['/money', 'This month'], ['/money/income', 'Income and bills'], ['/money/goals', 'Goals'], ['/money/splits', 'Splits'], ['/money/year', 'Year']] },
   { word: 'enjoying', shown: 'entertaining', icon: 'media', home: '/media', owns: (path) => path.startsWith('/media'),
     // The third place in a tab is the older addresses that still open it (the book shelves are now chips in the Collection).
-    tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
+    tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks', '/media/out']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
 ];
 
 // The tabs a household can turn off (Settings, "What Life Is shows"). A tab whose section is off is tucked away, never deleted:
@@ -225,14 +233,12 @@ export default function App() {
     if (!deviceOnly() && signOutPending()) finish();
     else check();
   }, [check, finish]);
-  // The paid colors (Settings > Look) are put away on the phone once its free trial has ended, and come back once unlocked.
-  useEffect(() => watchColorsAccess(), []);
   // A name saved in Settings shows at once, without signing out.
   useEffect(() => { window.addEventListener('lifeis:name-changed', check); return () => window.removeEventListener('lifeis:name-changed', check); }, [check]);
   useEffect(() => {
     // Any "not logged in" answer (the session ran out) goes back to the login page.
     const id = axios.interceptors.response.use((r) => r, (err) => {
-      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { clearChat(); setAuth((a) => ({ ...a, user: null })); }
+      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { markSessionExpired(); clearChat(); setAuth((a) => ({ ...a, user: null })); }   // an expired session keeps the Messages card notes waiting for a retry
       return Promise.reject(err);
     });
     return () => axios.interceptors.response.eject(id);
@@ -255,7 +261,7 @@ export default function App() {
     generation.current += 1;
     // Dishes being cooked stay on the screen after the idle sign-out (held in memory only). Any other way out clears them, and every place kept here.
     if (reason === 'idle') holdForSignOut(); else clearKept();
-    wipePlaces(); clearChat();
+    wipePlaces(); clearChat(); clearSharePicture({ all: true });
     heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
     if (server && !device) markSignOutPending();
     const waiting = !device && signOutPending();
@@ -270,7 +276,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
-    clearKept(); wipePlaces(); clearChat();
+    clearKept(); wipePlaces(); clearChat(); setShareCovered(true); clearSharePicture({ all: true });
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
@@ -296,6 +302,7 @@ export default function App() {
   const openCover = useCallback(async () => {
     if (!deviceOnly() && signOutPending() && !(await finish())) return false;
     setCoverState(null);
+    setShareCovered(false);
     generation.current += 1;
     setNotice('');
     document.title = 'Life Is';
@@ -378,6 +385,12 @@ export default function App() {
     const look = setInterval(() => { if (heldRanOut()) clearKept(); }, 30_000);
     return () => clearInterval(look);
   }, [keptCooking]);
+  // The copy for the Messages app is deleted whenever the signed-out screen shows, and while the cover is up (shareCards.js).
+  const signedOutScreen = auth.user === null;
+  useEffect(() => { setShareCovered(Boolean(cover)); }, [cover]);
+  useEffect(() => { if (signedOutScreen || cover) clearSharePicture(); }, [signedOutScreen, cover]);
+  // The watch too: a session that ran out while the app was closed never got to empty it.
+  useEffect(() => { if (signedOutScreen) clearWatchHome(); }, [signedOutScreen]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 
@@ -420,8 +433,14 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
-  // The ticker's lines are read again on each page, so they follow what changed.
-  useEffect(() => { refreshTicker(); }, [pathname]);
+  // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
+  const watchKind = user.kind ?? 'adult';
+  // Only once the person turned the Apple Watch on in Settings; turning it off stops this, which empties the watch.
+  const [watching, setWatching] = useState(watchOn);
+  useEffect(() => { const look = () => setWatching(watchOn()); window.addEventListener(WATCH_CHANGED, look); return () => window.removeEventListener(WATCH_CHANGED, look); }, []);
+  useEffect(() => (watching ? startWatchHome({ putAway: watchKind === 'adult', userId: user.id }) : undefined), [user.id, watchKind, watching]);
+  // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
+  useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.
   useEffect(() => {
     const name = () => {
@@ -466,6 +485,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
     <div className="safe-sides min-h-screen">
       {/* The bar and the stripe under it stay in sight together. The stripe sits close under the bar's last row. */}
       <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
+        <ThemeRain />
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
@@ -491,7 +511,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           )}
         </div>
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
-        <TickerBand plain={<BarStripe />} />
+        <BarStripe />
       </header>
       <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}
@@ -503,7 +523,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             {' '}{t('Things that reach outside (email, look-ups, sharing links) are turned off here.')} <a href="https://lifeis.living" className="underline">{t('About Life Is')}</a>
           </p>
         )}
-        <AccessNote show={adult && Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
+        <AccessNote show={adult && coversPath(pathname)} pathname={pathname} />
+        <TrialEndedDialog />
+        <TrialStartDialog />
         <Suspense fallback={<PageLoading />}>
         {!reachableBy(user, pathname) ? <ForAdults /> : (
         <Routes>
@@ -579,6 +601,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/media/lists/:id" element={<ListPage />} />
           <Route path="/media/connections" element={<Servers />} />
           <Route path="/media/servers" element={<Servers />} />
+          <Route path="/media/out" element={<CheckedOutPage />} />
+          <Route path="/media/out/stack" element={<StackPage />} />
+          <Route path="/media/out/before" element={<BeforePage />} />
+          <Route path="/media/:id/history" element={<HadItPage />} />
           <Route path="/media/:id" element={<MediaTitlePage />} />
           <Route path="/tags" element={<TagsPage />} />
           <Route path="/tags/:id" element={<TagPage />} />

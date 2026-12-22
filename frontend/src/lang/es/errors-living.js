@@ -398,6 +398,7 @@ export default {
   "Turn on hunting for this trip first": 'Primero activa Caza para este viaje',
   "Pick one of: Driving, Travel, Work, Outdoors, Pets, Vehicle, Other": 'Elige una de estas opciones: Conducción, Viajes, Trabajo, Aire libre, Mascotas, Vehículo, Otro',
   "The Chinese calendar has no month like that": 'En el calendario chino no hay un mes así',
+  "Life Is no longer offers this calendar. Choose another kind of date.": 'Life Is ya no ofrece este calendario. Elige otro tipo de fecha.',
   "January has no day {1}": 'No existe el día {1} en enero',
   "February has no day {1}": 'No existe el día {1} en febrero',
   "March has no day {1}": 'No existe el día {1} en marzo',

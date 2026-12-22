@@ -10,6 +10,7 @@ These files let people run Life Is on their own server without building it. Each
 | `unraid/lifeis.xml` | An Unraid template (Docker tab, then Add Container, or a Community Applications listing). |
 | `casaos/docker-compose.yml` | A CasaOS and ZimaOS app file (App Store, then Custom Install, then Import). |
 | `umbrel/` | An Umbrel community app store: `umbrel-app-store.yml` and the `lifeis-app` folder. |
+| `mcp/server.json` | The entry for the official MCP Registry. It points to the setup guide, because each person hosts their own. Not published. |
 
 ## What each one keeps
 

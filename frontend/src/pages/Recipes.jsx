@@ -17,6 +17,7 @@ import RecipeSheets from '../print/RecipeSheets';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import AiBadge from '../components/AiBadge';
+import { visibleAi } from '../components/useAi';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
@@ -24,6 +25,7 @@ import { t, said } from '../lang.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
+import { FullNote, NeedUnlock, PaidInline, RecipesLeftLine, accessChanged, useFeatureGate, useRecipeRoom } from '../components/PaidGate';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -47,6 +49,9 @@ export default function Recipes() {
   const sel = useSelecting();
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
+  // In the phone app, before the unlock: 25 free recipes. At the limit, adding and importing open the note, not a form.
+  const room = useRecipeRoom();
+  const shown = room.full && (modal === 'new' || modal === 'import') ? 'full' : modal;
   // A recipe photo picked in the Ask box opens "Import a recipe" on its photo reader (held in memory only, see photoHandoff.js).
   useEffect(() => {
     if (photoHandoff.has('recipe')) setModal('import');
@@ -55,6 +60,7 @@ export default function Recipes() {
   const load = useCallback(() => {
     axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => {
       setRows(data);
+      accessChanged();
       const some = data.some((r) => r.go_to || r.starred);
       if (some) setAnyStar(true); else if (!q && !tag && !starred) setAnyStar(false);
     }).catch(() => setRows([]));
@@ -66,6 +72,7 @@ export default function Recipes() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Recipes')}</h1>
         <button type="button" onClick={() => setModal('new')} className={buttonClass}>{t('+ New recipe')}</button>
       </div>
+      <RecipesLeftLine room={room} />
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a recipe or an ingredient')} aria-label={t('Search recipes')} className={`${inputClass} max-w-sm`} />
         {(anyStar || starred) && <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
@@ -112,12 +119,15 @@ export default function Recipes() {
           ))}
         </ul>
       )}
-      {modal === 'new' && (
+      {shown === 'full' && (
+        <Modal title={t('Free recipes')} onClose={() => setModal(null)}><FullNote free={room.free} price={room.price} /></Modal>
+      )}
+      {shown === 'new' && (
         <Modal title={t('New recipe')} onClose={() => setModal(null)} wide>
           <RecipeForm onSaved={(r) => navigate(`/recipes/${r.id}`)} />
         </Modal>
       )}
-      {modal === 'import' && (
+      {shown === 'import' && (
         <Modal title={t('Import a recipe')} onClose={() => setModal(null)} wide>
           <BringIn onDraft={(draft) => setModal({ draft })} onDone={(made) => (made.length === 1 ? navigate(`/recipes/${made[0].id}`) : (setModal(null), load()))} />
         </Modal>
@@ -140,6 +150,7 @@ const BOOK_WAY = ['book', t('From an epub book')];
 function BringIn({ onDraft, onDone }) {
   const [way, setWay] = useState(() => (photoHandoff.has('recipe') ? 'photo' : 'web'));
   const [bookOn, setBookOn] = useState(false);
+  const gate = useFeatureGate();
   useEffect(() => photoHandoff.listen((kind) => { if (kind === 'recipe') setWay('photo'); }), []);
   useEffect(() => { if (!onDevice()) axios.get('/api/kitchen/book-import').then(({ data }) => setBookOn(Boolean(data.available && data.on))).catch(() => {}); }, []);
   return (
@@ -151,7 +162,7 @@ function BringIn({ onDraft, onDone }) {
         ))}
       </div>
       {way === 'web' && <FromWeb onDraft={onDraft} />}
-      {way === 'photo' && <FromPhoto onDraft={onDraft} />}
+      {way === 'photo' && (gate.ended ? <PaidInline feature={t('Importing from a photo or a book page')} price={gate.price} /> : <FromPhoto onDraft={onDraft} />)}
       {way === 'text' && <ImportForm onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
       {way === 'mealboard' && <MealBoardPaste onDone={() => onDone([])} />}
@@ -189,7 +200,7 @@ function FromPhoto({ onDraft }) {
   const [error, setError] = useState('');
   // Handwriting: a model you chose in Settings can copy it out. Offered only when one is turned on at an address.
   const [helper, setHelper] = useState(null);
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => {}); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(visibleAi(data))).catch(() => {}); }, []);
   const canWrite = helper?.enabled && helper.source === 'address';
   const [source, setSource] = useState(null);         // how a photo from the Ask box was read: { file, words, by, chosen }
   const [last, setLast] = useState([]);               // the photo or photos just given, so "It's handwritten" can use them again (memory only)
@@ -276,7 +287,7 @@ function FromPhoto({ onDraft }) {
             {' '}{t('It copies out what is written; check it against the card before saving.')}
           </p>
         </div>
-      ) : (
+      ) : helper?.hidden ? null : (
         <p className="text-xs text-gray-500 dark:text-life-300">
           {rich(t('For handwriting, turn on the assistant in {settings} with a model that can look at pictures. Then a handwritten card can be read too.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}
         </p>
@@ -298,6 +309,7 @@ function FromPhoto({ onDraft }) {
 function ImportForm({ onDone }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [limit, setLimit] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
     try {
@@ -305,6 +317,7 @@ function ImportForm({ onDone }) {
       onDone(data.recipes);
     } catch (err) {
       setError(errorMessage(err, t("Couldn't read that")));
+      setLimit(onDevice() && err?.response?.status === 402);
     }
   };
   return (
@@ -314,6 +327,7 @@ function ImportForm({ onDone }) {
       </p>
       <textarea required rows={14} value={text} onChange={(e) => setText(e.target.value)} className={`${inputClass} font-mono text-xs`} aria-label={t('Recipe text')} />
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {limit && <NeedUnlock />}
       <div className="flex justify-end"><button type="submit" className={buttonClass}>{t('Import it')}</button></div>
     </form>
   );
@@ -336,6 +350,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
   useEffect(() => { axios.get('/api/things/items').then(({ data }) => setThings(data)).catch(() => {}); }, []);
   const setRow = (i, change) => setEquipment(equipment.map((row, n) => (n === i ? { ...row, ...change } : row)));
   const [error, setError] = useState('');
+  const [limit, setLimit] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const num = (v) => (v === '' ? null : Number(v));
   const submit = async (e) => {
@@ -351,7 +366,9 @@ export function RecipeForm({ recipe, draft, onSaved }) {
       await saveTags('recipe', data.id, tags);
       onSaved(data);
     } catch (err) {
+      // The form stays open with every word in it. At the free limit the way to unlock is right here.
       setError(errorMessage(err, t("Couldn't save")));
+      setLimit(onDevice() && err?.response?.status === 402);
     }
   };
   return (
@@ -404,6 +421,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
         <Field label={t("Where it's from")}><input value={form.source_url} onChange={set('source_url')} placeholder={t('A link, a book, Grandma')} className={inputClass} /></Field>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {limit && <NeedUnlock />}
       <div className="flex justify-end"><button type="submit" className={buttonClass}>{t('Save')}</button></div>
     </form>
   );
@@ -422,6 +440,7 @@ export function RecipePage() {
   const [pictureError, setPictureError] = useState('');
   const [cooking, setCooking] = useState(false);
   const [can, setCan] = useState(null);
+  const gate = useFeatureGate();
   const allergy = useRecipeFlags(id);
   // On paper: the recipe page unless another way was chosen (?print=card opens the cards).
   const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('print'); return w === 'card' || w === 'page' ? w : null; });
@@ -470,7 +489,7 @@ export function RecipePage() {
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>{t('Add to the week')}</button>
         <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         <MoreTools startOpen={way !== null}>
-          <PrintMenu inline ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={(id) => printSoon(setWay, id)}>
+          <PrintMenu inline ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={gate.run(t('Printing recipes'), (id) => printSoon(setWay, id))}>
             <p className="text-sm text-gray-600 dark:text-life-100">
               {rich(t('{page}: the title, the picture, the ingredients beside the steps, and the notes. {card}: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long. They are made here and go nowhere.'), { page: <b>{t('Recipe page')}</b>, card: <b>{t('Recipe card')}</b> })}
             </p>
@@ -553,6 +572,7 @@ export function RecipePage() {
         <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">{t('Delete recipe')}</button>
       </div>
       {showOriginal && <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-life-50 p-3 text-xs text-gray-700 dark:bg-life-800 dark:text-life-100">{r.original_text}</pre>}
+      {gate.note}
       {cooking && <CookingView starts={[{ recipeId: r.id, servings: servings === '' ? r.servings : Number(servings) }]} onDone={() => { stopCooking(); load(); }} />}
       {modal === 'edit' && (
         <Modal title={t('Edit {title}', { title: r.title })} onClose={() => setModal(null)} wide>

@@ -157,6 +157,9 @@ it('what the owner said a kid may reach is reachable, and what a kid never reach
   }
   expect(KID_SERVICES.map((x) => x.key)).toEqual(['books', 'groceries', 'titles']);
   for (const x of KID_SERVICES) expect(x.sends.length).toBeGreaterThan(20);
+  // A helper shared only the grocery list does not learn the week's meals from it.
+  expect(refusal('helper', 'GET', '/api/kitchen/grocery', ['kitchen/grocery'])).toBeNull();
+  expect(refusal('helper', 'GET', '/api/kitchen/grocery/needs', ['kitchen/grocery'])).not.toBeNull();
   // A part nobody listed is refused to a kid and to a helper.
   expect(refusal('kid', 'GET', '/api/some-new-page', [])).toBe(ADULTS);
   expect(refusal('helper', 'GET', '/api/some-new-page', ['kitchen/grocery'])).not.toBeNull();
@@ -580,8 +583,8 @@ it('the ticker is off for everyone; each sign-in turns on its own; a helper has 
   const helper = await signedIn('loretta');
   await owner.post('/api/kitchen/plan', { day: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), meal: 'dinner', title: 'Turkey and mash' });
   await owner.put('/api/kitchen/pantry', { name: 'Eggs', quantity: 1, unit: 'dozen', low_at: 2 });
-  for (const who of [owner, hank, kid]) expect((await who.get('/api/ticker')).json).toEqual({ available: true, on: false, tip_done: false, lines: [] });
-  expect((await helper.get('/api/ticker')).json).toEqual({ available: false, on: false, tip_done: false, lines: [] });
+  for (const who of [owner, hank, kid]) expect((await who.get('/api/ticker')).json).toEqual({ available: true, on: false, tip_done: false, say: true, lines: [] });
+  expect((await helper.get('/api/ticker')).json).toEqual({ available: false, on: false, tip_done: false, say: true, lines: [] });
 
   const turned = (await kid.put('/api/ticker', { on: true })).json;
   expect(turned.on).toBe(true);
@@ -598,6 +601,12 @@ it('the ticker is off for everyone; each sign-in turns on its own; a helper has 
   expect(mine.lines.join(' ')).toMatch(/Turkey and mash/);
   expect(mine.lines.join(' ')).toMatch(/Running low: Eggs/);
   expect((await owner.put('/api/ticker', { tip_done: 'yes' })).status).toBe(422);
+  // "Say what each thing is" off: when and how many, never what.
+  const quiet = (await owner.put('/api/ticker', { say: false })).json;
+  expect(quiet.say).toBe(false);
+  expect(quiet.lines.join(' ')).not.toMatch(/Turkey|Eggs/);
+  expect(quiet.lines).toContain('1 running low');
+  expect((await owner.put('/api/ticker', { say: 'no' })).status).toBe(422);
 });
 
 it('stars and sections: a kid sees stars but cannot change them, and only a person in charge turns a part off', async () => {
@@ -696,4 +705,9 @@ it('a helper sees only the chores and lists an adult gave them, in every address
   const charlie = await signedIn('charlie');
   expect((await charlie.get('/api/things/upkeep')).status).toBe(200);
   // A new address is listed for keys on purpose: none of this adds one (apiKeys.test.ts walks the table).
+});
+
+it('a kid sees the allergy flags on meals typed by name', () => {
+  expect(refusal('kid', 'POST', '/api/kitchen/allergies/meals', [])).toBeNull();
+  expect(refusal('helper', 'POST', '/api/kitchen/allergies/meals', ['kitchen/grocery'])).not.toBeNull();
 });

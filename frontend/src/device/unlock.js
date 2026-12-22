@@ -1,6 +1,10 @@
 /**
  * The one-time unlock, as the rest of the app sees it.
  *
+ * The Windows add-on is paused (Dec 15, 2026): nothing offers it. The windows logic below
+ * (buyWindows, codeForPc, the "windows_added" answer) is kept so it can come back: to bring it back, show
+ * <AddWindows /> in Settings again and offer the add_windows product in the stores.
+ *
  * Two places, two ways:
  *   - On the PHONE: "Unlock Life Is" ($14.99) unlocks Life Is on this phone. Our own small Android plugin
  *     (LifeIsBilling.java) talks to Google Play and nothing else. A second purchase, "Add the Windows version"
@@ -9,9 +13,19 @@
  *   - On a WINDOWS PC (the device build running off a phone): no buying here. The PC shows its PC number and
  *     unlocks when the person types the code the phone made for that number.
  *
+ * The iPhone's plugin (ios/App/App/LifeIsBilling.swift, the App Store) answers the same two calls. Its query() also
+ * takes { restore: true }, which asks the App Store to sync first; Android ignores it.
+ *
+ * On the iPhone only, the free trial is a $0 purchase of its own ("14-day Trial", trial_14_day), because Apple asks for that. startTrial() gets it,
+ * and the day the trial began is the day Apple first recorded it, kept under "trial_started". query() answers it as
+ * `trial_started`, apart from `purchased`, so having the trial never counts as having unlocked Life Is. The earlier of that day
+ * and one already kept on this phone counts, so a trial never gets longer.
+ *
  * The stand-in for Google (a pretend purchase kept in the page's storage) is for walk-throughs only. It is on
  * only when a walk-through sets localStorage "lifeis.try-google-stand-in" to "on". Never by default: off a phone
- * without that switch the app is the Windows version, and nothing unlocks without a code.
+ * without that switch the app is the Windows version, and nothing unlocks without a code. A second switch, APPLE_SWITCH
+ * (where.js), makes the stand-in act as Apple's store, with the trial. "lifeis.stand-in-store-says" then holds what the store
+ * does next: "cancel", "pending" or "unreachable" (nothing there: it goes through).
  *
  * Only the answers are kept, where the device keeps its other settings (kept.js): "unlocked", "windows_added",
  * and the PC's own number "pc_number". Nothing about the person is sent anywhere by Life Is.
@@ -19,26 +33,46 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
 import { t } from '../lang.js';
+import { onApple, storeName } from '../where.js';
+import { earlierTrial } from '../../../core/src/access.ts';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
 const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows' };
+const STAND_IN_TRIAL = 'lifeis.stand-in-apple-trial';   // the day the pretend Apple first recorded the trial
+const STAND_IN_SAYS = 'lifeis.stand-in-store-says';
 
 /** A paid phone locks again only after this many empty answers from Google Play, spread over at least this many days. */
 export const LOCK_AFTER_ANSWERS = 3;
 export const LOCK_AFTER_DAYS = 3;
 
-/** The native plugin. buy({ product }) answers { purchased }; query() answers { purchased, windows }. */
+/**
+ * The native plugin. buy({ product }) answers { purchased }; query() answers { purchased, windows }. The iPhone's also answers
+ * { pending: true } while a purchase waits for approval, and `trial_started` (Apple's first purchase date, as text) once the trial is held.
+ */
 const Billing = registerPlugin('LifeIsBilling');
 
 const flag = (key) => { try { return localStorage.getItem(key) === 'bought'; } catch { return false; } };
+const inStore = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const standInTrial = () => (onApple() && inStore(STAND_IN_TRIAL) ? { trial_started: inStore(STAND_IN_TRIAL) } : {});
 const standIn = {
-  async buy({ product }) { try { localStorage.setItem(STAND_IN[product], 'bought'); } catch { /* nowhere to keep it */ } return { purchased: true }; },
-  async query() { return { purchased: flag(STAND_IN.unlock), windows: flag(STAND_IN.windows) }; },
+  async buy({ product }) {
+    const says = onApple() ? inStore(STAND_IN_SAYS) : null;
+    if (says === 'unreachable') throw new Error('The App Store could not be reached just now.');
+    if (says === 'cancel' || says === 'pending') return { purchased: false, ...(says === 'pending' ? { pending: true } : {}) };
+    // Like Apple, a trial held already keeps its first day.
+    if (product === 'trial') { if (!inStore(STAND_IN_TRIAL)) localStorage.setItem(STAND_IN_TRIAL, new Date().toISOString()); return { purchased: true, ...standInTrial() }; }
+    try { localStorage.setItem(STAND_IN[product], 'bought'); } catch { /* nowhere to keep it */ }
+    return { purchased: true };
+  },
+  async query() {
+    if (onApple() && inStore(STAND_IN_SAYS) === 'unreachable') throw new Error('The App Store could not be reached just now.');
+    return { purchased: flag(STAND_IN.unlock), windows: flag(STAND_IN.windows), ...standInTrial() };
+  },
 };
-const google = { buy: (what) => Billing.buy(what), query: () => Billing.query() };
+const google = { buy: (what) => Billing.buy(what), query: (options) => Billing.query(options) };
 
 const native = () => Capacitor.isNativePlatform();
-const standInOn = () => { try { return localStorage.getItem(SWITCH) === 'on'; } catch { return false; } };
+const standInOn = () => inStore(SWITCH) === 'on' || onApple();
 /** 'phone' on a phone (or in a walk-through that turned the stand-in on); otherwise 'windows'. */
 const mode = () => (native() || standInOn() ? 'phone' : 'windows');
 const real = () => native() && Capacitor.isPluginAvailable('LifeIsBilling');
@@ -53,15 +87,33 @@ export function makeUnlock({ kept, refresh }) {
   const on = async (name) => { const value = await kept.get(name); return value === true || value === 'true'; };
   const state = async () => ({ unlocked: await on('unlocked'), windows: await on('windows_added') });
   /**
+   * The iPhone only: keeps the day Apple first recorded the trial, unless this phone already has an earlier day (a trial begun before
+   * this existed, or brought back in a backup). Answers the day now kept, or null when Apple gave none.
+   */
+  const keepTrial = async (day) => {
+    const apple = onApple() && typeof day === 'string' ? Date.parse(day) : NaN;
+    if (Number.isNaN(apple)) return null;
+    const own = await kept.get('trial_started');
+    const had = own ? new Date(own).getTime() : NaN;
+    const mine = Number.isNaN(had) ? null : new Date(had).toISOString();
+    const began = earlierTrial(mine, new Date(apple).toISOString());
+    if (began === mine) return began;
+    await kept.set('trial_started', began);
+    await refresh();
+    return began;
+  };
+  /**
    * Reads Google Play's answer into what is kept. A "yes" always counts at once. One empty answer does not lock a phone
    * that was paid for: Google Play answers empty when it is signed in to another Google account, after a reinstall, and
    * for a moment after some updates. So an empty answer is only counted (empty_answers, empty_since, kept with the other
    * settings), and the phone locks once it has been empty at least LOCK_AFTER_ANSWERS times over at least LOCK_AFTER_DAYS
    * days with no "yes" between. A real refund therefore still locks in the end. "Restore my purchase" (explicit)
    * never locks: it says what Google Play holds and leaves what is kept alone, unless Google says yes.
+   * An answer that holds only the iPhone's trial is an empty answer about the unlock, like any other.
    */
   const sync = async ({ explicit = false } = {}) => {
-    const found = await source().query();
+    // "Restore my purchase" asks the store to sync first. The iPhone's App Store does that; Android ignores it.
+    const found = await source().query(explicit ? { restore: true } : undefined);
     const now = { unlocked: found.purchased === true, windows: found.windows === true };
     const was = await state();
     const lost = (was.unlocked && !now.unlocked) || (was.windows && !now.windows);
@@ -83,23 +135,50 @@ export function makeUnlock({ kept, refresh }) {
     if (was.unlocked !== final.unlocked) await kept.set('unlocked', final.unlocked);
     if (was.windows !== final.windows) await kept.set('windows_added', final.windows);
     if (was.unlocked !== final.unlocked) await refresh();
+    // After a reinstall, or on a second iPhone: the trial carries on from its first day. If the day can't be kept just now, the next look tries again.
+    const began = await keepTrial(found.trial_started).catch((problem) => { console.error(problem); return null; });
     // A restore reports what Google Play holds, so "no purchase" is never shown beside a phone it did not unlock.
-    return explicit ? now : final;
+    return { ...(explicit ? now : final), ...(began ? { began } : {}) };
   };
-  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : t('Google Play could not be reached just now.') });
+  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : t('Life Is could not reach {store} just now.', { store: t(storeName()) }) });
   const purchase = (product) => async () => {
     if (!canBuy()) return failed(new Error(t('Buying is not available here.')));
     try {
-      const bought = (await source().buy({ product })).purchased === true;
-      return { ...(bought ? await sync() : await state()), bought };
+      const got = await source().buy({ product });
+      const bought = got.purchased === true;
+      // Paid is paid: kept at once, before the store is asked again. Its list of purchases can lag behind, or not be reached.
+      if (bought && product === 'unlock' && !(await on('unlocked'))) { await kept.set('unlocked', true); await refresh(); }
+      const now = bought ? await sync().catch((problem) => { console.error(problem); return state(); }) : await state();
+      return { ...now, bought, ...(got.pending === true ? { pending: true } : {}) };
     } catch (problem) { return failed(problem); }
   };
 
   // A purchase that was pending and clears later (cash at a store) is acknowledged by the plugin, which then tells the page.
   if (real()) Billing.addListener('purchaseCompleted', () => { sync().then(() => window.dispatchEvent(new Event('lifeis-access'))).catch((problem) => console.error(problem)); }).catch(() => {});
 
+  /** Whether the free trial is started by hand here, through the store (the iPhone and iPad app). */
+  const trialByHand = () => onApple() && canBuy();
+
   return {
     mode,
+    trialByHand,
+    /**
+     * "Start free trial", on the iPhone only. Answers { started: true, began } with the day Apple first recorded it, which can be long
+     * ago after a reinstall. Backed out: { started: false }. Waiting for approval: also { pending: true }. Trouble: { problem }. In each
+     * of those nothing is started and nothing kept is changed.
+     */
+    async startTrial() {
+      if (!trialByHand()) return failed(new Error(t('Buying is not available here.')));
+      try {
+        const got = await source().buy({ product: 'trial' });
+        if (got.purchased !== true) return { ...(await state()), started: false, pending: got.pending === true };
+        const began = await keepTrial(got.trial_started);
+        if (!began) throw new Error(t('Life Is could not reach {store} just now.', { store: t(storeName()) }));
+        // This account may hold the unlock as well (an earlier phone): the same look finds it.
+        await sync().catch((problem) => console.error(problem));
+        return { ...(await state()), started: true, began };
+      } catch (problem) { return failed(problem); }
+    },
     /** Whether the phone's buttons can do anything here. */
     available: canBuy,
     unlocked: () => on('unlocked'),

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { unlockTools } from '../where';
+import { storeName, unlockTools } from '../where';
 import { buttonClass, quietButtonClass, inputClass } from './ui';
+import { startTrial } from './TrialWords';
 import { t } from '../lang.js';
 
 const WINDOWS_PRICE = '$5';
@@ -11,17 +12,18 @@ const said = 'mt-2 text-sm text-life-800 dark:text-life-50';
 /**
  * On the phone: "Unlock Life Is" and "Restore my purchase". On the Windows version: the PC number and a field
  * for the code from the phone. On a hosted Life Is nothing shows (it is free there). Tells the rest of the page
- * to look again (the 'lifeis-access' event) once the answer changes.
+ * to look again (the 'lifeis-access' event) once the answer changes. `trial` adds "Start free trial" in front (the iPhone, while the
+ * trial waits to be started): show it only beside TrialWords, which say what the trial is.
  */
-export default function UnlockButtons({ price }) {
+export default function UnlockButtons({ price, trial = false }) {
   const tools = unlockTools();
   if (!tools) return null;
   if (tools.mode() === 'windows') return <WindowsCode tools={tools} />;
   if (!tools.available()) return null;
-  return <PhoneButtons tools={tools} price={price} />;
+  return <PhoneButtons tools={tools} price={price} trial={trial && tools.trialByHand()} />;
 }
 
-function PhoneButtons({ tools, price }) {
+function PhoneButtons({ tools, price, trial }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const run = (what) => async () => {
@@ -30,19 +32,29 @@ function PhoneButtons({ tools, price }) {
     setBusy(false);
     tell();
     if (got.problem) setNote(`${got.problem} ${t('Nothing was changed.')}`);
+    else if (got.pending) setNote(t('This is waiting for approval in the App Store. Life Is unlocks once it is approved.'));
     else if (what === 'buy') setNote(got.bought ? t('Life Is is unlocked on this phone. Thank you.') : t('The purchase was not finished. Nothing was charged.'));
-    else setNote(got.unlocked ? t('Your purchase is back. Life Is is unlocked on this phone.') : t('Google Play has no purchase of Life Is for this account.'));
+    else if (!got.unlocked && got.began) setNote(t('No unlock was found for this account. Your free trial was, and it keeps its first day.'));
+    else setNote(got.unlocked ? t('Your purchase is back. Life Is is unlocked on this phone.') : t('No purchase of Life Is was found with {store} for this account.', { store: t(storeName()) }));
+  };
+  const start = async () => {
+    setBusy(true); setNote('');
+    const got = await startTrial();
+    setBusy(false);
+    tell();
+    setNote(got.said);
   };
   return (
     <div data-unlock-buttons className="mt-3">
       <div className="flex flex-wrap gap-2">
+        {trial && <button type="button" disabled={busy} onClick={start} className={`${buttonClass} min-h-[44px]`}>{t('Start free trial')}</button>}
         <button type="button" disabled={busy} onClick={run('buy')} className={`${buttonClass} min-h-[44px]`}>{t('Unlock Life Is')}</button>
         <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>{t('Restore my purchase')}</button>
       </div>
       <p className={small}>
         {price
-          ? t('{price}, once, through Google Play. It unlocks Life Is on this phone. No account with us, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.', { price })
-          : t('One purchase, through Google Play. It unlocks Life Is on this phone. No account with us, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.')}
+          ? t('{price}, once, through {store}. It unlocks Life Is on this phone. No account needed, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.', { price, store: t(storeName()) })
+          : t('One purchase, through {store}. It unlocks Life Is on this phone. No account needed, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.', { store: t(storeName()) })}
       </p>
       {note && <p role="status" data-unlock-said className={said}>{note}</p>}
     </div>
@@ -66,7 +78,7 @@ function WindowsCode({ tools }) {
       <p className="text-sm">{t('Your PC number')}</p>
       <p data-pc-number className="my-1 select-all font-mono text-xl font-semibold tracking-widest">{number}</p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-        <li>{t('On your phone, unlock Life Is, then add the Windows version ({price}, once) in Settings, under Unlocking Life Is.', { price: WINDOWS_PRICE })}</li>
+        <li>{t('On your phone, unlock Life Is, then add the Windows version ({price}, once) in Settings, under Unlocking Life Is.', { price: WINDOWS_PRICE, store: t(storeName()) })}</li>
         <li>{t('On your phone, type the PC number above. The phone shows a code.')}</li>
         <li>{t('Type that code here.')}</li>
       </ol>
@@ -83,7 +95,12 @@ function WindowsCode({ tools }) {
   );
 }
 
-/** In Settings, once the phone is unlocked: adding the Windows version, and making the code for a PC. Phone only. */
+/**
+ * In Settings, once the phone is unlocked: adding the Windows version, and making the code for a PC. Phone only.
+ * The Windows add-on is paused (Dec 15, 2026): nothing offers it. To bring it back, import this in
+ * pages/Settings.jsx and show <AddWindows /> under the "Every part of Life Is is yours" line, and offer the
+ * add_windows product again in Google Play and App Store Connect (and in ios/App/LifeIs.storekit).
+ */
 export function AddWindows() {
   const tools = unlockTools();
   const [owned, setOwned] = useState(null);
@@ -101,7 +118,7 @@ export function AddWindows() {
     setOwned(got.windows === true);
     if (got.problem) setNote(`${got.problem} ${t('Nothing was changed.')}`);
     else if (what === 'buyWindows') setNote(got.bought ? t('The Windows version is added. Make its code below.') : t('The purchase was not finished. Nothing was charged.'));
-    else setNote(got.windows ? t('Your purchase is back.') : t('Google Play has no Windows purchase for this account.'));
+    else setNote(got.windows ? t('Your purchase is back.') : t('No Windows purchase was found with {store} for this account.', { store: t(storeName()) }));
   };
   const make = async (event) => {
     event.preventDefault();
@@ -114,7 +131,7 @@ export function AddWindows() {
       <h3 className="font-semibold text-life-800 dark:text-life-50">{t('The Windows version')}</h3>
       {!owned ? (
         <>
-          <p className={small}>{t('{price} more, once, through Google Play, adds Life Is on one Windows PC. You get a code to type there. Nothing about you is sent by Life Is.', { price: WINDOWS_PRICE })}</p>
+          <p className={small}>{t('{price} more, once, through {store}, adds Life Is on one Windows PC. You get a code to type there. Nothing about you is sent by Life Is.', { price: WINDOWS_PRICE, store: t(storeName()) })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={run('buyWindows')} className={`${buttonClass} min-h-[44px]`}>{t('Add the Windows version')}</button>
             <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>{t('Restore my purchase')}</button>

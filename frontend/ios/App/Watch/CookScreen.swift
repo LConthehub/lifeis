@@ -1,0 +1,147 @@
+import SwiftUI
+
+/// The cooking remote: the open step of the dish the iPhone is cooking, a big Next step button (Double Tap presses
+/// it, so messy hands never touch the screen), Back, the step's timer, and the timers that are running.
+/// The watch only shows what the iPhone hands it (CookStore.swift). Plain system look, no art.
+struct CookScreen: View {
+    @EnvironmentObject var store: CookStore
+
+    var body: some View {
+        if let dish = store.dish {
+            DishView(dish: dish)
+        } else {
+            ScrollView {
+                Text(store.word("idle", "Start cooking a recipe on your iPhone. Its steps show here."))
+                    .font(.body)
+                    .multilineTextAlignment(.leading)
+                    .padding()
+            }
+        }
+    }
+}
+
+private struct DishView: View {
+    @EnvironmentObject var store: CookStore
+    let dish: CookDish
+
+    var body: some View {
+        let at = store.index(of: dish)
+        let step: CookStep? = dish.steps.indices.contains(at) ? dish.steps[at] : nil
+        let last = at >= dish.steps.count - 1
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                if store.state.dishes.count > 1 {
+                    // More than one dish is open: a tap here goes to the next one.
+                    Button(action: { store.nextDish() }) {
+                        HStack(spacing: 4) {
+                            Text(dish.title).font(.footnote).bold().lineLimit(1)
+                            Image(systemName: "arrow.triangle.2.circlepath").font(.footnote)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .accessibilityLabel(Text(store.word("otherDish", "Next dish")))
+                } else {
+                    Text(dish.title).font(.footnote).bold().lineLimit(1).foregroundStyle(.secondary)
+                }
+
+                TimersView(timers: store.state.timers, dishes: store.state.dishes, done: store.word("done", "Timer done"))
+
+                if let step = step {
+                    Text(count(at + 1, dish.steps.count)).font(.caption2).foregroundStyle(.secondary)
+                    if let head = step.head, !head.isEmpty {
+                        Text(head).font(.caption2).bold().foregroundStyle(.secondary)
+                    }
+                    Text(step.text).font(.title3).fixedSize(horizontal: false, vertical: true)
+                    if let uses = step.uses, !uses.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(uses, id: \.self) { use in
+                                Text(use).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(.top, 2)
+                        .foregroundStyle(.secondary)
+                    }
+                    if step.min != nil {
+                        Button(step.tl ?? store.word("timer", "Start timer")) { store.startTimer(step, in: dish) }
+                            .padding(.top, 4)
+                    }
+                    if last {
+                        Text(store.word("last", "That is the last step.")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(store.word("noSteps", "This recipe has no steps.")).font(.body)
+                }
+                if let note = store.note {
+                    Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 6) {
+                Button(action: { store.back() }) {
+                    Image(systemName: "chevron.left")
+                }
+                .frame(width: 52)
+                .disabled(at <= 0)
+                .accessibilityLabel(Text(store.word("back", "Back")))
+
+                Button(action: { store.next() }) {
+                    Text(store.word("next", "Next step")).bold().lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(step == nil || last)
+                // Double Tap (pinch thumb and finger twice, Series 9 and later) presses this button.
+                .handGestureShortcut(.primaryAction)
+            }
+            .padding(.horizontal, 2)
+            .background(.black)
+        }
+    }
+
+    /// "Step 3 of 8", in the words the iPhone sent.
+    private func count(_ n: Int, _ total: Int) -> String {
+        store.word("stepOf", "Step {n} of {total}")
+            .replacingOccurrences(of: "{n}", with: String(n))
+            .replacingOccurrences(of: "{total}", with: String(total))
+    }
+}
+
+/// The timers that are running, counting down, soonest first. One that ended in the last minute says so.
+private struct TimersView: View {
+    let timers: [CookTimer]
+    let dishes: [CookDish]
+    let done: String
+
+    var body: some View {
+        if !timers.isEmpty {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let now = context.date
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(timers.sorted(by: { $0.ends < $1.ends })) { timer in
+                        let end = Date(timeIntervalSince1970: timer.ends / 1000)
+                        if end > now {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(timerInterval: now...end, countsDown: true)
+                                    .font(.body.monospacedDigit()).bold()
+                                    .frame(minWidth: 54, alignment: .leading)
+                                Text(name(timer)).font(.caption2).lineLimit(1).foregroundStyle(.secondary)
+                            }
+                        } else if now.timeIntervalSince(end) < 60 {
+                            Text("\(done): \(name(timer))").font(.caption2).bold().lineLimit(2)
+                        }
+                    }
+                }
+                .padding(.bottom, 2)
+            }
+        }
+    }
+
+    private func name(_ timer: CookTimer) -> String {
+        if dishes.count > 1, let dish = dishes.first(where: { $0.id == timer.dish }) { return "\(dish.title): \(timer.label)" }
+        return timer.label
+    }
+}

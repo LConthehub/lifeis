@@ -48,12 +48,13 @@ await page.getByRole('button', { name: 'Add details to Tidy your room' }).click(
 const done = page.getByRole('dialog');
 check('marking it done starts with the child whose chore it is', (await done.getByLabel('Who did it').evaluate((s) => s.options[s.selectedIndex].text)) === 'Leo');
 await done.getByRole('button', { name: 'Done', exact: true }).click(); await page.waitForTimeout(1200);
-// Mia does it too, the next time it's marked.
+// Mia does it too the same day: it counts for her, as a chore counts once a day for each person.
+await page.evaluate(async () => {
+  const members = await fetch('/api/things/upkeep/members').then((r) => r.json());
+  const room = (await fetch('/api/things/upkeep').then((r) => r.json())).find((j) => j.name === 'Tidy your room');
+  await fetch(`/api/things/upkeep/${room.id}/done`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ by_member: members.find((m) => m.name === 'Mia').id }) });
+});
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-await page.getByRole('button', { name: 'Tidy your room done' }).click(); await page.waitForTimeout(800);
-await page.getByRole('button', { name: 'Add details to Tidy your room' }).click(); await page.waitForTimeout(600);
-await page.getByRole('dialog').getByLabel('Who did it').selectOption({ label: 'Mia' });
-await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click(); await page.waitForTimeout(1200);
 
 await page.getByLabel('Show', { exact: true }).selectOption('chore'); await page.waitForTimeout(600);
 const scores = (await board.innerText()).replace(/\s+/g, ' ');
@@ -73,9 +74,8 @@ await page.evaluate(async ([today, lastMonth]) => {
   const send = (method, url, body) => fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
   const members = await fetch('/api/things/upkeep/members').then((r) => r.json());
   const id = (name) => members.find((m) => m.name === name).id;
-  const dishes = await send('POST', '/api/things/upkeep', { name: 'Do the dishes after supper, including the pots and pans and wiping down the stove', kind: 'chore', points: 1, assigned_member: id('Mia'), every_n: 1, every_unit: 'day' });
+  const dishes = await send('POST', '/api/things/upkeep', { name: 'Do the dishes after supper, including the pots and pans and wiping down the stove', kind: 'chore', points: 2, assigned_member: id('Mia'), every_n: 1, every_unit: 'day' });
   await send('POST', '/api/things/upkeep', { name: 'Water the plants', kind: 'chore', points: 2, every_n: 1, every_unit: 'week' });
-  await send('POST', `/api/things/upkeep/${dishes.id}/done`, { day: today, by_member: id('Mia') });
   await send('POST', `/api/things/upkeep/${dishes.id}/done`, { day: today, by_member: id('Mia') });
   const room = (await fetch('/api/things/upkeep').then((r) => r.json())).find((j) => j.name === 'Tidy your room');
   await send('POST', `/api/things/upkeep/${room.id}/done`, { day: lastMonth, by_member: id('Leo') });

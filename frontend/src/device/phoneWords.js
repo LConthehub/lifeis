@@ -53,6 +53,9 @@ export function routineNote(one, say) {
   return { title: `Life Is: ${one.title}`, body: plural(one.steps, '{n} step to do', '{n} steps to do'), url: '/' };
 }
 
+/** The button on a reminder that shows it again in an hour. A bare word: it names nothing, so it is the same in private wording. */
+export const laterButtons = (type, action) => [{ id: type, actions: [{ id: action, title: t('Later') }] }];
+
 /** A cooking timer that has ended. Not saying: only that a timer is done, with no step or recipe name. */
 export function timerNote(label, recipeId, say) {
   const url = recipeId ? `/recipes/${recipeId}` : '/recipes';

@@ -3,8 +3,6 @@
 @import '@fontsource-variable/fraunces/soft.css';
 /* The words: Nunito, also bundled (SIL Open Font License). */
 @import '@fontsource-variable/nunito/wght.css';
-/* The colors, as variables: the browns and cream, and the Azalea Swamp Princess set (Settings > Look). */
-@import './colors.css';
 
 @tailwind base;
 @tailwind components;
@@ -30,18 +28,29 @@ body { @apply text-gray-800 dark:text-life-50; }
    sheet of frosted glass over it (see App.jsx), and a thin band of gold, orange, rust and brown runs under the header. */
 body {
   min-height: 100vh;
-  background: rgb(var(--c-paper));
+  background: theme('colors.paper');
 }
 :root { color-scheme: light; }
 .dark { color-scheme: dark; }
-.dark body { background: rgb(var(--c-night)); }
+.dark body { background: theme('colors.night'); }
 /* Shown while Life Is opens, before there is anything to draw. Plain words, no picture, and no name: Hide now may be on. */
-.opening { padding: calc(40vh + env(safe-area-inset-top)) 1rem 0; text-align: center; color: rgb(var(--c-life-800)); }
-.dark .opening { color: rgb(var(--c-life-100)); }
+.opening { padding: calc(40vh + env(safe-area-inset-top)) 1rem 0; text-align: center; color: theme('colors.life.800'); }
+.dark .opening { color: theme('colors.life.100'); }
 
 /* Headings and the name wear the display face; the words under them are Nunito. The Soft axis rounds the letters off,
    which is where the warm 1970s feel comes from. */
 h1, h2, .font-display { font-family: theme('fontFamily.display'); font-variation-settings: 'SOFT' 100; letter-spacing: -0.005em; }
+
+/* The checkout screens (pages/Checkout.jsx): an orange page heading and box headings in green and plum, each with a
+   soft gold shadow. In the dark the colors are lighter and the shadow dimmer, so the words stay clear. */
+.co-title, .co-head { text-shadow: 2px 3px 0 #f9d27a; }
+.co-title { color: #c2470f; }
+.co-green { color: #2f6b2a; }
+.co-plum { color: #74425c; }
+.dark .co-title, .dark .co-head { text-shadow: 2px 3px 0 #4a3208; }
+.dark .co-title { color: #f59a5f; }
+.dark .co-green { color: #9fd08f; }
+.dark .co-plum { color: #e3b2cd; }
 
 /* The owner chose Nunito at semibold for the words (Nov 24), so every weight of it steps up to keep bold words standing
    out. The display face keeps its own weights. Form fields take the page's weight instead of the browser's. */
@@ -60,24 +69,20 @@ input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit
 /* Red words, and the grey hints, would be too dim on the dark sheet, so they are lightened there. A dark: class on the
    same element still wins over these. */
 :where(.dark) .text-red-600 { color: #f4a08a; }
-:where(.dark) .text-gray-400 { color: var(--hint); }
+:where(.dark) .text-gray-400 { color: #c29a68; }
 /* Ticks and dots take the gold in the dark, where the brown would vanish. */
-:where(.dark) .accent-life-600 { accent-color: var(--tick); }
-/* Azalea Swamp Princess: the ticks are azalea in the light too (3.5 to 1 on magnolia, enough for a tick). */
-:where([data-colors='azalea']:not(.dark)) .accent-life-600 { accent-color: #D94F87; }
-/* Azalea Swamp Princess in the dark: the main button is azalea with swamp night words (5.6 to 1; white on azalea is only 2.9). */
-[data-colors='azalea'].dark .life-button { background-image: none; background-color: #F06BA0; color: #18231D; box-shadow: none; }
-[data-colors='azalea'].dark .life-button:hover:not(:disabled) { background-color: #F6C4D6; }
+:where(.dark) .accent-life-600 { accent-color: #eead3e; }
 
 /* Accessibility (WCAG 2.1 AA), checked by e2e/specs/accessibility.mjs.
    The edge of a field stands out from what is around it by at least 3 to 1, in both looks. A field that sets its own color for a
    reason (a red edge for a mistake) and a field being typed in (its own focus color) keep it. */
-/* --field-edge is in colors.css, light and dark, for each set of colors. */
+:root { --field-edge: #a07a4c; }
+.dark { --field-edge: #a08060; }
 :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea) { border-color: var(--field-edge); }
 :where(input, select, textarea).border-life-200:not(:focus) { border-color: var(--field-edge); }
 .dark :where(input, select, textarea):is(.border-life-200, .dark\:border-life-700):not(:disabled) { border-color: var(--field-edge); }
 /* The hints inside empty fields, and orange or rust words on the dark sheet (the rust stays on a pale chip). */
-:where(.dark) :is(input, textarea)::placeholder { color: var(--hint); }
+:where(.dark) :is(input, textarea)::placeholder { color: #c29a68; }
 :where(.dark) .text-honey-700:not([class*="bg-honey"]):not([class*="dark:text-"]) { color: #eead3e; }
 :where(.dark) [class*="bg-honey"] .text-honey-700:not([class*="dark:text-"]) { color: #8c3a14; }
 
@@ -99,7 +104,7 @@ input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit
 }
 
 /* The one touch of the artwork's plum: the color of selected words. */
-::selection { background: rgb(var(--c-plum-500)); color: rgb(var(--c-cream)); }
+::selection { background: theme('colors.plum.500'); color: theme('colors.cream'); }
 
 /* ---------- Printouts: one frame for all of them (src/print/PrintFrame.jsx) ----------
    White paper, color as accents: the stripe band (3/8 in), the mushroom (1/2 in) with the section's phrase, the title in Fraunces
@@ -225,20 +230,25 @@ input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit
   .manual-print, .recipe-print { margin: 0 !important; }
 }
 
-/* The ticker: the app's stripe with a wide gold band for green words, like the website's. Under the bar, inside the sticky header.
-   Reduced motion shows one still line at a time (Ticker.jsx), so the loop below only runs when scrolling is welcome. */
-.life-ticker { position: relative; background: var(--ticker-back); color: var(--ticker-words); overflow: hidden; }
-.life-ticker::before { content: ""; display: block; height: 13px; background: linear-gradient(180deg, var(--bar) 0 3px, var(--ticker-1) 3px 10px, var(--bar) 10px 13px); }
-.life-ticker::after { content: ""; display: block; height: 10px; background: linear-gradient(180deg, var(--bar) 0 3px, var(--ticker-2) 3px 10px); }
+/* The moving line at the top of Home (Ticker.jsx): a calm box in the card colors, brown words (owner's pick, Dec 19, 2026).
+   It stops while a pointer is on it or after a tap (it takes focus). Reduced motion shows one still line at a time, so the
+   loop below only runs when moving is welcome. */
+.life-ticker { position: relative; overflow: hidden; outline: none; border-radius: 1rem; background: theme('colors.card'); color: theme('colors.life.800');
+  box-shadow: 0 0 0 1px theme('colors.life.200'); }
+.dark .life-ticker { background: theme('colors.life.800'); color: theme('colors.life.50'); box-shadow: 0 0 0 1px theme('colors.life.700'); }
+.life-ticker:focus-visible { box-shadow: inset 0 0 0 3px theme('colors.life.600'); }
 .life-ticker-track { display: flex; width: max-content; animation: life-ticker linear infinite; }
-.life-ticker-track.is-paused { animation-play-state: paused; }
+.life-ticker-track.is-paused, .life-ticker:focus .life-ticker-track { animation-play-state: paused; }
 @media (hover: hover) { .life-ticker:hover .life-ticker-track { animation-play-state: paused; } }
-.life-ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
-.life-ticker li { white-space: nowrap; font-weight: 800; font-size: 1.1rem; line-height: 44px; padding: 0 1.2rem; }
-.life-ticker li::after { content: "\2022"; margin-left: 2.4rem; opacity: .6; }
-.life-ticker-one { margin: 0; line-height: 44px; padding: 0 5.5rem 0 1rem; font-weight: 800; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.life-ticker-stop { position: absolute; right: 0; top: 13px; z-index: 1; min-height: 44px; min-width: 44px; padding: 0 1rem 0 2.2rem; border: 0; font: inherit; font-weight: 800; font-size: .95rem; color: var(--ticker-words); cursor: pointer; text-decoration: underline; background: linear-gradient(90deg, transparent, var(--ticker-back) 1.6rem); }
-.life-ticker-stop:focus-visible { outline: 3px solid var(--ticker-words); outline-offset: -3px; }
+.life-ticker-track ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.life-ticker-track li { white-space: nowrap; font-weight: 700; font-size: 1rem; line-height: 44px; padding: 0 1rem; }
+.life-ticker-track li::after { content: "\2022"; margin-left: 2rem; opacity: .6; }
+.life-ticker-one { margin: 0; line-height: 44px; padding: 0 5.5rem 0 1rem; font-weight: 700; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life-ticker-stop { position: absolute; right: 0; top: 0; bottom: 0; z-index: 1; min-height: 44px; min-width: 44px; padding: 0 .9rem 0 2rem; border: 0;
+  font: inherit; font-weight: 800; font-size: .95rem; color: theme('colors.life.600'); cursor: pointer; text-decoration: underline;
+  background: linear-gradient(90deg, rgba(251, 243, 224, 0), theme('colors.card') 1.4rem); }
+.dark .life-ticker-stop { color: theme('colors.life.100'); background: linear-gradient(90deg, rgba(66, 42, 23, 0), theme('colors.life.800') 1.4rem); }
+.life-ticker-stop:focus-visible { outline: 3px solid theme('colors.life.600'); outline-offset: -3px; }
 @keyframes life-ticker { to { transform: translateX(-50%); } }
 
 /* While a change is on its way to Life Is (reach.js sets data-sending on the button or form that was pressed), only that one waits. */

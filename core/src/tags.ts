@@ -199,14 +199,15 @@ export async function setByNames(q: Queries, owner: number, kind: TagKind, id: n
   for (const tagId of wanted) await q.run('INSERT OR IGNORE INTO tag_links (tag_id, kind, target_id) VALUES (?, ?, ?)', [tagId, kind, id]);
 }
 
-/** The tag ids whose full path holds every one of the words, with everything inside them. For search. */
-export async function tagsMatching(q: Queries, owner: number, words: string[]): Promise<{ matches: TagRef[]; inside: number[] }> {
+/** The tags whose full path holds every one of the words (or that a search's own test passes), with everything inside them. For search. */
+export async function tagsMatching(q: Queries, owner: number, words: string[] | ((path: string) => boolean)): Promise<{ matches: TagRef[]; inside: number[] }> {
+  const fits = typeof words === 'function' ? words : (path: string) => words.every((w) => path.toLowerCase().includes(w));
   const all = await allTags(q, owner);
   const matches: TagRef[] = [];
   const inside = new Set<number>();
   for (const t of all.values()) {
     const path = pathOf(all, t.id);
-    if (words.every((w) => path.toLowerCase().includes(w))) {
+    if (fits(path)) {
       matches.push({ id: t.id, name: t.name, path });
       for (const id of withinOf(all, t.id)) inside.add(id);
     }

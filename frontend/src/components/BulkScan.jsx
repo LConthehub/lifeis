@@ -102,6 +102,7 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
   const [note, setNote] = useState('');
   const [place, setPlace] = useState('');
   const [places, setPlaces] = useState([]);
+  const [spotTyped, setSpotTyped] = useState(null);   // words typed under "Where they all go" that fit no one spot yet
   const [batchFormat, setBatchFormat] = useState('');
   const [slow, setSlow] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -180,7 +181,12 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
     setTurning(false);
   };
 
+  // With nothing left to add the box for the spot goes away, and the words typed in it go too.
+  useEffect(() => { if (lines.length === 0) setSpotTyped(null); }, [lines.length]);
+
   const addAll = async () => {
+    // A typed spot not made yet: nothing is added without it.
+    if (spotTyped) { setError(t('"{name}" is not a spot yet. Add it, or choose a spot from the list.', { name: spotTyped })); return; }
     setAdding(true);
     setError('');
     let count = 0;
@@ -213,7 +219,7 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
       {lines.length > 0 && (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t('Where they all go')}><div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px] [&_select]:min-h-[44px]"><PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} /></div></Field>
+            <Field label={t('Where they all go')}><div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px] [&_select]:min-h-[44px]"><PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} onPending={setSpotTyped} /></div></Field>
             <Field label={t("They are all on (for any line that doesn't say)")}><input value={batchFormat} onChange={(e) => setBatchFormat(e.target.value)} placeholder={t('DVD, CD, Paperback…')} className={`${inputClass} min-h-[44px]`} /></Field>
           </div>
           <ul className="space-y-2" aria-label={t('Scanned so far')}>

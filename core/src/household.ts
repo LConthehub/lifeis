@@ -195,6 +195,8 @@ export function household(db: Db, viewer: number) {
             'UPDATE holiday_people SET member_id = ? WHERE member_id = ?',
             'UPDATE holiday_gifts SET for_member = ? WHERE for_member = ?',
             'UPDATE wishlist_items SET for_member = ? WHERE for_member = ?',
+            'UPDATE media_copies SET lent_member = ? WHERE lent_member = ?',
+            'UPDATE media_turns SET member_id = ? WHERE member_id = ?',
             'UPDATE users SET member_id = ? WHERE member_id = ?',
           ]) await tx.run(sql, [keep, drop]);
           // What each adult has marked as paid is kept by the child's number, in that adult's settings.

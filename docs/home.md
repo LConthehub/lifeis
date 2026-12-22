@@ -5,7 +5,7 @@ You can change any words below. The page's look and layout are not in this file.
 
 What you may change: the text after each "name:", and the text of each "- " card line.
 What must stay:
-  - Each "## name" heading (hero, menu, what, search, pictures, yours, price, demo, closing, footer).
+  - Each "## name" heading (hero, menu, ticker, what, search, pictures, yours, price, get, follow, demo, closing, footer).
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
@@ -22,6 +22,7 @@ what: What it does
 yours: Your data
 price: Price
 guides: Guides
+get: Get it
 demo: Try the demo
 
 ## hero
@@ -29,6 +30,20 @@ heading: Your whole home, in one place that is yours.
 text: Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.
 button: Try the demo
 quiet button: See what it does
+
+## ticker
+<!-- The lines that move across the gold band under the top of the page: a made-up day at home, never real data.
+     One "- " line each. Keep them short. A short list is repeated so the band is always full. -->
+- Tonight: turkey and mash
+- Eggs running low
+- Move the chicken to the fridge by 6 pm
+- Trash goes out tomorrow
+- Dentist Thursday at 3:30 pm
+- Furnace filter is due
+- Leftover soup: eat by Friday
+- Milk is on the list
+- George's flea treatment on Saturday
+- Car registration due in 3 weeks
 
 ## what
 heading: What it does
@@ -58,22 +73,54 @@ intro: Life Is is built so that nobody else holds your household.
 - On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.
 - Nothing leaves unless you say | Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.
 - No ads, no tracking | No ads, ever. This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the [privacy policy](privacy): it's short.
-- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price.
+- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so Claude can work with the parts you pick.
 
 ## price
 heading: One fair price
-intro: The kitchen is free for good. Everything else is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
+intro: The kitchen by hand is free for good, up to 25 recipes. The rest is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Free to try
-  - The kitchen, backups, and connecting to your own server: free for good
-  - Everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
-  - A Windows version is coming later, for $5 more, once
+  - Your first 25 recipes, the week, groceries, the pantry, backups, and connecting to your own server: free for good
+  - The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks), more recipes, and everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included
   - Share it with the people you live with, each with their own sign-in, plus limited sign-ins for kids and helpers
   - A family screen for a shared tablet or computer: the week, the grocery list and where things are kept
+  - Works with Claude through a built-in MCP server: you pick what it may see and change
   - Works with Home Assistant: chores, the grocery list and low pantry foods on your dashboard
+
+## get
+<!-- Where to get the app. The same words are on lifeis.living/get, the page the flyers' QR codes open.
+     "open: yes" shows a button to the store. "open: no" shows the "soon" words and no button.
+     Google Play: change "android open" to yes on the day the app is live for everyone, then rebuild. -->
+heading: Get Life Is
+intro: Free to try. The kitchen by hand stays free for good, with no ads and no subscription.
+android: Android
+android soon: Coming soon to Google Play.
+android ready: Free to try on Google Play.
+android button: Get it on Google Play
+android address: https://play.google.com/store/apps/details?id=living.lifeis.app
+android open: no
+iphone: iPhone and iPad
+iphone soon: Coming to the App Store.
+iphone ready: Free to try on the App Store.
+iphone button: Get it on the App Store
+iphone address: none yet
+iphone open: no
+own: Your own computer
+own ready: Free, with every part included. Run it at home and open it from any browser.
+own button: See how
+own address: docs/getting-started
+
+## follow
+<!-- Places to follow Life Is. Cards: name | what is there | address.
+     A card whose address does not start with https:// is not shown anywhere yet. Put the real address in when the account is ready. -->
+heading: Follow along
+intro: What is new, how-tos, and a place to ask questions.
+- Reddit | Questions, ideas and what is new: r/lifeisliving | https://www.reddit.com/r/lifeisliving/
+- YouTube | Short how-to videos | address not set yet
+- Pinterest | Printables and kitchen ideas | address not set yet
 
 ## demo
 button: Try the demo

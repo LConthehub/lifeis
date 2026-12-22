@@ -3,6 +3,7 @@
 export default {
   // The page.
   'The week': 'La semana',
+  'Earlier this week': 'Antes en esta semana',
   'Plan 2 weeks': 'Planear 2 semanas',
   'Make the grocery list': 'Hacer la lista de compras',
   'Copy last week': 'Copiar la semana pasada',
@@ -196,6 +197,7 @@ export default {
   'Time of day': 'Hora del día',
   '+ Add a prep step': '+ Agregar un paso',
   'Prep reminders': 'Recordatorios de preparación',
+  'Remove all': 'Quitar todos',
   'Things to do ahead, like thawing the chicken the night before. Each time this recipe is on the week, Life Is reminds you.': 'Cosas que hacer antes, como descongelar el pollo la noche anterior. Cada vez que esta receta esté en la semana, Life Is te avisa.',
   'Counted back from when the meal is eaten. They go to you each time this recipe is on the week.': 'Se cuentan hacia atrás desde la hora de comer. Te llegan cada vez que esta receta está en la semana.',
   "Couldn't load this meal": 'No se pudo cargar esta comida',

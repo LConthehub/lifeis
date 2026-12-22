@@ -123,6 +123,8 @@ check('the kid can add to the list', (await api(kid, 'POST', '/api/kitchen/groce
 await kid.goto(`${base}/pantry`); await wait(1800);
 const pantry = await text(kid);
 check('an empty pantry tells a kid an adult can add food, and offers no way to add or scan', pantry.includes('Nothing here yet. An adult can add food.') && !pantry.includes('Scan to add') && !pantry.includes('Add what you have') && (await kid.locator('main button:visible', { hasText: 'Add' }).count()) === 0, pantry.slice(0, 200));
+await kid.goto(`${base}/settings`); await wait(1500);
+check('a kid\'s Settings has no Reddit link', (await kid.locator('[data-reddit-link]').count()) === 0);
 await kid.goto(`${base}/money`); await wait(1500);
 check('typing the money address shows "This part is for adults"', /This part is for adults/.test(await text(kid)));
 check('and the server refuses money, the outside look-ups and changing the calendar', (await api(kid, 'GET', '/api/money')).status === 403 && (await api(kid, 'GET', '/api/lookups/product?code=1')).status === 403
@@ -163,6 +165,18 @@ const chores = await text(kid);
 check('the kid sees their own chore and not the adult jobs', /Set the table/.test(chores) && !/Furnace filter/.test(chores), chores.slice(0, 120));
 await kid.getByRole('button', { name: 'Done: Set the table' }).click(); await wait(1200);
 check('the kid checks the chore off, and it carries their name', (await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').last_done !== null);
+const afterDone = await text(kid);
+check('after Done the kid sees the chore is done today, with no Done button and a short date', /Done today/.test(afterDone) && (await kid.getByRole('button', { name: 'Done: Set the table' }).count()) === 0 && !/\d{4}-\d{2}-\d{2}/.test(afterDone), afterDone.slice(0, 200));
+check('more taps the same day add nothing and the kid got the points once', ((await api(kid, 'POST', `/api/things/upkeep/${(await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').id}/done`, {})).status < 300)
+  && (await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').last_done !== null
+  && (await api(boss, 'GET', `/api/things/upkeep/${(await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').id}`)).json.done.length === 1);
+// A late chore says the day it was due, as Home does, with no count of days.
+const tenAgo = new Date(today); tenAgo.setDate(tenAgo.getDate() - 10);
+const tenDaysAgo = `${tenAgo.getFullYear()}-${String(tenAgo.getMonth() + 1).padStart(2, '0')}-${String(tenAgo.getDate()).padStart(2, '0')}`;
+check('an adult gives Charlie a weekly chore last done 10 days ago', (await api(boss, 'POST', '/api/things/upkeep', { name: 'Feed the fish', kind: 'chore', assigned_member: charlieId, every_n: 1, every_unit: 'week', last_done: { day: tenDaysAgo, reading: null } })).status === 201);
+await kid.goto(base + '/things/upkeep'); await wait(1800);
+const lateLine = await kid.locator('li', { hasText: 'Feed the fish' }).first().innerText();
+check('a late chore tells the kid the day it was due, with no count of days', /Was due [A-Z][a-z]{2} \d{1,2}/.test(lateLine) && !/days ago|yesterday/.test(lateLine), lateLine);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-chores-375.png`, fullPage: false });
 // A kid sees no Add on the calendar or recipes, and the week, plans, pets and manual hide their add and edit buttons too.
 for (const to of ['/calendar', '/recipes', '/week', '/plans', '/things/pets', '/manual', '/routines']) {

@@ -24,11 +24,11 @@ beforeEach(async () => { db = memoryDb(); expect(await migrate(db)).toBe(LATEST)
 it('is off for everyone, with the tip not yet dealt with, until they say', async () => {
   const id = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('a', 'x', 'adult', 'now')")).lastId;
   const other = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('b', 'x', 'adult', 'now')")).lastId;
-  expect(await ticker(db, id).state()).toEqual({ on: false, tip_done: false });
-  expect(await ticker(db, id).set({ tip_done: true })).toEqual({ on: false, tip_done: true });
-  expect(await ticker(db, other).set({ on: true })).toEqual({ on: true, tip_done: true });
-  expect(await ticker(db, id).state()).toEqual({ on: false, tip_done: true });
-  expect(await ticker(db, other).set({ on: false })).toEqual({ on: false, tip_done: true });
+  expect(await ticker(db, id).state()).toEqual({ on: false, tip_done: false, say: true });
+  expect(await ticker(db, id).set({ tip_done: true })).toEqual({ on: false, tip_done: true, say: true });
+  expect(await ticker(db, other).set({ on: true })).toEqual({ on: true, tip_done: true, say: true });
+  expect(await ticker(db, id).state()).toEqual({ on: false, tip_done: true, say: true });
+  expect(await ticker(db, other).set({ on: false })).toEqual({ on: false, tip_done: true, say: true });
 });
 
 it('words the next meal by when it is', () => {
@@ -64,4 +64,16 @@ it('uses only the parts it may reach', () => {
   const given = facts({ meals: [meal({})], prep: [step({})], low: ['Eggs'] });
   expect(tickerLines(given, { meals: false, reminders: false, pantry: true })).toEqual(['Running low: Eggs']);
   expect(tickerLines(given, { meals: false, reminders: false, pantry: false })).toEqual([]);
+});
+
+it('says what each thing is until the person turns that off, and then names nothing', async () => {
+  const id = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('c', 'x', 'adult', 'now')")).lastId;
+  expect((await ticker(db, id).state()).say).toBe(true);
+  expect(await ticker(db, id).set({ say: false })).toEqual({ on: false, tip_done: false, say: false });
+  expect((await ticker(db, id).set({ on: true })).say).toBe(false);
+  const lines = tickerLines(facts({ meals: [meal({})], prep: [step({}), step({ key: 'j' })], low: ['Eggs', 'Milk', 'Eggs'], say: false }), all);
+  expect(lines).toEqual(['Dinner tonight: on the plan', '2 things to get ready', '2 running low']);
+  expect(lines.join(' ')).not.toMatch(/Turkey|Marinate|Eggs|Milk/);
+  expect(tickerLines(facts({ prep: [step({})], low: ['Eggs'], say: false }), all)).toEqual(['1 thing to get ready', '1 running low']);
+  expect(tickerLines(facts({ say: false }), all)).toEqual([]);
 });

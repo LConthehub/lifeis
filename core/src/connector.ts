@@ -49,6 +49,7 @@ import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { addDays, clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
+import { matchesSearch, readSearch } from './searchQuery.ts';
 import { wishlist, type WishChange, type WishlistTools } from './wishlist.ts';
 
 export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists' | 'wishlist' | 'money' | 'jottings';
@@ -56,12 +57,12 @@ export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists'
 export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
-    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, or more of something in the pantry. ' +
+    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, more of something in the pantry, a thing, a project, a jotting or spending. ' +
     'With "It may add things" checked, it can also move pantry items to your trash, unless you uncheck "It may move pantry items to the trash". ' +
-    'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or move one to your trash. ' +
+    'With "It may change pantry amounts" checked, it can change a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or move one to your trash. ' +
     'With "Wishlist" and "It may add to and change the wishlist" checked, it can put a wish on someone\'s list, change a wish, and mark it got. It never reads or changes a wish meant as a gift for you, and it takes no wish off. ' +
-    'With "It may change things" checked, it can change an event, a meal, a recipe, a thing, a project, a jotting or spending in the sections you check, and check off a jotting, a project or a title on a list. ' +
-    'With "It may remove things (to the trash)" checked, it can remove those when you ask it to, and the person in charge sees a line on Home saying which AI app removed how many, and from where. ' +
+    'With "It may change things" checked, it can change an event, a meal, a recipe, a thing, a project, a jotting or spending in the sections you check, and check off a jotting, a project or a title on a list. That box covers pantry amounts and checking off grocery lines too. ' +
+    'With "It may remove things (to the trash)" checked, it can remove those, grocery lines and pantry items when you ask it to, and the person in charge sees a line on Home saying which AI app removed how many, and from where. ' +
     'What it removes stays in your trash for 30 days, where you can bring it back. It deletes nothing for good. ' +
     'Nothing is sent at any other time.',
 };
@@ -73,7 +74,7 @@ export const CONNECTOR_SECTIONS: readonly { id: SectionId; title: string; says: 
   { id: 'projects', title: 'Projects', says: 'Projects still going, what they use, and their budgets.' },
   { id: 'lists', title: 'Lists', says: 'Your lists of films, shows, music, books and games.' },
   { id: 'wishlist', title: 'Wishlist', says: 'Wishes for the people in your household, with price, link and note. Never a wish meant as a gift for you.' },
-  { id: 'money', title: 'Money', says: "This month's spending: what was bought, how much, and the budget for each category.",
+  { id: 'money', title: 'Money', says: 'Your spending, a month at a time: what was bought, how much, and the budget for each category.',
     warning: 'This is your spending, with names and amounts. Check it only if you are comfortable with the company that makes the AI app seeing it.' },
   { id: 'jottings', title: 'Jottings', says: 'Your own private jottings. With the boxes below, it can add, change, check off or remove one.',
     warning: 'Jottings are your own stray thoughts, and no one else in your household can see them. Check this only if you are comfortable with the company that makes the AI app reading them.' },
@@ -90,11 +91,11 @@ export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, 
 /** The rest of what "It may add things" means, kept behind "How this works". */
 export const CONNECTOR_ADDS_MORE = [
   'A pantry item it removes waits in your trash for 30 days, where you can bring it back. Uncheck "It may move pantry items to the trash" to stop it removing anything from the pantry.',
-  'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount.',
+  'Changing a pantry amount has its own box, "It may change pantry amounts".',
   'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
   'It can also add a thing, a project, a jotting or spending.',
-  'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things".',
-  'Removing has its own box too, "It may remove things (to the trash)". It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
+  'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things". That box covers pantry amounts and checking off grocery lines too.',
+  'Removing has its own box too, "It may remove things (to the trash)". That box covers grocery lines and pantry items too. It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
   'You can undo the grocery lines, events, reminders, titles, meals, recipes and wishes it added.',
   'Wishlist changes have their own box, "It may add to and change the wishlist". It can add a wish, change one and mark it got, and it never takes one off.',
 ];
@@ -343,22 +344,28 @@ const TOOLS: ToolDef[] = [
     description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too, and so do the steps of a recipe whose title is exactly the words given. ' +
       "The household's go-to recipes, its staple meals, say household_go_to: true. Say go_to_only to list just those. Nobody's personal stars are shown. Each recipe has an id, which the tools that change one or take one away need.",
     inputSchema: object({
-      query: { type: 'string', description: 'Words to look for in a title or an ingredient' },
+      query: { type: 'string', description: 'Words to look for in a title or an ingredient. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' },
       go_to_only: { type: 'boolean', description: "Only the household's go-to recipes" },
+      max_minutes: { type: 'integer', minimum: 1, description: 'Only recipes that take this many minutes or less to make (preparing and cooking). Those with no time set are left out, and counted as with_no_time_set.' },
     }),
     async run({ db, clock, live, today }, args) {
       const query = text(args, 'query', 100);
       if (args.go_to_only !== undefined && typeof args.go_to_only !== 'boolean') throw new Problem(400, '"go_to_only" is true or false');
-      const found = (await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true, outward: true })).slice(0, 60);
+      if (args.max_minutes !== undefined && (typeof args.max_minutes !== 'number' || !Number.isInteger(args.max_minutes) || args.max_minutes < 1)) throw new Problem(400, '"max_minutes" is a whole number of minutes');
+      const limit = typeof args.max_minutes === 'number' ? args.max_minutes : null;
+      const minutesOf = (r: { prep_minutes: number | null; cook_minutes: number | null }) => (r.prep_minutes === null && r.cook_minutes === null ? null : (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0));
+      const every = await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true, outward: true });
+      const untimed = limit === null ? 0 : every.filter((r) => minutesOf(r) === null).length;
+      const found = (limit === null ? every : every.filter((r) => { const m = minutesOf(r); return m !== null && m <= limit; })).slice(0, 60);
       const lines = found.length === 0 ? [] : await db.all<{ recipe_id: number; part: string; text: string }>(
         `SELECT recipe_id, part, text FROM recipe_lines WHERE recipe_id IN (${found.map(() => '?').join(',')}) AND is_heading = 0 ORDER BY recipe_id, sort_order`, found.map((r) => r.id));
       const recipes = found.map((r) => ({
         id: r.id, title: r.title, ...(r.go_to ? { household_go_to: true } : {}), ...(r.tags.length ? { tags: r.tags.join(', ') } : {}), ...(r.description ? { description: r.description.slice(0, 300) } : {}),
-        ...(r.servings !== null ? { servings: r.servings } : {}),
+        ...(r.servings !== null ? { servings: r.servings } : {}), ...(minutesOf(r) !== null ? { minutes: minutesOf(r) } : {}),
         ingredients: lines.filter((l) => l.recipe_id === r.id && l.part === 'ingredients').map((l) => l.text).slice(0, 40),
         ...(found.length <= 3 || (query !== null && labelKey(r.title) === labelKey(query)) ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),
       }));
-      return { text: answer(today, { recipes }), what: query ? `Looked up recipes for "${query}"` : 'Looked through the recipes' };
+      return { text: answer(today, { recipes, ...(untimed ? { with_no_time_set: untimed } : {}) }), what: query ? `Looked up recipes for "${query}"` : 'Looked through the recipes' };
     },
   },
   {
@@ -384,7 +391,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'find_things', section: 'things', add: false, title: 'Find things you own', annotations: READ,
     description: 'The things the person keeps, with the amount and where each is, and "to_donate" (the place) for one marked to donate but not yet dropped off. Give words to look for in a name or kind, or leave it out to list them all. Each thing has an id, which the tools that change one or take one away need, and "kinds" lists the kinds a new thing can be.',
-    inputSchema: object({ query: { type: 'string', description: 'Words to look for in a name or kind' } }),
+    inputSchema: object({ query: { type: 'string', description: 'Words to look for in a name or kind. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' } }),
     async run({ db, live, today }, args) {
       const query = text(args, 'query', 100);
       const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [live.owner]));
@@ -393,7 +400,10 @@ const TOOLS: ToolDef[] = [
                 (SELECT p.name FROM item_donations d JOIN donate_places p ON p.id = d.place_id WHERE d.item_id = i.id AND d.dropped_on IS NULL) AS donate_to
          FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY k.name, i.name`, [live.owner]);
       const key = query ? labelKey(query) : '';
-      const things = rows.filter((t) => !key || labelKey(`${t.name} ${t.kind}`).includes(key))
+      // A plain search is looked for as it is written; AND, OR, NOT, + and -, and "quotes" work as searchQuery.ts says.
+      const asked = query ? readSearch(query) : null;
+      const fits = (t: { name: string; kind: string }) => !asked || (asked.plain ? labelKey(`${t.name} ${t.kind}`).includes(key) : matchesSearch(asked, t.name, t.kind));
+      const things = rows.filter(fits)
         .map((t) => ({ id: t.id, name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}), ...(t.donate_to ? { to_donate: t.donate_to } : {}) }));
       const kinds = (await db.all<{ name: string }>('SELECT name FROM kinds WHERE owner_id = ? AND guard IS NULL ORDER BY name', [live.owner])).map((k) => k.name);
       return { text: answer(today, { things, kinds }), what: query ? `Looked through your things for "${query}"` : 'Looked through your things' };

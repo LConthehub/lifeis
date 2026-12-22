@@ -1469,6 +1469,16 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('ALTER TABLE items DROP COLUMN battery_count');
+  await database.db.run('ALTER TABLE items DROP COLUMN battery_size');
+  await database.db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN off_budget');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN off_budget');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN kept_on');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN for_meals');
+  await database.db.run('DROP TABLE project_steps');
+  await database.db.run('DROP TABLE media_turns');
+  await database.db.run('ALTER TABLE media_copies DROP COLUMN due_on');
   await database.db.run('DROP TABLE preserve_supplies');
   await database.db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
   await database.db.run('ALTER TABLE money_entries DROP COLUMN refund');
@@ -1677,7 +1687,7 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   const again = (await admin.post('/api/kitchen/grocery', { label: 'coffee' })).json[0].id;
   expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, per_lb_cents: null,
     last: expect.objectContaining({ cents: 899, amount: '30 oz', store: 'Aldi on Main St' }), coupons: [], usual_store: 'Costco', usual_size: '3 lb', likely_store: 'Costco',
-    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false }]);
+    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false, off_budget: false, snap: null, snap_fix: null, snap_food: false }]);
   expect((await admin.put(`/api/shopping/usual/${again}`, { size: 'huge' })).status).toBe(400);
   // Sold by the pound: the price per pound is kept with the weight's total.
   await admin.post(`/api/kitchen/grocery/${again}/tick`, { done: true, put_away: false });
@@ -1851,10 +1861,11 @@ it('licenses are kept over the web, with a renewal that follows them, and the nu
   expect((await admin.get(`/api/things/licenses/${made.json.id}`)).json.number).toBe('D123-4567');
   expect((await admin.get('/api/things/licenses/expiring?days=60')).json.map((l: { name: string }) => l.name)).toEqual(["Driver's license"]);
 
-  // "Remind me to renew": a renewal in upkeep, first due 30 days before, which follows the expiry day.
+  // "Remind me to renew": a renewal in upkeep, first due 30 days before, which follows the expiry day. That day has
+  // passed here, so the renewal is due by the day the license runs out, not past due before it.
   expect((await admin.post(`/api/things/licenses/${made.json.id}/reminder`, { lead_n: 5, lead_unit: 'fortnight' })).status).toBe(400);
   const set = (await admin.post(`/api/things/licenses/${made.json.id}/reminder`, { term_years: 4 })).json;
-  expect(set.reminder).toMatchObject({ lead: { n: 30, unit: 'day' }, term_years: 4, due_on: dayIn(-10), renewed: false });
+  expect(set.reminder).toMatchObject({ lead: { n: 30, unit: 'day' }, term_years: 4, due_on: dayIn(20), state: 'due', renewed: false });
   const job = (await admin.get(`/api/things/upkeep/${set.reminder.job_id}`)).json;
   expect([job.name, job.kind, job.first_due]).toEqual(["Renew Dana's driver's license", 'renewal', dayIn(-10)]);
   expect(JSON.stringify(job)).not.toContain('D123-4567');

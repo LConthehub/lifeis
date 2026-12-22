@@ -68,6 +68,20 @@ for (const file of files) {
   }
 }
 
+// What core itself says about the services that send something out (what is sent, to whom, what an AI app may do) has to be
+// readable in Spanish too. These are constants a page shows as they arrive, so no t() above asks for them.
+if (only.length === 0) {
+  const core = await import(pathToFileURL(path.join(root, 'core', 'src', 'index.ts')).href);
+  const seen = new Set();
+  const check = (value, from) => {
+    if (typeof value === 'string') { if (/^[A-Z].{24,}[.?!]$/s.test(value)) { asked += 1; if (!words[value]) problems.push(`MISSING core ${from} ${JSON.stringify(value)}`); } return; }
+    if (!value || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
+    for (const [key, inner] of Object.entries(value)) check(inner, `${from}.${key}`);
+  };
+  for (const [name, value] of Object.entries(core)) if (/_SERVICE$|^CONNECTOR_|^LOOKUPS?$|_SERVICES$/.test(name)) check(value, name);
+}
+
 console.log(problems.join('\n'));
 const count = (kind) => problems.filter((p) => p.startsWith(kind)).length;
 console.log(`${files.length} files, ${asked} sentences asked for, ${Object.keys(words).length} in Spanish. Missing ${count('MISSING')}, clashes ${count('CLASH')}, plural ${count('PLURAL')}, holes ${count('HOLES')}${loose ? `, loose ${count('LOOSE')}` : ''}.`);

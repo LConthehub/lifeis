@@ -23,7 +23,7 @@ export function useTrialEnded() {
 }
 
 /** What is this a photo of? One button for each choice, and Cancel. Nothing is read or sent until one is chosen. */
-export function PhotoChoice({ choices, onChoose, onCancel, hint }) {
+export function PhotoChoice({ choices, onChoose, onCancel, hint, note }) {
   return (
     <div role="group" aria-label={t('What is this a photo of?')} className="mt-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-photo-choice>
       <p className="text-sm font-medium text-gray-800 dark:text-life-50">{t('What is this a photo of?')}</p>
@@ -34,6 +34,7 @@ export function PhotoChoice({ choices, onChoose, onCancel, hint }) {
         ))}
         <button type="button" onClick={onCancel} className={`${quietButtonClass} min-h-[44px]`} data-photo-cancel>{t('Cancel')}</button>
       </div>
+      {note && <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-photo-goes>{note}</p>}
     </div>
   );
 }

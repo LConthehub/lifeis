@@ -134,10 +134,11 @@ export default function HolidaysPage() {
 }
 
 /** The rule's own words for a form: what its fields start as, from a holiday's rule or from a plan's first day. */
-export function ruleStart(rule, lead_weeks, startDay) {
-  const other = { calendar: 'chinese', cal_month: '1', cal_day: 1, every_years: 1 };
+export function ruleStart(rule, lead_weeks, startDay, words = '') {
+  const other = { calendar: '', cal_month: '1', cal_day: 1, every_years: 1, kept_words: '' };
   if (rule) {
-    const calendar = rule.kind === 'calendar' ? { calendar: rule.calendar, cal_month: rule.month, cal_day: rule.day } : {};
+    // A date saved on another calendar (no longer offered for new ones) keeps its rule, shown as words, until it is changed to another kind.
+    const calendar = rule.kind === 'calendar' ? { calendar: rule.calendar, cal_month: rule.month, cal_day: rule.day, kept_words: words } : {};
     return { ...other, ...calendar, kind: rule.kind, month: typeof rule.month === 'number' ? rule.month : 11, day_of_month: rule.day ?? 1, weekday: rule.weekday ?? 4, nth: rule.nth ?? 4, every_years: rule.every ?? 1, lead_weeks: lead_weeks ?? 6 };
   }
   if (!startDay) return { ...other, kind: 'weekday', month: 11, day_of_month: 1, weekday: 4, nth: 4, lead_weeks: 6 };
@@ -157,27 +158,10 @@ export function ruleBody(form) {
   return body;
 }
 
-let calendarsKept = null;
-/** The other calendars and their months, as the server names them (the platform's own names). */
-function useCalendars(wanted) {
-  const [list, setList] = useState(calendarsKept ?? []);
-  useEffect(() => {
-    if (!wanted || calendarsKept) return;
-    let live = true;
-    axios.get(`${API}/calendars`).then(({ data }) => { calendarsKept = data; if (live) setList(data); }).catch(() => {});
-    return () => { live = false; };
-  }, [wanted]);
-  return list;
-}
-
 /** How a holiday finds its day (the same date, a weekday rule, a weekday after a date, a day on another calendar, or set each year), how often, and how early to start. Used by the holiday form and by Every year on a plan. */
 export function RuleFields({ form, set, askDay = false }) {
-  const calendars = useCalendars(form.kind === 'calendar');
-  const months = calendars.find((c) => c.calendar === form.calendar)?.months ?? [];
-  useEffect(() => {
-    // Another calendar has other months: when it changes (or loads), start on its first.
-    if (form.kind === 'calendar' && months.length > 0 && !months.some((m) => m.key === String(form.cal_month))) set('cal_month')({ target: { value: months[0].key } });
-  }, [form.kind, form.calendar, months.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A date saved on another calendar can be kept as it is, or changed to another kind; a new one cannot start on it.
+  const keeps = form.calendar !== '';
   return (
     <>
       <Field label={t('Its day')}>
@@ -185,7 +169,7 @@ export function RuleFields({ form, set, askDay = false }) {
           <option value="weekday">{t('A weekday of a month (the fourth Thursday of November)')}</option>
           <option value="fixed">{t('The same date every year (July 4)')}</option>
           <option value="after">{t('A weekday on or after a date (the first Tuesday on or after November 2)')}</option>
-          <option value="calendar">{t('A date on the Chinese calendar')}</option>
+          {keeps && <option value="calendar">{t('Keep its day on the calendar it was saved on')}</option>}
           <option value="manual">{t("I'll set it each year")}</option>
         </select>
       </Field>
@@ -211,11 +195,8 @@ export function RuleFields({ form, set, askDay = false }) {
       )}
       {form.kind === 'calendar' && (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t('Month')}><select value={String(form.cal_month)} onChange={set('cal_month')} className={field}>{months.map((m) => <option key={m.key} value={m.key}>{said(m.label)}</option>)}</select></Field>
-            <Field label={t('Day')}><input type="number" min="1" max="30" value={form.cal_day} onChange={set('cal_day')} className={field} /></Field>
-          </div>
-          <Hint>{t("The day is worked out from the calendar. If it falls on a different day where you live, move it on that year's plan.")}</Hint>
+          {form.kept_words && <p className="text-sm text-gray-700 dark:text-life-100">{saidRule(form.kept_words)}</p>}
+          <Hint>{t("Life Is no longer offers this calendar. To change its day, choose another kind of date.")}</Hint>
         </>
       )}
       {form.kind !== 'manual' && (
@@ -233,7 +214,7 @@ export function RuleFields({ form, set, askDay = false }) {
 
 /** A holiday's name and how it finds its day: the same date, a weekday rule, or set each year. */
 function HolidayForm({ holiday, onDone }) {
-  const [form, setForm] = useState({ ...ruleStart(holiday?.rule ?? null, holiday?.lead_weeks, null), name: holiday?.name ?? '', day: toDateInput(new Date()) });
+  const [form, setForm] = useState({ ...ruleStart(holiday?.rule ?? null, holiday?.lead_weeks, null, holiday?.rule_words), name: holiday?.name ?? '', day: toDateInput(new Date()) });
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {

@@ -19,8 +19,15 @@ const model = createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: "Nana's buttermilk biscuits\n2 cups flour\n1 stick butter\n3/4 cup buttermilk\nCut the butter into the flour.\nBake at 450°F for 12 minutes." } }] }));
         return;
       }
-      const said = received.at(-1).messages[1].content;
-      const answer = /Omelette/.test(said) ? '<think>eggs are in the pantry</think>You could make the Omelette: you have eggs and butter.' : "I don't see that in your records.";
+      // Asked with tools, as Life Is asks first: look up the recipes, then answer from what came back.
+      const { messages, tools } = received.at(-1);
+      if (tools?.length && !messages.some((m) => m.role === 'tool')) {
+        const look = tools.find((one) => /recipe/.test(one.function.name) && /find|get|look|search/.test(one.function.name));
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'one', type: 'function', function: { name: look.function.name, arguments: '{}' } }] } }] }));
+        return;
+      }
+      const said = messages.filter((m) => m.role !== 'system').map((m) => m.content).join('\n');
+      const answer = /Anything in the freezer/.test(said) ? '[records]\nYes, there is **Dragon stew** in the freezer.' : /Omelette/.test(said) ? '<think>eggs are in the pantry</think>You could make the Omelette: you have eggs and butter.' : "I don't see that in your records.";
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: answer } }] }));
       return;
     }
@@ -57,6 +64,11 @@ await page.goto(base + '/'); await wait(1500);
 say('nothing to ask on the front page while the assistant is off', (await page.locator('[data-ask]').count()) === 0);
 await page.goto(base + '/settings/connections'); await wait(1500);
 say('Connections has no assistant row and no More button', (await page.locator('[data-assistant-settings]').count()) === 0 && (await page.locator('[data-settings-more]').count()) === 0);
+await page.goto(base + '/settings'); await wait(900);
+const aiBtn = page.locator('[data-ai-link]');
+say('one AI settings button at the top of Settings, at least 44px tall', (await aiBtn.count()) === 1 && (await aiBtn.boundingBox()).height >= 44);
+await aiBtn.click(); await wait(1500);
+say('the button opens the assistant, in the AI group', page.url().includes('/settings/ai') && await page.locator('[data-assistant-settings]').isVisible());
 await page.goto(base + '/settings'); await wait(900);
 const aiLink = page.locator('[data-settings-groups]').getByRole('link', { name: /^AI\b/ });
 say('the Settings list has an AI group, at least 44px tall', (await aiLink.boundingBox()).height >= 44);
@@ -96,11 +108,18 @@ await page.locator('[data-answer]').waitFor({ timeout: 15000 });
 const answer = await page.locator('[data-answer]').innerText();
 say('it answers, without the model\'s thinking: ' + answer, /Omelette/.test(answer) && !/think|eggs are in the pantry/.test(answer));
 await ask.getByText('What was sent to the model').click(); await wait(300);
-say('what was sent can be seen', /"Omelette"/.test(await ask.innerText()));
+say('what was sent can be seen', /Omelette/.test((await ask.innerText()).split('What was sent to the model')[1] ?? ''));
 await page.screenshot({ path: shots + '/assistant-answer.png', fullPage: true });
 const sent = JSON.stringify(received.at(-1));
 say('the model got the kitchen and the question', received.at(-1).model === 'llama3.2' && /Omelette/.test(sent) && /What can I make for dinner/.test(sent));
 say('and nothing from the parts not ticked', !/Secret gift|Necklace/.test(sent));
+await ask.getByLabel('Ask about your household').fill('Anything in the freezer?');
+await ask.getByRole('button', { name: 'Ask' }).click();
+await page.locator('[data-doubts]').waitFor({ timeout: 15000 });
+say('a made-up food is shown with a warning that names it', /Not found in your records: Dragon stew/.test(await ask.locator('[data-doubts]').innerText()));
+await ask.getByRole('button', { name: "That's wrong" }).last().click(); await wait(300);
+say("one tap marks it wrong", /Marked wrong/.test(await ask.locator('[data-checked]').last().innerText()));
+await ask.screenshot({ path: shots + '/assistant-made-up.png' });
 
 // Where the Ask box shows: Home only at first, then every page, then nowhere.
 await page.goto(base + '/money'); await wait(1500);

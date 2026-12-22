@@ -87,7 +87,8 @@ it('nothing due is said plainly, and no notification is made anywhere but in pho
   // 5 + 5 = 10 mentions of `...words`, and no other way to make one.
   expect([...code.matchAll(/\{ url, \.\.\.words \} = (morningNote|prepNote|routineNote|timerNote)\(/g)]).toHaveLength(5);
   expect([...code.matchAll(/\.\.\.words/g)]).toHaveLength(10);
-  expect([...code.matchAll(/LocalNotifications\.schedule\(/g)]).toHaveLength(5);
+  // A sixth schedule call is the "Later" button (showLater), which copies the words of the notice it was pressed on and adds none.
+  expect([...code.matchAll(/LocalNotifications\.schedule\(/g)]).toHaveLength(6);
   // The choice is read as a plain yes only.
   expect(code).toMatch(/settings\?\.say\?\.phone === true/);
 });

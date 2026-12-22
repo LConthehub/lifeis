@@ -90,9 +90,11 @@ await dialog.getByRole('button', { name: new RegExp('^Use .* for the next dinner
 await addButton('Spinach pasta').click(); await wait(300);
 await addButton('Cream rice').click(); await wait(900);
 const rows = await dialog.locator('[data-day-row]').evaluateAll((els) => els.map((el) => el.innerText.replace(/\s+/g, ' ')));
-const days = [1, 2, 3, 4, 5, 6].map((n) => rows[n - 1]);
-say('three recipes dropped on days; the day with Takeout was skipped: ' + days.join(' / '),
-  /Chicken and rice/.test(rows[0]) && /Takeout/.test(rows[1]) && /Cream rice/.test(rows[2]) && /Spinach pasta/.test(rows[5]) && (await dialog.locator('[data-chosen]').count()) === 3);
+const days = [1, 2, 3, 4, 5, 6, 7].map((n) => rows[n - 1]);
+// None of these three has fresh food, so each goes late in the shopping week (days 5 to 7), leaving the early days for fresh food.
+const rowOf = (title) => rows.findIndex((r) => r.includes(title));
+say('three recipes dropped on days, late in the week as none has fresh food; the day with Takeout was left alone: ' + days.join(' / '),
+  rowOf('Chicken and rice') === 4 && /Takeout/.test(rows[1]) && !/Remove/.test(rows[1]) && rowOf('Cream rice') === 6 && rowOf('Spinach pasta') === 5 && (await dialog.locator('[data-chosen]').count()) === 3);
 t = (await dialog.innerText()).replace(/\s+/g, ' ');
 say('gaps are pointed out: ' + (t.match(/Gaps.*?Nothing is added to your grocery list\./)?.[0] ?? 'none'),
   /2 dinners have no protein/.test(t) && /Short on: cream \(2 recipes need it\)/.test(t) && /Short on: lemon \(1 recipe needs it\)/.test(t));

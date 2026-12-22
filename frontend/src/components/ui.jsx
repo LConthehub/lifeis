@@ -4,8 +4,7 @@ import { dateLocale, said, t } from '../lang.js';
 import { isUnreached, markTold, UNREACHED } from '../reach.js';
 
 export const inputClass = 'min-h-11 w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
-// `life-button` lets a set of colors restyle the main button (index.css: Azalea Swamp Princess in the dark).
-export const buttonClass = 'life-button inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-life-800/25 hover:from-life-600 hover:to-life-800 disabled:opacity-50';
+export const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-life-800/25 hover:from-life-600 hover:to-life-800 disabled:opacity-50';
 export const quietButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-life-200 px-3 py-1.5 text-sm text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800';
 // `app-box` is the soft, borderless box of the new look (look.css), wherever the page carries `data-look`.
 export const cardClass = 'app-box rounded-2xl bg-card p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-800 dark:ring-life-700 sm:p-5';
@@ -122,7 +121,8 @@ export function useDialogFocus(box) {
   }, [box, was]);
 }
 
-export default function Modal({ title, onClose, children, wide = false }) {
+/** `over`: shown above everything else that can be open (a full-screen list, the chat), for a question that must be answered first. */
+export default function Modal({ title, onClose, children, wide = false, over = false }) {
   const box = useRef(null);
   useDialogFocus(box);
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function Modal({ title, onClose, children, wide = false }) {
   // Drawn on the page itself, not where it is used: the frosted panel pages sit in (backdrop-blur) would
   // otherwise hold it inside the panel, under the header, instead of over the whole screen.
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} flex items-end justify-center bg-black/30 sm:items-center sm:p-4`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         className={`max-h-[92vh] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">

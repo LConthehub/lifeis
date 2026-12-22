@@ -5,7 +5,7 @@ const PASS = 'trial-only-password-8031';
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const bad = [];
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
-const EXPECTED = ['your-name', 'life', 'parts', 'tags', 'snap', 'allergies', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipe-books', 'recipes-out', 'what-sends', 'backup-copy', 'restore-backup', 'trash', 'webhooks', 'api-keys', 'homebox-in'];
+const EXPECTED = ['your-name', 'life', 'parts', 'tags', 'snap', 'allergies', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'hide-ai', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipe-books', 'recipes-out', 'what-sends', 'backup-copy', 'restore-backup', 'trash', 'webhooks', 'api-keys', 'homebox-in'];
 
 async function signedIn(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
@@ -27,6 +27,11 @@ await wide.goto(base + '/settings'); await wide.waitForTimeout(1500);
 const menu = wide.getByRole('navigation', { name: 'Settings' });
 const groups = await menu.getByRole('link').allInnerTexts();
 say('a menu of groups beside the settings: ' + groups.map((g) => g.trim()).join(' | '), groups.length === 9);
+const wideReddit = wide.locator('[data-reddit-link]').filter({ visible: true });
+await wide.screenshot({ path: shots + '/settings-wide-reddit.png' });
+say('"Life Is on Reddit" sits under the menu, outside it', (await wideReddit.count()) === 1 && (await menu.locator('[data-reddit-link]').count()) === 0 && (await wideReddit.getAttribute('href')) === 'https://www.reddit.com/r/lifeisliving/');
+const widePolicy = wide.locator('[data-policy-link]').filter({ visible: true });
+say('"Privacy policy" sits under the menu too, opening the website', (await widePolicy.count()) === 1 && (await widePolicy.getAttribute('href')) === 'https://lifeis.living/privacy');
 say('the menu has AI and Your own tools as groups of their own', groups.some((g) => g.trim() === 'AI') && groups.some((g) => g.trim() === 'Your own tools'));
 say('the first group shows by itself, not the whole long page', (await wide.locator('[data-settings-group] > div[id]').count()) === 8);
 const found = [];
@@ -43,7 +48,7 @@ say('Connections has small headings: ' + (await wide.locator('[data-settings-und
 say('Connections lists Recall alerts right after Email', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',').includes('mail,recalls'));
 say('What this app sends is one link to its page', await wide.locator('#what-sends a[data-what-sends]').isVisible() && (await wide.locator('#what-sends a[data-what-sends]').getAttribute('href')) === '/what-this-app-sends');
 await wide.goto(base + '/settings/ai'); await wide.waitForTimeout(1500);
-say('the AI group holds both parts, and both start Off', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',') === 'assistant,ai-apps' && (await wide.locator('#assistant [data-service-row]').innerText()).includes('Off') && (await wide.locator('#ai-apps [data-service-row]').innerText()).includes('Off'));
+say('the AI group holds both parts, both start Off, and Hide AI is above them', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',') === 'hide-ai,assistant,ai-apps' && (await wide.locator('#assistant [data-service-row]').innerText()).includes('Off') && (await wide.locator('#ai-apps [data-service-row]').innerText()).includes('Off'));
 await wide.goto(base + '/settings/tools'); await wide.waitForTimeout(1500);
 say('Your own tools holds webhooks and API keys', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',') === 'webhooks,api-keys' && (await wide.locator('[data-settings-jump]').count()) === 0);
 for (const old of ['assistant', 'ai-apps', 'webhooks', 'api-keys']) {
@@ -89,7 +94,17 @@ const phone = await signedIn(390, 844);
 await phone.goto(base + '/settings'); await phone.waitForTimeout(1500);
 const list = phone.locator('[data-settings-groups]');
 say('on a phone, a list of groups to tap into', (await list.getByRole('link').count()) === 9 && /\bAI\b/.test(await list.innerText()) && (await phone.locator('[data-settings-group] > div[id]').isVisible().catch(() => false)) === false);
+const phoneReddit = phone.locator('[data-reddit-link]').filter({ visible: true });
+say('on a phone, "Life Is on Reddit" under the list of groups, opening r/lifeisliving in the browser', (await phoneReddit.count()) === 1 && (await phoneReddit.getAttribute('href')) === 'https://www.reddit.com/r/lifeisliving/' && (await phoneReddit.getAttribute('target')) === '_blank' && /Life Is on Reddit/.test(await phoneReddit.innerText()));
+const phonePolicy = phone.locator('[data-policy-link]').filter({ visible: true });
+say('on a phone, "Privacy policy" under it, tall enough to tap', (await phonePolicy.count()) === 1 && (await phonePolicy.getAttribute('href')) === 'https://lifeis.living/privacy' && (await phonePolicy.getAttribute('target')) === '_blank' && (await phonePolicy.boundingBox()).height >= 44);
 await phone.screenshot({ path: shots + '/settings-phone-list.png' });
+await phone.screenshot({ path: shots + '/settings-phone-reddit.png', fullPage: true });
+await phone.evaluate(() => window.localStorage.setItem('lifeis.language', 'es')); await phone.reload(); await phone.waitForTimeout(1800);
+say('in Spanish the link reads "Life Is en Reddit"', /Life Is en Reddit/.test(await phone.locator('[data-reddit-link]').filter({ visible: true }).innerText()));
+say('and the privacy policy reads "Política de privacidad"', /Política de privacidad/.test(await phonePolicy.innerText()));
+await phone.screenshot({ path: shots + '/settings-phone-reddit-es.png', fullPage: true });
+await phone.evaluate(() => window.localStorage.setItem('lifeis.language', 'en')); await phone.reload(); await phone.waitForTimeout(1800);
 await list.getByRole('link', { name: /Account/ }).click(); await phone.waitForTimeout(1500);
 say('tapping one opens it, with a way back', /Password/.test(await phone.locator('main').innerText()) && await phone.getByRole('link', { name: '‹ All settings' }).isVisible());
 await phone.screenshot({ path: shots + '/settings-phone-group.png' });

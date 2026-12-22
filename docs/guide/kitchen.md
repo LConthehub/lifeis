@@ -4,7 +4,7 @@ blurb: Recipes kept as you wrote them, the week's meals, groceries, the pantry a
 ---
 # The kitchen
 
-The **cooking** section is the week, the grocery list, recipes and the pantry. In the phone app, all of it is free for good.
+The **cooking** section is the week, the grocery list, recipes and the pantry. In the phone app, doing it by hand is free for good, with up to 25 recipes. Cooking mode, printing, scanning, prices, plan 2 weeks, leftovers and preserving, and more recipes, are part of the one-time unlock (free to try for 14 days first). Nothing you entered is ever hidden.
 
 ## Recipes
 
@@ -64,7 +64,7 @@ When a timer ends, the page shows a notice, beeps and buzzes where the browser a
 
 Choose **More**, **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
 
-Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
+Put recipes on days and meals. The front page shows today's, and the calendar shows the week. This week starts with today. The days already gone by are below, under **Earlier this week**.
 
 **Suggest a meal.** When you add a meal, **Suggest a meal** offers a short list: the household's go-to recipes first, then your own stars, then other recipes. Nothing is suggested until you ask. Tap one to use it.
 
@@ -86,7 +86,15 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.
 
+**A new, empty list is quiet.** With nothing on it, Groceries shows only the box to type in, **Scan** and **More**. Everything else shows once something is on the list: **Price tag**, **Scan a note**, the checkboxes, a coupon, a savings book and the next-trip list. Until then they are all under **More**. If a next-trip list, a coupon, a savings book or a trip budget is already waiting, those stay on the page.
+
 **You have this.** When a food on the list is already in your pantry, the line says so in one line, such as "You have 2 cups at home". It shows right after you add the line and again in the store. It uses the amount the pantry keeps, such as "2 bags" or "about 4 1/2 lb", and "some" when no amount is kept. Food that is used up, past its day or running low gets no note. It only matches the same food, so "milk" is not "Milk chocolate". Choose **Take off** to remove the line, or **Dismiss** to hide the note for that line and still buy it. In the store, the price tag form gives the same note for something that is not on the list. Nothing is ever blocked.
+
+**Which meal it is for.** A line whose food a planned meal needs says so, such as "For Tamale pie on Tue, Dec 23", so you can see what can wait until nearer the day. It counts meals with a recipe that are not cooked yet, from two days ago to five weeks ahead.
+
+**Left over on the list?** A box above the list asks about lines that look left over: one that was put on for meals that no planned meal needs now (the meal was taken off, changed or cooked), and one you or your AI app added more than two weeks ago that no meal needs. Choose **Keep** to leave it on the list (it is asked about again after two weeks), or **Take off**. Taken off, a line waits in the trash for 30 days. Nothing is taken off by itself.
+
+**Only one store.** When you say where you are shopping (under **More**, **Shopping at**), check **Only** that store to see just its lines, by aisle in its order or by store. Lines with no store sit apart at the end, folded, since you can get them anywhere. Lines for other stores are counted under the list, with **Show all**.
 
 **Cold food last.** On the list by aisle, fridge foods come after every other aisle, and freezer foods come very last, so they stay cold on the way home. Everything else, and the cold food inside its own group, follows the order you set for the store. A food is cold when the pantry keeps it in a fridge or freezer place, or else when its aisle is Frozen, Dairy, Meat, Seafood or the like. Uncheck **Cold food last** under the list to turn it off.
 
@@ -139,6 +147,12 @@ The grey bar at the top of the list is **In the buggy**. It adds up what you hav
 
 **Sold by the pound.** When a tag gives only a price per pound, Life Is asks for the weight. Type it, and the price is worked out. The price per pound is kept, and shows the next time you buy it.
 
+**Still to get.** Once something is in the buggy, the bar at the top names what is still to get at the store you are at, so you can check before you pay.
+
+**Kept out of the budget.** Mark a line **Off budget** once it is in the buggy (or check it on the item's own sheet) for things such as pet food. You still pay for it, and it is in the receipt, but it does not count against the trip budget or the pay period. It is remembered for the item, so it holds every time. **Done at** a store puts it in its own part when you split the receipt.
+
+**A plan for each pay period.** In the same sheet as the trip budget, type what you plan to spend on groceries each pay period and how many days a pay period runs (14 for every two weeks), with a day one started. Every trip you write down counts against it, less what you keep out of the budget, and the bar at the top shows what is left, counting the buggy.
+
 **A trip budget.** Under **More**, choose **Set a budget**. Type a budget for this trip, and a sales tax rate once. Tax is added only to things you mark **Taxable**, and nothing is taxed until you do. A bar under the total fills as things go in the buggy, tax included. Beside it is what is left of this month's food budget, when you have a budget for groceries. The trip budget is cleared when you choose **Done at** a store; the tax rate stays. Once a budget is set, the **This trip** card and **The list by store** sit under the list, so the list comes first.
 
 **Treat money.** Type a treat amount with the budget. It is part of the budget, not extra. Once something is in the buggy, mark it **Treat** to count it against treat money. When the treat money is used up and another treat goes in, Life Is says so. The treat still goes in.
@@ -170,9 +184,10 @@ Life Is looks for the words you choose. It can miss small print, and it never sa
 
 When you have checked off what you got at a store, choose **Done at** that store. Life Is fills in what the receipt should come to from the prices you paid. Type what the receipt really says, and press **Write it down**. It becomes a spending entry, so the [budget](money.html) counts it. If your bank later brings in the same charge, it is not counted twice.
 
+- **Still on the list.** First, Life Is lists what is still on the list for that store, and anything with no store set. Choose **Got it** for one that is in the buggy after all. Anything you leave stays on the list.
 - **Checkout.** The list at the top shows what is in the buggy. Food you checked off is already in the pantry. Anything else goes in when you press **Put away and write it down**, and nothing goes in twice. Change an amount if it is not what came home, or choose **Take out** for something that did not. It goes back on your list. Things with no pantry food, and foods you never buy, stay out, and the list says so. The card after the trip says how many foods moved. What is in the buggy does not count as spending until you write down the receipt.
 - **Prices.** Change a price on the way, and the estimate follows. Each line can also have what came off it ("saved"), so the price paid and the saving are both kept.
-- **A photo of the receipt.** Choose **Read a receipt photo**. The words are read on your own device, and nothing is sent to anyone. Life Is matches each line to a thing on your list and shows you what it found. Change anything that is wrong, then choose **Use these**. Lines that are not on the list are left out. You can also paste or type the receipt's words. You can keep the photo with the spending.
+- **A photo of the receipt.** Choose **Read a receipt photo**. The words are read on your own device, and nothing is sent to anyone. Life Is matches each line to a thing on your list and shows you what it found. Change anything that is wrong, then choose **Use these**. Lines that are not on the list are left out. If something you checked off is not on the receipt, or the receipt has fewer than the list asks for (one can of two), Life Is says so. The photo can miss a line, so check the paper receipt. Choose **Take out** for one that was not rung up, and it goes back on your list. Two receipt lines for the same thing add up to its price. You can also paste or type the receipt's words. You can keep the photo with the spending.
 - **Split it.** If the receipt covers more than groceries, choose **Split this receipt**. Life Is suggests the parts from what each thing is for (the week's meals, a project's supplies, the household), and you pick a category for each. The parts must add up to the receipt.
 - **Saved at the store.** The **This month** page under **budgeted** shows how much you saved this month and this year with sales and coupons, by store. It is already taken off what you paid, so it is not in the spending.
 - **A price came down?** If a store lets you ask for a price adjustment and a price dropped, Life Is says what to ask them for.

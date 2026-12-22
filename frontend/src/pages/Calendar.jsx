@@ -12,6 +12,7 @@ import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragT
 import { dateLocale, t } from '../lang.js';
 import { entryDetail, entryTitle } from '../saidLines.js';
 import { rich } from '../components/Rich';
+import AskReminder, { askReminder } from '../components/AskReminder';
 
 
 function startOfWeek(d) {
@@ -80,6 +81,7 @@ export default function Calendar() {
         </h1>
         <button type="button" onClick={() => setEditing({ day: today })} className={`${buttonClass} shrink-0`}>{t('+ Add')}</button>
       </div>
+      <AskReminder />
       {/* One row of controls, so the days show sooner: the week, then More for printing, tags and choosing several. */}
       <div className="flex flex-wrap items-center gap-2">
         <WeekNav onBefore={() => move(-7)} onNow={() => setStart(startOfWeek(new Date()))} onAfter={() => move(7)} />
@@ -179,7 +181,7 @@ function EventForm({ event, onDone }) {
     try {
       const { data } = event.id ? await axios.put(`/api/calendar/events/${event.id}`, body) : await axios.post('/api/calendar/events', body);
       await saveTags('event', data.id, tags);
-      onDone();
+      onDone(); if (!event.id) askReminder();
     } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   const remove = async () => {

@@ -76,6 +76,8 @@ export const RULES: Record<string, Rule> = {
   'prep': kidOnly,
   'kitchen': kidOnly,
   'kitchen/grocery': kidShared,
+  // Which planned meals each line is for: that is the week's plan, so a helper shared only the list does not get it.
+  'kitchen/grocery/needs': kidOnly,
   'kitchen/recipes': kidOnly,
   'kitchen/plan': kidOnly,
   'kitchen/pantry': kidOnly,
@@ -84,6 +86,7 @@ export const RULES: Record<string, Rule> = {
   'kitchen/allergies': adults,
   'kitchen/allergies/recipes': kidOnly,
   'kitchen/allergies/status': kidOnly,
+  'kitchen/allergies/meals': kidOnly,
   // Recipes from a book (an epub): the switch and the import are for adults, and only on a Life Is the person hosts.
   'kitchen/book-import': adults,
   'kitchen/mealboard': adults,
@@ -97,6 +100,9 @@ export const RULES: Record<string, Rule> = {
       { method: 'GET', path: /^media$/ }, { method: 'GET', path: /^media\/\d+$/ }, { method: 'GET', path: /^media\/\d+\/cover$/ },
       { method: 'GET', path: /^media\/barcode$/ }, { method: 'GET', path: /^media\/out$/ },
       { method: 'POST', path: /^media\/copies\/\d+\/check-(out|in)$/ },
+      // Checking out a stack (themself only), taking back their own scan, and their own turns (core/ media.ts).
+      { method: 'POST', path: /^media\/scan$/ }, { method: 'POST', path: /^media\/turns\/\d+\/undo$/ },
+      { method: 'GET', path: /^media\/history$/ }, { method: 'GET', path: /^media\/\d+\/history$/ },
     ],
   },
   'media/lists': kidOwn,
@@ -170,10 +176,14 @@ export const RULES: Record<string, Rule> = {
   'your-data': adults,
 };
 
-/** What a kid may add, beyond their own things: onto the family's grocery list. */
+/**
+ * What a kid may add, beyond their own things: onto the family's grocery list. The allergy flags on meals typed by name are
+ * asked for with a POST (the names go in the body) but only read: nothing is added.
+ */
 export const KID_ADDS: { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^kitchen\/grocery$/ },
   { method: 'POST', path: /^kitchen\/grocery\/paste(\/read)?$/ },
+  { method: 'POST', path: /^kitchen\/allergies\/meals$/ },
 ];
 
 /** Addresses under a part a kid may look at that a kid still never opens (what a plan costs is money). */

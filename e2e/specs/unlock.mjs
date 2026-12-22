@@ -59,13 +59,17 @@ say('the trial has ended and the note offers both buttons', await ended.isVisibl
 const small = await ended.locator('button').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).length);
 const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 say('the buttons are 44px tall and nothing scrolls sideways', small === 0 && wide);
-say('it says what happens: Google Play, no account, nothing sent', /through Google Play/.test(await ended.innerText()) && /No account with us/.test(await ended.innerText()) && /nothing about you is sent/.test(await ended.innerText()));
+say('it says what happens: Google Play, no account, nothing sent', /through Google Play/.test(await ended.innerText()) && /No account needed/.test(await ended.innerText()) && /nothing about you is sent/.test(await ended.innerText()));
 await page.screenshot({ path: shots + '/unlock-trial-ended-375.png' });
 await add('Buttons', '8');
 say('while locked, changing the project is refused', /has ended/.test(await budget.innerText()) && !/Buttons/.test(await page.locator('[data-budget] ul').innerText()));
+// The refusal also opens the one unlock dialog.
+const dialog = page.locator('[data-trial-ended]');
+say('the refusal opens the unlock dialog', await dialog.isVisible());
 
-// ---------- unlock with the stand-in for Google ----------
-await ended.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(1500);
+// ---------- unlock with the stand-in for Google, from the dialog ----------
+await dialog.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(1500);
+say('unlocking from the dialog closes it: nothing is left to say', (await page.getByRole('dialog').count()) === 0);
 say('after Unlock the note is gone', (await page.locator('[data-access]').count()) === 0);
 await add('Buttons', '8');
 say('and the project can be changed again', /Buttons/.test(await page.locator('[data-budget] ul').innerText()));
@@ -85,6 +89,7 @@ await page.evaluate(async () => { await window.lifeisApp.unlock.check(); await w
 await page.goto(base + '/settings/data'); await wait(1500);
 card = page.locator('[data-access]').filter({ hasText: 'Unlocking Life Is' }).first();
 say('after the check the app is locked again, and what was entered is still there', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()));
+say('Settings says what is free, what the unlock adds, and that there is no subscription', /Free for good: your first 25 recipes/.test(await card.innerText()) && /cooking mode, printing/.test(await card.innerText()) && /No subscription/.test(await card.innerText()));
 await page.goto(base + '/projects'); await wait(1200);
 await page.getByRole('link', { name: 'Shirt dress' }).first().click(); await wait(1200);
 await add('Zip', '4');
@@ -93,18 +98,16 @@ say('changing is refused again, reading still works', /Linen/.test(await text())
 // ---------- restore (Google still has no purchase, then it does) ----------
 await page.goto(base + '/settings/data'); await wait(1500);
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1200);
-say('restore with no purchase says so and changes nothing', /no purchase of Life Is/.test(await text()) && (await page.locator('[data-access="ended"]').count()) > 0);
+say('restore with no purchase says so and changes nothing', /No purchase of Life Is was found with Google Play/.test(await text()) && (await page.locator('[data-access="ended"]').count()) > 0);
 await page.screenshot({ path: shots + '/unlock-nothing-to-restore-375.png' });
 await page.evaluate(() => localStorage.setItem('lifeis.stand-in-google-purchase', 'bought'));
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1500);
 say('restore with a purchase unlocks again', (await page.locator('[data-access="unlocked"]').count()) > 0);
 await page.screenshot({ path: shots + '/unlock-restored-375.png' });
-// ---------- the Windows version is offered only to an unlocked phone, and is bought here ----------
+// ---------- the Windows add-on is paused (Dec 15, 2026): an unlocked phone does not offer it ----------
 await page.goto(base + '/settings/data'); await wait(1500);
-say('an unlocked phone offers "Add the Windows version"', await page.getByRole('button', { name: 'Add the Windows version' }).isVisible() && /\$5/.test(await text()) && !/covers the phone app and the Windows version/.test(await text()));
-await page.screenshot({ path: shots + '/unlock-add-windows-375.png', fullPage: true });
-await page.getByRole('button', { name: 'Add the Windows version' }).click(); await wait(1500);
-say('after the add-on purchase the phone asks for a PC number', await page.getByLabel('PC number from your Windows version').isVisible() && !(await page.getByRole('button', { name: 'Add the Windows version' }).count()));
+say('an unlocked phone does not offer "Add the Windows version" or $5', (await page.getByRole('button', { name: 'Add the Windows version' }).count()) === 0 && !/Add the Windows version|\$5/.test(await text()));
+await page.screenshot({ path: shots + '/unlock-unlocked-no-windows-375.png', fullPage: true });
 
 // ---------- the Windows side: a separate copy, with no stand-in for Google ----------
 const winContext = await browser.newContext({ viewport: { width: 375, height: 900 } });
@@ -139,21 +142,15 @@ const free = await page.evaluate(async () => ({ bought: await window.lifeisApp.u
 say('buying, restoring and checking do nothing off a phone', !free.bought.bought && !free.restored.unlocked && !free.checked.unlocked && (await page.locator('[data-access="ended"]').count()) > 0);
 await wadd('Nails', '5');
 say('so the Windows copy stays locked', /has ended/.test(await wbudget.innerText()));
+await page.keyboard.press('Escape'); await wait(300);
 await page.screenshot({ path: shots + '/unlock-windows-pc-375.png', fullPage: true });
 const wide2 = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const tall = await page.locator('[data-unlock-windows] button, [data-unlock-windows] input').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).length);
 say('the Windows screen fits 375px with 44px controls', wide2 && tall === 0);
 
-// ---------- the phone makes a code for that PC number ----------
-page = phonePage;
-await page.getByLabel('PC number from your Windows version').fill('abc');
-await page.getByRole('button', { name: 'Show the code' }).click(); await wait(500);
-say('a PC number that is not one is refused on the phone', /not a PC number/.test(await text()) && (await page.locator('[data-pc-code]').count()) === 0);
-await page.getByLabel('PC number from your Windows version').fill(pcNumber.toLowerCase().replace('-', ' '));
-await page.getByRole('button', { name: 'Show the code' }).click(); await wait(800);
-const code = (await page.locator('[data-pc-code]').innerText()).trim();
-say('the phone shows a code of 12 characters in groups of 4: ' + code, /^([A-HJKMNP-Z2-9]{4}-){2}[A-HJKMNP-Z2-9]{4}$/.test(code) && code === await codeFor(pcNumber));
-await page.screenshot({ path: shots + '/unlock-windows-code-375.png', fullPage: true });
+// ---------- a code for that PC number (the phone no longer makes it; the same maths runs here) ----------
+const code = await codeFor(pcNumber);
+say('a code is 12 characters in groups of 4: ' + code, /^([A-HJKMNP-Z2-9]{4}-){2}[A-HJKMNP-Z2-9]{4}$/.test(code));
 
 // ---------- typed on the Windows side ----------
 page = win;
@@ -177,15 +174,5 @@ say('a code made for one PC number is not the code for another', other !== code 
 say('case, spaces and dashes are forgiven', await codeMatches(pcNumber, code.toLowerCase()) && await codeMatches(pcNumber, code.replace(/-/g, ' ')) && await codeMatches(pcNumber.toLowerCase(), ' ' + code.replace(/-/g, '') + ' '));
 say('a wrong or short code is refused', !(await codeMatches(pcNumber, wrong)) && !(await codeMatches(pcNumber, code.slice(0, 8))) && !(await codeMatches(pcNumber, '')));
 say('made PC numbers are valid and not all the same', isPcNumber(newPcNumber()) && newPcNumber() !== newPcNumber() && !isPcNumber('K7QM-2XW0'));
-
-// ---------- an add-on refund on the phone ----------
-page = phonePage;
-await page.evaluate(() => localStorage.removeItem('lifeis.stand-in-google-add-windows'));
-await page.evaluate(() => window.lifeisApp.unlock.check()); await wait(800);
-// Like the unlock itself, it ends only after three empty answers over at least 3 days.
-await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('empty_since')) localStorage.setItem(k, JSON.stringify(new Date(Date.now() - 4 * 86400000).toISOString())); });
-await page.evaluate(async () => { await window.lifeisApp.unlock.check(); await window.lifeisApp.unlock.check(); }); await wait(800);
-await page.goto(base + '/settings/data'); await wait(1500);
-say('a refunded add-on is offered again, and the phone stays unlocked', await page.getByRole('button', { name: 'Add the Windows version' }).isVisible() && (await page.locator('[data-access="unlocked"]').count()) > 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

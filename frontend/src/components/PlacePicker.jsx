@@ -1,8 +1,9 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
 import { rich } from './Rich';
 import { t } from '../lang.js';
+import { matchPlace } from '../placeMatch.js';
 
 const RECENT = 'lifeis.recent-spots';
 const SHOWN = 8;
@@ -26,8 +27,13 @@ function Marked({ text, q }) {
  * it and choose "Add a new spot called", or choose a spot and "Add a spot inside" it, at any depth. A new place can still be
  * typed as several levels at once ("Bedroom › Bookshelf"): any level that already exists is used, and only the missing
  * ones are made, each inside the one before.
+ *
+ * Words typed that fit no one spot are held in the box, and the thing is not saved without them: a page that is told of
+ * them (onPending) stops its own Save and says why; on any other page the box is marked not ready, so its form is not sent.
+ * `asks` is for a page where picking a spot moves the thing at once: leaving the box never moves it, and the spot the words
+ * name waits for a tap on "Use this spot".
  */
-export default function PlacePicker({ value, places, onChange, onPlaces }) {
+export default function PlacePicker({ value, places, onChange, onPlaces, onPending, asks = false }) {
   const id = useId();
   const [text, setText] = useState(null);       // null: not typing (the chosen spot shows); else what is typed
   const [active, setActive] = useState(0);
@@ -35,14 +41,37 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
   const [inside, setInside] = useState(null);   // null, or { parent, words }: a new spot being made inside one
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [held, setHeld] = useState(null);       // null, or the words typed that fit no one spot: kept in the box, never dropped
   const pointer = useRef(null);
+  const field = useRef(null);
   const chosen = typeof value === 'number' ? places.find((p) => p.id === value) : null;
   const q = (text ?? '').trim().toLowerCase();
 
   const choose = (spot) => {
     if (typeof spot === 'number') remember(spot);
     onChange(spot);
-    setText(null); setBrowse(null); setInside(null); setError('');
+    setText(null); setBrowse(null); setInside(null); setError(''); hold(null);
+  };
+  const heldLine = (words) => (matchPlace(places, words).several
+    ? t('More than one spot fits "{name}". Choose the one you mean from the list.', { name: words })
+    : t('"{name}" is not a spot yet. Add it, or choose a spot from the list.', { name: words }));
+  // Set at once, not after the page is drawn again: pressing Save takes the words out of the box just before the form is sent.
+  const notReady = (words) => { if (!onPending) field.current?.setCustomValidity(words === null ? '' : heldLine(words)); };
+  const hold = (words) => { setHeld(words); onPending?.(words); notReady(words); };
+  // The box is drawn anew after looking through the spots: it still holds the words.
+  useLayoutEffect(() => { notReady(held); });
+  // A spot chosen outside the box (one of the fridge buttons, say) takes the place of words still held in it.
+  useEffect(() => { if (held !== null) { setText(null); hold(null); } }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Leaving the box with words typed: the one spot they name is used; otherwise they stay in the box with a line saying what to do.
+  const settle = () => {
+    const words = (text ?? '').trim();
+    if (!words) { setText(null); return; }
+    const found = matchPlace(places, words);
+    if (found.spot && found.spot.id === value) { setText(null); hold(null); }
+    else if (found.spot && !asks) choose(found.spot.id);
+    else hold(words);
   };
 
   // Every level named is used if it is there and made if it is not, each inside the one before.
@@ -88,7 +117,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(rows.length - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (rows[active]) pick(rows[active]); }
-    else if (e.key === 'Escape' && text !== null) { e.stopPropagation(); setText(null); }
+    else if (e.key === 'Escape' && text !== null) { e.stopPropagation(); setText(null); if (held !== null) hold(null); }
   };
 
   // A new spot inside the chosen one.
@@ -137,20 +166,23 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
     );
   }
 
-  const open = text !== null;
+  const open = text !== null && focused;
+  const said = held !== null ? matchPlace(places, held) : null;
   return (
     <div className="space-y-1">
       <div className="relative">
-        <input role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={t('Where')}
+        <input ref={field} role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={t('Where')}
           aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined} autoComplete="off"
-          value={text ?? chosen?.path ?? ''} placeholder={t('Type a spot, like freezer')} className={`${inputClass} min-h-[44px]`}
+          value={text ?? chosen?.path ?? ''} placeholder={t('Type a spot, like freezer')} className={`${inputClass} min-h-[44px] scroll-mt-[calc(var(--header-height,6rem)+2.5rem)]`}
           onFocus={(e) => {
-            setText(''); setActive(0);
+            setFocused(true);
+            if (held === null) setText('');
+            setActive(0);
             // On a phone the keyboard takes the lower half: bring the box to the top so the spots under it can be seen.
-            const box = e.target;
-            if (window.matchMedia?.('(max-width: 640px)').matches) setTimeout(() => box.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 250);
-          }} onClick={() => { if (text === null) { setText(''); setActive(0); } }} onBlur={() => setText(null)}
-          onChange={(e) => { setText(e.target.value); setActive(0); }} onKeyDown={keys} />
+            const at = e.target;
+            if (window.matchMedia?.('(max-width: 640px)').matches) setTimeout(() => at.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 250);
+          }} onClick={() => { setFocused(true); if (text === null) { setText(''); setActive(0); } }} onBlur={() => { setFocused(false); settle(); }}
+          onChange={(e) => { setText(e.target.value); setActive(0); if (held !== null) hold(null); }} onKeyDown={keys} />
         {open && (
           // Pressing the list keeps the box focused, so choosing a row is not lost to the box closing first. A click inside a form's label would otherwise be passed on to the box and open the list again.
           <div onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()} className="mt-1 overflow-hidden rounded-xl border border-life-200 bg-card shadow-lg dark:border-life-700 dark:bg-life-800">
@@ -179,14 +211,26 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
             {!q && rows.length === 0 && <p className="px-3 py-2 text-sm text-gray-500 dark:text-life-300">{t('Type a name to find a spot or make one.')}</p>}
             {places.length > 0 && (
               <p className="border-t border-life-50 px-3 py-1 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">
-                {rich(t('Or {look}, one room at a time.'), { look: <button type="button" onClick={() => { setText(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">{t('look through all {n} spots', { n: places.length })}</button> })}
+                {rich(t('Or {look}, one room at a time.'), { look: <button type="button" onClick={() => { setText(null); if (held !== null) hold(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">{t('look through all {n} spots', { n: places.length })}</button> })}
               </p>
             )}
           </div>
         )}
       </div>
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
-      {chosen && !open && (
+      {held !== null && !open && said?.spot && (
+        <div className="flex flex-wrap items-center gap-2" data-spot-asks>
+          <span className="text-sm text-gray-800 dark:text-life-50">{said.spot.path}</span>
+          <button type="button" onClick={() => choose(said.spot.id)} className="min-h-[44px] rounded-xl bg-life-600 px-3 text-sm font-semibold text-white dark:bg-life-500">{t('Use this spot')}</button>
+        </div>
+      )}
+      {held !== null && !open && !said?.spot && (
+        <div className="space-y-1" role="alert" data-spot-held>
+          <p className="text-xs text-red-600">{heldLine(held)}</p>
+          {!said?.several && <button type="button" onClick={() => make(held, null)} disabled={busy} className={`${quietButtonClass} min-h-[44px]`}>{t('Add a new spot called "{name}"', { name: held })}</button>}
+        </div>
+      )}
+      {chosen && !open && held === null && (
         <div className="flex flex-wrap gap-x-4">
           <button type="button" onClick={() => setInside({ parent: chosen.id, words: '' })} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('Add a spot inside')}</button>
           <button type="button" onClick={() => choose('')} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('No spot')}</button>

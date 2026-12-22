@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Icon from './Icon';
 import ServiceRow from './ServiceRow';
 import AiBadge from './AiBadge';
 import { OnOffBox, ForgetIt } from './OnOff';
 import { chat, clearChat, useChat } from '../assistantChat';
-import { photoHandoff } from '../photoHandoff';
-import { PhotoChoice, READERS, canReadHere, useTrialEnded } from './PhotoChoice';
-import { guessPhotoKind } from './photoKind';
+import { useAi, announceAi } from './useAi';
+import { OPEN_CHAT } from './PhotoSearch';
 import { t, said as sayIt } from '../lang.js';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { rich } from './Rich';
@@ -32,7 +30,7 @@ const PLACES = [
   ['nowhere', 'Nowhere (it can still read handwritten recipe cards)'],
 ];
 // Tells any Ask box on screen that the assistant's settings changed, so it shows or hides at once.
-const changed = (data) => { window.dispatchEvent(new CustomEvent('lifeis:assistant', { detail: data })); return data; };
+const changed = announceAi;
 
 /** Text kept behind a tap, so the card stays short. */
 function More({ summary, open, children }) {
@@ -44,6 +42,25 @@ function More({ summary, open, children }) {
   );
 }
 
+/**
+ * Settings → AI, at the top: AI is optional, and one switch hides every sign of it for this person (Hide AI). Only
+ * Settings > AI stays, so it can be turned back on. Hiding sends nothing and changes nothing else: the setup is kept.
+ */
+export function HideAi() {
+  const { status, hidden, hide } = useAi();
+  const [message, setMessage] = useState('');
+  if (!status) return null;
+  const flip = async (on) => { setMessage(''); try { await hide(on); } catch (err) { setMessage(errorMessage(err, t("Couldn't save that"))); } };
+  return (
+    <div className="space-y-1" data-hide-ai>
+      <p className="text-sm text-gray-700 dark:text-life-100">{t('Hiding takes AI off your everyday pages. This page stays, so you can bring it back.')}</p>
+      <OnOffBox name="hide-ai" label={t('Hide AI')} checked={hidden} onChange={flip} />
+      {hidden && <p className="text-sm text-gray-600 dark:text-life-200" data-hide-ai-kept>{t('Your AI setup is kept.')}</p>}
+      {message && <p className="text-sm text-red-600" role="alert">{message}</p>}
+    </div>
+  );
+}
+
 /** Settings → AI: the assistant, off until turned on, with what it sends said plainly. */
 export function AssistantService() {
   const [a, setA] = useState(null);
@@ -52,7 +69,12 @@ export function AssistantService() {
   const [phoneState, setPhoneState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setA(data)).catch(() => {}); }, []);
+  useEffect(() => {
+    axios.get('/api/assistant').then(({ data }) => setA(data)).catch(() => {});
+    const heard = (e) => setA(e.detail);
+    window.addEventListener('lifeis:assistant', heard);
+    return () => window.removeEventListener('lifeis:assistant', heard);
+  }, []);
   if (!a) return null;
   const start = () => { setForm({ enabled: true, source: a.source, url: a.url, model: a.model, photo_model: a.photo_model || '', cloud_ok: a.cloud_ok, key: '', areas: a.areas }); setMessage(''); setModels(null); };
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -169,7 +191,7 @@ export function AssistantService() {
             <ul className="space-y-1" data-photo-hints>
               <li><span className="font-medium">{t('Price sign or item:')}</span> {t('offers it for your Wanted list.')}</li>
               <li><span className="font-medium">{t('Handwritten recipe or note:')}</span> {t('copies it out for you to check.')}</li>
-              <li><span className="font-medium">{t('Shelf:')}</span> {t('reads the titles on the spines.')}</li>
+              <li><span className="font-medium">{t('Shelf:')}</span> {t('reads the titles in a shelf photo.')}</li>
             </ul>
             <p className="mt-1">{t('Only the photo goes to the model, with none of your records.')}</p>
           </More>
@@ -253,6 +275,48 @@ export function Said({ text }) {
   );
 }
 
+const FROM = {
+  records: ['From your records', 'bg-life-100 text-life-800 dark:bg-life-700 dark:text-life-50'],
+  general: ['General idea', 'border border-honey-200 bg-honey-50 text-honey-700 dark:border-honey-400 dark:bg-transparent dark:text-honey-100'],
+};
+
+/** An answer with each part labeled by where it came from. A photo reading has no parts, so no label. */
+function Answered({ text, parts }) {
+  if (!parts?.length) return <Said text={text} />;
+  return parts.map((p, n) => (
+    <div key={n} className="space-y-1" data-from={p.from}>
+      <p><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${FROM[p.from][1]}`}>{t(FROM[p.from][0])}</span></p>
+      <Said text={p.text} />
+    </div>
+  ));
+}
+
+/** Under an answer: what it came from, anything that wasn't found, and one tap to say it's wrong. */
+function Checked({ answer, onWrong }) {
+  const { sources, doubts, cut, wrong, parts } = answer;
+  if (!parts?.length) return null;
+  return (
+    <div className="space-y-1 text-xs" data-checked>
+      {doubts && (
+        <div className="rounded-lg border border-honey-400 px-2 py-1.5 text-honey-700 dark:text-honey-100" role="alert" data-doubts>
+          {doubts.names.length > 0 && <p>{rich(t('Not found in your records: {names}. Check before you rely on it.'), { names: <span className="font-semibold">{doubts.names.join(', ')}</span> })}</p>}
+          {doubts.claim && <p>{t('Part of this talks about your things, but nothing was looked up for it.')}</p>}
+        </div>
+      )}
+      {sources?.length > 0 && <p className="text-gray-500 dark:text-life-300" data-sources>{t('Looked at: {list}', { list: sources.map((s) => (s.names.length ? `${t(s.where)} (${s.names.join(', ')})` : t(s.where))).join(' \u00b7 ') })}</p>}
+      {cut?.length > 0 && <p className="text-gray-600 dark:text-life-200" data-cut>{t('Cut short: {list}.', { list: cut.map((c) => (c.capped ? t('{where}, {shown} looked at, and there may be more', { where: t(c.where), shown: c.shown }) : t('{where}, {shown} of {total} looked at', { where: t(c.where), shown: c.shown, total: c.total }))).join(' \u00b7 ') })}</p>}
+      {wrong ? <p className="text-gray-600 dark:text-life-200" role="status">{t("Marked wrong. It won't be used for your next question.")}</p>
+        : <button type="button" onClick={onWrong} className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">{t("That's wrong")}</button>}
+    </div>
+  );
+}
+
+/** An earlier answer as it goes back with a follow-up: with its marks, so the model keeps marking. */
+const marked = (t) => {
+  if (t.wrong) return 'The person said this answer was wrong. Do not rely on it; look things up again.';
+  return t.parts?.length ? t.parts.map((p) => `[${p.from}]\n${p.text}`).join('\n') : t.text;
+};
+
 /** What was sent to the model for one answer, behind a tap. */
 function Sent({ given }) {
   return (
@@ -265,23 +329,40 @@ function Sent({ given }) {
 
 const DONE = { grocery: t('Added to the grocery list.'), meal: t('Put on the meal plan.'), wanted: t('Put on your Wanted list.') };
 
+/** Makes one suggested change, through Life Is's usual pages. What it says back (a tool's own words) goes on the card. */
+async function apply(suggestion) {
+  if (suggestion.kind === 'tool') return (await axios.post('/api/assistant/do', { tool: suggestion.tool, args: suggestion.args })).data.done;
+  if (suggestion.kind === 'grocery') await axios.post('/api/kitchen/grocery', { label: suggestion.label });
+  else if (suggestion.kind === 'wanted') await axios.post('/api/media/wanted', { title: suggestion.title, note: suggestion.note });
+  else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
+  return undefined;
+}
+
+/** Says yes to one suggestion: busy, then done, or back with what went wrong. */
+async function sayYes(suggestion, onChange) {
+  onChange({ state: 'busy' });
+  try {
+    const said = await apply(suggestion);
+    onChange({ state: 'done', said });
+  } catch (err) { onChange({ state: null, error: errorMessage(err, t("Couldn't make that change")) }); }
+}
+
+/** Two or more suggestions still waiting: one tap says yes to each, one after another. A removal is always tapped by itself. */
+function YesToAll({ suggestions, onChange }) {
+  const waiting = suggestions.map((s, i) => [s, i]).filter(([s]) => !s.state && !s.removes);
+  if (waiting.length < 2) return null;
+  const all = async () => {
+    // All of them are busy from the first tap, so a second tap can't add one twice.
+    for (const [, i] of waiting) onChange(i, { state: 'busy' });
+    for (const [s, i] of waiting) await sayYes(s, (next) => onChange(i, next));
+  };
+  return <button type="button" onClick={all} className={`${buttonClass} min-h-[44px]`} data-yes-all>{t('Yes to all {count}', { count: waiting.length })}</button>;
+}
+
 /** A change the assistant suggests: nothing happens until Yes, which uses Life Is's usual pages. */
 function Suggested({ suggestion, onChange }) {
   const { state } = suggestion;
-  const yes = async () => {
-    onChange({ state: 'busy' });
-    try {
-      if (suggestion.kind === 'tool') {
-        const { data } = await axios.post('/api/assistant/do', { tool: suggestion.tool, args: suggestion.args });
-        onChange({ state: 'done', said: data.done });
-        return;
-      }
-      if (suggestion.kind === 'grocery') await axios.post('/api/kitchen/grocery', { label: suggestion.label });
-      else if (suggestion.kind === 'wanted') await axios.post('/api/media/wanted', { title: suggestion.title, note: suggestion.note });
-      else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
-      onChange({ state: 'done' });
-    } catch (err) { onChange({ state: null, error: errorMessage(err, t("Couldn't make that change")) }); }
-  };
+  const yes = () => sayYes(suggestion, onChange);
   return (
     <div className="rounded-xl border border-life-200 bg-life-50/60 p-3 dark:border-life-700 dark:bg-life-800" data-suggestion={suggestion.kind}>
       <p className="text-sm text-gray-800 dark:text-life-50">{suggestion.text}?</p>
@@ -301,18 +382,6 @@ function Suggested({ suggestion, onChange }) {
 /** How many earlier messages go with a new question; the server keeps to the same. */
 const HISTORY = 10;
 
-/** The assistant's settings as the person left them, kept current when Settings changes them. */
-function useAssistant() {
-  const [a, setA] = useState(null);
-  useEffect(() => {
-    axios.get('/api/assistant').then(({ data }) => setA(data)).catch(() => {});
-    const heard = (e) => setA(e.detail);
-    window.addEventListener('lifeis:assistant', heard);
-    return () => window.removeEventListener('lifeis:assistant', heard);
-  }, []);
-  return a;
-}
-
 /** The turns of the chat as they show: a question (or a photo) on the right, an answer with its suggestions below. */
 function Turns({ turns }) {
   if (!turns.length) return null;
@@ -322,8 +391,10 @@ function Turns({ turns }) {
         ? <p key={n} className="ml-auto w-fit max-w-[85%] rounded-2xl bg-life-100 px-3 py-2 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50" data-question>{t.text}</p>
         : (
           <div key={n} className="space-y-2">
-            <Said text={t.text} />
+            <Answered text={t.text} parts={t.parts} />
+            <Checked answer={t} onWrong={() => chat.markWrong(n)} />
             {(t.suggestions || []).map((x, i) => <Suggested key={i} suggestion={x} onChange={(next) => chat.changeSuggestion(n, i, next)} />)}
+            <YesToAll suggestions={t.suggestions || []} onChange={(i, next) => chat.changeSuggestion(n, i, next)} />
             <Sent given={t.given} />
           </div>
         )))}
@@ -331,38 +402,11 @@ function Turns({ turns }) {
   );
 }
 
-/**
- * The camera button inside the question field, at its right end. It picks a photo (from the camera or from the
- * pictures on the device); the Ask box then works out what it is of. The field has room on the right for it, so typed
- * words never run under it.
- */
-function PhotoPick({ busy, onPick }) {
-  const picked = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) onPick(file);
-  };
-  return (
-    <label className={`absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-life-700 hover:bg-life-50 focus-within:ring-2 focus-within:ring-life-500 dark:text-life-100 dark:hover:bg-life-700 ${busy ? 'pointer-events-none opacity-50' : ''}`} data-chat-photo>
-      <Icon of="scan" size={20} />
-      <input type="file" accept="image/*" onChange={picked} disabled={busy} className="sr-only" aria-label={t('Take or choose a photo')} />
-    </label>
-  );
-}
-
-/**
- * The question field with the camera button inside its right end, then the Ask button. A photo is read on this device
- * first and, when that makes it clear, handed to the page that reads a receipt, recipe or note. When it does not,
- * and only then, the photo goes to the person's AI at the address they chose (read-photo), which says what it is. With no
- * such AI, or when still unsure, the person is asked.
- */
-function AskField({ field, camera, disabled, label, onSubmit }) {
+/** The question field and the Ask button. (The camera is in the search window, not here: reading a photo needs no AI.) */
+function AskField({ field, disabled, label, onSubmit }) {
   return (
     <form onSubmit={onSubmit} className="flex gap-2">
-      <div className="relative min-w-0 flex-1">
-        {field}
-        {camera}
-      </div>
+      <div className="relative min-w-0 flex-1">{field}</div>
       <button type="submit" disabled={disabled} className={buttonClass}>{label}</button>
     </form>
   );
@@ -372,121 +416,18 @@ function AskField({ field, camera, disabled, label, onSubmit }) {
  * The Ask box, once the assistant is on: ask, read the answer, and see exactly what was sent. On Home it is a card;
  * in the chat panel (`bare`) it is the same chat without the card around it. Both read and write one shared chat
  * (assistantChat.js), kept in memory for this visit only, so a question asked in one place goes on in the other.
- * With a model at an address, a photo of a price sign can be read and offered for the Wanted list.
+ * An answer about a photo of a price sign (read from the search window) is shown here too. Gone when AI is hidden.
  */
-export function AskCard({ place = 'home', className = '', bare = false, onLeave }) {
-  const a = useAssistant();
+export function AskCard({ place = 'home', className = '', bare = false }) {
+  const { status: a } = useAi();
   const { turns, answer } = useChat();
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
-  const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(null);       // a photo that could not be told apart, until the person says what it is of (kept in memory only)
-  const [looking, setLooking] = useState(null);       // while a photo is being looked at: { step: 'device' | 'ai', say }
-  const [hint, setHint] = useState('');
-  const ended = useTrialEnded();                      // in the app keeping things on the phone: the free trial is over
-  const navigate = useNavigate();
-  const runId = useRef(0);                            // each look at a photo has its own number; an answer from an older one is ignored
-  const sent = useRef(false);                         // whether the photo waiting for a choice already went to the AI
-  useEffect(() => () => { runId.current += 1; }, []);
   const show = a?.show || 'home';
-  if (!a?.enabled || show === 'nowhere') return null;
+  if (!a?.enabled || show === 'nowhere' || show === 'hidden') return null;
   const frame = bare ? className : `${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`;
   const sentNote = a.source === 'phone' ? t("Answered by this device's own {name}; nothing leaves the device.", { name: a.phone?.name }) : a.local ? t('Answered by your own model; nothing leaves home.') : t('Answered by a cloud AI at {host}: what it looks at leaves this computer.', { host: new URL(a.url).hostname });
-  // What a photo can be of. A receipt writes prices and a price sign uses the model, and an ended trial can change neither.
-  // A receipt, recipe or note is read on this device, so those need a browser or phone that can do that.
-  const here = canReadHere();
-  const signs = a.source === 'address' && !ended;
-  const choices = [
-    here && !ended && ['receipt', t('Receipt')],
-    here && ['recipe', t('Recipe')],
-    here && ['note', t('Note or list')],
-    signs && ['sign', t('Price sign or item')],
-  ].filter(Boolean);
-  const camera = choices.length > 0 && <PhotoPick busy={busy || reading || Boolean(looking)} onPick={(file) => look(file)} />;
-  // Cancel, Start over and leaving all end the look: an answer that comes after is ignored, and the photo is forgotten.
-  const stop = () => { runId.current += 1; setLooking(null); setPending(null); setHint(''); photoHandoff.clear(); };
-  const handOver = (kind, file, how) => { photoHandoff.give(kind, file, how); onLeave?.(); navigate(READERS[kind]); };
-  const look = async (file) => {
-    const was = chat.epoch();
-    const run = runId.current + 1;
-    runId.current = run;
-    const live = () => runId.current === run && chat.epoch() === was;
-    const usable = (kind) => choices.some(([k]) => k === kind);
-    setError(''); setHint(''); setPending(null); photoHandoff.clear();
-    // Step 1: the words on the photo, read on this device. Nothing leaves it.
-    let words = '';
-    sent.current = false;
-    if (here) {
-      setLooking({ step: 'device', say: t('Looking at your photo on this device…') });
-      try { const { readPhotos } = await import('./readPhoto'); words = await readPhotos([file]); } catch { words = ''; }
-      if (!live()) return;
-    }
-    // Step 2: clear from the words: straight to that reader, which is given the words and the photo.
-    const guess = words.trim() ? guessPhotoKind(words).kind : 'unsure';
-    if (guess !== 'unsure' && usable(guess)) { setLooking(null); handOver(guess, file, { words, by: 'device' }); return; }
-    // Step 3: not clear, and an AI at an address is on: the photo goes there once, and it says what it is.
-    if (signs) {
-      setLooking({ step: 'ai', say: t('Asking your AI what this is… this can take a minute.') });
-      try {
-        const { photoForModel } = await import('./readPhoto');
-        const ready = await photoForModel(file);
-        if (!live()) return;
-        sent.current = true;
-        const { data } = await axios.post('/api/assistant/read-photo', ready);
-        if (!live()) return;
-        if (data.kind === 'sign') {
-          chat.addTurns([{ role: 'user', text: t('A photo from the store') }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
-          setLooking(null);
-          return;
-        }
-        if (['receipt', 'recipe', 'note'].includes(data.kind) && usable(data.kind) && typeof data.text === 'string' && data.text.trim()) { setLooking(null); handOver(data.kind, file, { words: data.text, by: 'ai' }); return; }
-        setHint(t("Your AI couldn't tell what this is."));
-      } catch (err) {
-        if (!live()) return;
-        // No answer from Life Is at all means the photo never left: it couldn't be opened here.
-        setError(err?.response ? errorMessage(err, t("The model couldn't read that photo.")) : t("That file couldn't be opened as a photo. Try a JPEG or PNG."));
-      }
-    }
-    // Step 4: ask the person.
-    if (!live()) return;
-    setLooking(null);
-    setPending(file);
-  };
-  const readSign = async (file) => {
-    const was = chat.epoch();
-    setReading(true); setError('');
-    try {
-      const { photoForModel } = await import('./readPhoto');
-      const { data } = await axios.post('/api/assistant/read-sign', await photoForModel(file));
-      if (chat.epoch() === was) chat.addTurns([{ role: 'user', text: t('A photo from the store') }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
-    } catch (err) {
-      // No answer from Life Is at all means the photo never left: it couldn't be opened here.
-      if (chat.epoch() === was) setError(err?.response ? errorMessage(err, t("The model couldn't read that photo.")) : t("That file couldn't be opened as a photo. Try a JPEG or PNG."));
-    }
-    setReading(false);
-  };
-  const choose = (kind) => {
-    const file = pending;
-    setPending(null); setHint('');
-    if (kind === 'sign') { readSign(file); return; }
-    handOver(kind, file, { chosen: true, sent: sent.current });
-  };
-  const chooser = pending && <PhotoChoice choices={choices} onChoose={choose} onCancel={stop} hint={hint} />;
-  const lookingNote = looking && (
-    <div className="mt-2 flex flex-wrap items-center gap-2" data-photo-looking={looking.step}>
-      <p className="text-sm text-life-700 dark:text-life-200" role="status">{looking.say}</p>
-      <button type="button" onClick={stop} className={`${quietButtonClass} min-h-[44px]`} data-photo-cancel>{t('Cancel')}</button>
-    </div>
-  );
-  const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">{t('The model is reading the photo… this can take a minute.')}</p>;
-  // The note under the box, before any photo: where a photo is read, and when it goes to the AI. A model at home does not leave home.
-  const photoNote = choices.length > 0 && <span> {[
-    here && t('Photos are read on this device first.'),
-    signs && (here
-      ? (a.local ? t("If it can't tell what one is, your AI at home looks at it.") : t("If it can't tell what one is, the photo goes to your AI."))
-      : (a.local ? t('Photos are read by your AI at home.') : t('Photos go to your AI to be read.'))),
-  ].filter(Boolean).join(' ')}</span>;
   if (a.chat) {
     // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {
@@ -495,10 +436,10 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
       const was = chat.epoch();
       setBusy(true); setError('');
       try {
-        const history = chat.get().turns.map((t) => ({ role: t.role, text: t.text })).slice(-HISTORY);
+        const history = chat.get().turns.map((t) => ({ role: t.role, text: marked(t) })).slice(-HISTORY);
         const { data } = await axios.post('/api/assistant/ask', { question: words, history });
         if (chat.epoch() === was) {
-          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, sources: data.sources, doubts: data.doubts, cut: data.cut, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
       } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, t("Couldn't get an answer"))); }
@@ -507,15 +448,12 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     return (
       <section className={frame} data-ask={place} data-chat>
         <Turns turns={turns} />
-        <AskField onSubmit={talk} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? t('Thinking…') : t('Ask')} camera={camera}
-          field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label={t('Ask about your household')} placeholder={turns.length ? t('Ask a follow-up…') : t('Ask about your household…')} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
-        {chooser}
-        {lookingNote}
-        {readingNote}
+        <AskField onSubmit={talk} disabled={busy || !question.trim()} label={busy ? t('Thinking…') : t('Ask')}
+          field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label={t('Ask about your household')} placeholder={turns.length ? t('Ask a follow-up…') : t('Ask about your household…')} className={inputClass} autoFocus={bare} />} />
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote} {t('This chat is not saved. It clears when you sign out.')}</p>
-          {turns.length > 0 && <button type="button" onClick={() => { stop(); clearChat(); setError(''); }} className={quietButtonClass}>{t('Start over')}</button>}
+          <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote} {t('This chat is not saved. It clears when you sign out.')}</p>
+          {turns.length > 0 && <button type="button" onClick={() => { clearChat(); setError(''); }} className={quietButtonClass}>{t('Start over')}</button>}
         </div>
       </section>
     );
@@ -534,16 +472,14 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     <section className={frame} data-ask={place}>
       {/* With a model that answers one question at a time, only photos are kept as turns. */}
       <Turns turns={turns} />
-      <AskField onSubmit={ask} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? t('Thinking…') : t('Ask')} camera={camera}
-        field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label={t('Ask about your household')} placeholder={t('Ask about your household…')} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
-      {chooser}
-      {lookingNote}
-      <p className="mt-1 text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote}</p>
-      {readingNote}
+      <AskField onSubmit={ask} disabled={busy || !question.trim()} label={busy ? t('Thinking…') : t('Ask')}
+        field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label={t('Ask about your household')} placeholder={t('Ask about your household…')} className={inputClass} autoFocus={bare} />} />
+      <p className="mt-1 text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}</p>
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {answer && (
         <div className="mt-3 space-y-2">
-          <Said text={answer.answer} />
+          <Answered text={answer.answer} parts={answer.parts} />
+          <Checked answer={answer} onWrong={() => chat.setAnswer({ ...answer, wrong: true })} />
           <Sent given={answer.given} />
         </div>
       )}
@@ -557,14 +493,21 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
  * bar, not floating, so it never covers the phone's bottom bar or a page's own buttons.
  */
 export function ChatButton({ onHome = false, path = '' }) {
-  const a = useAssistant();
+  const { status: a } = useAi();
   const [open, setOpen] = useState(false);
   const button = useRef(null);
   const panel = useRef(null);
-  const on = Boolean(a?.enabled) && a.show !== 'nowhere' && !onHome;
+  const on = Boolean(a?.enabled) && a.show !== 'nowhere' && a.show !== 'hidden' && !onHome;
   const close = () => { setOpen(false); button.current?.focus(); };
   // Gone from the bar (Home, or turned off) or on another page: the panel closes, so it never comes back by itself.
   useEffect(() => { setOpen(false); }, [on, path]);
+  // The search window asks for the chat to open after it put an answer there (a photo of a price sign).
+  useEffect(() => {
+    if (!on) return undefined;
+    const openIt = () => setOpen(true);
+    window.addEventListener(OPEN_CHAT, openIt);
+    return () => window.removeEventListener(OPEN_CHAT, openIt);
+  }, [on]);
   useEffect(() => {
     if (!open || !on) return undefined;
     panel.current?.focus();
@@ -601,7 +544,7 @@ export function ChatButton({ onHome = false, path = '' }) {
               <button type="button" onClick={close} className={quietButtonClass}>{t('Close')}</button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              <AskCard place="panel" bare onLeave={() => setOpen(false)} />
+              <AskCard place="panel" bare />
             </div>
           </div>
         </div>,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { likeness, readBook, readReceipt, savingsSentence, tieToList } from '../src/receipt.ts';
+import { likeness, readBook, readReceipt, savingsSentence, tieCounts, tieToList } from '../src/receipt.ts';
 
 // Made-up receipts, written the way the stores print them. No real people, addresses or items.
 const COSTCO = `
@@ -148,5 +148,15 @@ describe('saying when a thing was on savings', () => {
   });
   it('shows cents, and adds the year when it spans more than one', () => {
     expect(savingsSentence('$', [{ day: '2045-12-01', cents: 150 }, { day: '2046-03-04', cents: 400 }])).toBe('$1.50 off in December 2045; $4 off in March 2046');
+  });
+});
+
+describe('tieCounts counts what each receipt line rang up', () => {
+  it('a line for 2 cans tied to "2 @ 1.00 BEANS" is full, so another BEANS line is not tied to it', () => {
+    const lines = [{ id: 1, label: 'green beans', count: 2 }];
+    const items = [{ text: 'GREEN BEANS', quantity: 2 }, { text: 'GREEN BEANS', quantity: null }];
+    expect(tieCounts(items, lines, tieToList(items, lines)).map((t) => t.id)).toEqual([1, null]);
+    const single = [{ text: 'GREEN BEANS', quantity: null }, { text: 'GREEN BEANS', quantity: null }];
+    expect(tieCounts(single, lines, tieToList(single, lines)).map((t) => t.id)).toEqual([1, 1]);
   });
 });

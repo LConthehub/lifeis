@@ -152,9 +152,25 @@ export default function FillPlace() {
     setTyped('');
     setVagueTyped(false);
     busy.current = busy.current.then(async () => {
+      // A name you already have is that thing: it moves here, and is not added a second time.
+      // A name like "Box", left to be named later, could be anything: it never moves something else.
+      const { data: same } = later ? { data: [] } : await axios.get('/api/things/same-name', { params: { name } });
+      if (same.length === 1) { await moveOwned(same[0]); return; }
+      if (same.length > 1) {
+        note({ icon: 'thing', text: name, note: t('You have {n} of these. Which one is it?', { n: same.length }), tone: 'ask', pick: { name, matches: same, later } });
+        return;
+      }
       const made = await addThing(name, later ? { needs_name: true } : {});
-      note({ icon: made.icon || 'thing', text: made.name, note: later ? t('added, needs a name') : t('added'), tone: 'added', item_id: made.id, photo: true });
+      note({ icon: made.icon || 'thing', text: made.name, note: later ? t('added, needs a name') : t('added as {kind}', { kind: saidStarter(made.kind) }), tone: 'added', item_id: made.id, photo: true });
     }).catch((err) => note({ icon: 'warning', text: name, note: errorMessage(err, t("Couldn't add that")), tone: 'trouble' }));
+  };
+
+  /** A thing you already have, brought here: said plainly, so it is never mistaken for a new one. */
+  const moveOwned = async (it, key = null) => {
+    const say = (entry) => (key ? change(key, { ask: null, pick: null, ...entry }) : note(entry));
+    if (it.place_id === placeId) { say({ icon: it.icon || 'thing', text: t('{name} is already here.', { name: it.name }), tone: 'quiet', item_id: it.id }); return; }
+    await axios.post(`/api/things/items/${it.id}/move`, { place_id: placeId });
+    say({ icon: it.icon || 'thing', text: t('Moved {name} here.', { name: it.name }), note: it.place ? t('It was in {place}.', { place: it.place }) : null, tone: 'moved', item_id: it.id });
   };
 
   /**
@@ -200,7 +216,7 @@ export default function FillPlace() {
           <PlacePicker value={placeId} places={places} onPlaces={setPlaces} onChange={(id) => id && navigate(`/things/places/${id}/fill`, { replace: true })} />
         </label>
         <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">{t('New things are')}
-          <KindPicker value={kindId} kinds={kinds} onChange={(k) => { setKinds((list) => (list.some((x) => x.id === k.id) ? list : [...list, k])); setKindId(k.id); }} />
+          <KindPicker id="fill-kind" value={kindId} kinds={kinds} onChange={(k) => { setKinds((list) => (list.some((x) => x.id === k.id) ? list : [...list, k])); setKindId(k.id); }} />
         </label>
         <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">{t('Books here are')}
           <select value={bookFormat} onChange={(e) => setBookFormat(e.target.value)} className={inputClass}>
@@ -235,13 +251,17 @@ export default function FillPlace() {
                 placeholder={t('No barcode? Type it and press Enter: a new {kind}', { kind: kind ? saidStarter(kind.name).toLowerCase() : t('thing') })} className={inputClass} />
               <button type="submit" disabled={!typed.trim()} className={buttonClass}>{t('Add')}</button>
             </form>
+            <p className="text-sm text-gray-700 dark:text-life-100" data-new-kind>
+              {rich(t('Each new thing is added as {kind}.'), { kind: <b className="font-semibold">{saidStarter(kind.name)}</b> })}{' '}
+              <button type="button" onClick={() => document.getElementById('fill-kind')?.click()} className="inline-flex min-h-11 items-center px-1 text-life-700 underline dark:text-life-200">{t('Change kind')}</button>
+            </p>
             {vagueTyped && <NameNowChoice name={typed.trim()} onNameNow={() => { setVagueTyped(false); typedBox.current?.focus(); typedBox.current?.select(); }} onLater={(e) => typedIn(e, true)} />}
           </div>
           <section className={cardClass} aria-label={t('What happened')}>
             <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('This time')} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{log.filter((e) => e.tone === 'added' || e.tone === 'moved').length || ''}</span></h2>
             {log.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">{t('Nothing yet. Each scan shows up here.')}</p> : (
               <ul className="divide-y divide-life-50 dark:divide-life-700">
-                {log.map((e) => <Row key={e.key} entry={e} onChange={(patch) => change(e.key, patch)} addThing={addThing} addTitle={addTitle} bookFormat={bookFormat} />)}
+                {log.map((e) => <Row key={e.key} entry={e} onChange={(patch) => change(e.key, patch)} addThing={addThing} addTitle={addTitle} moveOwned={(it) => moveOwned(it, e.key)} bookFormat={bookFormat} />)}
               </ul>
             )}
           </section>
@@ -254,7 +274,7 @@ export default function FillPlace() {
 const TONES = { added: 'text-life-700 dark:text-life-200', moved: 'text-honey-700 dark:text-honey-400', quiet: 'text-gray-500 dark:text-life-300', ask: 'text-life-700 dark:text-life-100', trouble: 'text-red-600' };
 
 /** One scan's line: what it was and what was done, a photo for a new thing, and a name where one is needed. */
-function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
+function Row({ entry, onChange, addThing, addTitle, moveOwned, bookFormat }) {
   const [name, setName] = useState('');
   const [as, setAs] = useState(entry.ask?.isbn ? 'book' : 'thing');
   const [error, setError] = useState('');
@@ -320,6 +340,21 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
           <input ref={nameBox} autoFocus value={name} onChange={(e) => { setName(e.target.value); setAsking(false); }} aria-label={t('Its name')} placeholder={t('Its name')} className={`${inputClass} min-w-0 flex-1`} />
           <button type="submit" disabled={!name.trim()} className={quietButtonClass}>{t('Add')}</button>
         </form>
+      )}
+      {entry.pick && (
+        <div className="flex flex-wrap gap-2">
+          {entry.pick.matches.map((m) => (
+            <button key={m.id} type="button" onClick={() => moveOwned(m).catch((err) => setError(errorMessage(err, t("Couldn't put that here"))))} className={quietButtonClass}>
+              {m.place ? t('Move the one in {place}', { place: m.place }) : t('Move the one with no place')}
+            </button>
+          ))}
+          <button type="button" onClick={async () => {
+            try {
+              const made = await addThing(entry.pick.name, entry.pick.later ? { needs_name: true } : {});
+              onChange({ icon: made.icon || 'thing', text: made.name, note: t('added as a new one'), tone: 'added', item_id: made.id, pick: null, photo: true });
+            } catch (err) { setError(errorMessage(err, t("Couldn't add that"))); }
+          }} className={quietButtonClass}>{t('Add a new one')}</button>
+        </div>
       )}
       {entry.naming && (
         <form onSubmit={rename} className="flex flex-wrap gap-2">

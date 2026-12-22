@@ -430,3 +430,15 @@ it('a gun or ammunition on a plan shows its name only to the person who owns it,
   // Another adult cannot add it either, and a name never comes back in the answer.
   await expect(spouse.addItem(p.id, { kind: 'thing', ref_id: rifle.id })).rejects.toEqual(problem(404));
 });
+
+it('a chore on a plan can be checked, unchecked and checked again the same day, and still counts once', async () => {
+  const jobs = upkeep(db, owner, clock);
+  const dishes = await jobs.create({ name: 'Empty the dishwasher', kind: 'chore', points: 2, every_n: 1, every_unit: 'day' });
+  const p = await mine.create({ name: 'Company coming', start_day: '2046-03-12', parts: ['tasks'] });
+  const line = (await mine.addItem(p.id, { kind: 'task', job_id: dishes.id })).items_list.find((i) => i.job_id === dishes.id)!;
+  for (const done of [true, false, true]) {
+    const view = await mine.updateItem(line.id, { done });
+    expect(view.items_list.find((i) => i.id === line.id)!.done).toBe(done);
+  }
+  expect((await jobs.get(dishes.id)).done).toHaveLength(1);
+});

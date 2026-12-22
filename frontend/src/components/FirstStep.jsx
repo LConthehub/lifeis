@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { buttonClass, errorMessage, quietButtonClass, toDateInput, useDialogFocus } from './ui';
 import AiBadge from './AiBadge';
+import { visibleAi } from './useAi';
 import { said, t } from '../lang.js';
 
 const FIVE_MINUTES = 300;
@@ -46,7 +47,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
     } catch (err) { setError(errorMessage(err, t("Couldn't find the step"))); setView(false); }
   }, [kind, id]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(Boolean(data?.enabled))).catch(() => {}); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(Boolean(visibleAi(data)?.enabled))).catch(() => {}); }, []);
   useEffect(() => { closeRef.current?.focus(); }, [view]);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -76,6 +77,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
       else if (d.how === 'chore-line') {
         if (d.last) { await axios.post(`/api/things/upkeep/${d.id}/done`, {}); keepGone(kind, id, 0); } else keepGone(kind, id, gone(kind, id) + 1);
       } else if (d.how === 'line') await axios.post(`/api/projects/lines/${d.id}/use`);
+      else if (d.how === 'step') await axios.put(`/api/projects/steps/${d.id}`, { done: true });
       else if (d.how === 'routine') await axios.put(`/api/routine-day/steps/${d.id}`, { done: true });
       setLeft(null); setOffer(null); setMessage(t('Checked off.'));
       onChanged?.();

@@ -11,6 +11,7 @@ import { DonateForm, DropOff, waitingToDonate } from '../components/DonatePile';
 import { SafeForSection } from '../components/SafeFor';
 import { DueBadge } from './Upkeep';
 import Records from '../components/Records';
+import Batteries from '../components/Batteries';
 import { ThingRecalls } from '../components/Recalls';
 import ThingPieces from '../components/ThingPieces';
 import ThingLinks from '../components/ThingLinks';
@@ -200,7 +201,7 @@ export default function Thing() {
           )}
           {item.safe_for_on && item.safe_for && <SafeForSection answers={item.safe_for} />}
           <Field label={t('Where it is')}>
-            <PlacePicker value={item.place_id ?? ''} places={places} onPlaces={setPlaces} onChange={move} />
+            <PlacePicker value={item.place_id ?? ''} places={places} onPlaces={setPlaces} onChange={move} asks />
           </Field>
           <div className="text-sm">
             <span className="text-xs font-medium text-gray-600 dark:text-life-200">{t("What it's for")}</span>
@@ -242,7 +243,12 @@ export default function Thing() {
 
       <Records item={item} onChanged={(saved) => (saved ? setItem(saved) : load())} />
 
-      {!item.guard && <ThingLinks item={item} key={`links-${item.id}`} />}
+      {/* Power: the batteries it takes, what it powers and what charges it, in one card. */}
+      <section className={`${cardClass} space-y-3`} aria-label={t('Power')} data-power>
+        <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Power')}</h2>
+        <Batteries item={item} key={`batteries-${item.id}-${item.updated_at}`} onChanged={(saved) => (saved ? setItem(saved) : load())} />
+        {!item.guard && <ThingLinks item={item} key={`links-${item.id}`} />}
+      </section>
 
       {!item.guard && <ThingPieces item={item} lent={lent?.who ?? null} onBack={cameBack} offer={offer} onChanged={loadJobs} />}
 

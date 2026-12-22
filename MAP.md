@@ -11,7 +11,7 @@ For more detail, two other files go with this one:
 - [CLAUDE.md](CLAUDE.md): the rules for anyone changing the code, person or AI. Despite the name, it applies to every
   helper, not only Claude.
 
-Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch).
+Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch). Search reader added Dec 16, 2026. Shopping for a real trip (meals for each line, left over lines, one store, the checkout and receipt checks, off budget, the pay period plan) added Dec 19, 2026; detail in docs/map.md under Groceries.
 
 ## What Life Is is
 
@@ -35,24 +35,28 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `e2e/spanish-shots.mjs` | Opens 71 pages in Spanish at phone size on a throwaway demo, takes pictures, and lists words that still look English. | JavaScript (Playwright) |
 | `scripts/lang-check.mjs` | Checks the Spanish against the pages: sentences with no Spanish, one sentence said two ways, and dropped {holes}. Reads files only. | JavaScript |
 | `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
-| `frontend/src/colors.css`, `frontend/src/colors.js`, `frontend/public/theme.js` | The app's colors. Every Tailwind color (`life-600`, `cream`, `gray-400`...) is a value in `colors.css`, so a set of colors can swap them all at once. Two sets: the browns and cream (the usual), and Azalea Swamp Princess (picked in Settings, Look, Colors; part of the one-time unlock on the phone). `theme.js` puts `dark` and `data-colors="azalea"` on the page before it draws; `colors.js` keeps the pick and puts the paid colors away when the phone's trial ends without an unlock. | CSS, JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
+| `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; small hand-written Swift files in `App/App/` for App Store buying, printing, talking to the watch (`LifeIsWatch.swift`) and voice in cooking mode (`LifeIsListen.swift`), and one that loads them. Each part (`App`, `Watch`, `Messages`, `WatchFace`) has a `PrivacyInfo.xcprivacy`, the privacy file Apple asks for: keep them true when the Swift code or a plugin changes. `App/Watch/` is the Apple Watch app (a cooking remote, the grocery list, today's meals; five Swift files), built into the iPhone app. Its page-side code is `frontend/src/device/watchCook.js` and `watchHome.js`. `App/WatchFace/` is the watch face piece "What's next" (a WidgetKit extension inside the watch app: one Swift file, its own `Info.plist` and entitlements; it reads a small copy the watch app keeps in an App Group, titles only if the person allowed names). `App/Messages/` is the iMessage app (cards for a list, recipe, event, dinner vote and "Can you grab this?"; three Swift files, its own `Info.plist` and entitlements, an icon set), also built into the iPhone app. `App/App/LifeIsShare.swift` keeps the plain copy of what it may send in an App Group, only while the person turns on "Messages cards" in Settings. Page-side code: `frontend/src/device/shareCards.js` and `frontend/src/components/ShareCards.jsx`. Icons: `frontend/scripts/make-messages-art.py`. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
 | `docs/guide/` | The how-to guides people read. One text file per part. | Markdown |
-| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
+| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. `docs/site-src/meal-prompt.html` is the Meal plan prompt builder page, copied as it is to lifeis.living/meal-prompt. | JavaScript |
+| `docs/social/`, `e2e/social-graphics.mjs` | Pictures for social posts, the Google Play feature graphic, the Reddit banner and the link-preview card, made from the owner's mushroom, the demo pictures and words. `docs/social/README.md` says where each goes. | PNG, JavaScript (Playwright) |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
-| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily). | YAML |
+| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily), and the iPhone build check on a Mac (`ios.yml`). On a push to a `release-` branch, the browser walk-throughs run too, split over ten computers (`walkthroughs.yml`). One runs only when asked: sending the iPhone app to TestFlight (`testflight.yml`). | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
 | `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
+| `core/src/access.ts`, `frontend/src/components/TrialEndedDialog.jsx`, `AccessNote.jsx`, `frontend/src/trialParts.js` | The one 14-day trial for Life Is, what the unlock covers, what stays free after the trial (finishing: Done, Paid, back on the shelf), and the one dialog shown when something is refused |
+| `frontend/src/trialStart.js`, `frontend/src/components/TrialStartDialog.jsx`, `TrialWords.jsx` | On the iPhone and iPad only: the step where a person starts the free trial, before the first change it covers (Apple's rule; see `docs/iphone.md`) |
+| `core/src/recipeLimit.ts`, `frontend/src/components/PaidGate.jsx` | The phone app's 25 free recipes (the limit is asked at the one place every new recipe goes through; only the unlock lifts it, not the trial), and the pages' side of it: the free-recipes line, the note at 25, and the one small note for features that are part of the unlock once the trial has ended. Only in the app keeping data on the phone. Detail in `docs/map.md`. | TypeScript, JavaScript |
 | `core/src/webhooks.ts` | Webhooks: Life Is pings a web address you choose when something changes, and with reminders (`chores.due`, `chores.late`, `pantry.low`) sent once each from the 5 minute timer. Detail in `docs/map.md`. | TypeScript |
-| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list, low pantry foods and movies checked out with a Life Is API key. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. `services.py` adds `lifeis.check_out` and `lifeis.check_in`, which check a movie out and in by title when the key has Change on Media. Its icon for HACS is in `brand/`. The tests run a real Home Assistant core against a fake Life Is. | Python |
+| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list, low pantry foods, movies checked out, and the calendar's events and reminders with a Life Is API key. `calendar.py` shows the events and reminders as a Home Assistant calendar (read only; events marked Only me are left out), and the sensor Today on the calendar lists today's. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. `services.py` adds `lifeis.check_out` and `lifeis.check_in`, which check a movie out and in by title when the key has Change on Media. Its icon for HACS is in `brand/`. The tests run a real Home Assistant core against a fake Life Is. | Python |
 
-Not in this repo: an iPhone project (none yet) and a Windows app. `frontend/src/device/pcCode.js` has the unlock code
-for a Windows version, but no Windows build project was found here.
+Not in this repo: a Windows app. The "Add the Windows version" purchase is paused (Dec 15, 2026): nothing offers it.
+`frontend/src/device/pcCode.js` keeps the unlock code for a Windows version, for later.
 
 ## How the pieces talk
 
@@ -78,7 +82,7 @@ checks it.
 | Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
 | Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
 
-The database layout is `core/src/migrations.ts`: a numbered list of changes (128 as of this map). Each runs once, in
+The database layout is `core/src/migrations.ts`: a numbered list of changes (142 as of this map). Each runs once, in
 order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
 
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.
@@ -120,10 +124,10 @@ the browser walk-throughs; give it names to run only some.
 ### Update the owner's own Life Is (deploy)
 
 ```
-bash scripts/deploy.sh --check
+bash scripts/deploy.sh
 ```
 
-Run from the branch you want live. It runs every test, builds the new image while the old one keeps running, backs
+Run from the branch you want live. It runs every test (`--quick` skips them), builds the new image while the old one keeps running, backs
 up the data, starts the new one, puts the old one back if it does not come up healthy, then merges to `main` and
 pushes. Backups go to `private/backups/` on the PC. `docs/handbook.md` section 6 covers it step by step.
 
@@ -132,6 +136,10 @@ pushes. Backups go to `private/backups/` on the PC. `docs/handbook.md` section 6
 Pushing to `main` does this by itself. GitHub's "Website" job (`.github/workflows/pages.yml`) publishes
 `docs/site` to lifeis.living and builds the browser demo at lifeis.living/demo/. If you change a guide, run
 `node docs/build-site.mjs` first and commit the result.
+
+The store and social links are words in `docs/home.md` (`## get` and `## follow`). The Google Play button stays hidden
+until `android open: yes`; a follow line shows only once it has an https address. lifeis.living/get, the page for
+flyers' QR codes, shows the same cards. `docs/social/README.md` has the steps.
 
 ### The public Docker image (for other people's servers)
 
@@ -184,6 +192,27 @@ them back.
 
 An Android build is heavy on the owner's PC. Run it on its own.
 
+### Building the iPhone app
+
+No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
+
+- **The job:** `.github/workflows/ios.yml`, named "iPhone build check". It runs by hand (Actions, "iPhone build
+  check", "Run workflow") and by itself on a push that changes `frontend/ios/`, `frontend/src/device/`, the frontend
+  packages or the workflow. It builds the phone pages (`npm run build:app`), copies them in (`npx cap sync ios`),
+  then builds for the iPhone Simulator. The watch app inside it is built for the watch simulator in the same run.
+- **What it proves:** the app compiles. It signs nothing and needs no Apple account or secret. It does not make an
+  app you can put on a real iPhone.
+- **Results:** a green check means "BUILD SUCCEEDED". The run's summary page lists the warnings and errors. The
+  full log is under the run's Artifacts as `xcodebuild-log` (kept 7 days).
+- **Cost:** free while the repository is public, on the `xcode-27` label. Never switch to `xcode-27-xlarge` or
+  another larger runner: those are billed even on a public repository.
+- **Sending to TestFlight:** `.github/workflows/testflight.yml`, named "iPhone to TestFlight". It never runs by
+  itself: push a tag named `testflight-<anything>`, or (once it is on main) use "Run workflow". It builds the real
+  app, signs it with the Apple account through four GitHub secrets, and uploads it. The version matches Android's;
+  the build number is the run number. Steps and secrets are in `docs/iphone.md`. Keys and certificates never go in
+  the repo: `frontend/ios/.gitignore` refuses the usual signing file types.
+- Same held-back pages as Android (`frontend/src/storeHold.js`).
+
 ## When something breaks, look here first
 
 | What you see | Look at |
@@ -193,8 +222,8 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
 | A helper sees too many or too few chores or routines | `core/src/signins.ts` (what is given), `core/src/upkeep.ts` and `core/src/routines.ts` (what is shown). Given in Settings > People, under the helper. |
 | "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |
+| A theme (Settings > Look > Theme) looks wrong, or its colors need changing | `frontend/scripts/themes.mjs` (each theme's colors, Azalea Swamp Princess included; run it to remake `frontend/src/themes.css` and `themeList.js` and check reading), `frontend/src/themeTouches.css` (fonts, shapes, hearts, special touches), `frontend/public/theme.js` (puts `data-theme` on the page), `frontend/src/components/ThemePicker.jsx`; check with `node e2e/theme-shots.mjs` |
 | The stripe under the top bar, the big headings or the soft boxes look wrong | `frontend/src/look.css` (the look in one place), `frontend/src/components/look.js` (green and plum headings take turns), `cardClass` in `frontend/src/components/ui.jsx` (the box) |
-| A color is wrong, or Azalea Swamp Princess shows the browns (or the browns show pink) | `frontend/src/colors.css` (all the color values, one block per set and light or dark), `frontend/tailwind.config.js` (each Tailwind color reads a `--c-` value), `frontend/public/theme.js` (sets `data-colors` from `lifeis.colors` in the browser's storage), `frontend/src/colors.js` (the unlock check), `Look` in `frontend/src/pages/Settings.jsx`. Pictures and a contrast check: `node e2e/azalea-shots.mjs`. |
 | Home Assistant shows nothing, or "can't reach Life Is" | `custom_components/lifeis/` (Python) and the guide `docs/guide/home-assistant.md`. Run `python -m unittest discover -s home-assistant-tests -v` (needs Python 3.13 and `pip install homeassistant`). |
 | The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |
 | An AI app (Claude) or the in-app assistant can't change or remove an event, meal, recipe, thing, project, list title, jotting or spending | `core/src/connector.ts` (the `TOOLS` list; `edit` and `remove` tools are checked in `refused()`), ticks `ai_connections.may_edit` and `may_remove` (migration 140, off by default, set in Settings > AI > Change). Removes go to the trash and write `ai_removals`; the person in charge sees "AI removals" on Home from `core/src/dontForget.ts`. The in-app chat uses the same tools through `assistantTools`, `chat`/`toolChat` and `doTool` in `core/src/assistant.ts` and `POST /api/assistant/do` in `server/src/assistantRoutes.ts`; a model without tool calling falls back to the plain answer. Tests `core/tests/connectorChanges.test.ts`, `core/tests/assistant.test.ts`, `server/tests/assistantChat.test.ts`. |
@@ -205,22 +234,30 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | A tag on a pantry food is missing or won't save | `KINDS` (`food`) in `core/src/tags.ts`, `listPantry` and `joinInto` in `core/src/kitchen.ts`, the form in `frontend/src/pages/Pantry.jsx`. `core/tests/foodTags.test.ts` |
 | A SNAP tag is missing, wrong, or shows when it should not | `core/src/snap.ts` (the rules, the household setting `snap_on`), `ingredients.snap` (migration 128), the tag in `frontend/src/components/SnapTag.jsx`. `core/tests/snap.test.ts`, walk-through `snap-tags` |
 | Canning batches (Put up a batch, Batches, the next-morning seal check) are wrong | `core/src/preserving.ts` (the log, in migration 130's `preserve_batches`), its pantry hooks in `core/src/kitchen.ts` (`preservingPart`), the sheet and Batches view in `frontend/src/components/Preserving.jsx`, the seal check on `Pantry.jsx` and `Home.jsx`, `preserving.csv` and `preserving-supplies.csv` in `core/src/exportAll.ts`. Part 2: jar labels (`?batch=` on `frontend/src/pages/ThingStickers.jsx`, opening `frontend/src/pages/BatchPage.jsx`), jars, lids and rings as Things (the `preserve_supplies` table, the "Jars and lids" card in `Preserving.jsx`), "Put some up" and the next-year notes on `frontend/src/pages/Garden.jsx`. `core/tests/preserving.test.ts`, walk-through `preserving` |
-| Plan 2 weeks (the Week tab) lists the wrong recipes, miscounts gaps, or the AI draft fails | `core/src/twoWeeks.ts` (ranking, gap counts, putting dinners on the Week; no database changes), `recipeFoods` in `core/src/kitchen.ts`, `planTwoWeeks` in `core/src/assistant.ts`, `server/src/twoWeekRoutes.ts`, `frontend/src/components/TwoWeeks.jsx`. `core/tests/twoWeeks.test.ts`, `server/tests/twoWeeks.test.ts` |
+| Plan 2 weeks (the Week tab: 1 or 2 weeks) lists the wrong recipes, miscounts gaps, puts fresh-food dinners on the wrong days, or the AI draft fails | `core/src/twoWeeks.ts` (ranking, gap counts, plan length, the `fresh` mark from `core/src/keepTimes.ts`, putting dinners on the Week; no database changes), where dinners go when no day is picked (`place` in `frontend/src/components/TwoWeeks.jsx`), `recipeFoods` in `core/src/kitchen.ts`, `planTwoWeeks` in `core/src/assistant.ts`, `server/src/twoWeekRoutes.ts`, `frontend/src/components/TwoWeeks.jsx`. `core/tests/twoWeeks.test.ts`, `server/tests/twoWeeks.test.ts` |
+| Checking out (a stack by scanning, due days, Undo, who had what before) is wrong | `core/src/media.ts` (`scan`, `undoTurn`, `setDue`, `history`, `checkOut`, `checkIn`; `media_copies.due_on` and `media_turns`, migration 141), routes in `server/src/enjoyingRoutes.ts` (kids in `kinds.ts`, keys in `apiReach.ts`), the pages `frontend/src/pages/Checkout.jsx`, the past-due line in `core/src/reminders.ts`. `core/tests/mediaCheckout.test.ts`, walk-through `movie-checkout` |
+| The assistant labels an answer wrong (From your records or General idea), or makes something up | `core/src/assistant.ts` (`CHAT_SYSTEM` and `TWO_KINDS` tell the model to mark each part; `labelAnswer` never calls a part records unless a look-up of their records worked), `frontend/src/components/Assistant.jsx`. `core/tests/assistant.test.ts`, walk-through `claude-chat` |
+| The assistant warns "Not found in your records" about something that is there, or lets a made-up name through | `core/src/answerCheck.ts` (plain code: names in bold, quotes, lists and capitals are looked for in what was looked up; the Claude chat sends a failed answer back once, in `assistant.ts`). `core/tests/answerCheck.test.ts` |
+| The assistant misses something that is there, or gives part of a list as all of it | `core/src/findRecords.ts` (every word of a search has to match; lists come a page at a time with the total). The chat reads the connector's own tools (`core/src/connector.ts`), and `paged` in `core/src/assistant.ts` hands each list over a page at a time with its total. The look-up across all checked parts (`get_everywhere`), the ones that follow from part to part (`get_use_soon`, `get_afford`, `get_day_plan`) and `get_media` are in `core/src/assistant.ts`. `core/tests/findRecords.test.ts` |
 | Where a title is kept on the shelves (the Shelves view, shelf order, Add to this shelf) is wrong | `core/src/media.ts` (`shelves`, `shelfMove`, `shelfAdd`; `media_copies.shelf_order`, migration 135), routes `media/shelves...` and `media/copies/:id/shelf-move` in `server/src/enjoyingRoutes.ts`, the page `frontend/src/components/Shelves.jsx` (opened from `Media.jsx`) |
-| Reading the spines on a shelf photo (Read the spines on a shelf) misreads, matches the wrong copy or saves in the wrong order | `readSpines`, `READ_SPINES` and `spinesReading` in `core/src/assistant.ts` (the photo alone goes to the person's own model, route `POST /api/assistant/read-spines` in `server/src/assistantRoutes.ts`), `core/src/spines.ts` (matching and the check, matched and new sorting, in core, never sent), `spineMatch` and `spineSave` in `core/src/media.ts`, routes `media/shelves/:id/spines...` in `server/src/enjoyingRoutes.ts` (shut to keys in `apiReach.ts`), the page `frontend/src/components/SpineReader.jsx`. No database changes. `core/tests/spines.test.ts`, `server/tests/spineReading.test.ts`, walk-through `spine-reading` |
+| Reading the spines on a shelf photo (Add a whole shelf on Collection, `AddShelf.jsx`, or Add from a photo on a shelf) misreads, matches the wrong copy or saves in the wrong order | `readSpines`, `READ_SPINES` and `spinesReading` in `core/src/assistant.ts` (the photo alone goes to the person's own model, route `POST /api/assistant/read-spines` in `server/src/assistantRoutes.ts`), `core/src/spines.ts` (matching and the check, matched and new sorting, in core, never sent), `spineMatch` and `spineSave` in `core/src/media.ts`, routes `media/shelves/:id/spines...` in `server/src/enjoyingRoutes.ts` (shut to keys in `apiReach.ts`), the page `frontend/src/components/SpineReader.jsx`. No database changes. `core/tests/spines.test.ts`, `server/tests/spineReading.test.ts`, walk-through `spine-reading` |
 | A room map (the grid, a spot's boxes, what a spot holds, search lighting a spot) is wrong | `core/src/roomMap.ts` (the `map_*` columns on `places`, migration 132), routes `things/places/:id/map...` and `things/maps` in `server/src/makingRoutes.ts`, the page `frontend/src/pages/RoomMap.jsx`, the Map button on `Places.jsx`, room map links on `Manual.jsx`, the map link on a search answer (`map` in `core/src/search.ts`). `core/tests/roomMap.test.ts`, walk-through `room-map` |
 | An allergy flag, swap or label check is missing or wrong | `core/src/allergens.ts` (built-in words, swaps, matching), tables `allergen_watch`, `allergen_words`, `allergen_swaps` and `ingredients.allergen_*` (migration 133), addresses in `server/src/allergyRoutes.ts` (`/api/kitchen/allergies`), screens in `frontend/src/components/Allergies.jsx`. `core/tests/allergens.test.ts`, walk-through `allergies` |
 | Scan a note (a photo of a handwritten shopping or to-do list) misreads, guesses the wrong list, or the AI reading is refused | `core/src/noteScan.ts` (the lines and the groceries-or-to-do rule), `readNotePhoto` in `core/src/assistant.ts` (the person's own model, `/api/assistant/read-note`, locked after the trial like other AI), `server/src/noteScanRoutes.ts` (`/api/kitchen/grocery/note/read`), the screen `frontend/src/components/ScanNote.jsx` (buttons on `Groceries.jsx` and `Jottings.jsx`; the free reader is `readPhoto.js`). To-dos go on Jottings. No database changes. `core/tests/noteScan.test.ts`, `server/tests/noteScan.test.ts`, walk-through `note-scan` |
 | Recipes from an epub book (Settings switch, off by default, hosted Life Is only; DRM refused; recipes stay private) | `core/src/bookRecipes.ts` (finding recipes, DRM check), `core/src/bookImport.ts` (the switch in the `settings` table, the "Book: " mark that keeps recipes out of AI apps, the assistant and the recipe download), `server/src/zipRead.ts` (zip reader with size, file count, path and bomb limits), `server/src/bookImportRoutes.ts` (only in the server, never the phone app; add/refuse rules in `kinds.ts` and `apiReach.ts`), `frontend/src/components/RecipeBook.jsx`, the card in `Settings.jsx`. Tests `core/tests/bookRecipes.test.ts`, `server/tests/bookImport.test.ts`, `server/tests/zipRead.test.ts`, walk-through `epub-import` |
+| The first grocery trip of a 2 week plan buys too much or too little fresh food | `tripNeeds` and `spoilsFast` in `core/src/kitchen.ts` (`trip=first`: fresh food only for the first 7 days), `trip` in `frontend/src/components/ListLook.jsx`. `core/tests/twoWeeks.test.ts` |
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The card after a shopping trip, or its use-by days, wrong | `core/src/trips.ts` (the card), `keepTimes.ts` (suggested days), `frontend/src/components/TripCard.jsx` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
 | The mic in search is missing, asks every time, or hears nothing in the Android app | `frontend/src/device/phoneVoice.js` (the switch, kept on the phone, and the plugin `@capacitor-community/speech-recognition`), the mic in `frontend/src/components/Search.jsx`, the Settings row in `frontend/src/components/PhoneVoice.jsx`. Walk-through `friendly-search` |
+| A search with AND, OR, NOT, + or - or "quotes" finds the wrong things (plain words should match as always) | `core/src/searchQuery.ts`: one reader for every search box (the main search in `core/src/search.ts`, the recipe, collection and things lists, the family screen, the AI-app tools and the assistant). Tests `core/tests/searchQuery.test.ts`, `core/tests/search.test.ts`, `core/tests/connectorSearch.test.ts` |
 | A part is missing on Android | `frontend/src/storeHold.js` (hidden on purpose) |
 | Play refuses the bundle | Is it signed (`keystore.properties` found)? Is the `versionCode` higher than Play's last one? See "The Android app" above. |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | The website or demo didn't update | The "Website" job under the Actions tab on GitHub |
+| A store or social link on the website is wrong or missing | `docs/home.md`, under `## get` and `## follow`, then `node docs/build-site.mjs` |
 | A page looks broken on a phone | The page in `frontend/src/pages/`, then `node e2e/run.mjs screen-sizes --slow` |
+| The "Life Is on Reddit" link is missing or goes to the wrong place | In the app: `REDDIT` and `RedditLink` in `frontend/src/pages/Settings.jsx` (under the Settings menu, adults only; Spanish in `frontend/src/lang/es/settings.js`). On the website: `REDDIT` in `docs/build-site.mjs` (every footer). Both point at r/lifeisliving. |
 | Anything else | The full table at the end of [docs/map.md](docs/map.md) |
 
 A good first message to a helper names the part, the symptom, and the files from this map. For example: "Groceries

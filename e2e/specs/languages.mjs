@@ -67,4 +67,38 @@ await choice.selectOption('en'); await wait(1800);
 await page.goto(`${base}/groceries`); await wait(1500);
 check('back to English', await page.getByRole('heading', { level: 1, name: 'Groceries' }).isVisible());
 
+// The phone's own language: with nothing saved, Spanish phones open in Spanish; a saved pick always wins; the first screen offers both.
+const wordsOf = async (locale, saved) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => check('no page errors', false, e.message));
+  if (saved) await p.addInitScript((code) => window.localStorage.setItem('lifeis.language', code), saved);
+  await p.goto(base + '/'); await p.waitForTimeout(1500);
+  return { ctx, p, lang: await p.evaluate(() => document.documentElement.lang) };
+};
+{
+  const es = await wordsOf('es-US', null);
+  check('es-US phone, nothing saved: opens in Spanish', es.lang === 'es' && await es.p.getByRole('button', { name: 'Iniciar sesión', exact: true }).isVisible());
+  check('sign-in page offers English and Español, 44px tall', await es.p.locator('[data-language-choice] button').count() === 2 && (await es.p.locator('[data-language-choice] button').first().boundingBox()).height >= 44);
+  check('the current language is marked', (await es.p.locator('[data-language-choice] button[aria-pressed=true]').textContent()) === 'Español');
+  const over = await es.p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  check('sign-in page: no sideways scroll at 375px', !over);
+  await es.p.getByRole('button', { name: 'English', exact: true }).click(); await es.p.waitForTimeout(1800);
+  check('choosing English on the first screen works and is saved', (await es.p.evaluate(() => document.documentElement.lang)) === 'en' && (await es.p.evaluate(() => window.localStorage.getItem('lifeis.language'))) === 'en');
+  await es.p.reload(); await es.p.waitForTimeout(1500);
+  check('the saved English stays after a reload on a Spanish phone', (await es.p.evaluate(() => document.documentElement.lang)) === 'en');
+  await es.ctx.close();
+  const kept = await wordsOf('es-US', 'en');
+  check('es-US phone with English saved: stays English', kept.lang === 'en' && await kept.p.getByRole('button', { name: 'Sign in', exact: true }).isVisible());
+  await kept.ctx.close();
+  const us = await wordsOf('en-US', null);
+  check('en-US phone, nothing saved: English', us.lang === 'en' && await us.p.getByRole('button', { name: 'Sign in', exact: true }).isVisible());
+  await us.p.getByRole('button', { name: 'Español', exact: true }).click(); await us.p.waitForTimeout(1800);
+  check('choosing Español on the first screen works', (await us.p.evaluate(() => document.documentElement.lang)) === 'es');
+  await us.ctx.close();
+  const ru = await wordsOf('ru-RU', null);
+  check('ru-RU phone, nothing saved: English (Russian is only picked by hand)', ru.lang === 'en');
+  await ru.ctx.close();
+}
+
 await browser.close();

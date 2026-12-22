@@ -4,6 +4,7 @@ import { Field, buttonClass, errorMessage } from './ui';
 import { bringRecipesIn, unpackRecipeFile } from './unpackRecipes';
 import { dateLocale, plural, t } from '../lang.js';
 import { rich } from './Rich';
+import { TooMany, useRecipeRoom } from './PaidGate';
 
 /** A count the way it was always written here: with thousands marked. */
 const count = (n) => n.toLocaleString(dateLocale());
@@ -63,6 +64,7 @@ export default function RecipeFile({ onDone }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
+  const room = useRecipeRoom();
 
   const choose = async (e) => {
     const file = e.target.files?.[0];
@@ -116,6 +118,8 @@ export default function RecipeFile({ onDone }) {
   }
   const look = seen?.look;
   const restNew = seen?.restLook ? boardNew(seen.restLook) : false;
+  // Before the unlock the phone keeps 25 recipes. A file that would go over says so now, not after the person has started.
+  const over = Boolean(look) && room.limited && room.kept + look.fresh > room.free;
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-600 dark:text-life-100">
@@ -155,7 +159,8 @@ export default function RecipeFile({ onDone }) {
         </div>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      {look && (
+      {over && <TooMany n={look.fresh} free={room.free} price={room.price} />}
+      {look && !over && (
         <div className="flex justify-end">
           <button type="button" onClick={bring} disabled={busy || (look.fresh === 0 && !restNew)} className={`${buttonClass} min-h-[44px]`}>
             {look.fresh === 0 && !restNew ? t('Nothing new to import') : busy ? t('Importing…') : look.fresh === 0 ? t('Import the rest') : t('Import {n}', { n: look.fresh })}

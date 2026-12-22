@@ -52,7 +52,13 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/snap-food/:id'), async (c) => { await mine(c).setFoodSnap(c.id, fixOf(c.body)); return { status: 204 }; }],
     ['PUT', at('/marks/:id'), async (c) => ({ json: await mine(c).setMarks(c.id, {
       ...(sent(c.body, 'taxable') ? { taxable: read.yesNo(c.body, 'taxable') } : {}), ...(sent(c.body, 'treat') ? { treat: read.yesNo(c.body, 'treat') } : {}),
+      ...(sent(c.body, 'off_budget') ? { off_budget: read.yesNo(c.body, 'off_budget') } : {}),
     }) })],
+    // The grocery plan for each pay period ("$200 every 14 days"). Null cents takes it away.
+    ['PUT', at('/period'), async (c) => {
+      if (!sent(c.body, 'cents')) throw notUnderstood('cents');
+      return { json: await mine(c).setPeriod({ cents: read.maybeWhole(c.body, 'cents'), days: read.maybeWhole(c.body, 'days'), start: read.maybeText(c.body, 'start') }) };
+    }],
     ['PUT', at('/prices/:id'), async (c) => {
       if (!sent(c.body, 'cents')) throw notUnderstood('cents');
       return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0, read.maybeWhole(c.body, 'per_lb_cents')) };
@@ -71,7 +77,7 @@ export function shoppingRoutes(db: Db): Route[] {
     ['POST', at('/trip'), async (c) => ({ status: 201, json: await trips(db, c.user.id, c.clock).finish({
       store: read.maybeText(c.body, 'store'), ...(sent(c.body, 'from') ? { from: read.maybeText(c.body, 'from') } : {}), total_cents: read.maybeNumber(c.body, 'total_cents'), saved_cents: sent(c.body, 'saved_cents') ? read.maybeNumber(c.body, 'saved_cents') : undefined, photo: receiptPhoto(read.maybeText(c.body, 'photo')), day: read.maybeText(c.body, 'day'), away: read.yesNo(c.body, 'away', false),
       amounts: sent(c.body, 'amounts') ? read.records(c.body, 'amounts').map((x) => ({ id: read.maybeWhole(x, 'id') ?? -1, amount: read.maybeText(x, 'amount') })) : undefined,
-      parts: sent(c.body, 'parts') ? read.records(c.body, 'parts').map((p) => ({ label: read.maybeText(p, 'label'), cents: read.maybeNumber(p, 'cents'), category_id: read.maybeWhole(p, 'category_id'), project_id: read.maybeWhole(p, 'project_id') })) : undefined,
+      parts: sent(c.body, 'parts') ? read.records(c.body, 'parts').map((p) => ({ label: read.maybeText(p, 'label'), cents: read.maybeNumber(p, 'cents'), category_id: read.maybeWhole(p, 'category_id'), project_id: read.maybeWhole(p, 'project_id'), outside: read.yesNo(p, 'outside', false) })) : undefined,
     }) })],
     // A photo of the receipt, already read into words on the device: its lines, tied to what is in the buggy for the store. Nothing is saved.
     ['POST', at('/receipt'), async (c) => ({ json: await trips(db, c.user.id, c.clock).readReceipt(read.text(c.body, 'text'), read.maybeText(c.body, 'from')) })],

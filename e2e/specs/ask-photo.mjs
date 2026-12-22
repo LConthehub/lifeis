@@ -1,8 +1,9 @@
-// The Ask box's photo: a camera button inside the field. A photo is read on this device first; when that makes it clear (a
-// receipt, a recipe, a note) it goes straight to that reader with the words already read, and nothing goes to the model.
-// When it is not clear and an AI at an address is on, the photo goes there once and the AI says what it is. With no such
-// AI, or when the AI cannot tell either, the person is asked "What is this a photo of?". Cancel works at every step.
-// Run at 375 and 1180 wide, on Home and in the chat panel. Pictures go to the shots folder as ask-photo-<what>-<width>.png.
+// The camera in the search window, for every adult, with or without an AI. A photo is read on this device first; when that
+// makes it clear (a receipt, a recipe, a note) it goes straight to that reader and nothing goes to any model. When it is not
+// clear the person is asked "What is this a photo of?"; a photo goes to an AI only when they tap "Ask my AI what it is" or
+// "Price sign or item", and only with an AI at an address turned on and not hidden. Also: Hide AI (Settings, AI) takes every
+// AI choice and the Ask box away and keeps the setup, and the quiet "AI is optional" line in search while no AI is set up.
+// Run at 375 and 1180 wide. Pictures go to the shots folder as ask-photo-<what>-<width>.png.
 // The pictures are words drawn on a canvas (not art). If the reader here cannot make a picture out, the walk-through says so
 // (NOTE) and checks what it still can; the model's calls are counted at a stand-in model on port 4195.
 import { browserChoice } from '../browser.mjs';
@@ -56,8 +57,8 @@ const bad = [];
 
 for (const width of [375, 1180]) {
   const page = await (await browser.newContext({ viewport: { width, height: width < 500 ? 900 : 800 } })).newPage();
-  const asked = [];                                   // every request that would read or send a photo
-  page.on('request', (r) => { const u = new URL(r.url()); if (/\/api\/(assistant\/read-|shopping\/receipt|kitchen\/recipes\/read|kitchen\/grocery\/note\/read)/.test(u.pathname)) asked.push(u.pathname); });
+  const asked = [];                                   // every request that would send a photo to a model
+  page.on('request', (r) => { const u = new URL(r.url()); if (/\/api\/assistant\/read-/.test(u.pathname)) asked.push(u.pathname); });
   page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${width}: ${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
   page.on('pageerror', (e) => bad.push(`${width}: page error: ${e.message}`));
   page.on('dialog', (d) => d.accept());
@@ -72,204 +73,167 @@ for (const width of [375, 1180]) {
     words.forEach((l, i) => ctx.fillText(l, 40, 70 + i * 70));
     return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
   }, lines), 'base64') });
-  const box = () => page.locator('[data-ask]').first();
-  const give = async (lines) => { await box().locator('[data-chat-photo] input[type=file]').setInputFiles(await picture(lines)); };
   const settle = async (done, tries = 40) => { for (let i = 0; i < tries; i += 1) { if (await done()) return true; await wait(1000); } return false; };
-  const dlg = page.getByRole('dialog');
+  const search = page.getByRole('dialog', { name: 'Search' });
+  const dlg = page.locator('[role=dialog]:not([aria-label=Search])');
   const home = async () => { await page.goto(base + '/'); await wait(1500); };
+  const openSearch = async () => { await page.getByRole('button', { name: 'Search everything in Life Is' }).click(); await search.waitFor({ timeout: 5000 }); };
+  const give = async (lines) => { await search.locator('[data-chat-photo] input[type=file]').setInputFiles(await picture(lines)); };
+  const choiceNames = async () => (await search.locator('[data-photo-choice]').getByRole('button').allInnerTexts()).map((x) => x.trim()).join('|');
   const calls = () => received.length;
 
   await page.goto(base + '/'); await wait();
   await page.getByRole('textbox').first().fill('trial');
   await page.locator('input[type=password]').fill('trial-only-password-8021');
   await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
-  if (width === 375) await send('PUT', '/api/assistant', { enabled: true, url: 'http://127.0.0.1:4195/v1', model: 'stand-in', areas: ['kitchen'] });
+  await send('DELETE', '/api/assistant');
 
-  // ---- Home: the camera button inside the field, and the note under it ----
+  // ---- no AI at all: the camera is in search, 44px, fits, and Home has no Ask box ----
   await home();
-  const ask0 = box();
-  check(`${width}: Home has the Ask box with a camera button in the field, and no Photo row`, await ask0.locator('[data-chat-photo]').count() === 1 && !(await ask0.getByText(/^\s*Photo\s*$/).count()), await ask0.innerText());
-  const camera = ask0.locator('[data-chat-photo]');
+  check(`${width}: with no AI the Home page has no Ask box and no camera`, await page.locator('[data-ask]').count() === 0 && await page.locator('[data-chat-photo]').count() === 0);
+  await openSearch();
+  const camera = search.locator('[data-chat-photo]');
   const cb = await camera.boundingBox();
-  const field = await ask0.getByLabel('Ask about your household').boundingBox();
-  const askButton = await ask0.getByRole('button', { name: 'Ask', exact: true }).boundingBox();
-  check(`${width}: the camera button is 44px or more, inside the field at its right end, before Ask`, cb.width >= 43.5 && cb.height >= 43.5 && cb.x >= field.x && cb.x + cb.width <= field.x + field.width + 0.5 && cb.x + cb.width > field.x + field.width - 12 && askButton.x >= field.x + field.width, JSON.stringify({ cb, field, askButton }));
-  check(`${width}: it has a clear name, takes a picture already on the device, and typed words stop before it`, await camera.locator('input').getAttribute('aria-label') === 'Take or choose a photo' && await camera.locator('input').getAttribute('capture') === null && await ask0.getByLabel('Ask about your household').evaluate((el) => parseFloat(getComputedStyle(el).paddingRight) >= 44));
-  await ask0.getByLabel('Ask about your household').fill('What could I make with the eggs and the milk and the rest of the butter tonight');
-  await ask0.getByLabel('Ask about your household').press('Tab'); await wait(200);
-  check(`${width}: the camera button takes keyboard focus and shows it`, await camera.locator('input').evaluate((el) => document.activeElement === el) && await camera.evaluate((el) => getComputedStyle(el).boxShadow !== 'none'));
-  check(`${width}: it fits with no sideways scroll`, !(await sideways()));
-  await shoot('home-field');
-  const said = await ask0.innerText();
-  check(`${width}: the note under the box is there before any photo, and says a model at home stays at home`, /Photos are read on this device first\. If it can't tell what one is, your AI at home looks at it\./.test(said) && !/leaves|cloud/.test(said.split('Photos are read')[1] ?? ''), said);
+  const field = await search.getByLabel('Search everything').boundingBox();
+  check(`${width}: search has the camera button for a person with no AI, 44px or more, beside the field`, cb && cb.width >= 43.5 && cb.height >= 43.5 && cb.x >= field.x + field.width - 1, JSON.stringify({ cb, field }));
+  check(`${width}: it has a clear name, takes a picture already on the device`, await camera.locator('input').getAttribute('aria-label') === 'Take or choose a photo' && await camera.locator('input').getAttribute('capture') === null);
+  check(`${width}: the field still has room to type, with no sideways scroll`, field.width >= 100 && !(await sideways()), String(field.width));
+  check(`${width}: the line under the field says photos are read on this device`, await search.locator('[data-photo-line]').innerText() === 'Photos are read on this device.');
+  check(`${width}: one quiet line says AI is optional, with Set it up and Hide AI`, /Want to ask questions in your own words\? AI is optional\./.test(await search.innerText()) && await search.locator('[data-ai-offer-set]').getAttribute('href') === '/settings/ai' && await search.locator('[data-ai-offer-hide]').count() === 1);
+  await camera.focus().catch(() => {});
+  await shoot('search-no-ai');
+  await page.keyboard.press('Escape'); await wait(300);
 
-  // ---- a clear receipt: read on this device, straight to the receipt reader, nothing sent to the model ----
+  // ---- a clear receipt, with no AI: straight to the receipt reader, nothing sent anywhere ----
   photoMode = 'receipt';
-  let before = calls();
+  let before = calls(); asked.length = 0;
+  await openSearch();
   await give(RECEIPT);
-  const progressShown = await box().locator('[data-photo-looking="device"]').waitFor({ timeout: 4000 }).then(() => true, () => false);
-  check(`${width}: while it looks, quiet progress says it is on this device, with a Cancel`, progressShown && /Looking at your photo on this device/.test(await box().innerText()) && await box().locator('[data-photo-looking] [data-photo-cancel]').count() === 1);
-  await shoot('looking');
+  const looking = await search.locator('[data-photo-looking="device"]').waitFor({ timeout: 4000 }).then(() => true, () => false);
+  check(`${width}: while it looks, quiet progress says it is on this device, with a Cancel`, looking && /Looking at your photo on this device/.test(await search.innerText()) && await search.locator('[data-photo-looking] [data-photo-cancel]').count() === 1);
   const gotReceipt = await settle(async () => page.url().endsWith('/groceries'), 60);
-  check(`${width}: a receipt photo opens the receipt reader on Groceries`, gotReceipt && await dlg.locator('[data-trip-modal]').count() === 1, page.url());
+  check(`${width}: a receipt photo closes search and opens the receipt reader on Groceries`, gotReceipt && await search.count() === 0 && await dlg.locator('[data-trip-modal]').count() === 1, page.url());
   if (gotReceipt) {
     await wait(2000);
     const how = await dlg.locator('[data-photo-how]').getAttribute('data-photo-how').catch(() => null);
-    if (how === 'device') {
-      check(`${width}: the model was not asked at all, and the reader says it read it on this device`, calls() === before && /Read on this device as a receipt\./.test(await dlg.innerText()) && !asked.some((a) => a.includes('read-photo')), `${calls() - before} calls`);
-      await settle(async () => (await dlg.locator('[data-receipt-check]').count()) > 0 || /sharper photo|couldn't be read/.test(await dlg.innerText()), 30);
-      check(`${width}: the words already read were used, not read again (the receipt lines are there to check)`, await dlg.locator('[data-receipt-check]').count() === 1, await dlg.innerText());
-    } else note(`${width}: the reader here could not tell the receipt picture on the device, so the AI was asked (${calls() - before} call)`);
-    check(`${width}: with nothing checked off the reader still lets the total be written down`, /Nothing from the list is in the buggy/.test(await dlg.innerText()) && await dlg.locator('[data-trip-total]').count() === 1);
+    if (how === 'device') check(`${width}: no model was asked and the reader says it read it on this device`, calls() === before && asked.length === 0 && /Read on this device as a receipt\./.test(await dlg.innerText()));
+    else note(`${width}: the reader here could not tell the receipt picture on the device`);
     await shoot('receipt');
-    await dlg.locator('[data-photo-not]').click(); await wait(300);
-    const others = (await dlg.locator('[data-photo-choice]').getByRole('button').allInnerTexts()).map((s) => s.trim()).join('|');
-    check(`${width}: "Not a receipt?" asks again with the other choices and Cancel`, others === 'Recipe|Note or list|Cancel', others);
-    await dlg.locator('[data-photo-choice] [data-photo-cancel]').click(); await wait(300);
-    check(`${width}: Cancel there closes the question`, await dlg.locator('[data-photo-choice]').count() === 0);
     await page.keyboard.press('Escape'); await wait(300);
   }
 
-  // ---- a clear recipe: and the handwriting button can use the same photo ----
+  // ---- a clear recipe and a clear note, with no AI ----
   await home();
-  photoMode = 'recipe';
-  before = calls();
-  await give(RECIPE);
+  await openSearch(); await give(RECIPE);
   const gotRecipe = await settle(async () => page.url().endsWith('/recipes'), 60);
   check(`${width}: a recipe photo opens the recipe photo reader`, gotRecipe && await dlg.getByText(/read off it here on this device/).count() === 1, page.url());
-  if (gotRecipe) {
-    await wait(2000);
-    const how = await dlg.locator('[data-photo-how]').getAttribute('data-photo-how').catch(() => null);
-    if (how === 'device') check(`${width}: it was read on this device and the model was not asked`, calls() === before && /Read on this device as a recipe\./.test(await dlg.innerText()));
-    else note(`${width}: the reader here could not tell the recipe picture on the device, so the AI was asked`);
-    await settle(async () => (await dlg.locator('textarea').count()) > 0, 20);
-    check(`${width}: the words are in the box to check, with no photo in the address or in storage`, await dlg.locator('textarea').count() === 1 && !/photo|base64|blob/i.test(page.url()) && await page.evaluate(() => !/data:image|base64/.test(JSON.stringify(Object.entries(localStorage).concat(Object.entries(sessionStorage))))));
-    check(`${width}: "It's handwritten" can use the same photo`, await dlg.locator('[data-handwritten-same]').count() === 1, await dlg.innerText());
-    await shoot('recipe');
-    const mark = calls();
-    await dlg.locator('[data-handwritten-same]').click();
-    await settle(async () => calls() === mark + 1, 20);
-    check(`${width}: using the same photo for handwriting sent it to the model once, because that was asked for`, calls() === mark + 1, String(calls() - mark));
-    await page.keyboard.press('Escape'); await wait(300);
-  }
-
-  // ---- a clear note ----
+  await page.keyboard.press('Escape'); await wait(300);
   await home();
-  before = calls();
-  await give(NOTE);
+  await openSearch(); await give(NOTE);
   const gotNote = await settle(async () => page.url().endsWith('/groceries'), 60);
   check(`${width}: a note photo opens Scan a note on Groceries`, gotNote && await dlg.getByText(/here on this device|Check what was read/).count() >= 1, page.url());
-  if (gotNote) {
-    await wait(2000);
-    const how = await dlg.locator('[data-photo-how]').getAttribute('data-photo-how').catch(() => null);
-    if (how === 'device') check(`${width}: it was read on this device and the model was not asked`, calls() === before && /Read on this device as a note\./.test(await dlg.innerText()));
-    else note(`${width}: the reader here could not tell the note picture on the device, so the AI was asked`);
-    await shoot('note');
-    await page.keyboard.press('Escape'); await wait(300);
-  }
-
-  // ---- not clear: the photo goes to the AI once, and the AI says what it is ----
-  await home();
-  photoMode = 'sign';
-  before = calls(); asked.length = 0;
-  await give(SIGN);
-  await settle(async () => (await box().locator('[data-suggestion="wanted"]').count()) > 0, 60);
-  check(`${width}: a price sign is not clear on the device, so the photo went to the AI exactly once`, calls() === before + 1 && asked.filter((a) => a.endsWith('read-photo')).length === 1 && !asked.some((a) => a.endsWith('read-sign')), `${calls() - before} calls: ${asked.join(',')}`);
-  check(`${width}: and the chat shows what it is, offering the Wanted list`, /Paper towels/.test(await box().innerText()) && await box().locator('[data-suggestion="wanted"]').count() === 1);
-  await shoot('sign');
-  // The AI reads it as a recipe: that reader opens with the AI's words, and says the AI read it.
-  await home();
-  photoMode = 'recipe';
-  before = calls();
-  await give(SIGN);
-  const aiRecipe = await settle(async () => page.url().endsWith('/recipes'), 60);
-  check(`${width}: when the AI says it is a recipe, the recipe reader opens with its words, said to be the AI's`, aiRecipe && calls() === before + 1 && await dlg.locator('[data-photo-how="ai"]').count() === 1 && /Your AI read this as a recipe\./.test(await dlg.innerText()) && /Nana's biscuits/.test(await dlg.locator('textarea').inputValue().catch(() => '')), `${calls() - before} calls; ${await dlg.innerText().catch(() => '')}`);
-  check(`${width}: and it never says the photo was not sent anywhere`, !/not sent anywhere|Nothing is sent/.test(await dlg.innerText()));
-  await shoot('recipe-by-ai');
   await page.keyboard.press('Escape'); await wait(300);
 
-  // ---- the AI cannot tell either: the person is asked, and the choice row works as before ----
+  // ---- not clear, with no AI: the person is asked, with no AI choices, and "Search for these words" ----
   await home();
-  photoMode = 'broken';
-  before = calls();
-  await give(SIGN);
-  await box().locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
-  const row = box().locator('[data-photo-choice]');
-  const names = (await row.getByRole('button').allInnerTexts()).map((s) => s.trim()).join('|');
-  check(`${width}: a broken answer falls to the question, sent once, with the four choices and Cancel`, calls() === before + 1 && names === 'Receipt|Recipe|Note or list|Price sign or item|Cancel', `${calls() - before} calls; ${names}`);
-  check(`${width}: and it says the AI could not tell`, /Your AI couldn't tell what this is\./.test(await row.innerText()));
-  const small = await row.getByRole('button').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent));
-  check(`${width}: the choices are 44px tall and fit`, small.length === 0 && !(await sideways()), small.join(','));
-  await shoot('choice');
-  await row.locator('[data-photo-is="sign"]').click();
-  await settle(async () => (await box().locator('[data-suggestion="wanted"]').count()) > 0, 30);
-  check(`${width}: choosing Price sign or item reads it as before (the read-sign address)`, asked.some((a) => a.endsWith('read-sign')) && calls() === before + 2, asked.join(','));
+  await openSearch(); await give(SIGN);
+  await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
+  const noAi = await choiceNames();
+  check(`${width}: an unclear photo asks "What is this a photo of?" with no AI choice, and nothing was sent`, /^Receipt\|Recipe\|Note or list\|(Search for these words\|)?Cancel$/.test(noAi) && asked.length === 0, noAi);
+  check(`${width}: the choices are 44px tall and fit`, (await search.locator('[data-photo-choice]').getByRole('button').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).length)) === 0 && !(await sideways()));
+  await shoot('choice-no-ai');
+  if (noAi.includes('Search for these words')) {
+    await search.locator('[data-photo-is="words"]').click(); await wait(600);
+    const typed = await search.getByLabel('Search everything').inputValue();
+    check(`${width}: "Search for these words" puts the first useful words in the field and keeps search open`, typed.trim().length >= 3 && typed.split(/\s+/).length <= 4 && await search.locator('[data-photo-choice]').count() === 0, typed);
+  } else note(`${width}: the reader here found no words on the sign picture, so "Search for these words" was not offered`);
+  await page.keyboard.press('Escape'); await wait(300);
 
-  // ---- Cancel while looking, and a late answer is ignored ----
+  // ---- Hide AI from the search line ----
+  await openSearch();
+  await search.locator('[data-ai-offer-hide]').click(); await wait(800);
+  check(`${width}: Hide AI from search removes the line at once and keeps it kept`, await search.locator('[data-ai-offer]').count() === 0 && (await send('GET', '/api/assistant')).show === 'hidden');
+  await page.keyboard.press('Escape'); await wait(300);
+  await openSearch();
+  check(`${width}: once hidden the line is never shown again`, await search.locator('[data-ai-offer]').count() === 0);
+  await page.keyboard.press('Escape'); await wait(300);
+  await send('PUT', '/api/assistant', { show: 'home' });
+
+  // ---- an AI at an address: choices to send, said where it goes; nothing is sent until one is tapped ----
+  await send('PUT', '/api/assistant', { enabled: true, url: 'http://127.0.0.1:4195/v1', model: 'stand-in', areas: ['kitchen'] });
+  await home();
+  check(`${width}: with an AI on, the Ask box has no camera and no photo sentence`, await page.locator('[data-ask]').count() === 1 && await page.locator('[data-ask] [data-chat-photo]').count() === 0 && !/Photos are read|photo/i.test(await page.locator('[data-ask]').first().innerText()));
+  await openSearch();
+  check(`${width}: with an AI on, search does not show the "AI is optional" line`, await search.locator('[data-ai-offer]').count() === 0);
+  photoMode = 'sign'; before = calls(); asked.length = 0;
+  await give(SIGN);
+  await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
+  const withAi = await choiceNames();
+  check(`${width}: an unclear photo is NOT sent by itself; the choices include Ask my AI what it is and Price sign or item`, /Ask my AI what it is\|Price sign or item/.test(withAi) && calls() === before && asked.length === 0, `${withAi}; ${calls() - before}`);
+  check(`${width}: it says where a photo goes next to those choices`, /send the photo to your own model\. Nothing leaves home\./.test(await search.locator('[data-photo-goes]').innerText()));
+  await shoot('choice-ai');
+  await search.locator('[data-photo-is="sign"]').click();
+  await settle(async () => (await search.count()) === 0, 40);
+  check(`${width}: Price sign or item sent it once, closed search and showed the answer with Yes and No in the chat`, asked.filter((a) => a.endsWith('read-sign')).length === 1 && calls() === before + 1 && await page.locator('[data-suggestion="wanted"]').count() >= 1, `${asked.join(',')}`);
+  await shoot('sign-answer');
+
+  // "Ask my AI what it is" says a recipe: that reader opens with its words, said to be the AI's.
   await home();
   photoMode = 'recipe'; before = calls();
-  await give(SIGN);
-  await box().locator('[data-photo-looking] [data-photo-cancel]').click({ timeout: 4000 }).catch(() => {});
-  await wait(1000);
-  check(`${width}: Cancel while looking on the device ends it quietly`, await box().locator('[data-photo-looking]').count() === 0 && await box().locator('[data-photo-choice]').count() === 0);
-  await wait(15000);
-  check(`${width}: nothing happens afterwards: still on Home, no reader, and the model was not asked`, new URL(page.url()).pathname === '/' && await dlg.count() === 0 && calls() === before, `${page.url()} ${calls() - before}`);
+  await openSearch(); await give(SIGN);
+  await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
+  await search.locator('[data-photo-is="ask"]').click();
+  const aiRecipe = await settle(async () => page.url().endsWith('/recipes'), 60);
+  check(`${width}: Ask my AI what it is, answered "recipe", opens the recipe reader with its words, said to be the AI's`, aiRecipe && calls() === before + 1 && await dlg.locator('[data-photo-how="ai"]').count() === 1 && /Your AI read this as a recipe\./.test(await dlg.innerText()), `${calls() - before}`);
+  await page.keyboard.press('Escape'); await wait(300);
+
+  // The AI cannot tell: back to the choices, with a line saying so.
+  await home();
+  photoMode = 'broken'; before = calls();
+  await openSearch(); await give(SIGN);
+  await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
+  await search.locator('[data-photo-is="ask"]').click();
+  await search.locator('[data-photo-choice]').getByText(/Your AI couldn't tell what this is\./).waitFor({ timeout: 60000 }).catch(() => {});
+  check(`${width}: when the AI cannot tell, the person is asked again and it says so`, /Your AI couldn't tell what this is\./.test(await search.innerText()) && calls() === before + 1);
+  await search.locator('[data-photo-choice] [data-photo-cancel]').click(); await wait(300);
+  check(`${width}: Cancel closes the question`, await search.locator('[data-photo-choice]').count() === 0);
+  await page.keyboard.press('Escape'); await wait(300);
+
+  // ---- Cancel while the AI is asked: a late answer is ignored ----
+  await home();
   delay = 6000; photoMode = 'recipe'; before = calls();
-  await give(SIGN);
-  const atAi = await box().locator('[data-photo-looking="ai"]').waitFor({ timeout: 60000 }).then(() => true, () => false);
+  await openSearch(); await give(SIGN);
+  await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
+  await search.locator('[data-photo-is="ask"]').click();
+  const atAi = await search.locator('[data-photo-looking="ai"]').waitFor({ timeout: 10000 }).then(() => true, () => false);
   if (atAi) {
-    await box().locator('[data-photo-looking] [data-photo-cancel]').click(); await wait(9000);
-    check(`${width}: Cancel while the AI is asked ignores its late answer`, new URL(page.url()).pathname === '/' && await dlg.count() === 0 && await box().locator('[data-photo-looking], [data-photo-choice]').count() === 0, page.url());
+    await search.locator('[data-photo-looking] [data-photo-cancel]').click(); await wait(9000);
+    check(`${width}: Cancel while the AI is asked ignores its late answer`, new URL(page.url()).pathname === '/' && await dlg.count() === 0 && await search.locator('[data-photo-looking], [data-photo-choice]').count() === 0, page.url());
   } else note(`${width}: the AI step was not reached in time to cancel it here`);
   delay = 0;
+  await page.keyboard.press('Escape'); await wait(300);
 
-  // ---- no AI that can look at photos: an unclear photo goes straight to the question, and the note says only the first part ----
-  await page.route('**/api/assistant', async (route) => {
-    if (route.request().method() !== 'GET') { await route.continue(); return; }
-    const real = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...real, source: 'phone', phone: { name: 'the built-in AI' } } });
-  });
+  // ---- Hide AI in Settings: every AI sign goes, the setup stays ----
+  await page.goto(base + '/settings/ai'); await wait(1500);
+  check(`${width}: Settings, AI starts with the plain line and the Hide AI switch`, /AI is optional\. Life Is works fully without it\./.test(await page.locator('main').innerText()) && await page.locator('[name=hide-ai]').count() === 1);
+  await page.locator('[name=hide-ai]').click(); await wait(800);
+  check(`${width}: turning it on says the setup is kept, and nothing else was turned off`, await page.locator('[data-hide-ai-kept]').innerText() === 'Your AI setup is kept.' && (await send('GET', '/api/assistant')).enabled === true);
   await home();
-  const noModel = await box().innerText();
-  check(`${width}: with no model for photos the note says only that photos are read on this device first`, /Photos are read on this device first\./.test(noModel) && !/your AI/.test(noModel.split('Photos are read')[1] ?? ''), noModel);
-  before = calls();
-  await give(SIGN);
-  await box().locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
-  const noAi = (await box().locator('[data-photo-choice]').getByRole('button').allInnerTexts()).map((s) => s.trim()).join('|');
-  check(`${width}: an unclear photo then shows the choices (no price sign) and nothing was sent`, noAi === 'Receipt|Recipe|Note or list|Cancel' && calls() === before, `${noAi}; ${calls() - before}`);
-  await shoot('choice-no-model');
-  await box().locator('[data-photo-choice] [data-photo-cancel]').click(); await wait(300);
-  check(`${width}: Cancel closes the question`, await box().locator('[data-photo-choice]').count() === 0);
-  await page.unroute('**/api/assistant');
-
-  // ---- the chat panel on another page ----
-  photoMode = 'recipe';
+  check(`${width}: hidden: no Ask box on Home`, await page.locator('[data-ask]').count() === 0);
   await page.goto(base + '/money'); await wait(1500);
-  await page.getByRole('button', { name: 'Ask Life Is' }).click(); await wait(700);
-  const panel = page.getByRole('dialog', { name: 'Ask Life Is' });
-  const pbox = panel.locator('[data-ask="panel"]');
-  const pcam = await pbox.locator('[data-chat-photo]').boundingBox();
-  const pfield = await pbox.getByLabel('Ask about your household').boundingBox();
-  check(`${width}: in the chat panel the camera button is inside the field, 44px or more, and it fits`, pcam.width >= 43.5 && pcam.height >= 43.5 && pcam.x + pcam.width <= pfield.x + pfield.width + 0.5 && pcam.x >= pfield.x && !(await sideways()), JSON.stringify({ pcam, pfield }));
-  await pbox.locator('[data-chat-photo] input[type=file]').setInputFiles(await picture(RECIPE));
-  await pbox.locator('[data-photo-looking]').waitFor({ timeout: 4000 }).catch(() => {});
-  await shoot('panel-looking');
-  const intoRecipes = await settle(async () => page.url().endsWith('/recipes'), 60);
-  check(`${width}: a photo picked in the panel closes it and opens the reader`, intoRecipes && await panel.count() === 0 && await dlg.getByText(/read off it here on this device/).count() === 1, page.url());
+  check(`${width}: hidden: no chat button on other pages`, await page.getByRole('button', { name: 'Ask Life Is' }).count() === 0 && await page.locator('[data-ai-badge]').count() === 0);
+  asked.length = 0;
+  await openSearch(); await give(SIGN);
+  await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
+  const hiddenNames = await choiceNames();
+  check(`${width}: hidden: photo choices have no AI choice, and nothing was sent`, hiddenNames.length > 0 && !/AI|Price sign/.test(hiddenNames) && asked.length === 0, hiddenNames);
+  check(`${width}: hidden: no "AI is optional" line in search`, await search.locator('[data-ai-offer]').count() === 0);
   await page.keyboard.press('Escape'); await wait(300);
-  // On the page the reader lives on: the panel gives the photo to the page that is already open.
-  await page.goto(base + '/groceries'); await wait(1500);
-  await page.getByRole('button', { name: 'Ask Life Is' }).click(); await wait(700);
-  await panel.locator('[data-ask="panel"] [data-chat-photo] input[type=file]').setInputFiles(await picture(NOTE));
-  const onPage = await settle(async () => (await panel.count()) === 0 && (await dlg.count()) > 0, 60);
-  check(`${width}: on Groceries itself, a note photo from the panel opens Scan a note at once`, onPage && await dlg.getByText(/here on this device|Check what was read/).count() >= 1);
-  await page.keyboard.press('Escape'); await wait(300);
-
-  // ---- with no photo, the readers are as before ----
-  await page.goto(base + '/groceries'); await wait(1200);
-  check(`${width}: Groceries opened by itself shows no reader`, await dlg.count() === 0);
-  await page.goto(base + '/recipes'); await wait(1200);
-  check(`${width}: Recipes opened by itself shows no import window`, await dlg.count() === 0);
+  await page.goto(base + '/settings/ai'); await wait(1500);
+  check(`${width}: hidden: Settings, AI still shows the assistant so it can come back`, /An AI assistant/.test(await page.locator('main').innerText()));
+  await page.locator('[name=hide-ai]').click(); await wait(800);
+  await home();
+  check(`${width}: turning Hide AI off brings the Ask box back with the same setup`, await page.locator('[data-ask]').count() === 1);
   await page.context().close();
 }
 

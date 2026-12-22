@@ -20,36 +20,25 @@ You can change your mind later. Nothing held in either place is touched.
 
 A Life Is you run yourself, in a browser, is free, with every part included. There is nothing to unlock.
 
-The phone app has a free trial, then one payment:
+The phone app has a free trial, then one payment. The first screen says so before you start:
 
 | | |
 |---|---|
-| **Free for good** | The kitchen (recipes, the week, groceries, the pantry), check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
-| **Free to try for 14 days** | Everything else kept on the phone, shared costs and savings pots included |
-| **Unlock Life Is: $14.99, once** | Unlocks everything else on that phone, for good. It is bought through Google Play. No subscription |
-| **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC. The Windows version is coming later |
+| **Free for good** | The kitchen by hand (your first 25 recipes, the week, groceries, the pantry), check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
+| **Free to try for 14 days** | The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks, leftovers, preserving) and everything else kept on the phone, shared costs and savings pots included. The trial does not lift the 25 recipes |
+| **Unlock Life Is: $14.99, once** | Unlocks more recipes, the time savers and everything else on that phone, for good. It is bought through Google Play. No subscription |
 
 Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 
 The 14 days start when you first add something in a part that is not free. That includes the house manual, home lab, shopping, cooking, keys, recalls, medicines, shared costs and savings pots. Adding a check-in, a checkup, an incident log entry or a jotting does not start them.
 
-**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Checking a routine off, and checking a medicine as taken, stay free.
+On an iPhone or iPad, the 14 days start only when you tap **Start free trial**. Life Is asks the first time you add something in one of those parts, or open cooking mode, and says what the trial covers and what comes after. What you typed waits while you choose. The button is also in **Settings**, **Your data**, under **Unlocking Life Is**. The App Store handles it, for $0. After a reinstall, the trial keeps its first day.
+
+**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Finishing what is already there stays free: a routine or chore checked off, a bill marked paid, a medicine taken, a donation dropped off, a box packed or unpacked. The kitchen by hand stays free too.
 
 ### Unlock the phone
 
 Open **Settings**, then **Your data**, and find **Unlocking Life Is**. Choose **Unlock Life Is** and finish the purchase in Google Play. It unlocks that phone only. If you bought it before, on this phone or another, choose **Restore my purchase**. Life Is checks with Google Play from time to time, so a refunded purchase locks the app again at the next check.
-
-### Add the Windows version
-
-The Windows version is not out yet. This is how it will work when it is.
-
-The Windows version of Life Is unlocks only with a code from your phone. Nothing is sent to us.
-
-1. On the PC, open Life Is. It shows a **PC number**.
-2. On your phone, in **Settings**, **Your data**, **Unlocking Life Is**, choose **Add the Windows version**. Type the PC number and choose **Show the code**.
-3. Type that code on the PC, in **Code from your phone**, and choose **Unlock with this code**.
-
-The code works only for that PC number.
 
 ## If the phone can't open its data
 

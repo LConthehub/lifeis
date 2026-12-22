@@ -17,9 +17,21 @@ const WORDS = { es, ru, tr };
 export const LANGUAGES = [['en', 'English'], ['es', 'Español'], ['ru', 'Русский'], ['tr', 'Türkçe']];
 const KEY = 'lifeis.language';
 
-// Only what the person picked: the phone's language is not followed until every screen is translated.
+// A saved pick always wins (including a saved 'en'). With none, the device's own list of languages is followed, but only
+// English and Spanish: Russian and Turkish cover part of the app, so they are chosen by hand and never automatic.
+const FOLLOWED = ['en', 'es'];
+function fromDevice() {
+  try {
+    for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+      const code = String(tag ?? '').toLowerCase().split('-')[0];
+      if (FOLLOWED.includes(code)) return code;
+    }
+  } catch { /* no navigator: English */ }
+  return 'en';
+}
 function chosen() {
-  try { const code = window.localStorage.getItem(KEY); return WORDS[code] ? code : 'en'; } catch { return 'en'; }
+  try { const code = window.localStorage.getItem(KEY); if (code && (code === 'en' || WORDS[code])) return code; } catch { /* storage is blocked: follow the device */ }
+  return fromDevice();
 }
 export const language = chosen();
 /** The list in use, English to it, or nothing when the app is in English. For finding a control by what it says. */

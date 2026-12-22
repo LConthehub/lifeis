@@ -12,11 +12,14 @@ import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
 import TwoWeeks from '../components/TwoWeeks';
+import { useFeatureGate } from '../components/PaidGate';
 import { LeftoverAsk } from '../components/Leftovers';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
+import { LineFlags, RecipeFound, useFlaggedRecipes, useMealFlags } from '../components/Allergies';
+import AskReminder, { askReminder } from '../components/AskReminder';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -33,7 +36,10 @@ function startOfWeek(d) {
 export default function Week() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState(null);
+  const mealFlags = useMealFlags(meals);
+  const flaggedRecipes = useFlaggedRecipes();
   const [adding, setAdding] = useState(null);
+  const gate = useFeatureGate();
   const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list', 'names' or 'plan'
   // A kid looks at the week and does not change it, so the controls that change meal names and meals are not shown to them.
   const adult = useSignInKind() === 'adult';
@@ -63,6 +69,9 @@ export default function Week() {
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = toDateInput(new Date());
+  // This week starts with today, and the days already gone by come after the rest. Any other week is Monday to Sunday.
+  const gone = startText === toDateInput(startOfWeek(new Date())) ? days.filter((d) => toDateInput(d) < today) : [];
+  const ahead = days.filter((d) => !gone.includes(d));
   // Cooking is looked over first (CookLook). What came out is kept until the next thing happens, so it can be put back.
   const [cooking, setCooking] = useState(null);            // the meal being looked over
   const [cookTarget, setCookTarget] = useState(null);
@@ -137,6 +146,7 @@ export default function Week() {
         {adult && <button type="button" onClick={() => setTool('plan')} className={quietButtonClass} data-plan-two-weeks>{t('Plan 2 weeks')}</button>}
         <button type="button" onClick={shop} className={buttonClass}>{t('Make the grocery list')}</button>
       </div>
+      <AskReminder />
       {/* One row of controls, so the meals show sooner: the week, then More for copying, templates, meal names and printing. */}
       <div className="flex flex-wrap items-center gap-2">
         <WeekNav onBefore={() => move(-7)} onNow={() => setStart(startOfWeek(new Date()))} onAfter={() => move(7)} />
@@ -145,7 +155,7 @@ export default function Week() {
           <button type="button" onClick={() => setTool('copy')} className={`${quietButtonClass} min-h-[44px]`}>{t('Copy this week to…')}</button>
           <button type="button" onClick={() => setTool('templates')} className={`${quietButtonClass} min-h-[44px]`}>{t('Templates')}</button>
           {adult && <button type="button" onClick={() => setTool('names')} className={`${quietButtonClass} min-h-[44px]`}>{t('Meal names')}</button>}
-          <PrintMenu inline ways={[['meals', t('Print meals and groceries')]]} onPrint={() => setTimeout(() => window.print(), 60)}>
+          <PrintMenu inline ways={[['meals', t('Print meals and groceries')]]} onPrint={gate.run(t('Printing the week'), () => setTimeout(() => window.print(), 60))}>
             <p className="text-sm text-gray-600 dark:text-life-100">{t('One letter page: the week\'s meals with the grocery list beside them, a box to check on each grocery line. Too many lines show "and 4 more". Empty parts are blank lines to write on.')}</p>
           </PrintMenu>
         </MoreTools>
@@ -173,8 +183,16 @@ export default function Week() {
           </ul>
         </div>
       )}
+      {[ahead, gone].map((part) => part.length > 0 && (
+      <div key={part === gone ? 'gone' : 'ahead'} className="space-y-3">
+      {part === gone && (
+        <>
+          <button type="button" onClick={() => move(7)} className={quietButtonClass} data-next-week>{t('Next week')} <span aria-hidden="true">→</span></button>
+          <h2 className="pt-2 text-sm font-semibold text-life-800 dark:text-life-50" data-earlier>{t('Earlier this week')}</h2>
+        </>
+      )}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {days.map((d) => {
+        {part.map((d) => {
           const key = toDateInput(d);
           const todays = (meals || []).filter((m) => m.day === key);
           return (
@@ -196,6 +214,8 @@ export default function Week() {
                           {m.leftover && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-leftover>· {t('Leftovers')}</span>}
                           {m.cooked_on && <span className="ml-1 text-xs text-life-600 dark:text-life-300">· {m.leftover_id ? t('eaten') : t('cooked')} ✓</span>}
                           {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note>{m.note}</span>}
+                          {m.recipe_id && flaggedRecipes.ids.includes(m.recipe_id) && <RecipeFound found={flaggedRecipes.found?.[m.recipe_id]} />}
+                          {!m.recipe_id && <LineFlags flags={mealFlags[m.id]} />}
                         </span>
                       </div>
                       {prepList.filter((p) => p.meal_id === m.id).map((p) => (
@@ -228,12 +248,15 @@ export default function Week() {
           );
         })}
       </div>
+      </div>
+      ))}
       {drag.ghost}
       {moving && (
         <MoveDayPicker title={t('Move {title}', { title: moving.recipe_title || moving.title })} from={moving.day} hint={t('Now on {day}. Pick the day it goes to.', { day: dayWords(moving.day) })}
           days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) }))}
           onPick={(to) => moveMeal(moving, to)} onClose={() => setMoving(null)} />
       )}
+      {gate.note}
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
       {tool === 'list' && <Modal title={t('Before the list')} onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
       {cooking && <Modal title={t('Cooked: {title}', { title: cooking.recipe_title })} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}
@@ -309,7 +332,7 @@ function MealForm({ day, meal, names, onDone }) {
       } else {
         await axios.post('/api/kitchen/plan', { day, ...placeOf(form.choice), recipe_id: form.recipe_id ? Number(form.recipe_id) : null, leftover_id: form.leftover_id ? Number(form.leftover_id) : null, title: form.title, servings, leftover: form.leftover, note: form.note.trim() || null });
       }
-      onDone();
+      onDone(); if (!meal) askReminder();
     } catch (err) {
       setError(errorMessage(err, meal ? t("Couldn't change it") : t("Couldn't add it")));
     }

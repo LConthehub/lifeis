@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import axios from 'axios';
 import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
 import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { useAi } from '../components/useAi';
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
@@ -14,7 +15,7 @@ import LeaveServer from '../components/LeaveServer';
 import { inApp, linkedServer, oldData, onDevice, serverOrigin, unlockTools } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
-import { AssistantService } from '../components/Assistant';
+import { AssistantService, HideAi } from '../components/Assistant';
 import { RemindersSettings } from '../components/Reminders';
 import { RecallAlertsService } from '../components/Recalls';
 import { BankReadingService } from '../components/BankReading';
@@ -28,17 +29,22 @@ import Trash from '../components/Trash';
 import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
-import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
+import UnlockButtons from '../components/UnlockButtons';
+import TrialWords from '../components/TrialWords';
 import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { rich } from '../components/Rich';
 import { TickerSwitch } from '../components/Ticker';
-import { chosenColors, colorsOpen, pickColors } from '../colors.js';
+import ThemePicker from '../components/ThemePicker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
+import { ShareCardsService } from '../components/ShareCards';
+import { WatchService } from '../components/WatchSwitch';
+import { watchCould } from '../device/watchCook';
+import { shareCardsOffered } from '../device/shareCards';
 
 const IDLE_TEXT = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours'), 0: t('Stay signed in') };
 
@@ -59,7 +65,7 @@ const GROUPS = [
       { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
       { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
       { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
-      { id: 'look', title: t('Look'), words: 'theme dark mode light night day colour color colors appearance device system brown cream mushroom language azalea swamp princess pink magnolia', render: () => <Look /> },
+      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language plain cyberpunk schoolroom terminal cutesy azalea swamp princess pink magnolia font ticker moving line scroll', render: () => <Look /> },
     ],
   },
   {
@@ -94,6 +100,9 @@ const GROUPS = [
       { id: 'mail', title: t('Email'), words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
+      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, render: () => <Rowed><WatchService /></Rowed> },
+      // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
+      { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
       { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
       { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
@@ -105,8 +114,9 @@ const GROUPS = [
   // "More" in Connections (Nov 25): many people want a space free of AI, so every part here is still off until turned on.
   {
     id: 'ai', label: t('AI'), icon: 'assistant', jump: false,
-    hint: t('Life Is works without AI. Each part is off until you turn it on, and says what it sends.'),
+    hint: t('AI is optional. Life Is works fully without it. Each part is off until you turn it on, and says what it sends.'),
     sections: [
+      { id: 'hide-ai', title: t('Hide AI'), words: 'hide ai optional off remove show hidden', render: () => <Rowed><div className="py-2"><HideAi /></div></Rowed> },
       { id: 'assistant', title: t('AI assistant'), words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Rowed><AssistantService /></Rowed> },
       { id: 'ai-apps', title: t('Use Life Is from your AI app'), when: server, words: 'ai claude chatgpt connector connect app assistant mcp', render: () => <Rowed><ConnectorService /></Rowed> },
     ],
@@ -169,49 +179,27 @@ function Titled({ icon, title, hint, children }) {
 }
 const THEME_KEY = 'lifeis.theme';
 const LOOKS = [
-  ['light', t('Light'), { life: t('Cream paper, chocolate words.'), azalea: t('Magnolia paper, blackwater words.') }, 'bg-paper text-life-800 ring-life-200'],
-  ['dark', t('Dark'), { life: t('Deep chocolate night, cream words.'), azalea: t('Swamp night, magnolia words.') }, 'bg-night text-life-50 ring-life-700'],
-  ['system', t('Same as this device'), { life: t('Light by day, dark at night, whichever this device is using.'), azalea: t('Light by day, dark at night, whichever this device is using.') }, 'bg-gradient-to-r from-paper from-50% to-night to-50% text-life-600 ring-life-400'],
+  ['light', t('Light'), t('Cream paper, chocolate words.'), 'bg-paper text-life-800 ring-life-200'],
+  ['dark', t('Dark'), t('Deep chocolate night, cream words.'), 'bg-night text-life-50 ring-life-700'],
+  ['system', t('Same as this device'), t('Light by day, dark at night, whichever this device is using.'), 'bg-gradient-to-r from-paper from-50% to-night to-50% text-life-600 ring-life-400'],
 ];
-// The sets of colors (colors.css). The bands show each set's own colors, whichever set is on: they are fixed, not the app's.
-const COLOR_SETS = [
-  ['life', t('Life Is'), t('Browns and cream, from a 1970s kitchen.'), ['#fbf4e4', '#5f361b', '#734825', '#eead3e', '#e7602b']],
-  ['azalea', t('Azalea Swamp Princess'), t('Magnolia, azalea pink, Spanish moss and cypress green.'), ['#FBF1EC', '#D94F87', '#F6C4D6', '#9AA38B', '#2F4A3A', '#18231D']],
-];
-const choiceClass = (on) => `flex min-h-[44px] cursor-pointer flex-col gap-1 rounded-2xl border p-3 text-sm ${on ? 'border-life-600 bg-life-50 ring-2 ring-life-600/30 dark:border-life-300 dark:bg-life-700 dark:ring-life-300/30' : 'border-life-200 hover:bg-life-50 dark:border-life-700 dark:hover:bg-life-700'}`;
-/** Light, dark, or whatever this device is set to, and the colors. Kept in this browser (or this app), and applied at once by /theme.js. */
+/** Light, dark, or whatever this device is set to. Kept in this browser (or this app), and applied at once by /theme.js. */
 function Look() {
   const read = () => { try { const c = window.localStorage.getItem(THEME_KEY); return c === 'light' || c === 'dark' ? c : 'system'; } catch { return 'system'; } };
   const [choice, setChoice] = useState(read);
-  const [colors, setColorsShown] = useState(chosenColors);
-  // On the phone, Azalea Swamp Princess is part of the one-time unlock: open during the trial and once unlocked.
-  const [access, setAccess] = useState(null);
-  useEffect(() => {
-    if (!onDevice()) return undefined;
-    const look = () => axios.get('/api/access').then(({ data }) => setAccess(data)).catch(() => {});
-    look();
-    window.addEventListener('lifeis-access', look);
-    return () => window.removeEventListener('lifeis-access', look);
-  }, []);
-  const open = colorsOpen(access);
   const pick = (c) => {
     setChoice(c);
     try { window.localStorage.setItem(THEME_KEY, c); } catch { /* the choice lasts until this page closes */ }
     if (window.lifeisApplyTheme) window.lifeisApplyTheme();
     else document.documentElement.classList.toggle('dark', c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches));
   };
-  const pickSet = (set) => { pickColors(set); setColorsShown(set); };
-  // What shows: a pick that is put away (the trial ended) shows as the browns, with a line saying why.
-  const worn = colors === 'azalea' && open ? 'azalea' : 'life';
   return (
-    <Titled title={t('Look')} hint={worn === 'azalea'
-      ? t('Magnolia paper by day, a swamp night after dark. The look is kept on this device only.')
-      : t('Cream paper by day, a deep chocolate night after dark. The look is kept on this device only.')}>
+    <Titled title={t('Look')} hint={t('Cream paper by day, a deep chocolate night after dark. Light or dark is kept on this device only.')}>
       <fieldset>
-        <legend className="sr-only">{t('Light or dark')}</legend>
+        <legend className="sr-only">{t('Look')}</legend>
         <div className="grid gap-2 sm:grid-cols-3" data-look-choices>
           {LOOKS.map(([key, label, about, swatch]) => (
-            <label key={key} className={choiceClass(choice === key)}>
+            <label key={key} className={`flex min-h-[44px] cursor-pointer flex-col gap-1 rounded-2xl border p-3 text-sm ${choice === key ? 'border-life-600 bg-life-50 ring-2 ring-life-600/30 dark:border-life-300 dark:bg-life-700 dark:ring-life-300/30' : 'border-life-200 hover:bg-life-50 dark:border-life-700 dark:hover:bg-life-700'}`}>
               <span className="flex items-center gap-2 font-semibold text-life-800 dark:text-life-50">
                 <input type="radio" name="look" value={key} checked={choice === key} onChange={() => pick(key)} aria-label={label} className="accent-life-600" />
                 {label}
@@ -219,32 +207,12 @@ function Look() {
               <span aria-hidden="true" className={`flex h-10 items-center justify-center gap-1 rounded-xl ring-1 ${swatch}`}>
                 <Art slot="mark" className="h-6 w-6" /><Art slot="mark" className="h-8 w-8" />
               </span>
-              <span className="text-xs text-gray-600 dark:text-life-200">{about[worn]}</span>
+              <span className="text-xs text-gray-600 dark:text-life-200">{about}</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <fieldset className="mt-4" data-color-choices>
-        <legend className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Colors')}</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {COLOR_SETS.map(([key, label, about, bands]) => {
-            const locked = key === 'azalea' && !open;
-            return (
-              <label key={key} className={`${choiceClass(worn === key)} ${locked ? 'cursor-not-allowed opacity-70' : ''}`} data-colors-choice={key}>
-                <span className="flex items-center gap-2 font-semibold text-life-800 dark:text-life-50">
-                  <input type="radio" name="colors" value={key} checked={worn === key} disabled={locked} onChange={() => pickSet(key)} aria-label={label} className="accent-life-600" />
-                  {label}
-                </span>
-                <span aria-hidden="true" className="flex h-10 overflow-hidden rounded-xl ring-1 ring-life-200 dark:ring-life-700">
-                  {bands.map((band) => <span key={band} className="flex-1" style={{ backgroundColor: band }} />)}
-                </span>
-                <span className="text-xs text-gray-600 dark:text-life-200">{about}</span>
-              </label>
-            );
-          })}
-        </div>
-        <ColorsUnlockNote access={access} picked={colors} />
-      </fieldset>
+      <ThemePicker />
       <div className="mt-3" data-language>
         <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-life-800 dark:text-life-50">{t('Language')}
           <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`${inputClass} min-h-[44px] !w-48 font-normal`}>
@@ -258,23 +226,33 @@ function Look() {
   );
 }
 
-/** On the phone, where the trial and the unlock stand for the paid colors. Nothing once unlocked, or on a Life Is the person hosts. */
-function ColorsUnlockNote({ access, picked }) {
-  if (!onDevice() || !access || access.state === 'unlocked') return null;
-  if (access.state !== 'ended') return <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-colors-note>{t('Azalea Swamp Princess is part of the one-time unlock. Free to try during the trial.')}</p>;
-  return (
-    <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-colors-note>
-      {picked === 'azalea'
-        ? t('Azalea Swamp Princess comes back once Life Is is unlocked. Your pick is kept.')
-        : t('Azalea Swamp Princess is part of the one-time unlock.')}{' '}
-      <Link to="/settings#unlock" className="inline-flex min-h-11 items-center font-semibold underline">{unlockTools()?.mode() === 'windows' ? t('How to unlock') : t('Unlock for {price}, once', { price: access.price })}</Link>
-    </p>
-  );
-}
-
 /** A setting that already says what it is (the outside services each carry their own heading). */
 const Rowed = ({ children }) => <div className={`${cardClass} !px-3 !py-0 sm:!px-4`}>{children}</div>;
 const Plain = ({ children }) => <div className={`${cardClass} space-y-6 [&>div]:py-0 [&_h3]:font-semibold [&_h3]:text-life-800 dark:[&_h3]:text-life-50`}>{children}</div>;
+
+// The Life Is subreddit, for questions, ideas and bug reports (owner, Dec 14, 2026). The same address as the website's
+// footer (docs/build-site.mjs). It opens in the browser: in the phone app, a link to another site leaves the app.
+// Adults only: a kid or a helper is not sent off to Reddit.
+const REDDIT = 'https://www.reddit.com/r/lifeisliving/';
+function RedditLink({ small = false }) {
+  return (
+    <a href={REDDIT} target="_blank" rel="noopener noreferrer" data-reddit-link
+      className={`flex min-h-[44px] items-center gap-2 rounded-lg text-life-700 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800 ${small ? 'px-3 py-2 text-sm' : 'px-1 py-2'}`}>
+      <Icon of="link" />{t('Life Is on Reddit')}
+    </a>
+  );
+}
+
+// The privacy policy on the website. Both app stores ask for a way to it inside the app, so everyone sees it, kids too.
+const POLICY = 'https://lifeis.living/privacy';
+function PolicyLink({ small = false }) {
+  return (
+    <a href={POLICY} target="_blank" rel="noopener noreferrer" data-policy-link
+      className={`flex min-h-[44px] items-center gap-2 rounded-lg text-life-700 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800 ${small ? 'px-3 py-2 text-sm' : 'px-1 py-2'}`}>
+      <Icon of="link" />{t('Privacy policy')}
+    </a>
+  );
+}
 
 // A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
 const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out', 'trash'];
@@ -287,6 +265,8 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   const navigate = useNavigate();
   const location = useLocation();
   const groups = visibleGroups(user);
+  const adult = !user?.kind || user.kind === 'adult';
+  const ai = useAi();
   const group = groups.find((g) => g.id === groupId);
   const movedTo = groupId === 'connections' ? MOVED[location.hash.slice(1)] : undefined;
   useEffect(() => { if (movedTo) navigate(`/settings/${movedTo}${location.hash}`, { replace: true }); }, [movedTo, navigate, location.hash]);
@@ -343,7 +323,11 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
 
       {results && <div className={`${cardClass} max-w-2xl`} data-settings-groups>{results}</div>}
 
-      {!matches && <Link to="/privacy-check" className={`${actionClass} ${group ? 'max-md:hidden' : ''}`} data-privacy-link>{t('Privacy check-up: what could other people see?')}</Link>}
+      {!matches && <div className={`flex flex-wrap items-center gap-2 ${group ? 'max-md:hidden' : ''}`}>
+        {/* One plain way to the AI settings (owner, Dec 10, 2026: they were too hidden). Not for kids or helpers. */}
+        {adult && ai.canShow && groups.some((g) => g.sections.some((s) => s.id === 'assistant')) && <Link to="/settings/ai#assistant" className={`${actionClass} gap-1.5`} data-ai-link><Icon of="assistant" /> {t('AI settings')}</Link>}
+        <Link to="/privacy-check" className={actionClass} data-privacy-link>{t('Privacy check-up: what could other people see?')}</Link>
+      </div>}
 
       {/* Phone: the list of groups, until one is picked. */}
       {!group && !matches && (
@@ -366,10 +350,12 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           )}
         </div>
       )}
+      {!group && !matches && <div className="md:hidden">{adult && <RedditLink />}<PolicyLink /></div>}
 
       <div className={`${matches ? 'hidden' : group ? 'grid' : 'hidden md:grid'} items-start gap-4 md:grid-cols-[13rem_1fr]`}>
-        {/* Wider screens: the menu beside the settings. */}
-        <nav aria-label={t('Settings')} className={`${cardClass} sticky top-24 hidden space-y-2 !p-2 md:block`}>
+        {/* Wider screens: the menu beside the settings, and the Reddit link under it. */}
+        <div className="sticky top-24 hidden space-y-2 md:block">
+        <nav aria-label={t('Settings')} className={`${cardClass} space-y-2 !p-2`}>
           {(
             <ul className="space-y-1">
               {groups.map((g) => (
@@ -383,6 +369,9 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
             </ul>
           )}
         </nav>
+        {adult && <RedditLink small />}
+        <PolicyLink small />
+        </div>
 
         <div className="min-w-0 max-w-2xl space-y-4" data-settings-group={shown.id}>
           <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm text-life-600 hover:underline dark:text-life-200 md:hidden">{t('‹ All settings')}</Link>
@@ -535,25 +524,28 @@ function Unlock() {
   }, []);
   if (!access) return null;
   const days = access.days_left;
+  const free = access.recipes?.free ?? 25;
   return (
     <section className={cardClass} data-access={access.state}>
       <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{access.state === 'unlocked' ? t('Life Is is unlocked') : t('Unlocking Life Is')}</h2>
       {access.state === 'unlocked' ? (
         <>
           <p className="text-sm text-gray-600 dark:text-life-100">{t('Every part of Life Is is yours on this device, for good. Thank you.')}</p>
-          <AddWindows />
         </>
       ) : (
         <>
-          <p className="text-sm text-gray-600 dark:text-life-100">{unlockTools()?.mode() === 'windows'
-            ? t('The kitchen (recipes, the week, groceries, the pantry) and backups are free for good. Everything else is one payment (made on your phone): no subscription, nothing to renew.')
-            : t('The kitchen (recipes, the week, groceries, the pantry) and backups are free for good. Everything else is one payment of {price}: no subscription, nothing to renew.', { price: access.price })}</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{t('Free for good: your first {free} recipes, the week, the grocery list, the pantry, the allergy check and backups.', { free })}</p>
+          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('The unlock adds more recipes, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving. It covers the rest of Life Is too.')}</p>
+          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{unlockTools()?.mode() === 'windows'
+            ? t('One payment (made on your phone). No subscription, nothing to renew.')
+            : t('One payment of {price}. No subscription, nothing to renew.', { price: access.price })}</p>
+          {access.asks_first && <div className="mt-2"><TrialWords access={access} /></div>}
           <p className="mt-2 text-sm text-gray-600 dark:text-life-100">
-            {access.state === 'unstarted' && t('You can try all of it free for {days} days. The days start counting when you first add something outside the kitchen.', { days: access.trial_days })}
+            {access.state === 'unstarted' && !access.asks_first && t('You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.', { days: access.trial_days })}
             {access.state === 'trial' && plural(days, 'Your free trial has {n} day left.', 'Your free trial has {n} days left.')}
             {access.state === 'ended' && t('Your free trial has ended. Nothing you entered has been hidden or removed: it can all still be read and backed up, and can be changed again once unlocked.')}
           </p>
-          <UnlockButtons price={access.price} />
+          <UnlockButtons price={access.price} trial={access.asks_first === true} />
         </>
       )}
     </section>

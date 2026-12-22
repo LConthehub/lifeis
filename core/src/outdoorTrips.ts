@@ -39,7 +39,7 @@ import { plans as plansOf, tripPlanParts, type Plan, type PlanItem } from './pla
 import { Problem } from './problem.ts';
 import { addDays, clean, dayNumber, dayOrNull, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { spendingByTag } from './tags.ts';
-import { upkeep } from './upkeep.ts';
+import { shortDay, upkeep } from './upkeep.ts';
 
 export const PARTS = ['camping', 'fishing', 'hunting'] as const;
 export type Part = (typeof PARTS)[number];
@@ -305,7 +305,7 @@ export function outdoorTrips(db: Db, owner: number, clock: Clock = () => new Dat
       const best = [...mine].sort((a, b) => (b.expires_on ?? '9999') < (a.expires_on ?? '9999') ? -1 : 1)[0]!;
       const ok = best.expires_on === null || best.expires_on >= end;
       out.push({ part, kind: part, found: best.name, expires_on: best.expires_on, ok,
-        words: ok ? `${best.name}${best.expires_on ? ` is good through ${best.expires_on}` : ' has no end day'}.` : `${best.name} ends ${best.expires_on}, before the trip is over (${end}). Renew it first.` });
+        words: ok ? `${best.name}${best.expires_on ? ` is good through ${shortDay(best.expires_on, today())}` : ' has no end day'}.` : `${best.name} ends ${shortDay(best.expires_on!, today())}, before the trip is over (${shortDay(end, today())}). Renew it first.` });
     }
     return out;
   }
