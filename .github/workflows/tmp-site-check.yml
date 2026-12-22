@@ -1,0 +1,29 @@
+name: Temporary site check
+on:
+  push:
+    branches: ["claude/tmp-site-check"]
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      E2E_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: e2e
+      - run: node docs/build-site.mjs && git diff --stat -- docs/site
+      - run: mkdir -p e2e/shots && set -o pipefail && node e2e/site.mjs 2>&1 | tee e2e/shots/site.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: site-shots
+          retention-days: 1
+          path: |
+            e2e/shots/site.log
+            e2e/shots/site-things-to-ask-*.png
