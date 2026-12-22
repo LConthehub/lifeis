@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
         working-directory: e2e
       - run: node docs/build-site.mjs && git diff --stat -- docs/site
-      - run: mkdir -p e2e/shots && set -o pipefail && node e2e/site.mjs 2>&1 | tee e2e/shots/site.log
+      - run: mkdir -p e2e/shots && set -o pipefail && node e2e/site.mjs 2>&1 | tee e2e/shots/site.log; node e2e/tmp-shots.mjs
       - if: always()
         run: |
           mkdir -p tmp-out && cp e2e/shots/site.log e2e/shots/site-things-to-ask-*.png tmp-out/ || true
