@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -52,6 +52,8 @@ These work in the phone app, and on a Life Is you host too.
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
 | Turn on voice search and tap the mic in search (Android app only) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
 | Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. A model built into the phone keeps everything on the phone |
+
+One more way to use an AI sends nothing from Life Is itself. **Dinners from my AI app** and **List what's on a shelf** write a request on your device and show you all of it. A dinner request holds the days with no dinner. It holds your pantry and your recipe names only if you check them, and anything you type. A shelf request holds nothing from your Life Is. Nothing goes anywhere until you share or copy the request to an AI app yourself. Then it goes to the app you pick and the company that makes it, which may keep it, and that company's own privacy policy covers it. You paste the answer back, and it is read on your own Life Is.
 
 The assistant, the weather, barcode look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
 
@@ -130,6 +132,8 @@ The phone app can also show its own morning reminders as notifications made on t
 When you take or choose a photo of a recipe, a food label, a handwritten note or a shelf of spines, the words are read from it on your device. The photo is not sent anywhere and is not kept.
 
 If you set up the assistant with an AI model that can look at pictures, you can choose to have that model read a handwritten recipe card, a handwritten note or a shelf of spines instead, and a photo you take with the camera in search goes to it only when you tap one of the two AI choices after your device can't tell what it is. Then the photo alone goes to that model, at the address you gave, and none of your records go with it. With a model on your own network, it doesn't leave home. Each screen says where the photo goes before you choose it.
+
+For **List what's on a shelf**, you add the photo in your own AI app. Life Is never gets that photo.
 
 The camera is used only when you choose to scan a barcode or take a photo.
 

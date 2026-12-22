@@ -6,6 +6,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- Pasting a grocery list copied from an AI app: when its things have list marks, the talk around them, bold headings and
+  code marks are left out.
 - A new look, starting with Home: a rust, orange and gold stripe under the top bar, big headings with a soft gold
   shadow, and soft rounded boxes with no borders. **Don't forget** is one row for each item, routine steps keep their
   low-stock note on the same row, the next three days sit side by side on a wide screen, and the ticker tip card is
@@ -16,6 +18,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- **Dinners from my AI app** (Week, More) and **List what's on a shelf** (Things, More), for the phone app and a Life Is
+  you host. Life Is writes a request and shows all of it. You share or copy it to an AI app you already have, paste the
+  answer back, check each line, and add. It only adds, and **Undo** takes it back. No server and no key.
 - **Wide** or **Normal** for each box in Customize Home.
 - Checking out a stack: pick who, then scan one thing after another. What is on the shelf is checked out, and what is
   out comes back, with **Undo** and **Change date**. **Checked out** is now its own page. Each check out is due in 14

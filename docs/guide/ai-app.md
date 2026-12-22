@@ -13,6 +13,8 @@ This is not the built-in assistant in Settings. That one sits inside Life Is and
 - **A Life Is someone hosts, at an https web address the internet can reach.** It does not work in the phone app while it keeps everything on the phone, because there is no server for the AI app to reach. It does not work on an address that only works on a home network. Life Is never opens anything up to the internet by itself. If your Life Is is not reachable yet, [On your phone](phone.html#reaching-a-life-is-at-home) shows ways to do that.
 - **An AI app that can add a custom connector.** Only Claude has been tested. Other apps that use the same open connector standard should work, but they have not been tested.
 
+**Only use the phone app?** Two things work there with any AI app that can read a request and write an answer: [dinners for the days you have open](kitchen.html#the-week) and [a list of what's on a shelf](home.html#list-what-s-on-a-shelf-with-your-ai-app). You share a request and paste the answer back. Nothing connects to Life Is.
+
 ## Turn it on
 
 1. The person in charge opens **Settings**, then **AI**, and taps **Use Life Is from your AI app** to open it.

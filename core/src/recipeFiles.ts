@@ -244,7 +244,7 @@ function splitThings(line: string): string[] {
 
 /**
  * Lines from a pasted list, ready to go through the same path as one typed in: list marks and check boxes
- * stripped, blank lines and headings ("Produce:", "# Dairy") left out, a line of several short things split.
+ * stripped, blank lines and headings ("Produce:", "# Dairy") left out, a chat app's talk and code marks left out, a line of several short things split.
  */
 export function readGroceryList(pasted: string): string[] {
   if (typeof pasted !== 'string' || !pasted.trim()) throw new Problem(400, 'Paste a list first');
@@ -282,8 +282,14 @@ function ownShare(pasted: string): string {
 /** The lines of any pasted or read list, one thing each (what readGroceryList does, without the limits). Used for a scanned note too. */
 export function listPieces(pasted: string): string[] {
   const things: string[] = [];
-  for (const raw of ownShare(pasted.replace(/^﻿/, '')).split(/\r?\n/)) {
-    let line = raw.trim();
+  const rows = ownShare(pasted.replace(/^﻿/, '')).split(/\r?\n/).map((r) => r.trim());
+  // When the things have list marks, a chat app's answer often has talk around them ("Enjoy your week!") and bold aisle names.
+  const marked = (row: string) => !/^\*\*\S/.test(row) && (MARK.test(row) || NUMBER_MARK.test(row));
+  const hasMarks = rows.some(marked);
+  for (const raw of rows) {
+    if (/^(```|~~~)/.test(raw)) continue;
+    if (hasMarks && !marked(raw) && (/^\*\*[^*]+\*\*$/.test(raw) || (/[.!?]$/.test(raw) && raw.split(/\s+/).length >= 4))) continue;
+    let line = raw.replace(/\*\*|`/g, '').trim();
     for (let i = 0; i < 4; i += 1) {
       const before = line;
       line = line.replace(MARK, '').replace(NUMBER_MARK, '').trim();

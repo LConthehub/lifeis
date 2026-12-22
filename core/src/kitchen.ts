@@ -3059,7 +3059,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * A list pasted in (from Notes, a message, an email), read and checked against the list, and nothing
      * added. Each line says what it would become and whether it's already on the list (or earlier in the paste).
      */
-    async lookOverGroceries(pasted: string): Promise<{ lines: { text: string; label: string; amount: string | null; note: string | null; already: boolean }[] }> {
+    async lookOverGroceries(pasted: string): Promise<{ lines: { food_id: number | null; text: string; label: string; amount: string | null; note: string | null; already: boolean }[] }> {
       const onList = await openOnList(db);
       // Foods not known yet are told apart by name, so the same thing twice in one paste is caught too.
       const fresh = new Set<string>();
@@ -3071,7 +3071,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
         const already = id !== null ? onList.has(id) : key !== '' && fresh.has(key);
         if (id !== null) onList.add(id);
         else if (key) fresh.add(key);
-        lines.push({ text, label: cut(line.name, 200), amount: line.quantity !== null ? units.amount(line.quantity, line.unit) : null, note: line.note, already });
+        lines.push({ food_id: id, text, label: cut(line.name, 200), amount: line.quantity !== null ? units.amount(line.quantity, line.unit) : null, note: line.note, already });
       }
       return { lines };
     },

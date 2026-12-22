@@ -143,6 +143,7 @@ const SUITE = [
   { specs: ['apikeys'], account: TRIAL },
   { specs: ['leftovers'], account: TRIAL },
   { specs: ['two-week-plan'], account: TRIAL },
+  { specs: ['ask-app'], account: TRIAL },
   { specs: ['shopping-store'], account: TRIAL },
   { specs: ['shopping-tools'], account: TRIAL },
   { specs: ['snap-tags'], account: TRIAL },

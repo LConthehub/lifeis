@@ -70,6 +70,7 @@ the closed test (Play held 1.0.2 (3) before it).
 
     • Use a local AI or a cloud model of your choice. No AI costs built into the price, and no ads, ever.
     • AI is optional. Life Is works fully without it, and it is off until you set it up.
+    • Already use an AI app? Share a request with it, paste the answer back, and check each line before it's added.
 
     ONE FAIR PRICE
 
@@ -133,6 +134,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 | ntfy reminders | Each morning's reminder (only a count unless the person chooses more) | The ntfy server the person chose |
 | Read a bank through SimpleFIN | The person's own token and a request | The SimpleFIN server the token names |
 | The assistant, with the person's own model address | The question and the parts the person checks | The address the person gave |
+| Share a request with their own AI app | Only the request the person saw and shared: open days, and pantry or recipe names if checked. Life Is itself sends nothing | The app the person picks |
 | A hosted Life Is | Everything, since that is where it is kept | The person's own server |
 | Unlock Life Is | Nothing from Life Is; Google Play runs the purchase | Google Play |
 

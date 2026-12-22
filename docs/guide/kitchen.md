@@ -82,6 +82,15 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 **Plan 2 weeks.** On the Week, an adult can choose **Plan 2 weeks** for dinners for 14 days from what is in the pantry. It lists saved recipes you can make with what you have, best first: ready ones, then ones that use food to use soon, then ones missing the fewest foods, then your stars. Tap a recipe to put it on a day. Days that already have a dinner are left alone. Nothing goes on the Week until you tap **Put on the Week**. It points out what is short, and the grocery list is made only if you tap that button and look it over first. If you set up the assistant, **Write a plan** asks your own AI model for a draft. The screen says exactly what is sent first: the days to fill, your pantry with amounts, the food to use soon and the names of your recipes.
 
+**Dinners from my AI app.** This works in the phone app with no server, and on a Life Is you host. On the Week, an adult opens **More** and chooses **Dinners from my AI app**. Life Is writes a request for the days that have no dinner, for 1 week or 2. Check **My pantry** or **My recipe names** if you want them to go along. Both start unchecked. The whole request shows before it goes anywhere.
+
+1. Choose **Share…** or **Copy**, and send the request to your AI app.
+2. Copy the whole answer there.
+3. Back in Life Is, choose **I have the answer**, paste it, and choose **Look it over**.
+4. Fix a line or uncheck it, then choose **Add**.
+
+It only adds. A day that already has a dinner is left alone, and so is a grocery already on your list. A food that is in your pantry starts unchecked and says how much you have. Days the answer left out are listed. **Undo** takes back what it added. Each dinner and grocery carries the note "Added from your AI app". If you use [allergy checks](#allergy-checks), watched words are flagged before you add, but Life Is can't see what goes into a dinner that isn't a saved recipe. The request goes to the app you pick and the company that makes it. After the free trial, adding is part of the unlock.
+
 ## Groceries
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.

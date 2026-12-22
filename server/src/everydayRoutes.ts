@@ -24,6 +24,7 @@ import { mailRoutes, type MailTools } from './mailRoutes.ts';
 import { makingRoutes } from './makingRoutes.ts';
 import { moneyRoutes } from './moneyRoutes.ts';
 import { splitRoutes } from './splitRoutes.ts';
+import { askAppRoutes } from './askAppRoutes.ts';
 import { assistantRoutes } from './assistantRoutes.ts';
 import { twoWeekRoutes } from './twoWeekRoutes.ts';
 import { pausedRoutes } from './pausedRoutes.ts';
@@ -689,6 +690,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),
     ...assistantRoutes(db, options.assistant),
+    ...askAppRoutes(db),
     ...twoWeekRoutes(db),
     ...pausedRoutes(db),
     ...tickerRoutes(db),
