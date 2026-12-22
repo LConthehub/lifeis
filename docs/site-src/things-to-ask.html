@@ -48,14 +48,15 @@ header .wrap{padding-top:18px;padding-bottom:18px}
 header h1{font-size:1.9rem}
 header p{margin:6px 0 0;max-width:62ch}
 header .home{margin:0 0 6px;font-weight:700}
-header .home a{color:var(--yellow)}
+header a{color:var(--yellow);font-weight:700}
 main{padding:20px 0 28px}
+section.box{scroll-margin-top:12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.box h2{font-size:1.25rem}
+section.box>h2{font-size:1.25rem}
 .box ul{margin:8px 0 0;padding-left:1.2rem}
 .box li{margin:4px 0}
-.jump{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
-section{margin-top:30px}
+.jump{display:flex;flex-wrap:wrap;gap:8px}
+section{margin-top:26px}
 section>h2{font-size:1.5rem;scroll-margin-top:12px}
 .intro{margin:4px 0 14px;color:var(--text2);max-width:68ch}
 .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -91,22 +92,14 @@ footer .small{font-size:.95rem}
   <div class="wrap">
     <p class="home"><a href="./">Life Is</a> · <a href="docs/ai-app">Use Life Is from your AI app</a></p>
     <h1>Things to ask</h1>
-    <p>Life Is knows what is in your home: your things, food, plans and projects. Connect Claude to it, and you can ask for things like these.</p>
+    <p>Life Is keeps track of your home: your things, food, plans and projects. Connect Claude to it, and you can ask for things like these.</p>
     <p>Copy one and paste it into Claude. The underlined words are examples, so change them to yours.</p>
+    <p>It takes a Life Is someone hosts, and a few boxes checked. <a href="#need">What you need</a>.</p>
   </div>
 </header>
 
 <main>
   <div class="wrap">
-    <div class="box">
-      <h2>What you need</h2>
-      <ul>
-        <li><b>A Life Is someone hosts</b>, at an https address the internet can reach. The phone app on its own won't work. <a href="docs/ai-app">How to connect Claude</a>.</li>
-        <li><b>The right boxes checked.</b> Everything starts unchecked. Each request below says which ones it needs.</li>
-        <li><b>Claude.</b> Other AI apps may work, but only Claude has been tested.</li>
-      </ul>
-      <p style="margin:10px 0 0">What Claude reads from the boxes you check goes to the company that makes it, Anthropic.</p>
-    </div>
     <nav class="jump" aria-label="Kinds of requests"><a class="btn" href="#start">Good ones to start with</a><a class="btn" href="#looking">Only looking</a><a class="btn" href="#plan">Plan something</a><a class="btn" href="#change">Change what is there</a></nav>
 
     <section aria-labelledby="start">
@@ -145,12 +138,12 @@ footer .small{font-size:.95rem}
           <div class="actions"><button type="button" class="btn" aria-label="Copy: Check before you buy" hidden>Copy</button></div>
         </article>
         <article class="card" id="receipt" data-boxes="kitchen money add" data-tools="get_spending add_spending get_pantry add_to_pantry">
-          <h3>Put a receipt to work</h3>
+          <h3>Write down a grocery receipt</h3>
           <p class="why">One photo covers the spending and the pantry.</p>
           <p class="ask">Here is a photo of my grocery receipt. Show me the store, the date and the total, and a list of the food with amounts. When I say yes, write down the total under <u>Groceries</u> in my spending and put the food in my pantry.</p>
           <div class="boxes"><span id="receipt-boxes">Boxes to check</span><ul aria-labelledby="receipt-boxes"><li>Kitchen</li><li>Money</li><li>It may add things</li></ul></div>
           <p class="note">The category has to be in Life Is already.</p>
-          <div class="actions"><button type="button" class="btn" aria-label="Copy: Put a receipt to work" hidden>Copy</button></div>
+          <div class="actions"><button type="button" class="btn" aria-label="Copy: Write down a grocery receipt" hidden>Copy</button></div>
         </article>
         <article class="card" id="ramble" data-boxes="kitchen calendar projects add" data-tools="add_groceries add_reminder add_project">
           <h3>Get it out of your head</h3>
@@ -294,6 +287,15 @@ footer .small{font-size:.95rem}
       </div>
     </section>
 
+    <section class="box" aria-labelledby="need">
+      <h2 id="need">What you need</h2>
+      <ul>
+        <li><b>A Life Is someone hosts</b>, at an https address the internet can reach. The phone app on its own won't work. <a href="docs/ai-app">How to connect Claude</a>.</li>
+        <li><b>The right boxes checked.</b> Everything starts unchecked. They are the parts of Life Is you let Claude use, and each request says which ones it needs.</li>
+        <li><b>Claude.</b> Other AI apps may work, but only Claude has been tested.</li>
+      </ul>
+      <p style="margin:10px 0 0">What Claude reads from the boxes you check goes to the company that makes it, Anthropic.</p>
+    </section>
     <section class="box" aria-labelledby="limits">
       <h2 id="limits">What it can't do</h2>
       <ul>
