@@ -7,7 +7,8 @@
  */
 let saying = null;
 let saidAt = 0;
-const tell = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event('lifeis-unlocked')); };
+// Trouble showing the message must never make a purchase that went through look as if it failed.
+const tell = () => { try { window.dispatchEvent(new Event('lifeis-unlocked')); } catch { /* the unlock itself is already kept */ } };
 
 export const unlockedSaying = () => saying;
 
