@@ -11,7 +11,7 @@ For more detail, two other files go with this one:
 - [CLAUDE.md](CLAUDE.md): the rules for anyone changing the code, person or AI. Despite the name, it applies to every
   helper, not only Claude.
 
-Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch). Search reader added Dec 16, 2026.
+Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch). Search reader added Dec 16, 2026. Shopping for a real trip (meals for each line, left over lines, one store, the checkout and receipt checks, off budget, the pay period plan) added Dec 19, 2026; detail in docs/map.md under Groceries.
 
 ## What Life Is is
 
@@ -80,7 +80,7 @@ checks it.
 | Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
 | Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
 
-The database layout is `core/src/migrations.ts`: a numbered list of changes (128 as of this map). Each runs once, in
+The database layout is `core/src/migrations.ts`: a numbered list of changes (142 as of this map). Each runs once, in
 order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
 
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.

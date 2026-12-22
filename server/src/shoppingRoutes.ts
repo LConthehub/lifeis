@@ -52,7 +52,13 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/snap-food/:id'), async (c) => { await mine(c).setFoodSnap(c.id, fixOf(c.body)); return { status: 204 }; }],
     ['PUT', at('/marks/:id'), async (c) => ({ json: await mine(c).setMarks(c.id, {
       ...(sent(c.body, 'taxable') ? { taxable: read.yesNo(c.body, 'taxable') } : {}), ...(sent(c.body, 'treat') ? { treat: read.yesNo(c.body, 'treat') } : {}),
+      ...(sent(c.body, 'off_budget') ? { off_budget: read.yesNo(c.body, 'off_budget') } : {}),
     }) })],
+    // The grocery plan for each pay period ("$200 every 14 days"). Null cents takes it away.
+    ['PUT', at('/period'), async (c) => {
+      if (!sent(c.body, 'cents')) throw notUnderstood('cents');
+      return { json: await mine(c).setPeriod({ cents: read.maybeWhole(c.body, 'cents'), days: read.maybeWhole(c.body, 'days'), start: read.maybeText(c.body, 'start') }) };
+    }],
     ['PUT', at('/prices/:id'), async (c) => {
       if (!sent(c.body, 'cents')) throw notUnderstood('cents');
       return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0, read.maybeWhole(c.body, 'per_lb_cents')) };
