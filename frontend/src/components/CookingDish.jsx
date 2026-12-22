@@ -3,13 +3,15 @@ import Icon from './Icon';
 import { StepTimer } from './CookTimers';
 import UnlockButtons from './UnlockButtons';
 import { t } from '../lang.js';
+import { saidUse, withoutNumber } from '../cookShape';
 
 /**
  * One dish on the cooking screen, in its two layouts, and the small form that fixes a step's amounts.
  *
  * "One big step": the open step in large type, the amounts it uses under it, the whole ingredient list beside it (above it on a
- * tablet held upright; one tap away on a phone). The buttons are in a footer that never moves: only the step's words scroll. The
- * words of the recipe do nothing when touched here.
+ * tablet held upright; one tap away on a phone held upright). The buttons are in a footer: only the step's words scroll. On a phone
+ * the footer is Next step and one slim row, and the rest is behind More (`shape`, from cookShape.js). The words of the recipe do
+ * nothing when touched here.
  * "All steps": every step beside the ingredients, with a large box to tick on each, as the cooking view always looked.
  *
  * `act` holds what the buttons do (the cooking screen owns the dish, keeps its place and the undo).
@@ -54,55 +56,133 @@ function IngredientsOne({ dish, used, act }) {
   );
 }
 
-export function OneStep({ dish, adult, cook, act, showIng, undoReady }) {
+/** The open step's words, what it uses and the short lines about it. */
+function StepWords({ dish, shape, undo = null, end = null }) {
   const { real, at, cur } = stepsOf(dish);
-  const used = new Set((cur?.uses ?? []).map((u) => u.line).filter((n) => n !== null));
+  const phone = shape !== 'tablet';
   const differs = dish.servings && dish.data?.recipe_servings && dish.servings !== dish.data.recipe_servings;
   const last = at >= real.length - 1;
+  // On a phone held sideways the whole list is beside the step with these lines marked, so they are not said twice. A fix, or
+  // something that is not a line of the list, still shows.
+  const showUses = (cur?.uses.length ?? 0) > 0 && (shape !== 'wide' || cur.fixed || cur.uses.some((u) => u.line === null));
+  const size = shape === 'wide' ? 'mt-1 text-2xl' : phone ? 'mt-1 text-3xl' : 'mt-2 text-3xl md:text-4xl';
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:portrait:flex-col md:landscape:flex-row">
-      <aside aria-label={t('Ingredients')} className={`${showIng ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col md:flex md:flex-none md:landscape:order-2 md:landscape:w-[38%] md:landscape:border-l md:portrait:max-h-[32vh] md:portrait:border-b border-life-200 px-4 pt-3 dark:border-life-600`}>
-        <div className="mb-1 flex items-center gap-2">
-          <h2 className="mr-auto text-lg font-semibold text-life-700 dark:text-life-200">
-            {t('Ingredients')}{dish.servings ? <span className="ml-2 text-sm font-normal text-gray-600 dark:text-life-200">{t('for {n}', { n: dish.servings })}</span> : null}
-          </h2>
-          <button type="button" onClick={() => act.setShowIng(false)} className={`${smallClass} !min-w-0 !flex-none px-4 md:hidden`}>{t('Hide ingredients')}</button>
+    <>
+      {/* On a phone the dish's name is on its tab, just above. */}
+      <h1 className={phone ? 'sr-only' : 'break-words text-sm font-semibold text-life-700 dark:text-life-200'}>{dish.title}</h1>
+      {cur ? (
+        <>
+          <div className={phone ? 'flex min-h-[44px] items-center justify-between gap-2' : ''}>
+            <p className="text-sm text-gray-600 dark:text-life-200" data-step-count>{t('Step {n} of {total}', { n: at + 1, total: real.length })}</p>
+            {undo}
+          </div>
+          {headingBefore(dish.data.steps, cur.position) && <p className="mt-2 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{headingBefore(dish.data.steps, cur.position)}</p>}
+          <p className={`${size} whitespace-pre-wrap break-words leading-snug text-gray-900 dark:text-life-50`} data-step-text>{withoutNumber(cur.text)}</p>
+          {showUses && (
+            <div className={`${phone ? 'mt-3' : 'mt-4'} rounded-2xl bg-honey-100 px-4 py-3 text-gray-900 dark:bg-honey-700 dark:text-white`} data-uses>
+              <ul className="space-y-1 text-xl">{cur.uses.map((u) => <li key={`${u.line}-${u.name}`}>{saidUse(u)}</li>)}</ul>
+              <p className="mt-2 text-sm">{t('These are the recipe’s full amounts.')}</p>
+            </div>
+          )}
+          {cur.fixed && <p className="mt-2 text-sm text-gray-600 dark:text-life-200">{t('The amounts here are your fix.')}</p>}
+          {differs && <p className="mt-2 text-sm text-gray-600 dark:text-life-200" data-servings-line>{t('Numbers written inside a step’s words are not changed.')}</p>}
+          {last && <p className="mt-3 text-base text-gray-700 dark:text-life-100">{t('That is the last step.')}</p>}
+        </>
+      ) : <p className="mt-3 text-lg text-gray-700 dark:text-life-100">{t('This recipe has no steps.')}</p>}
+      {last && end}
+    </>
+  );
+}
+
+function IngredientsHead({ dish, children = null }) {
+  return (
+    <div className="mb-1 flex items-center gap-2">
+      <h2 className="mr-auto text-lg font-semibold text-life-700 dark:text-life-200">
+        {t('Ingredients')}{dish.servings ? <span className="ml-2 text-sm font-normal text-gray-600 dark:text-life-200">{t('for {n}', { n: dish.servings })}</span> : null}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+const nextClass = 'rounded-2xl bg-gradient-to-br from-life-500 to-life-700 px-4 font-bold text-white shadow-md disabled:opacity-40';
+// The slim row on a phone: 48px tall, as wide as its word needs, sharing what is left.
+const slim = 'min-h-[48px] flex-auto rounded-full border-2 border-life-500 px-2 text-sm min-[360px]:px-2.5 font-semibold text-life-700 disabled:opacity-40 dark:border-life-300 dark:text-life-100';
+
+export function OneStep({ dish, adult, cook, act, showIng, undoReady, shape }) {
+  const { real, at, cur } = stepsOf(dish);
+  const used = new Set((cur?.uses ?? []).map((u) => u.line).filter((n) => n !== null));
+  const last = at >= real.length - 1;
+  const undoButton = undoReady ? <button type="button" onClick={act.undo} className={`${slim} !min-h-[44px] !flex-none px-4`}>{t('Undo')}</button> : null;
+  const doneButton = <button type="button" onClick={act.finish} className="mt-3 min-h-[48px] rounded-full border-2 border-life-500 px-6 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100">{t('Done cooking')}</button>;
+  const minutes = cur ? timerMinutes(dish, cur.position) : null;
+  // Sideways on a phone the list says what the step uses, so its first marked line is brought into sight at each step.
+  const list = useRef(null);
+  useEffect(() => {
+    const box = list.current;
+    const line = shape === 'wide' ? box?.querySelector('[data-used]') : null;
+    if (line) box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [dish.id, cur?.position, shape]);
+
+  // A phone: the step gets the room. Next step and one slim row under it; the rest is behind More.
+  if (shape !== 'tablet') {
+    const wide = shape === 'wide';
+    const next = <button key="next" type="button" onClick={act.next} disabled={!cur || last} className={`${nextClass} ${wide ? 'min-h-[56px] min-w-[9rem] flex-[3] text-xl' : 'min-h-[72px] w-full text-2xl [@media(max-height:600px)]:min-h-[60px]'}`}>{t('Next step')}</button>;
+    const back = <button key="back" type="button" onClick={act.back} disabled={at <= 0} className={slim}>{t('Back')}</button>;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1">
+          {(wide || !showIng) && (
+            <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto px-4 ${wide ? 'pb-2' : 'pb-3 pt-1'}`} data-step-area><StepWords dish={dish} shape={shape} undo={undoButton} end={doneButton} /></div>
+          )}
+          {(wide || showIng) && (
+            <aside aria-label={t('Ingredients')} className={`flex min-h-0 flex-col pt-2 ${wide ? 'w-[38%] border-l border-life-200 px-3 dark:border-life-600' : 'flex-1 px-4'}`}>
+              <IngredientsHead dish={dish}>{!wide && <button type="button" onClick={() => act.setShowIng(false)} className={`${slim} !flex-none px-4`}>{t('Hide ingredients')}</button>}</IngredientsHead>
+              <div ref={list} className="min-h-0 flex-1 overflow-y-auto pb-3"><IngredientsOne dish={dish} used={used} act={act} /></div>
+            </aside>
+          )}
         </div>
+        <div className={`shrink-0 border-t border-life-200 px-4 dark:border-life-600 ${wide ? 'pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2' : 'space-y-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2'}`} data-footer>
+          {cur && <StepTimer key={cur.position} step={{ timer_minutes: minutes }} name={cur.text} cook={cook} recipeId={dish.id} slim={slim}
+            around={(timer, start) => (wide
+              ? <div className="flex flex-wrap items-center gap-2">{back}{next}{start}{timer}<button type="button" onClick={act.openMore} className={slim}>{t('More')}</button></div>
+              : (
+                <>
+                  {start && <div className="flex">{start}</div>}
+                  {next}
+                  <div className="flex flex-wrap gap-1.5 min-[360px]:gap-2">
+                    {back}
+                    {!showIng && <button type="button" onClick={() => act.setShowIng(true)} className={slim}>{t('Ingredients')}</button>}
+                    {timer}
+                    <button type="button" onClick={act.openMore} className={slim}>{t('More')}</button>
+                  </div>
+                </>
+              ))} />}
+          {!cur && <div className="flex"><button type="button" onClick={act.openMore} className={slim}>{t('More')}</button></div>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
+      <aside aria-label={t('Ingredients')} className="flex min-h-0 flex-none flex-col border-life-200 px-4 pt-3 dark:border-life-600 landscape:order-2 landscape:w-[38%] landscape:border-l portrait:max-h-[32vh] portrait:border-b">
+        <IngredientsHead dish={dish} />
         <div className="min-h-0 flex-1 overflow-y-auto pb-3"><IngredientsOne dish={dish} used={used} act={act} /></div>
       </aside>
-      <div className={`${showIng ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-1 flex-col`}>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-step-area>
-          <h1 className="break-words text-sm font-semibold text-life-700 dark:text-life-200">{dish.title}</h1>
-          {cur ? (
-            <>
-              <p className="text-sm text-gray-600 dark:text-life-200" data-step-count>{t('Step {n} of {total}', { n: at + 1, total: real.length })}</p>
-              {headingBefore(dish.data.steps, cur.position) && <p className="mt-2 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{headingBefore(dish.data.steps, cur.position)}</p>}
-              <p className="mt-2 whitespace-pre-wrap break-words text-3xl leading-snug text-gray-900 dark:text-life-50 md:text-4xl" data-step-text>{cur.text}</p>
-              {cur.uses.length > 0 && (
-                <div className="mt-4 rounded-2xl bg-honey-100 px-4 py-3 text-gray-900 dark:bg-honey-700 dark:text-white" data-uses>
-                  <ul className="space-y-1 text-xl">{cur.uses.map((u) => <li key={`${u.line}-${u.name}`}>{u.text}</li>)}</ul>
-                  <p className="mt-2 text-sm">{t('These are the recipe’s full amounts.')}</p>
-                </div>
-              )}
-              {cur.fixed && <p className="mt-2 text-sm text-gray-600 dark:text-life-200">{t('The amounts here are your fix.')}</p>}
-              {differs && <p className="mt-2 text-sm text-gray-600 dark:text-life-200" data-servings-line>{t('Numbers written inside a step’s words are not changed.')}</p>}
-              {last && <p className="mt-3 text-base text-gray-700 dark:text-life-100">{t('That is the last step.')}</p>}
-            </>
-          ) : <p className="mt-3 text-lg text-gray-700 dark:text-life-100">{t('This recipe has no steps.')}</p>}
-        </div>
-        <div className="shrink-0 space-y-2 border-t border-life-200 px-4 pb-4 pt-3 dark:border-life-600" data-footer>
-          <button type="button" onClick={act.next} disabled={!cur || last}
-            className="min-h-[72px] w-full rounded-2xl bg-gradient-to-br from-life-500 to-life-700 px-4 text-2xl font-bold text-white shadow-md disabled:opacity-40 md:min-h-[96px] md:text-3xl">{t('Next step')}</button>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-step-area><StepWords dish={dish} shape={shape} /></div>
+        <div className="shrink-0 space-y-2 border-t border-life-200 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 dark:border-life-600" data-footer>
+          <button type="button" onClick={act.next} disabled={!cur || last} className={`${nextClass} min-h-[96px] w-full text-3xl`}>{t('Next step')}</button>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={act.back} disabled={at <= 0} className={quiet}>{t('Back')}</button>
             <button type="button" onClick={act.undo} disabled={!undoReady} tabIndex={undoReady ? 0 : -1} aria-hidden={undoReady ? undefined : 'true'}
               className={`${quiet} ${undoReady ? '' : 'invisible'}`}>{t('Undo')}</button>
           </div>
           <div className="min-h-[44px]">
-            {cur && <StepTimer step={{ timer_minutes: timerMinutes(dish, cur.position) }} name={cur.text} cook={cook} recipeId={dish.id} bare />}
+            {cur && <StepTimer step={{ timer_minutes: minutes }} name={cur.text} cook={cook} recipeId={dish.id} bare />}
           </div>
           <div className="flex flex-wrap gap-2">
-            {!showIng && <button type="button" onClick={() => act.setShowIng(true)} className={`${smallClass} md:hidden`}>{t('Ingredients')}</button>}
             {adult && cur && <button type="button" onClick={act.openFix} className={smallClass}>{t('Fix amounts')}</button>}
             <button type="button" onClick={act.finish} className={smallClass}>{t('Done cooking')}</button>
           </div>
@@ -112,7 +192,7 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady }) {
   );
 }
 
-export function AllSteps({ dish, adult, cook, act }) {
+export function AllSteps({ dish, cook, act, shape }) {
   const body = useRef(null);
   const ticked = new Set(dish.ci);
   const doneSteps = new Set(dish.cs);
@@ -144,7 +224,7 @@ export function AllSteps({ dish, adult, cook, act }) {
   let n = 0;
   return (
     <div ref={body} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" data-all-steps>
-      <div className="mx-auto max-w-2xl gap-8 px-4 pb-6 pt-3 md:landscape:grid md:landscape:max-w-6xl md:landscape:grid-cols-[2fr_3fr]">
+      <div className={`mx-auto max-w-2xl gap-8 px-4 pb-6 pt-3 ${shape === 'tablet' ? 'landscape:grid landscape:max-w-6xl landscape:grid-cols-[2fr_3fr]' : ''}`}>
         <div className="space-y-4">
           <h1 className="break-words text-2xl font-semibold text-life-800 dark:text-life-50">{dish.title}</h1>
           <section aria-label={t('Ingredients')}>
@@ -158,7 +238,7 @@ export function AllSteps({ dish, adult, cook, act }) {
             </ul>
           </section>
         </div>
-        <section aria-label={t('Method')} className="mt-6 md:landscape:mt-0">
+        <section aria-label={t('Method')} className={`mt-6 ${shape === 'tablet' ? 'landscape:mt-0' : ''}`}>
           <h2 className="mb-1 text-lg font-semibold text-life-700 dark:text-life-200">{t('Method')}</h2>
           <p className="mb-1 px-3 text-sm text-gray-600 dark:text-life-200">{t('The amounts under a step are the recipe’s full amounts.')}</p>
           {differs && <p className="mb-1 px-3 text-sm text-gray-600 dark:text-life-200" data-servings-line>{t('Numbers written inside a step’s words are not changed.')}</p>}
@@ -166,9 +246,9 @@ export function AllSteps({ dish, adult, cook, act }) {
             {steps.map((s) => (s.is_heading
               ? <li key={`h${s.position}`} className="px-3 pt-3 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{s.text}</li>
               : row(`s${s.position}`, doneSteps.has(s.position), () => tick(s.position),
-                <><span className="mr-2 font-semibold text-life-600 dark:text-life-300">{++n}.</span>{s.text}</>,
+                <><span className="mr-2 font-semibold text-life-600 dark:text-life-300">{++n}.</span>{withoutNumber(s.text)}</>,
                 <>
-                  {s.uses.length > 0 && <p className="px-3 pl-16 pb-1 text-base text-gray-700 dark:text-life-100" data-uses>{s.uses.map((u) => u.text).join('. ')}</p>}
+                  {s.uses.length > 0 && <p className="px-3 pl-16 pb-1 text-base text-gray-700 dark:text-life-100" data-uses>{s.uses.map(saidUse).join('. ')}</p>}
                   <StepTimer step={{ timer_minutes: timerMinutes(dish, s.position) }} name={s.text} cook={cook} recipeId={dish.id} />
                 </>)))}
           </ol>
@@ -214,9 +294,9 @@ export function FixAmounts({ dish, step, onSave, onClear, onClose, ended = false
   ]));
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-fix>
-      <div role="group" aria-label={t('Fix amounts for this step')} className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+      <div role="group" aria-label={t('Fix amounts for this step')} className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{t('Fix amounts')}</h2>
-        <p className="mt-1 break-words text-sm text-gray-700 dark:text-life-100">{step.text}</p>
+        <p className="mt-1 break-words text-sm text-gray-700 dark:text-life-100">{withoutNumber(step.text)}</p>
         <p className="mt-2 text-sm text-gray-600 dark:text-life-200">{t('Check what this step uses. Add an amount if you like. Everyone who cooks this recipe sees it.')}</p>
         {ended && (
           <div role="note" data-fix-ended className="mt-3 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">

@@ -33,6 +33,21 @@ await page.goto(base + '/'); await wait(1500);
 await page.getByRole('button', { name: /Start on this phone/ }).click(); await wait(2500);
 await firstRun();
 
+// The message after the unlock goes through: which one, and closing it.
+const said = () => page.locator('[data-unlocked-said]');
+const saidHow = async () => ((await said().count()) ? said().getAttribute('data-unlocked-said') : null);
+const done = async () => { await page.getByRole('dialog', { name: 'Life Is is unlocked' }).getByRole('button', { name: 'Done' }).click(); await wait(400); };
+const row = () => page.locator('[data-unlock-row]');
+const line = () => page.locator('[data-home-unlock]');
+const tidy = async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-home-unlock] a, [data-home-unlock] button, [data-unlock-row], [data-unlocked-said] button')].every((b) => b.getBoundingClientRect().height >= 44));
+
+// ---------- easy to find: the first row in Settings, and the line on Home ----------
+say('no line on Home before the trial starts', (await line().count()) === 0);
+await page.goto(base + '/settings'); await wait(1200);
+say('Settings starts with Unlock Life Is and the price', /^Unlock Life Is\s+\$14\.99, once\. No subscription\./.test(await row().innerText()) && await tidy());
+await row().click(); await wait(1800);
+say('it opens the unlock, with its button on the screen', await page.getByRole('button', { name: 'Unlock Life Is' }).evaluate((b) => { const at = b.getBoundingClientRect(); return at.top > 0 && at.bottom < innerHeight; }));
+
 // ---------- a project, then the trial ends ----------
 await page.goto(base + '/projects'); await wait(1200);
 await page.getByRole('button', { name: /\+ New/ }).click(); await wait(400);
@@ -48,6 +63,13 @@ const add = async (what, cost) => {
 };
 await add('Linen', '45');
 await page.evaluate(() => window.lifeisDevice.saved());
+const project = page.url();
+await page.goto(base + '/'); await wait(1800);
+say('Home says the days left, with the way to unlock', /Free trial: 14 days left\. Unlock for \$14\.99/.test((await line().innerText()).replace(/\s+/g, ' ')) && await tidy());
+await page.screenshot({ path: shots + '/unlock-home-line-375.png' });
+await line().getByRole('button', { name: 'Hide this' }).click(); await page.reload(); await wait(1800);
+say('closed, it stays closed', (await line().count()) === 0);
+await page.goto(project); await wait(1500);
 const backdate = () => page.evaluate(() => {
   for (const key of Object.keys(localStorage)) if (key.includes('trial_started')) { localStorage.setItem(key, JSON.stringify(new Date(Date.now() - 15 * 86400000).toISOString())); return key; }
   return null;
@@ -69,7 +91,13 @@ say('the refusal opens the unlock dialog', await dialog.isVisible());
 
 // ---------- unlock with the stand-in for Google, from the dialog ----------
 await dialog.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(1500);
-say('unlocking from the dialog closes it: nothing is left to say', (await page.getByRole('dialog').count()) === 0);
+say('unlocking from the dialog closes it, and a message says it went through', (await dialog.count()) === 0 && (await saidHow()) === 'bought' && /Your purchase went through\. Thank you\./.test(await said().innerText()));
+await page.screenshot({ path: shots + '/unlock-said-375.png' });
+await page.evaluate(() => window.lifeisApp.unlock.check()); await wait(3000);
+say('the keyboard and a screen reader stay in the message', await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')?.querySelector('[data-unlocked-said]'))));
+say('the message stays until it is closed, and fits', (await saidHow()) === 'bought' && await tidy());
+await page.keyboard.press('Escape'); await wait(400);
+say('Escape closes it', (await saidHow()) === null);
 say('after Unlock the note is gone', (await page.locator('[data-access]').count()) === 0);
 await add('Buttons', '8');
 say('and the project can be changed again', /Buttons/.test(await page.locator('[data-budget] ul').innerText()));
@@ -77,6 +105,11 @@ await page.goto(base + '/settings/data'); await wait(1500);
 let card = page.locator('[data-access]').filter({ hasText: 'unlocked' }).first();
 say('settings say Life Is is unlocked', (await card.getAttribute('data-access')) === 'unlocked' && !(await page.getByRole('button', { name: 'Unlock Life Is' }).count()));
 await page.screenshot({ path: shots + '/unlock-unlocked-375.png' });
+await page.goto(base + '/settings'); await wait(1200);
+say('the row in Settings says Unlocked', /^Unlocked/.test(await row().innerText()));
+await page.goto(base + '/'); await wait(1800);
+say('and Home has no line, and the message is not said again', (await line().count()) === 0 && (await saidHow()) === null);
+await page.goto(base + '/settings/data'); await wait(1500);
 
 // ---------- a refund: locked again at the next check ----------
 await page.evaluate(() => localStorage.removeItem('lifeis.stand-in-google-purchase'));
@@ -90,6 +123,8 @@ await page.goto(base + '/settings/data'); await wait(1500);
 card = page.locator('[data-access]').filter({ hasText: 'Unlocking Life Is' }).first();
 say('after the check the app is locked again, and what was entered is still there', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()));
 say('Settings says what is free, what the unlock adds, and that there is no subscription', /Free for good: your first 25 recipes/.test(await card.innerText()) && /cooking mode, printing/.test(await card.innerText()) && /No subscription/.test(await card.innerText()));
+await page.goto(base + '/'); await wait(1800);
+say('closed during the trial, the line on Home comes back once it has ended', /Your trial has ended\. Unlock for \$14\.99/.test((await line().innerText()).replace(/\s+/g, ' ')));
 await page.goto(base + '/projects'); await wait(1200);
 await page.getByRole('link', { name: 'Shirt dress' }).first().click(); await wait(1200);
 await add('Zip', '4');
@@ -102,7 +137,8 @@ say('restore with no purchase says so and changes nothing', /No purchase of Life
 await page.screenshot({ path: shots + '/unlock-nothing-to-restore-375.png' });
 await page.evaluate(() => localStorage.setItem('lifeis.stand-in-google-purchase', 'bought'));
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1500);
-say('restore with a purchase unlocks again', (await page.locator('[data-access="unlocked"]').count()) > 0);
+say('restore with a purchase unlocks again, and says so', (await page.locator('[data-access="unlocked"]').count()) > 0 && (await saidHow()) === 'restored' && /Your purchase is back\./.test(await said().innerText()));
+await done();
 await page.screenshot({ path: shots + '/unlock-restored-375.png' });
 // ---------- the Windows add-on is paused (Dec 15, 2026): an unlocked phone does not offer it ----------
 await page.goto(base + '/settings/data'); await wait(1500);
@@ -159,7 +195,8 @@ const wrong = code.slice(0, -1) + (code.endsWith('2') ? '3' : '2');
 await field.fill(wrong); await page.getByRole('button', { name: 'Unlock with this code' }).click(); await wait(800);
 say('a wrong code is refused, in words', /does not match this PC/.test(await text()) && (await page.locator('[data-access="ended"]').count()) > 0);
 await field.fill(code.toLowerCase().replace(/-/g, ' ')); await page.getByRole('button', { name: 'Unlock with this code' }).click(); await wait(1500);
-say('the right code, typed in lower case with spaces, unlocks the PC', (await page.locator('[data-access]').count()) === 0);
+say('the right code, typed in lower case with spaces, unlocks the PC, and says so', (await page.locator('[data-access]').count()) === 0 && (await saidHow()) === 'code');
+await done();
 await wadd('Nails', '5');
 say('and the Windows copy can be changed', /Nails/.test(await page.locator('[data-budget] ul').innerText()));
 await page.reload(); await wait(2500);

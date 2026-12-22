@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { withoutNumber } from '../cookShape';
 import { Field, HowThisWorks, buttonClass, quietButtonClass, errorMessage, minutesText } from './ui';
 import { dateLocale, plural, t } from '../lang.js';
 
@@ -26,7 +27,7 @@ function Preview({ recipe }) {
       <p className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Ingredients')}</p>
       <ul className="list-disc space-y-0.5 pl-5">{r.ingredients_text.split('\n').filter(Boolean).map((line, i) => <li key={i} className="break-words">{line.replace(/^#\s*/, '')}</li>)}</ul>
       <p className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Steps')}</p>
-      <ol className="list-decimal space-y-1 pl-5">{r.steps_text.split(/\n\s*\n/).filter(Boolean).map((line, i) => <li key={i} className="break-words">{line.replace(/^#\s*/, '')}</li>)}</ol>
+      <ol className="list-decimal space-y-1 pl-5">{r.steps_text.split(/\n\s*\n/).filter(Boolean).map((line, i) => <li key={i} className="break-words">{withoutNumber(line.replace(/^#\s*/, ''))}</li>)}</ol>
       {r.notes && <p className="break-words text-xs text-gray-600 dark:text-life-200">{t('Notes: {notes}', { notes: r.notes })}</p>}
     </div>
   );

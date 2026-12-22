@@ -34,6 +34,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
 import { t } from '../lang.js';
 import { onApple, storeName } from '../where.js';
+import { sayUnlocked } from '../unlocked.js';
 import { earlierTrial } from '../../../core/src/access.ts';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
@@ -149,12 +150,21 @@ export function makeUnlock({ kept, refresh }) {
       // Paid is paid: kept at once, before the store is asked again. Its list of purchases can lag behind, or not be reached.
       if (bought && product === 'unlock' && !(await on('unlocked'))) { await kept.set('unlocked', true); await refresh(); }
       const now = bought ? await sync().catch((problem) => { console.error(problem); return state(); }) : await state();
+      if (bought && product === 'unlock') sayUnlocked('bought');
       return { ...now, bought, ...(got.pending === true ? { pending: true } : {}) };
     } catch (problem) { return failed(problem); }
   };
 
+  /** A look nobody asked for. A purchase it finds that this phone did not know of (approved later, or after a reinstall) is said. */
+  const look = async () => {
+    const was = await on('unlocked');
+    const now = await sync();
+    if (!was && now.unlocked) sayUnlocked('found');
+    return now;
+  };
+
   // A purchase that was pending and clears later (cash at a store) is acknowledged by the plugin, which then tells the page.
-  if (real()) Billing.addListener('purchaseCompleted', () => { sync().then(() => window.dispatchEvent(new Event('lifeis-access'))).catch((problem) => console.error(problem)); }).catch(() => {});
+  if (real()) Billing.addListener('purchaseCompleted', () => { look().then(() => window.dispatchEvent(new Event('lifeis-access'))).catch((problem) => console.error(problem)); }).catch(() => {});
 
   /** Whether the free trial is started by hand here, through the store (the iPhone and iPad app). */
   const trialByHand = () => onApple() && canBuy();
@@ -175,7 +185,7 @@ export function makeUnlock({ kept, refresh }) {
         const began = await keepTrial(got.trial_started);
         if (!began) throw new Error(t('Life Is could not reach {store} just now.', { store: t(storeName()) }));
         // This account may hold the unlock as well (an earlier phone): the same look finds it.
-        await sync().catch((problem) => console.error(problem));
+        await look().catch((problem) => console.error(problem));
         return { ...(await state()), started: true, began };
       } catch (problem) { return failed(problem); }
     },
@@ -190,12 +200,16 @@ export function makeUnlock({ kept, refresh }) {
     /** "Restore my purchase": ask Google Play what this account holds (a new phone, or after a reinstall). */
     async restore() {
       if (!canBuy()) return failed(new Error(t('Restoring is not available here.')));
-      try { return await sync({ explicit: true }); } catch (problem) { return failed(problem); }
+      try {
+        const got = await sync({ explicit: true });
+        if (got.unlocked) sayUnlocked('restored');
+        return got;
+      } catch (problem) { return failed(problem); }
     },
     /** The quiet check, on opening and when the app comes back. If Google Play cannot be reached, what was kept stands. */
     async check() {
       if (!canBuy()) return state();
-      try { return await sync(); } catch (problem) { return failed(problem); }
+      try { return await look(); } catch (problem) { return failed(problem); }
     },
     /** The phone's side: the code for a PC number. Only once the Windows version has been added. */
     async codeFor(pcNumber) {
@@ -215,6 +229,7 @@ export function makeUnlock({ kept, refresh }) {
       if (!(await codeMatches(await this.pcNumber(), typed))) return { unlocked: false, problem: t('That code does not match this PC. Check it and try again.') };
       await kept.set('unlocked', true);
       await refresh();
+      sayUnlocked('code');
       return { unlocked: true };
     },
   };

@@ -55,7 +55,8 @@ say('projects say the trial waits to be started', /Free to try for 14 days, once
 await saveProject('Shirt dress');
 say('the first change opens the step, and starts nothing', await step().isVisible() && (await keptDay()) === null);
 const words = await step().innerText();
-say('it says how long, what it covers, what stops, the price, and what stays free', /free for 14 days/.test(words) && /It covers medicines, people you care for, belongings/.test(words) && /In the kitchen it covers cooking mode/.test(words) && /adding or changing in those parts needs the unlock: \$14\.99, once/.test(words) && /still be read and backed up/.test(words) && /Finishing things still works/.test(words) && /kitchen basics stay free/.test(words));
+say('it says how long, what it covers, what stops, the price, and what stays free', /free for 14 days/.test(words) && /It covers belongings, upkeep/.test(words) && /In the kitchen it covers cooking mode/.test(words) && /adding or changing in those parts needs the unlock: \$14\.99, once/.test(words) && /still be read and backed up/.test(words) && /Finishing things still works/.test(words) && /kitchen basics stay free/.test(words));
+say('it names no part this app hides', !/medicine|care for|checkup|check-in|measure/i.test(words));
 say('it names only the App Store', /App Store/.test(words) && !/Google/.test(await text()));
 const sizes = await step().locator('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
 say('three buttons, each 44px tall, and nothing scrolls sideways', sizes.length === 3 && sizes.every((h) => h >= 44) && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -104,6 +105,7 @@ phone = await newPhone(APPLE);
 await saveProject('Bench');
 await tap('Unlock Life Is'); await wait(1000);
 say('Unlock Life Is from the step saves the change as well, with no trial', (await step().count()) === 0 && /Bench/.test(await text()) && (await keptDay()) === null);
+say('and a message says the purchase went through', /Your purchase went through/.test(await page.locator('[data-unlocked-said]').innerText()));
 await phone.close();
 
 // ---------- after a reinstall: Apple still holds the trial, from 10 days ago ----------
@@ -139,6 +141,7 @@ phone = await newPhone(APPLE);
 await page.evaluate(() => localStorage.setItem('lifeis.language', 'es'));
 await page.goto(base + '/settings/data'); await wait(1500);
 say('the words are in Spanish too', /Prueba todo Life Is gratis durante 14 días/.test(await text()) && await page.getByRole('button', { name: 'Empezar prueba gratis' }).isVisible() && !/Start free trial/.test(await text()));
+say('and name no hidden part there either', !/medicina|cuidas|medidas/i.test(await page.locator('[data-trial-words]').innerText()));
 await page.screenshot({ path: shots + '/trial-iphone-settings-es-375.png', fullPage: true });
 await phone.close();
 

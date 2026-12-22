@@ -6,7 +6,7 @@
 // The watch app and the iPhone's own code are not run here.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
-const [base] = process.argv.slice(2);
+const [base, shots] = process.argv.slice(2);
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 400) : ''}`); };
 process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
@@ -16,9 +16,10 @@ const standIns = () => {
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ released: false, release: async () => {} }) } });
   // The pretend watch: keeps every picture it is shown, and lets the walk-through send what a watch would.
   const watch = { shown: [], listeners: [] };
-  try { localStorage.setItem('lifeis.watchOn', 'on'); } catch { /* blocked */ }   // Settings > Apple Watch, already turned on
+  try { if (!localStorage.getItem('test.noWatch')) localStorage.setItem('lifeis.watchOn', 'on'); } catch { /* blocked */ }   // Settings > Apple Watch, already turned on
   window.lifeisTryWatch = {
-    show: async ({ cook }) => { watch.shown.push(JSON.parse(cook)); },
+    homeEvery: 500, faceEvery: 500, showHome: async () => {},
+    show: async ({ cook, watch: toWatch, lock }) => { watch.shown.push({ ...JSON.parse(cook), toWatch, lock }); },
     addListener: async (name, handler) => { watch.listeners.push(handler); return { remove: () => { watch.listeners = watch.listeners.filter((h) => h !== handler); } }; },
   };
   window.playWatch = { last: () => watch.shown[watch.shown.length - 1] ?? null, count: () => watch.shown.length, send: (m) => watch.listeners.forEach((h) => h(m)) };
@@ -69,6 +70,11 @@ check('the step that names a time carries its minutes and its button words', dis
 check('the watch gets the words for its buttons', pic?.words?.next === 'Next step' && pic.words.back === 'Back' && pic.words.stepOf === 'Step {n} of {total}');
 check('the dish starts on its first step, with a time on its place', dish?.step === dish?.steps?.[0].p && dish.at > 0);
 
+// ---- The theme's colors, and the step number said once ----
+const WATCH_COLORS = (await import(new URL('../../frontend/src/device/watchColors.js', import.meta.url))).WATCH_COLORS;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+check('with no theme picked, the watch and Lock Screen get the classic colors', same(pic.colors, WATCH_COLORS.classic), JSON.stringify(pic.colors));
+
 // ---- Next step on the phone reaches the watch ----
 await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(500);
 pic = await last();
@@ -93,23 +99,43 @@ await wait(900);
 pic = await last();
 check('a timer asked for on the watch starts on the phone, for the minutes the step names (20, not what the watch sent)', (await view.locator('[data-timer]').count()) === 1 && /^(20:00|19:5\d)$/.test((await view.locator('[data-timer] [aria-label$="left"]').innerText()).trim()), await view.locator('[data-timers]').innerText().catch(() => 'none'));
 check('the watch is handed the running timer, with its dish and when it ends', pic.timers.length === 1 && pic.timers[0].dish === stew.id && pic.timers[0].ends > Date.now() + 19 * 60_000 && typeof pic.timers[0].id === 'string', JSON.stringify(pic.timers));
+check('the timer says which step it was started from, so the watch does not repeat that step beside it', pic.timers[0].p === dish.steps[2].p, JSON.stringify(pic.timers));
 await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
 check('stopping it on the phone takes it off the watch', (await last()).timers.length === 0);
 
+// ---- Names on the Lock Screen and the watch face, and timers that outlast cooking mode ----
+check('without a yes in Reminders, the picture says no names may show where other people can see', (await last()).names === false);
+await send('PUT', '/api/reminders', { say: { phone: true } }); await wait(1800);
+check('once Reminders may say what each thing is, the picture is sent again with names allowed', (await last()).names === true && (await last()).dishes[0].title === 'Slow Tomato Stew');
+await send('PUT', '/api/reminders', { say: { phone: false } }); await wait(1800);
+check('and turning that off takes the names back at once, without a new step', (await last()).names === false);
+check('the watch gets the words for Timers and for nothing cooking', (await last()).words.timers === 'Timers' && (await last()).words.noTimers === 'No timers running.' && (await last()).words.notCooking === 'Nothing cooking.');
+await page.evaluate(([id, p]) => window.playWatch.send({ kind: 'timer', id, p, minutes: 20 }), [stew.id, dish.steps[2].p]); await wait(900);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
+pic = await last();
+check('leaving cooking mode with a timer running clears the dish and keeps the timer on the watch', pic.dishes.length === 0 && pic.timers.length === 1 && pic.timers[0].ends > Date.now(), JSON.stringify(pic.timers));
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
+check('and stopping it later takes it off', (await last()).timers.length === 0 && (await last()).dishes.length === 1);
+
 // ---- Voice ----
-const voiceButton = view.locator('[data-voice]');
-check('a Voice button shows where the device can hear by itself, and it is off to begin with', (await voiceButton.innerText()).trim() === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
-await voiceButton.click(); await wait(300);
+// On a phone Voice is behind More; the row says what a tap does.
+const openMore = async () => { await view.getByRole('button', { name: 'More', exact: true }).click(); await wait(200); };
+const voiceButton = page.locator('[data-more] button', { hasText: 'Voice' });
+const voiceTap = async () => { await openMore(); await voiceButton.click(); };
+const voiceSays = async () => { await openMore(); const said = (await voiceButton.innerText()).trim(); await page.keyboard.press('Escape'); await wait(200); return said; };
+check('a Voice button shows where the device can hear by itself, and it is off to begin with', (await voiceSays()) === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await voiceTap(); await wait(300);
 const ask = page.locator('[data-voice-ask]');
 check('before it is turned on, the screen says what Voice hears and that the sound stays on the device', /Next step/.test(await ask.innerText()) && /The sound stays on this device\. Nothing is sent or kept\./.test(await ask.innerText()));
 check('nothing is listening until the person says yes', (await page.evaluate(() => window.playVoice.state().starts)) === 0);
 await ask.getByRole('button', { name: 'Not now' }).click(); await wait(300);
-check('"Not now" leaves Voice off', (await voiceButton.innerText()).trim() === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
-await voiceButton.click(); await wait(300);
+check('"Not now" leaves Voice off', (await voiceSays()) === 'Voice' && (await page.evaluate(() => window.playVoice.state().starts)) === 0);
+await voiceTap(); await wait(300);
 await ask.getByRole('button', { name: 'Turn on Voice' }).click(); await wait(600);
 let voice = await page.evaluate(() => window.playVoice.state());
 check('"Turn on Voice" starts listening for the two commands in English', voice.starts === 1 && voice.asked.next.includes('next step') && voice.asked.back.includes('go back') && /^en/.test(voice.asked.language), JSON.stringify(voice));
-check('while it listens the button says "Voice on" and one line says so', (await voiceButton.innerText()).trim() === 'Voice on' && /Listening for/.test(await view.locator('[data-voice-note]').innerText()));
+check('while it listens More offers "Turn off Voice" and one line says so', (await voiceSays()) === 'Turn off Voice' && /Listening for/.test(await view.locator('[data-voice-note]').innerText()));
 await page.evaluate(() => window.playVoice.say('next')); await wait(500);
 check('saying "Next step" goes to step 4', (await count()) === 'Step 4 of 4', await count());
 await page.evaluate(() => window.playVoice.say('back')); await wait(500);
@@ -139,13 +165,13 @@ check('leaving cooking mode stops listening', voice.stops === 1 && voice.listeni
 check('and clears the watch', (await last()).dishes.length === 0);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
 voice = await page.evaluate(() => window.playVoice.state());
-check('Voice is remembered on this device: it listens again when cooking opens', voice.starts === 2 && (await voiceButton.innerText()).trim() === 'Voice on', JSON.stringify(voice));
+check('Voice is remembered on this device: it listens again when cooking opens', voice.starts === 2 && (await voiceSays()) === 'Turn off Voice', JSON.stringify(voice));
 await page.evaluate(() => window.playVoice.taken()); await wait(400);
-check('if the microphone is taken away, the button goes back to "Voice" and one line says so', (await voiceButton.innerText()).trim() === 'Voice' && /Voice stopped/.test(await view.innerText()));
-await voiceButton.click(); await wait(300); await page.locator('[data-voice-ask]').getByRole('button', { name: 'Turn on Voice' }).click(); await wait(500);
-await voiceButton.click(); await wait(400);
+check('if the microphone is taken away, the button goes back to "Voice" and one line says so', (await voiceSays()) === 'Voice' && /Voice stopped/.test(await view.innerText()));
+await voiceTap(); await wait(300); await page.locator('[data-voice-ask]').getByRole('button', { name: 'Turn on Voice' }).click(); await wait(500);
+await voiceTap(); await wait(400);
 voice = await page.evaluate(() => window.playVoice.state());
-check('a tap on "Voice on" turns it off at once', voice.stops >= 2 && (await voiceButton.innerText()).trim() === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
+check('a tap on "Turn off Voice" turns it off at once', voice.stops >= 2 && (await voiceSays()) === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
 
 // ---- A second device with the same dish open follows along ----
 const other = await browser.newContext({ viewport: { width: 1024, height: 768 }, storageState: await context.storageState() });
@@ -164,6 +190,76 @@ check('and Back on the second moves the first', (await count()) === 'Step 3 of 4
 await other.close();
 
 await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await send('DELETE', `/api/cooking/places/${stew.id}`);
+
+// ---- A recipe with numbers typed in front of its steps, and a theme picked in Settings ----
+const beans = await send('POST', '/api/kitchen/recipes', { title: 'Numbered Beans', servings: 2, ingredients_text: '1 can beans', steps_text: '1. Drain the beans.\n\n2. Simmer for 10 minutes.\n\n3. Serve.' });
+await page.goto(base + '/settings'); await wait(1200);
+await page.evaluate(() => { localStorage.setItem('lifeis.look', 'cyber'); window.lifeisApplyTheme(); });
+await page.goto(`${base}/recipes/${beans.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(300);
+let numbered = await last();
+check('a number typed in front of a step is left out: the watch says "Step 2 of 3" once', same(numbered.dishes[0].steps.map((s) => s.text), ['Drain the beans.', 'Simmer for 10 minutes.', 'Serve.']), JSON.stringify(numbered.dishes[0].steps.map((s) => s.text)));
+check("another theme's own dark colors go along", same(numbered.colors, WATCH_COLORS.cyber), JSON.stringify(numbered.colors));
+await page.evaluate(([id, p]) => window.playWatch.send({ kind: 'timer', id, p, minutes: 10 }), [beans.id, numbered.dishes[0].steps[1].p]); await page.waitForFunction(() => window.playWatch.last()?.timers.length === 1, null, { timeout: 10_000 }).catch(() => {});
+numbered = await last();
+check('its timer has no number either, and knows its step', numbered.timers.length === 1 && numbered.timers[0].label === 'Simmer for 10 minutes' && numbered.timers[0].p === numbered.dishes[0].steps[1].p, JSON.stringify(numbered.timers));
+const before = await page.evaluate(() => window.playWatch.count());
+await page.evaluate(() => { localStorage.removeItem('lifeis.look'); window.lifeisApplyTheme(); window.dispatchEvent(new Event('lifeis-look')); }); await wait(300);
+check('picking another theme recolors what is showing at once', (await page.evaluate(() => window.playWatch.count())) > before && same((await last()).colors, WATCH_COLORS.classic));
+await view.getByRole('button', { name: /^Stop/ }).click(); await wait(400);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await send('DELETE', `/api/cooking/places/${beans.id}`);
+
+// ---- The Lock Screen by its own switch, with no watch ----
+check('with Apple Watch on, the picture may go to the watch and the Lock Screen', (await last()).toWatch === true && (await last()).lock === true);
+await page.evaluate(() => { localStorage.setItem('test.noWatch', '1'); localStorage.removeItem('lifeis.watchOn'); });
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+const row = page.locator('[data-cook-lock-setting]');
+check('Settings has its own row for the Lock Screen, off with no choice made and no watch', (await row.getByRole('checkbox').isChecked()) === false);
+check('it says who sees what: the Lock Screen, a paired watch, a Mac or car screen, and that the dish and step can be hidden', /Lock Screen/.test(await row.innerText()) && /paired with your iPhone/.test(await row.innerText()) && /Mac or car screen/.test(await row.innerText()) && /You can hide the dish and step/.test(await row.innerText()));
+await page.screenshot({ path: `${shots}/cooking-lock-switch.png` });
+await page.goto(`${base}/recipes/${stew.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+check('with both off nothing is handed over at all', (await page.evaluate(() => window.playWatch.count())) === 0);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+const watchBox = page.locator('[data-watch-setting]').getByRole('checkbox');
+await page.locator('[data-watch-setting] h3 button').click(); await wait(300);
+await watchBox.click(); await wait(400);
+check('turning on Apple Watch shows the Lock Screen row on too, with its choice of names', (await row.getByRole('checkbox', { name: 'Show cooking on the Lock Screen' }).isChecked()) && (await row.getByRole('checkbox', { name: 'Show the dish and step' }).count()) === 1);
+await watchBox.click(); await wait(400);
+check('and off again with it', (await row.getByRole('checkbox').count()) === 1 && !(await row.getByRole('checkbox').isChecked()));
+await row.getByRole('checkbox').click(); await wait(400);
+await page.screenshot({ path: `${shots}/cooking-lock-switch.png` });
+await page.goto(base + '/what-this-app-sends'); await wait(1500);
+const listed = (id) => page.locator(`[data-connection="${id}"]`);
+check('"What this app sends" lists the Lock Screen as on and Apple Watch as off, each with its sentence', (await listed('cooking-lock-screen').getAttribute('data-state')) === 'on' && (await listed('apple-watch').getAttribute('data-state')) === 'off' && /paired with your iPhone/.test(await listed('cooking-lock-screen').innerText()));
+await wait(10_000);
+check('a page opened again with nothing cooking takes an old step off the Lock Screen, and leaves the watch alone', (await last())?.dishes.length === 0 && (await last()).lock === true && (await last()).toWatch === false, JSON.stringify(await last()).slice(0, 200));
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+const lockNames = row.getByRole('checkbox', { name: 'Show the dish and step' });
+check('turned on, it offers to show the dish and step, already checked', (await lockNames.isChecked()) === true);
+await page.goto(`${base}/recipes/${stew.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
+check('with only the Lock Screen on, the step goes there and never to the watch', (await last()).lock === true && (await last()).toWatch === false && (await last()).dishes.length === 1);
+check('the Lock Screen may name the dish by itself, and the watch face still may not', (await last()).lockNames === true && (await last()).names === false);
+await view.getByRole('button', { name: /Set a timer for step/ }).click(); await view.getByLabel('Minutes').fill('5');
+await view.getByRole('button', { name: 'Start', exact: true }).click(); await wait(700);
+check('a timer goes to the Lock Screen, with when it ends', (await last()).timers.length === 1 && (await last()).timers[0].ends > Date.now());
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
+check('leaving keeps the running timer there and takes the dish away', (await last()).dishes.length === 0 && (await last()).timers.length === 1, JSON.stringify(await last()).slice(0, 200));
+for (const one of await send('GET', '/api/cooking/timers')) await send('DELETE', `/api/cooking/timers/${one.id}`);
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+await lockNames.click(); await wait(300);
+await page.goto(`${base}/recipes/${stew.id}`); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+check('with the dish and step hidden, the Lock Screen is told no names', (await last()).lock === true && (await last()).lockNames === false);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await page.goto(base + '/settings/connections#cooking-lock-screen'); await wait(1500);
+await row.getByRole('checkbox', { name: 'Show cooking on the Lock Screen' }).click(); await wait(400);
+check('turning it off clears the Lock Screen at once', (await last()).lock === false && (await last()).toWatch === false);
 await send('DELETE', `/api/cooking/places/${stew.id}`);
 check('no failed requests or page errors', bad.length === 0, bad.join('; '));
 await browser.close();

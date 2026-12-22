@@ -77,7 +77,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   `frontend/src/components/CookingDish.jsx` and `frontend/src/cookingKeep.js` (the place kept on the device),
   routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
   and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
-  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`.
+  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`. Which
+  layout fits (a phone upright, a phone sideways, a tablet) is decided in `frontend/src/cookShape.js`.
 
 ### The week and prep reminders
 
@@ -672,6 +673,9 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- Easy to find (owner, Dec 22, 2026): `components/UnlockSpots.jsx` has the first row in Settings and the line on Home, which can be closed
+- After a purchase, a restore, or one approved later: `frontend/src/unlocked.js` holds the message and `components/UnlockedDialog.jsx`
+  shows it until it is closed. `device/unlock.js` is what says it
 - iPhone and iPad only: the trial starts with a tap, as a $0 App Store purchase (`trial_14_day`). `trialStart.js` holds the question,
   `device/adapter.js` holds the change that waits for the answer, `components/TrialStartDialog.jsx` and `TrialWords.jsx` are the step, and
   `startTrial` in `device/unlock.js` keeps Apple's first day. Everywhere else the first change starts it. More in `docs/iphone.md`,

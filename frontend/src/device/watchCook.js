@@ -5,36 +5,78 @@
  * While cooking mode is open the iPhone hands the watch a small picture of it: the open dishes with their steps,
  * the running timers, and the words for the buttons in the app's language. The watch shows the open step with a
  * big Next step button (Double Tap presses it). When the person moves a step there, the watch sends the new place
- * back and cooking mode follows. Leaving cooking mode clears the watch.
+ * back and cooking mode follows. Leaving cooking mode clears the watch, except timers that are still running.
+ *
+ * The iPhone and the watch also boil each picture down to a few words for the places other people can see: the iPhone's
+ * Lock Screen, the watch's Smart Stack and the "Cooking" piece on the watch face (frontend/ios/App/Shared/CookGlance.swift).
+ * The picture's `names` says whether the dish and the step's words may show on the watch face. It is true only when this person
+ * chose "Say what each thing is" for reminders (watchHome.js reads that and calls setWatchNames); otherwise only "Step 3 of 8"
+ * and the timer show. `lockNames` says the same for the Lock Screen and the Smart Stack: yes, unless the person unchecks
+ * "Show the dish and step" in Settings (owner, Dec 21, 2026).
  *
  * Nothing is sent until the person turns "Apple Watch" on in Settings (WATCH below), kept on this phone. That one switch
  * covers this and watchHome.js. Turning it off hands the watch an empty picture.
+ *
+ * The Lock Screen has its own switch, "Cooking on the Lock Screen" (LOCK below), so it works with no watch. Until the person
+ * touches it, it goes with the Apple Watch switch. With only the Lock Screen on, the picture stays in the iPhone app
+ * (`watch: false` in show); Apple itself copies what is on the Lock Screen to a paired watch's Smart Stack.
  *
  * Nothing goes anywhere but the person's own watch. With no watch, or the watch app not installed, nothing is sent.
  *
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
  * window.lifeisTryWatch (with show and addListener).
  *
+ * Each picture also carries `colors`, a few dark colors of the theme picked in Settings (watchColors.js), for the watch app,
+ * the Lock Screen and the Smart Stack. The pieces on the watch face keep the face's own colors.
+ *
  * Compiled in the cloud only; not yet tried on a real iPhone and watch.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { withoutNumber } from '../cookShape.js';
 import { t } from '../lang.js';
+import { WATCH_COLORS } from './watchColors.js';
 
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryWatch : undefined);
 const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
 export const WATCH = {
   name: 'Apple Watch',
-  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. An event is only a time unless your reminders say what each thing is. The copy stays on your iPhone and your watch.",
+  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
+};
+export const LOCK = {
+  name: 'Cooking on the Lock Screen',
+  sends: "While you cook, Life Is shows the dish, your step and your timers on your iPhone's Lock Screen, where others can see them. Apple also shows them on an Apple Watch paired with your iPhone, and may show them on a Mac or car screen you linked to it. You can hide the dish and step.",
 };
 const KEY = 'lifeis.watchOn';
+const LOCK_KEY = 'lifeis.cookLock';
+const LOCK_NAMES_KEY = 'lifeis.cookLockNames';
 export const WATCH_CHANGED = 'lifeis-watch-on';
 /** Whether the person has turned the watch on, on this phone. Off until then. */
 export function watchOn() { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } }
 export function setWatchOn(on) {
+  const before = lastCook;
   if (!on && watchOn()) showOnWatch(nothingCooking());   // the watch lets go of the recipe; watchHome.js empties the rest as it stops
   try { if (on) localStorage.setItem(KEY, 'on'); else localStorage.removeItem(KEY); } catch { return; /* storage closed: stays off */ }
+  if (!on) setWatchNames(false);
+  if (before && cookShown()) showOnWatch({ ...before, at: Date.now() });   // a timer still on the Lock Screen by its own switch stays
   window.dispatchEvent(new Event(WATCH_CHANGED));
+}
+
+/** Whether cooking shows on this iPhone's Lock Screen. The person's own choice, or the same as Apple Watch until they make one. */
+export function cookLockOn() {
+  let kept = null;
+  try { kept = localStorage.getItem(LOCK_KEY); } catch { /* storage closed: as the watch */ }
+  return kept === 'on' || (kept !== 'off' && watchOn());
+}
+export function setCookLock(on) {
+  try { localStorage.setItem(LOCK_KEY, on ? 'on' : 'off'); } catch { return; }
+  hand({ ...(lastCook ?? nothingCooking()), at: Date.now() });   // shows, or goes, at once
+}
+/** Whether the Lock Screen may name the dish and the step. Yes, unless the person hid them. With storage closed it says no. */
+export function cookLockNames() { try { return localStorage.getItem(LOCK_NAMES_KEY) !== 'off'; } catch { return false; } }
+export function setCookLockNames(show) {
+  try { if (show) localStorage.removeItem(LOCK_NAMES_KEY); else localStorage.setItem(LOCK_NAMES_KEY, 'off'); } catch { return; }
+  if (cookShown()) hand({ ...(lastCook ?? nothingCooking()), at: Date.now() });   // with nothing shown yet, an old card with names goes
 }
 
 let plugin = null;
@@ -52,6 +94,8 @@ const watch = () => (watchOn() ? reachWatch() : null);
 export const watchCould = () => Boolean(reachWatch());
 /** Whether there is a watch to hand things to: the iPhone app, with the switch on. */
 export const watchOffered = () => Boolean(watch());
+/** Whether cooking shows anywhere outside cooking mode: on the watch, or on the Lock Screen. */
+export const cookShown = () => Boolean(reachWatch()) && (watchOn() || cookLockOn());
 
 /** The plugin (or the test stand-in) that talks to the watch, or null. Used by watchHome.js too. */
 export const watchLink = watch;
@@ -75,7 +119,26 @@ const words = () => ({
   otherDish: t('Next dish'),
   idle: t('Start cooking a recipe on your iPhone. Its steps show here.'),
   open: t('Open Life Is on your iPhone to start a timer.'),
+  timers: t('Timers'),
+  noTimers: t('No timers running.'),
+  cooking: t('Cooking'),
+  notCooking: t('Nothing cooking.'),
 });
+
+/** The colors of the theme showing on this device (public/theme.js puts it on the page), or the classic ones. */
+export const themeColors = () => WATCH_COLORS[document.documentElement.getAttribute('data-theme')] ?? WATCH_COLORS.classic;
+export const LOOK_CHANGED = 'lifeis-look';
+// Another theme picked while a step or a timer is showing outside cooking mode: its colors follow.
+if (typeof window !== 'undefined') window.addEventListener(LOOK_CHANGED, () => { if (lastCook && (lastCook.dishes.length || lastCook.timers.length)) showOnWatch({ ...lastCook, at: Date.now() }); });
+
+/** The step a timer was started from: a timer's name is the start of its step's words (shortName in CookTimers.jsx). */
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const stepOfTimer = (tm, dishes) => {
+  const name = oneLine(tm.label).replace(/…$/, '');
+  const steps = dishes.find((d) => Number(d.id) === Number(tm.recipeId))?.data?.steps ?? [];
+  return name ? steps.find((s) => !s.is_heading && oneLine(s.text).startsWith(name))?.position ?? null : null;
+};
+const timersFor = (timers, dishes = []) => timers.map((tm) => ({ id: String(tm.id), label: cut(withoutNumber(String(tm.label ?? '')), 60), dish: tm.recipeId ?? null, p: stepOfTimer(tm, dishes), ends: tm.endsAt }));
 
 /**
  * The picture of cooking mode for the watch. `dishes` and `timers` are the cooking view's own; `timerWords(minutes)`
@@ -92,26 +155,61 @@ export function watchPicture(dishes, activeId, timers, timerWords) {
         steps: all.filter((s) => !s.is_heading).map((s) => {
           const minutes = d.recipe?.steps?.[s.position]?.timer_minutes ?? null;
           return {
-            p: s.position, text: cut(s.text, 700), head: headingBefore(all, s.position),
+            p: s.position, text: cut(withoutNumber(s.text), 700), head: headingBefore(all, s.position),
             uses: (s.uses ?? []).slice(0, 12).map((u) => cut(u.text, 120)),
             min: minutes, tl: minutes ? timerWords(minutes) : null,
           };
         }),
       };
     }),
-    timers: timers.map((tm) => ({ id: String(tm.id), label: cut(tm.label, 60), dish: tm.recipeId ?? null, ends: tm.endsAt })),
+    timers: timersFor(timers, dishes),
     words: words(),
   };
 }
 
-/** What the watch shows when nobody is cooking. */
-export const nothingCooking = () => ({ at: Date.now(), active: null, dishes: [], timers: [], words: words() });
+/** What the watch shows when nobody is cooking. Timers handed in are still running, so they stay and still tap the wrist. */
+export const nothingCooking = (timers = []) => ({ at: Date.now(), active: null, dishes: [], timers: timersFor(timers.filter((tm) => tm.endsAt > Date.now())), words: words() });
 
-/** Hands the watch a picture (watchPicture or nothingCooking). Quiet when there is no watch. */
-export function showOnWatch(picture) {
-  const w = watch();
+let names = false;
+let lastCook = null;
+/** Whether names may show on the watch face, where other people can see (see the top). A change is sent at once, so names never linger. */
+export function setWatchNames(may) {
+  if (names === (may === true)) return;
+  names = may === true;
+  if (lastCook && (lastCook.dishes.length || lastCook.timers.length)) showOnWatch({ ...lastCook, at: Date.now() });
+}
+
+/** Hands over a picture (watchPicture or nothingCooking), for the watch, the Lock Screen or both. Quiet when neither is on. */
+export function showOnWatch(picture) { if (cookShown()) hand(picture); }
+
+/**
+ * The iPhone can close the page behind a locked screen and load it again, with the step it last showed still on the Lock Screen.
+ * If cooking mode has not said anything a while after the page opened, and the person is looking at it, that old step goes. Only the
+ * Lock Screen: someone may still be cooking from the watch. Gives back how to call it off.
+ */
+export function clearOldCooking() {
+  let timer = null;
+  const look = () => {
+    clearTimeout(timer);
+    if (lastCook || !cookLockOn() || document.visibilityState !== 'visible') return;
+    timer = setTimeout(() => {
+      if (lastCook || !cookLockOn() || document.visibilityState !== 'visible') return;
+      const w = reachWatch();
+      try { Promise.resolve(w?.show({ cook: JSON.stringify(nothingCooking()), watch: false, lock: true })).catch(() => {}); } catch { /* nothing to clear */ }
+    }, OLD_WAIT);
+  };
+  look();
+  document.addEventListener('visibilitychange', look);
+  return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); };
+}
+const OLD_WAIT = 10_000;
+
+/** `watch` and `lock` say where it may go: with `watch` false nothing is sent to the watch, with `lock` false the Lock Screen is cleared. */
+function hand(picture) {
+  const w = reachWatch();
   if (!w) return;
-  try { Promise.resolve(w.show({ cook: JSON.stringify(picture) })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
+  lastCook = picture;
+  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names, lockNames: cookLockNames(), colors: themeColors() }), watch: watchOn(), lock: cookLockOn() })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
 }
 
 /**

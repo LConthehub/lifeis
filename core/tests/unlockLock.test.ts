@@ -1,7 +1,9 @@
 /** A paid phone is not locked by one empty answer from Google Play (frontend/src/device/unlock.js), but a real refund still locks it in the end. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error a page-side file, plain JavaScript with no types
 import { makeUnlock } from '../../frontend/src/device/unlock.js';
+// @ts-expect-error the same
+import { closeUnlocked, unlockedSaying } from '../../frontend/src/unlocked.js';
 
 const store = new Map<string, unknown>();
 const kept = {
@@ -70,5 +72,66 @@ describe('locking a paid phone', () => {
     const got = await unlock.restore();
     expect(got.unlocked).toBe(false);
     expect(await unlock.unlocked()).toBe(true);
+  });
+});
+
+describe('saying that Life Is is unlocked', () => {
+  let unlock: ReturnType<typeof makeUnlock>;
+  const BOUGHT = 'lifeis.stand-in-google-purchase';
+  let later = 0;
+  beforeEach(() => {
+    // An hour later each time, so what one test said does not hold back the next.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + (later += 3_600_000) });
+    store.clear(); local.clear(); closeUnlocked();
+    local.set('lifeis.try-google-stand-in', 'on');
+    unlock = makeUnlock({ kept, refresh: async () => {} });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('says a purchase went through, and holds it until it is closed', async () => {
+    await unlock.buy();
+    expect(unlockedSaying()).toBe('bought');
+    await unlock.check();
+    expect(unlockedSaying()).toBe('bought');
+    closeUnlocked();
+    expect(unlockedSaying()).toBeNull();
+    await unlock.check();
+    expect(unlockedSaying()).toBeNull();
+  });
+
+  it('says a restored purchase, and nothing when there was none to restore', async () => {
+    await unlock.restore();
+    expect(unlockedSaying()).toBeNull();
+    local.set(BOUGHT, 'bought');
+    await unlock.restore();
+    expect(unlockedSaying()).toBe('restored');
+  });
+
+  it('says a purchase that was approved later, once', async () => {
+    await unlock.check();
+    expect(unlockedSaying()).toBeNull();
+    local.set(BOUGHT, 'bought');
+    await unlock.check();
+    expect(unlockedSaying()).toBe('found');
+    closeUnlocked();
+    await unlock.check();
+    expect(unlockedSaying()).toBeNull();
+  });
+
+  it('one purchase, found again by a look that was already under way, is said once', async () => {
+    await unlock.buy();
+    closeUnlocked();
+    store.delete('unlocked');   // as that look read it, before the purchase was kept
+    await unlock.check();
+    expect(await unlock.unlocked()).toBe(true);
+    expect(unlockedSaying()).toBeNull();
+  });
+
+  it('says nothing about the Windows add-on, or when opening a phone that was already unlocked', async () => {
+    await unlock.buyWindows();
+    expect(unlockedSaying()).toBeNull();
+    store.set('unlocked', true); local.set(BOUGHT, 'bought');
+    await unlock.check();
+    expect(unlockedSaying()).toBeNull();
   });
 });
