@@ -61,7 +61,7 @@ let form = page.getByRole('dialog');
 await form.getByLabel('What it is *').fill('Shirt dress');
 await form.getByRole('button', { name: /Save|Add|Create/ }).first().click(); await wait(1800);
 if (!/What it costs/.test(await text())) { await page.getByRole('link', { name: 'Shirt dress' }).first().click(); await wait(1200); }
-say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left for all of Life Is/.test(await text()) && !/this part/i.test(await text()));
+say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left\./.test(await text()) && !/this part/i.test(await text()));
 
 // ---------- on paper ----------
 // Found on a real phone: the trial line was printed at the top of the chore chart and the stickers, and it pushed the

@@ -23,7 +23,7 @@ export function UnlockRow({ className = '' }) {
       <span className="min-w-0 flex-1">
         <span className="block font-semibold text-life-800 dark:text-life-50">{unlocked ? t('Unlocked') : t('Unlock Life Is')}</span>
         <span className="block text-sm text-gray-600 dark:text-life-100">
-          {unlocked ? t('Every part of Life Is is yours on this device.')
+          {unlocked ? t('Your unlock is yours on this device.')
             : onWindows() ? t('How to unlock')
               : t('{price}, once. No subscription.', { price: access.price })}
         </span>

@@ -13,7 +13,7 @@ export default function TrialWords({ access }) {
   const days = access.trial_days;
   return (
     <div data-trial-words className="space-y-2">
-      <p className={line}>{t('Try all of Life Is free for {days} days, from when you tap Start free trial.', { days })}</p>
+      <p className={line}>{t('Try the unlock free for {days} days, from when you tap Start free trial.', { days })}</p>
       {/* Every part in PAID_PARTS and PAID_KITCHEN (core/src/access.ts) is named here: a new one there is added here and in UnlockWords.jsx.
           Not the ones storeHold.js holds back on the iPhone (medicines, care, measures): the words name only what this app shows. */}
       <p className={line}>{t('It covers belongings, upkeep, the house manual, home services, keys, recalls, routines, garden, projects, plans, calendar, mail, media, money, shared costs, savings pots, and tags outside recipes.')}</p>
