@@ -40,6 +40,15 @@
 		E55FE00100000000000000B1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E55FE00200000000000000B1 /* PrivacyInfo.xcprivacy */; };
 		E55FE00100000000000000C1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E55FE00200000000000000C1 /* PrivacyInfo.xcprivacy */; };
 		E55FE00100000000000000D1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E55FE00200000000000000D1 /* PrivacyInfo.xcprivacy */; };
+		F66FE00100000000000000A1 /* CookGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B1 /* CookGlance.swift */; };
+		F66FE00100000000000000A2 /* CookGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B1 /* CookGlance.swift */; };
+		F66FE00100000000000000A3 /* CookGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B1 /* CookGlance.swift */; };
+		F66FE00100000000000000A4 /* CookGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B1 /* CookGlance.swift */; };
+		F66FE00100000000000000B2 /* LifeIsCooking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B2 /* LifeIsCooking.swift */; };
+		F66FE00100000000000000B3 /* CookingNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B3 /* CookingNow.swift */; };
+		F66FE00100000000000000B6 /* MoreFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B6 /* MoreFaces.swift */; };
+		F66FE00100000000000000B5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */; };
+		F66FE00100000000000000B0 /* CookingNow.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B0 /* CookingNow.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +73,13 @@
 			remoteGlobalIDString = D44FE00400000000000000D1;
 			remoteInfo = WatchFace;
 		};
+		F66FE00300000000000000C1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F66FE00400000000000000D1;
+			remoteInfo = CookingNow;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -85,6 +101,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				C33FE00100000000000000B9 /* MessagesExt.appex in Embed Foundation Extensions */,
+				F66FE00100000000000000B0 /* CookingNow.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -145,6 +162,14 @@
 		E55FE00200000000000000B1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E55FE00200000000000000C1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E55FE00200000000000000D1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F66FE00200000000000000B0 /* CookingNow.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CookingNow.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F66FE00200000000000000B1 /* CookGlance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookGlance.swift; sourceTree = "<group>"; };
+		F66FE00200000000000000B2 /* LifeIsCooking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsCooking.swift; sourceTree = "<group>"; };
+		F66FE00200000000000000B3 /* CookingNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingNow.swift; sourceTree = "<group>"; };
+		F66FE00200000000000000B4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F66FE00200000000000000B6 /* MoreFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreFaces.swift; sourceTree = "<group>"; };
+		F66FE00200000000000000B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -177,6 +202,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F66FE00600000000000000F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -189,6 +221,8 @@
 				B22FE00700000000000000A7 /* Watch */,
 				C33FE00700000000000000A7 /* Messages */,
 				D44FE00700000000000000A7 /* WatchFace */,
+				F66FE00700000000000000A7 /* CookingNow */,
+				F66FE00700000000000000A8 /* Shared */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -200,6 +234,7 @@
 				B22FE00200000000000000B0 /* WatchApp.app */,
 				C33FE00200000000000000B0 /* MessagesExt.appex */,
 				D44FE00200000000000000B0 /* WatchFace.appex */,
+				F66FE00200000000000000B0 /* CookingNow.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -214,6 +249,7 @@
 				A11FE0020000000000000002 /* LifeIsBilling.swift */,
 				A11FE0020000000000000003 /* LifeIsPrint.swift */,
 				A11FE0020000000000000005 /* LifeIsWatch.swift */,
+				F66FE00200000000000000B2 /* LifeIsCooking.swift */,
 				A11FE0020000000000000006 /* LifeIsListen.swift */,
 				C33FE00200000000000000B8 /* LifeIsShare.swift */,
 				C33FE00200000000000000B7 /* App.entitlements */,
@@ -236,6 +272,7 @@
 				B22FE00200000000000000B3 /* CookScreen.swift */,
 				B22FE00200000000000000B6 /* HomeStore.swift */,
 				B22FE00200000000000000B7 /* HomeScreens.swift */,
+				F66FE00200000000000000B7 /* Info.plist */,
 				B22FE00200000000000000B4 /* Assets.xcassets */,
 				D44FE00200000000000000B7 /* WatchApp.entitlements */,
 				E55FE00200000000000000B1 /* PrivacyInfo.xcprivacy */,
@@ -261,11 +298,30 @@
 			isa = PBXGroup;
 			children = (
 				D44FE00200000000000000B1 /* WatchFace.swift */,
+				F66FE00200000000000000B6 /* MoreFaces.swift */,
 				D44FE00200000000000000B5 /* Info.plist */,
 				E55FE00200000000000000D1 /* PrivacyInfo.xcprivacy */,
 				D44FE00200000000000000B6 /* WatchFace.entitlements */,
 			);
 			path = WatchFace;
+			sourceTree = "<group>";
+		};
+		F66FE00700000000000000A7 /* CookingNow */ = {
+			isa = PBXGroup;
+			children = (
+				F66FE00200000000000000B3 /* CookingNow.swift */,
+				F66FE00200000000000000B4 /* Info.plist */,
+				F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */,
+			);
+			path = CookingNow;
+			sourceTree = "<group>";
+		};
+		F66FE00700000000000000A8 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F66FE00200000000000000B1 /* CookGlance.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -286,6 +342,7 @@
 			dependencies = (
 				B22FE00800000000000000A8 /* PBXTargetDependency */,
 				C33FE00800000000000000A8 /* PBXTargetDependency */,
+				F66FE00800000000000000A8 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -348,6 +405,23 @@
 			productReference = D44FE00200000000000000B0 /* WatchFace.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		F66FE00400000000000000D1 /* CookingNow */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F66FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "CookingNow" */;
+			buildPhases = (
+				F66FE00600000000000000F1 /* Sources */,
+				F66FE00600000000000000F2 /* Frameworks */,
+				F66FE00600000000000000F3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CookingNow;
+			productName = CookingNow;
+			productReference = F66FE00200000000000000B0 /* CookingNow.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -374,6 +448,10 @@
 						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
+					F66FE00400000000000000D1 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
@@ -396,6 +474,7 @@
 				B22FE00400000000000000D1 /* WatchApp */,
 				C33FE00400000000000000D1 /* MessagesExt */,
 				D44FE00400000000000000D1 /* WatchFace */,
+				F66FE00400000000000000D1 /* CookingNow */,
 			);
 		};
 /* End PBXProject section */
@@ -441,6 +520,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F66FE00600000000000000F3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F66FE00100000000000000B5 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -454,6 +541,8 @@
 				A11FE0010000000000000002 /* LifeIsBilling.swift in Sources */,
 				A11FE0010000000000000003 /* LifeIsPrint.swift in Sources */,
 				A11FE0010000000000000005 /* LifeIsWatch.swift in Sources */,
+				F66FE00100000000000000B2 /* LifeIsCooking.swift in Sources */,
+				F66FE00100000000000000A1 /* CookGlance.swift in Sources */,
 				A11FE0010000000000000006 /* LifeIsListen.swift in Sources */,
 				C33FE00100000000000000B8 /* LifeIsShare.swift in Sources */,
 			);
@@ -468,6 +557,7 @@
 				B22FE00100000000000000B3 /* CookScreen.swift in Sources */,
 				B22FE00100000000000000B6 /* HomeStore.swift in Sources */,
 				B22FE00100000000000000B7 /* HomeScreens.swift in Sources */,
+				F66FE00100000000000000A2 /* CookGlance.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -486,6 +576,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				D44FE00100000000000000B1 /* WatchFace.swift in Sources */,
+				F66FE00100000000000000B6 /* MoreFaces.swift in Sources */,
+				F66FE00100000000000000A3 /* CookGlance.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F66FE00600000000000000F1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F66FE00100000000000000B3 /* CookingNow.swift in Sources */,
+				F66FE00100000000000000A4 /* CookGlance.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -506,6 +607,11 @@
 			isa = PBXTargetDependency;
 			target = D44FE00400000000000000D1 /* WatchFace */;
 			targetProxy = D44FE00300000000000000C1 /* PBXContainerItemProxy */;
+		};
+		F66FE00800000000000000A8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F66FE00400000000000000D1 /* CookingNow */;
+			targetProxy = F66FE00300000000000000C1 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -695,6 +801,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Watch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKApplication = YES;
@@ -724,6 +831,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Watch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKApplication = YES;
@@ -845,6 +953,57 @@
 			};
 			name = Release;
 		};
+		F66FE00A000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CookingNow/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.cooking;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F66FE00A000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CookingNow/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.cooking;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -889,6 +1048,15 @@
 			buildConfigurations = (
 				D44FE00A000000000000001A /* Debug */,
 				D44FE00A000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F66FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "CookingNow" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F66FE00A000000000000001A /* Debug */,
+				F66FE00A000000000000001B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

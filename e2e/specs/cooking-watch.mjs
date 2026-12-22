@@ -18,6 +18,7 @@ const standIns = () => {
   const watch = { shown: [], listeners: [] };
   try { localStorage.setItem('lifeis.watchOn', 'on'); } catch { /* blocked */ }   // Settings > Apple Watch, already turned on
   window.lifeisTryWatch = {
+    homeEvery: 500, faceEvery: 500, showHome: async () => {},
     show: async ({ cook }) => { watch.shown.push(JSON.parse(cook)); },
     addListener: async (name, handler) => { watch.listeners.push(handler); return { remove: () => { watch.listeners = watch.listeners.filter((h) => h !== handler); } }; },
   };
@@ -95,6 +96,21 @@ check('a timer asked for on the watch starts on the phone, for the minutes the s
 check('the watch is handed the running timer, with its dish and when it ends', pic.timers.length === 1 && pic.timers[0].dish === stew.id && pic.timers[0].ends > Date.now() + 19 * 60_000 && typeof pic.timers[0].id === 'string', JSON.stringify(pic.timers));
 await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
 check('stopping it on the phone takes it off the watch', (await last()).timers.length === 0);
+
+// ---- Names on the Lock Screen and the watch face, and timers that outlast cooking mode ----
+check('without a yes in Reminders, the picture says no names may show where other people can see', (await last()).names === false);
+await send('PUT', '/api/reminders', { say: { phone: true } }); await wait(1800);
+check('once Reminders may say what each thing is, the picture is sent again with names allowed', (await last()).names === true && (await last()).dishes[0].title === 'Slow Tomato Stew');
+await send('PUT', '/api/reminders', { say: { phone: false } }); await wait(1800);
+check('and turning that off takes the names back at once, without a new step', (await last()).names === false);
+check('the watch gets the words for Timers and for nothing cooking', (await last()).words.timers === 'Timers' && (await last()).words.noTimers === 'No timers running.' && (await last()).words.notCooking === 'Nothing cooking.');
+await page.evaluate(([id, p]) => window.playWatch.send({ kind: 'timer', id, p, minutes: 20 }), [stew.id, dish.steps[2].p]); await wait(900);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
+pic = await last();
+check('leaving cooking mode with a timer running clears the dish and keeps the timer on the watch', pic.dishes.length === 0 && pic.timers.length === 1 && pic.timers[0].ends > Date.now(), JSON.stringify(pic.timers));
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
+await view.getByRole('button', { name: /^Stop/ }).click(); await wait(500);
+check('and stopping it later takes it off', (await last()).timers.length === 0 && (await last()).dishes.length === 1);
 
 // ---- Voice ----
 // On a phone Voice is behind More; the row says what a tap does.

@@ -417,12 +417,13 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   const pictureNow = () => (signedOut || loading ? nothingCooking() : watchPicture(dishesRef.current, activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
   latest.current = { act, change, drop, cook, setShowIng, setActiveId, pictureNow };
 
-  // The iPhone app hands the watch what is showing, each time it changes. Signed out, or on leaving, the watch is cleared.
+  // The iPhone app hands the watch what is showing, each time it changes. Signed out, or on leaving, the watch is cleared;
+  // on leaving, timers that are still running stay on it (they still go off).
   useEffect(() => {
     if (!watchOffered()) return;
     showOnWatch(pictureNow());
   }, [dishes, activeId, cook.timers, signedOut, loading]);
-  useEffect(() => () => { if (watchOffered()) showOnWatch(nothingCooking()); }, []);
+  useEffect(() => () => { if (watchOffered()) showOnWatch(nothingCooking(signedOut ? [] : latest.current.cook.timers)); }, [signedOut]);
 
   // What the person did on the watch: a step moved there is followed here (the newer place wins), and a step's timer is started.
   const fromWatch = (m) => {

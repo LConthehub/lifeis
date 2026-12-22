@@ -35,6 +35,10 @@
  * mode the `next` items carry only their time (no `text` at all), so no title can reach the face. The empty picture
  * sent on sign-out has an empty `next` and "counts".
  *
+ * "Groceries" on the watch face (WatchFace/MoreFaces.swift) shows only how many lines are still to buy. The watch counts them
+ * itself from this picture, so a check made there changes the count at once. `faceWords` also decides whether the "Cooking" piece
+ * and the Lock Screen may name the dish and the step (setWatchNames in watchCook.js).
+ *
  * `day`: the picture also says which day it was made for (the phone's own date, YYYY-MM-DD, the same as `today` here).
  * The watch face drops the dinner line when that is not the watch's today, and shows only counts (no titles, no dinner)
  * when the copy is more than 3 hours old.
@@ -55,7 +59,7 @@
  */
 import axios from 'axios';
 import { t } from '../lang.js';
-import { onWatch, watchLink } from './watchCook.js';
+import { nothingCooking, onWatch, setWatchNames, showOnWatch, watchLink } from './watchCook.js';
 
 /** Background requests: no spinner, no "can't be reached" bar (reach.js). */
 const quietly = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ...(params ? { params } : {}) });
@@ -101,6 +105,8 @@ const words = () => ({
   tomorrow: t('Tomorrow'),
   more1: t('1 more ahead'),
   moreN: t('{n} more ahead', { n: '{n}' }),
+  left0: t('Nothing to buy.'),
+  leftN: t('{n} to buy', { n: '{n}' }),
   projects: t('Projects'),
   noProjectSteps: t('No project steps to do.'),
 });
@@ -221,6 +227,8 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
  */
 /** Empties the watch: the app opened with nobody signed in, so nothing of theirs may stay there. Quiet with no watch. */
 export function clearWatchHome() {
+  setWatchNames(false);
+  showOnWatch(nothingCooking());   // a timer left running, or a step on the Lock Screen, was theirs too
   const link = watchLink();
   if (!link || typeof link.showHome !== 'function') return;
   try { Promise.resolve(link.showHome({ home: JSON.stringify(homePicture([], [], dayText(new Date()), [], null, null, [])) })).catch(() => {}); } catch { /* no watch */ }
@@ -254,6 +262,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const put = (address, body) => { if (stopped) throw STOP; return axios.put(address, body, quietly()); };
 
   const show = async (picture, force) => {
+    setWatchNames(picture.faceWords === 'names');
     const same = JSON.stringify({ ...picture, at: 0 });
     if (!force && same === lastShown) return;
     lastShown = same;
@@ -386,6 +395,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     clearInterval(timer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', showing);
     stopListening();
+    setWatchNames(false);
     // Nobody is signed in here any more: the watch must not keep showing their things.
     try { Promise.resolve(link.showHome({ home: JSON.stringify(empty()) })).catch(() => {}); } catch { /* no watch */ }
   };

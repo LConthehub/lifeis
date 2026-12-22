@@ -110,6 +110,44 @@ private struct DishView: View {
     }
 }
 
+/// Every timer that is running, big, soonest first. They stay here after cooking mode is closed on the iPhone.
+struct TimersScreen: View {
+    @EnvironmentObject var store: CookStore
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let now = context.date
+            let shown = store.state.timers
+                .filter { now.timeIntervalSince1970 - $0.ends / 1000 < 60 }
+                .sorted(by: { $0.ends < $1.ends })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(store.word("timers", "Timers")).font(.footnote).bold().foregroundStyle(.secondary)
+                    if shown.isEmpty {
+                        Text(store.word("noTimers", "No timers running."))
+                            .font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(shown) { timer in
+                        let end = Date(timeIntervalSince1970: timer.ends / 1000)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if end > now {
+                                Text(timerInterval: now...end, countsDown: true).font(.title.monospacedDigit()).bold()
+                            } else {
+                                Text(store.word("done", "Timer done")).font(.title3).bold()
+                            }
+                            Text(timer.label).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
 /// The timers that are running, counting down, soonest first. One that ended in the last minute says so.
 private struct TimersView: View {
     let timers: [CookTimer]

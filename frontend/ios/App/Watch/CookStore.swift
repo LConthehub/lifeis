@@ -3,10 +3,11 @@ import SwiftUI
 import WatchConnectivity
 import UserNotifications
 import WatchKit
+import WidgetKit
 
 /// What the iPhone hands the watch while cooking mode is open there: the open dishes, each with its steps, the
 /// running timers, and the few words the buttons show (in the app's language). Made by
-/// frontend/src/device/watchCook.js. The watch keeps none of it once cooking ends.
+/// frontend/src/device/watchCook.js. The watch keeps none of it once cooking ends, except timers still running.
 
 struct CookStep: Codable, Equatable, Identifiable {
     /// Where the step is in the recipe (the number the iPhone knows it by).
@@ -49,8 +50,10 @@ struct CookState: Codable, Equatable {
     var dishes: [CookDish]
     var timers: [CookTimer]
     var words: [String: String]?
+    /// Whether names may show on the watch face. Optional, so an older picture still decodes; missing means no.
+    var names: Bool?
 
-    static let empty = CookState(at: 0, active: nil, dishes: [], timers: [], words: nil)
+    static let empty = CookState(at: 0, active: nil, dishes: [], timers: [], words: nil, names: nil)
 }
 
 final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNotificationCenterDelegate {
@@ -88,6 +91,11 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
         state.dishes.first(where: { $0.id == shown }) ?? state.dishes.first
     }
 
+    var timerRunning: Bool {
+        let now = Date().timeIntervalSince1970 * 1000
+        return state.timers.contains(where: { $0.ends > now })
+    }
+
     func index(of dish: CookDish) -> Int {
         dish.steps.firstIndex(where: { $0.p == dish.step }) ?? 0
     }
@@ -116,6 +124,7 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
     func nextDish() {
         guard state.dishes.count > 1, let now = dish, let at = state.dishes.firstIndex(where: { $0.id == now.id }) else { return }
         shown = state.dishes[(at + 1) % state.dishes.count].id
+        writeGlance(at: Date().timeIntervalSince1970 * 1000)
         WKInterfaceDevice.current().play(.click)
     }
 
@@ -126,6 +135,37 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
         note = nil
         WKInterfaceDevice.current().play(.click)
         send(place: dish)
+        writeGlance(at: dish.at)
+    }
+
+    // ---------- the "Cooking" piece on the watch face ----------
+
+    /// Keeps the few words the piece shows (Shared/CookGlance.swift) in the App Group, and asks for it to be drawn again.
+    private func writeGlance(at made: Double? = nil) {
+        var picture = state
+        picture.active = shown ?? state.active
+        guard let data = try? JSONEncoder().encode(picture), var glance = CookGlance.make(from: data) else { return }
+        if let made = made { glance.at = max(glance.at, made) }
+        keep(glance)
+    }
+
+    private func keep(_ glance: CookGlance) {
+        guard let defaults = UserDefaults(suiteName: "group.living.lifeis.app.watch") else { return }
+        guard let data = try? JSONEncoder().encode(glance), let text = String(data: data, encoding: .utf8) else { return }
+        defaults.set(text, forKey: "glance")
+        WidgetCenter.shared.reloadTimelines(ofKind: "LifeIsCooking")
+    }
+
+    /// The iPhone wakes the watch with this when the watch app is not open (LifeIsWatch.swift, tellFace).
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = (userInfo["glance"] as? String)?.data(using: .utf8),
+              let glance = try? JSONDecoder().decode(CookGlance.self, from: data) else { return }
+        DispatchQueue.main.async {
+            // One that arrives late, after something newer was written here, is dropped.
+            if let old = UserDefaults(suiteName: "group.living.lifeis.app.watch")?.string(forKey: "glance")?.data(using: .utf8),
+               let before = try? JSONDecoder().decode(CookGlance.self, from: old), glance.at < before.at { return }
+            self.keep(glance)
+        }
     }
 
     // ---------- to the iPhone ----------
@@ -179,6 +219,7 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
         }
         if new.dishes.isEmpty { note = nil }
         if timersBefore != new.timers { schedule() }
+        writeGlance(at: again.map { $0.at }.max())
         for dish in again { send(place: dish) }
     }
 

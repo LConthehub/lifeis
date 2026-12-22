@@ -242,6 +242,7 @@ await page.unroute('**/api/reminders');
 await send('PUT', '/api/reminders', { say: { phone: wasSaying } });
 for (const id of made) await send('DELETE', `/api/calendar/events/${id}`);
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1200);
+check('the picture has the words for the grocery count on the watch face', pic.words.leftN === '{n} to buy' && pic.words.left0 === 'Nothing to buy.' && pic.words.groceries === 'Groceries');
 check('the face words are in the picture, in the app\'s language', pic.words.nothingNext === 'Nothing coming up.' && pic.words.dinner === 'Dinner' && pic.words.tomorrow === 'Tomorrow' && pic.words.more1 === '1 more ahead' && pic.words.moreN === '{n} more ahead', JSON.stringify(pic.words));
 
 // ---- Tidy up ----

@@ -20,7 +20,12 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   only. The pages use it through `frontend/src/device/cookVoice.js`.
 - `frontend/ios/App/Watch/`: the Apple Watch app, target `WatchApp` in the same Xcode project, bundle id
   `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
-- `frontend/ios/App/WatchFace/`: the watch face piece "What's next", target `WatchFace` (WidgetKit), bundle id
+- `frontend/ios/App/CookingNow/`: how cooking looks on the Lock Screen and in the watch's Smart Stack (a Live Activity),
+  target `CookingNow` (WidgetKit, iOS 18 and up), bundle id `living.lifeis.app.cooking`, embedded in the iPhone app.
+  `App/LifeIsCooking.swift` starts and ends it. See "Cooking that stays" below.
+- `frontend/ios/App/Shared/CookGlance.swift`: the few words about cooking that may show outside cooking mode. Built into
+  the iPhone app, `CookingNow`, the watch app and `WatchFace`.
+- `frontend/ios/App/WatchFace/`: the watch face pieces "What's next", "Cooking" and "Groceries", target `WatchFace` (WidgetKit), bundle id
   `living.lifeis.app.watchkitapp.face`, embedded in the watch app. See "What's next on the watch face" below.
 - `frontend/ios/App/LifeIs.storekit`: two pretend products (the unlock and the $0 trial), for trying the pay screen in the Simulator.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
@@ -174,8 +179,8 @@ developer.apple.com (Identifiers), with no extra capabilities.
 **Off until it is turned on** (Dec 20, 2026): Settings has an Apple Watch switch, kept on that iPhone, that says what is
 copied (`WATCH` in `watchCook.js`). It covers the cooking remote too. Turning it off empties the watch.
 
-Not yet compiled or tried on a real watch. The watch has three pages one under the other (scroll or turn the Crown):
-Cooking (first when a dish is open), Groceries and Today.
+Not yet tried on a real watch. The pages are one under the other (scroll or turn the Crown). See "Cooking that stays,
+getting around, and two more face pieces" below for the order and which one opens first.
 
 - **Groceries.** The list as Life Is shows this person: lines still to buy first, under their aisles, then the ones
   checked off. A tap checks a line or puts it back, and it shows at once. The check is sent with
@@ -210,6 +215,34 @@ Cooking (first when a dish is open), Groceries and Today.
 - **To check on a real watch:** the three pages appear; a check shows at once and reaches the list after the iPhone
   app opens; dictation works in the text row; a line added with the iPhone app closed appears after opening it;
   the list is current after a change made on the iPhone.
+
+### Cooking that stays, getting around, and two more face pieces (built Dec 21, 2026, on branch `watch-cooking`)
+
+Not yet compiled in the cloud or tried on a real iPhone or watch. The page side is checked by `cooking-watch.mjs` and
+`watch-home.mjs`.
+
+- **Where the watch opens.** On the open step while a dish is cooking; on Timers while only a timer is running;
+  otherwise on Groceries, with Timers and Cooking just above it. Coming back after a while goes to the step again. The
+  order is Cooking, Timers, Groceries, Today, Out of it, Projects. A tap on a face piece wins over all of that.
+- **Timers stay.** Leaving cooking mode hands the watch the timers still running, so its notices are no longer taken
+  back. Signing out or turning Apple Watch off clears them.
+- **Lock Screen and Smart Stack.** While a dish is open and Apple Watch is on in Settings, the iPhone runs a Live
+  Activity: "Step 3 of 8" and the timer. Apple shows it on the watch by itself. `WKSupportsLiveActivityLaunchAttributeTypes`
+  in `Watch/Info.plist` makes a tap there open the watch app (watchOS 11.1 and up). It can start only with the app in
+  front. A step moved on the watch changes it even while the iPhone is locked (`follow` in `LifeIsWatch.swift`). Swiped
+  away, it stays away until the next time cooking starts. Apple ends it after 8 hours.
+- **Face pieces.** Cooking: the timer that ends next, or the step. Groceries: how many lines are still to buy, counted on
+  the watch. They read the App Group keys `glance` and `face`. When the watch app is closed the iPhone wakes the watch
+  for a new step with `transferCurrentComplicationUserInfo` (Apple allows about 50 a day; after that it catches up when
+  the watch app opens). The grocery count has no such wake, so it can lag until the watch next hears from the iPhone.
+- **Names.** All of these can be seen by other people. The dish, the step's words and the timers' names are in them only
+  when the person chose "Say what each thing is" (`names` in the cooking picture, the same rule as `faceWords`). The
+  watch app itself always shows the full step.
+- **Signing.** TestFlight needs one new App ID, `living.lifeis.app.cooking`, with no extra capabilities. The upload job
+  should register it by itself, as it did for the others.
+- **To check on a real iPhone and watch:** the Lock Screen step appears and follows from both sides; it shows in the Smart
+  Stack; a tap there opens the step; "Timer done" shows when a timer ends with the phone locked; Leave takes it away;
+  each face piece looks right on each kind of face, changes, and opens its page.
 
 ### What's next on the watch face (built Dec 18, 2026, on branch `watch-extras`)
 

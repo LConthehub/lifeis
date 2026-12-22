@@ -5,7 +5,13 @@
  * While cooking mode is open the iPhone hands the watch a small picture of it: the open dishes with their steps,
  * the running timers, and the words for the buttons in the app's language. The watch shows the open step with a
  * big Next step button (Double Tap presses it). When the person moves a step there, the watch sends the new place
- * back and cooking mode follows. Leaving cooking mode clears the watch.
+ * back and cooking mode follows. Leaving cooking mode clears the watch, except timers that are still running.
+ *
+ * The iPhone and the watch also boil each picture down to a few words for the places other people can see: the iPhone's
+ * Lock Screen, the watch's Smart Stack and the "Cooking" piece on the watch face (frontend/ios/App/Shared/CookGlance.swift).
+ * The picture's `names` says whether the dish and the step's words may show there. It is true only when this person chose
+ * "Say what each thing is" for reminders (watchHome.js reads that and calls setWatchNames); otherwise only "Step 3 of 8"
+ * and the timer show.
  *
  * Nothing is sent until the person turns "Apple Watch" on in Settings (WATCH below), kept on this phone. That one switch
  * covers this and watchHome.js. Turning it off hands the watch an empty picture.
@@ -25,7 +31,7 @@ const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() =
 
 export const WATCH = {
   name: 'Apple Watch',
-  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. An event is only a time unless your reminders say what each thing is. The copy stays on your iPhone and your watch.",
+  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me) and the recipe you are cooking. While you cook, your step and timers also show on your iPhone's Lock Screen. Apple may show them on a Mac or car screen you linked to your iPhone. On the Lock Screen and the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
 };
 const KEY = 'lifeis.watchOn';
 export const WATCH_CHANGED = 'lifeis-watch-on';
@@ -75,7 +81,13 @@ const words = () => ({
   otherDish: t('Next dish'),
   idle: t('Start cooking a recipe on your iPhone. Its steps show here.'),
   open: t('Open Life Is on your iPhone to start a timer.'),
+  timers: t('Timers'),
+  noTimers: t('No timers running.'),
+  cooking: t('Cooking'),
+  notCooking: t('Nothing cooking.'),
 });
+
+const timersFor = (timers) => timers.map((tm) => ({ id: String(tm.id), label: cut(tm.label, 60), dish: tm.recipeId ?? null, ends: tm.endsAt }));
 
 /**
  * The picture of cooking mode for the watch. `dishes` and `timers` are the cooking view's own; `timerWords(minutes)`
@@ -99,19 +111,29 @@ export function watchPicture(dishes, activeId, timers, timerWords) {
         }),
       };
     }),
-    timers: timers.map((tm) => ({ id: String(tm.id), label: cut(tm.label, 60), dish: tm.recipeId ?? null, ends: tm.endsAt })),
+    timers: timersFor(timers),
     words: words(),
   };
 }
 
-/** What the watch shows when nobody is cooking. */
-export const nothingCooking = () => ({ at: Date.now(), active: null, dishes: [], timers: [], words: words() });
+/** What the watch shows when nobody is cooking. Timers handed in are still running, so they stay and still tap the wrist. */
+export const nothingCooking = (timers = []) => ({ at: Date.now(), active: null, dishes: [], timers: timersFor(timers.filter((tm) => tm.endsAt > Date.now())), words: words() });
+
+let names = false;
+let lastCook = null;
+/** Whether names may show where other people can see (see the top). A change is sent at once, so names never linger. */
+export function setWatchNames(may) {
+  if (names === (may === true)) return;
+  names = may === true;
+  if (lastCook && (lastCook.dishes.length || lastCook.timers.length)) showOnWatch({ ...lastCook, at: Date.now() });
+}
 
 /** Hands the watch a picture (watchPicture or nothingCooking). Quiet when there is no watch. */
 export function showOnWatch(picture) {
   const w = watch();
   if (!w) return;
-  try { Promise.resolve(w.show({ cook: JSON.stringify(picture) })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
+  lastCook = picture;
+  try { Promise.resolve(w.show({ cook: JSON.stringify({ ...picture, names }) })).catch(() => {}); } catch { /* no watch: cooking goes on */ }
 }
 
 /**

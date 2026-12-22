@@ -1,24 +1,65 @@
 import SwiftUI
 
-/// The watch's pages, one under the other: Cooking (CookScreen.swift), Groceries, Today, Out of it and Projects. Cooking comes first when
-/// a dish is open. Plain system look, no art. What they show is only what the iPhone last handed the watch.
+enum WatchPage: Hashable {
+    case cooking, timers, groceries, today, outOf, projects
+}
+
+/// The watch's pages, one under the other: Cooking and Timers (CookScreen.swift), Groceries, Today, Out of it and Projects.
+/// Plain system look, no art. What they show is only what the iPhone last handed the watch.
+///
+/// Where it opens: on the open step while a dish is cooking, on Timers while only a timer is running, or else on
+/// Groceries, with Timers and Cooking just above. Coming back after a while goes to the step again. A tap on a piece of
+/// the watch face goes to that piece's page, whatever is cooking.
 struct WatchRoot: View {
     @EnvironmentObject var store: CookStore
-    /// 0 is Cooking, 1 is Groceries, 2 is Today, 3 is "Out of it", 4 is Projects.
-    @State private var page = 1
+    @Environment(\.scenePhase) private var phase
+    @State private var page = WatchPage.groceries
+    /// When a tap on the watch face last picked a page. The iPhone's picture arrives a moment later and must not move it.
+    @State private var picked = Date.distantPast
+    @State private var wasAway = false
 
     var body: some View {
         TabView(selection: $page) {
-            CookScreen().tag(0)
-            GroceryScreen().tag(1)
-            TodayScreen().tag(2)
-            OutOfScreen().tag(3)
-            ProjectsScreen().tag(4)
+            CookScreen().tag(WatchPage.cooking)
+            TimersScreen().tag(WatchPage.timers)
+            GroceryScreen().tag(WatchPage.groceries)
+            TodayScreen().tag(WatchPage.today)
+            OutOfScreen().tag(WatchPage.outOf)
+            ProjectsScreen().tag(WatchPage.projects)
         }
         .tabViewStyle(.verticalPage)
         // When a dish opens on the iPhone, the watch goes to it.
         .onReceive(store.$shown) { shown in
-            if shown != nil { page = 0 }
+            if shown != nil { goToCooking() }
+        }
+        .onChange(of: phase) { _, now in
+            if now == .background { wasAway = true }
+            if now == .active && wasAway {
+                wasAway = false
+                goToCooking()
+            }
+        }
+        // A tap on the "Cooking" or "Groceries" piece (WatchFace/MoreFaces.swift).
+        .onOpenURL { address in
+            switch address.host {
+            case "cooking":
+                picked = Date()
+                page = store.dish == nil && store.timerRunning ? .timers : .cooking
+            case "groceries":
+                picked = Date()
+                page = .groceries
+            default:
+                break
+            }
+        }
+    }
+
+    private func goToCooking() {
+        guard Date().timeIntervalSince(picked) > 5 else { return }
+        if store.state.dishes.isEmpty == false {
+            page = .cooking
+        } else if store.timerRunning {
+            page = .timers
         }
     }
 }

@@ -54,6 +54,16 @@ Where the phone or browser allows it, the screen stays on while the view is open
 
 If Life Is signs you out because nobody was using it, the dishes you have open stay on the screen with **Next step**, the checks and their timers. Private notes are hidden, nothing is saved, and anything else needs you to sign in. They clear when you choose **Done cooking** or **Close**, when you leave or reload the page, or after 4 hours without a touch. **Sign out** and **Hide now** clear everything at once.
 
+### On an Apple Watch
+
+In the iPhone app, turn on **Apple Watch** in Settings. Then, while you cook, the watch opens on your step, with **Next step**, **Back** and the step's timer. Swipe up or down, or turn the Crown, for **Timers**, **Groceries** and the other pages. Timers still running stay on the watch after you leave the cooking view.
+
+Your step and timer also show on the iPhone's Lock Screen and at the top of the watch's Smart Stack. A tap there on the watch opens the step.
+
+You can put **Cooking** and **Groceries** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. Cooking shows your step, or the timer that ends next. Groceries shows how many things are left to buy. A tap opens that page.
+
+Other people can see your Lock Screen and watch face, so they show no recipe names or steps unless your reminders say what each thing is.
+
 ### Timers
 
 A step that names a time, like "simmer 12 minutes" or "bake 25 to 30 minutes", has a button such as **Start 12 min timer** (a range uses the longer time). Any step also has a **Timer** button where you type the minutes. Several timers can run at once. One bar at the top of the cooking view holds them all, each with its dish, its step and a countdown, and **Stop** and **+1 min**. Tap a timer that has ended to go to that dish and step. A timer keeps running if you reload the page.

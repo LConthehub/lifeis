@@ -1,6 +1,7 @@
 import Foundation
 import Capacitor
 import WatchConnectivity
+import UIKit
 
 /// The iPhone's side of the cooking remote on the Apple Watch (the watch app is in ../Watch).
 /// The pages call it through frontend/src/device/watchCook.js.
@@ -14,7 +15,11 @@ import WatchConnectivity
 ///                     Back, or { kind: "timer", id, p, minutes } to start a step's timer, or { kind: "grocery",
 ///                     id, done, at } for a check, or { kind: "addGrocery", text, at } for a new line (both queued).
 ///
-/// Nothing goes anywhere but the person's own watch, over Apple's link between the two (WatchConnectivity).
+/// Each cooking picture is also boiled down to a few words (../Shared/CookGlance.swift) for the places other people can
+/// see: the iPhone's Lock Screen (LifeIsCooking.swift) and the "Cooking" piece on the watch face.
+///
+/// Nothing goes anywhere but the person's own watch, over Apple's link between the two (WatchConnectivity). What is on
+/// the Lock Screen, Apple may also show on a Mac or car screen the person linked to the iPhone.
 /// With no watch paired, or the watch app not installed, show() does nothing.
 /// Compiled in the cloud only; not yet tried on a real iPhone and watch. See docs/iphone.md.
 @objc(LifeIsWatch)
@@ -33,8 +38,11 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     private var homeText: String?
     /// Something new has not been sent yet (kept until the link to the watch is up).
     private var waiting = false
+    /// The last few words sent to the watch face, so the same thing is never sent twice.
+    private var faceSent: CookGlance?
 
     override public func load() {
+        NotificationCenter.default.addObserver(self, selector: #selector(cameToFront), name: UIApplication.didBecomeActiveNotification, object: nil)
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         session.delegate = self
@@ -65,6 +73,7 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
             self.cookText = text
             self.waiting = true
             self.push()
+            self.glance()
             call.resolve()
         }
     }
@@ -81,6 +90,51 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
             call.resolve()
         }
     }
+
+    // ---------- the Lock Screen and the watch face ----------
+
+    /// Shows the few words about cooking outside cooking mode. `moved` is a step just moved on the watch: the pages may be
+    /// asleep behind a locked screen, so it is followed here at once. They answer with a picture of their own later.
+    private func glance(moved: CookGlance.Moved? = nil) {
+        guard let data = cookText?.data(using: .utf8), let now = CookGlance.make(from: data, moved: moved) else { return }
+        if #available(iOS 18.0, *) { CookingNow.show(now) }
+        if moved == nil { tellFace(now) } else { faceSent = nil }   // the watch already shows its own move
+    }
+
+    /// Wakes the watch to change the "Cooking" piece on its face. Apple allows about 50 of these a day, so it is used only
+    /// when that piece is on the face, the words changed and the watch app is not open to do it itself.
+    private func tellFace(_ now: CookGlance) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        // The open watch app draws the piece itself, so what was last sent from here no longer says what it shows.
+        if session.isReachable { faceSent = nil; return }
+        guard session.activationState == .activated, session.isComplicationEnabled,
+              session.remainingComplicationUserInfoTransfers > 0 else { return }
+        if let sent = faceSent, now.same(as: sent) { return }
+        guard let data = try? JSONEncoder().encode(now), let text = String(data: data, encoding: .utf8) else { return }
+        faceSent = now
+        session.transferCurrentComplicationUserInfo(["glance": text])
+    }
+
+    /// The app is in front. If the pages have said nothing about cooking after a while, whatever an earlier run of the app
+    /// left on the Lock Screen is over.
+    @objc private func cameToFront() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+            if self.cookText != nil {
+                self.glance()   // a timer that ended while the app was away goes too
+            } else if #available(iOS 18.0, *) {
+                CookingNow.clearLeftOver()
+            }
+        }
+    }
+
+    private func follow(_ message: [String: Any]) {
+        guard message["kind"] as? String == "place", let dish = (message["id"] as? NSNumber)?.intValue,
+              let step = (message["step"] as? NSNumber)?.intValue, let at = (message["at"] as? NSNumber)?.doubleValue else { return }
+        glance(moved: CookGlance.Moved(dish: dish, step: step, at: at))
+    }
+
+    // ---------- to the watch ----------
 
     /// Sends the newest pictures. They are kept for the watch (the newest ones replace the ones before), and also sent
     /// at once when the watch app is open, so the step changes there without a wait. Both keys go every time.
@@ -135,7 +189,10 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     }
 
     public func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        DispatchQueue.main.async { self.tell(message) }
+        DispatchQueue.main.async {
+            self.follow(message)
+            self.tell(message)
+        }
     }
 
     /// Checks and added grocery lines from the watch: queued by the system, so they arrive even when this app was closed.
@@ -145,6 +202,10 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
 
     public func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         let place = applicationContext["place"] as? [String: Any]
-        DispatchQueue.main.async { if let place = place { self.tell(place) } }
+        DispatchQueue.main.async {
+            guard let place = place else { return }
+            self.follow(place)
+            self.tell(place)
+        }
     }
 }
