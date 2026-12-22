@@ -12,6 +12,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from .api import LifeIsBadKey, LifeIsCannotConnect, LifeIsClient, LifeIsNoReach
 from .const import CONF_PARTS, DOMAIN, PART_PATHS
@@ -40,7 +41,7 @@ async def reachable_parts(client: LifeIsClient) -> list[str]:
     parts = []
     for part in PART_PATHS:
         try:
-            await client.read_part(part)
+            await client.read_part(part, dt_util.now().date())
         except LifeIsNoReach:
             continue
         parts.append(part)

@@ -271,7 +271,8 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Page: `frontend/src/pages/Calendar.jsx`. Pieces: `frontend/src/components/BusyLink.jsx`, `DragToDay.jsx` (drag a date to another
   day; Move button)
-- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`, and `POST /api/calendar/events/:id/move`, which changes only the day:
+- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`; `GET /api/calendar/events?start=&days=`, the events and reminders
+  in a stretch of up to 62 days, each once, for scripts and Home Assistant through an API key with Calendar; and `POST /api/calendar/events/:id/move`, which changes only the day:
   a several-day date shifts whole, a yearly date takes the new month and day every year); `server/src/everydayRoutes.ts` (`/api/busy/link`)
 - Core: `core/src/calendar.ts` (gathers each day from other sections), `feed.ts` (the link a phone's calendar app
   reads), `follow.ts` (other calendars shown busy-only), `busy.ts` (a link of busy and free blocks and nothing else,
@@ -618,14 +619,14 @@ Settings, Your own tools, Webhooks (`frontend/src/components/Webhooks.jsx`). Tes
 ### Home Assistant (a separate piece, in Python)
 
 This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
-Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media.
+Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media. It shows the calendar's events and reminders too, read only.
 
 - The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` talks to Life Is (reads, plus the grocery add, tick and delete),
   `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods (grown-ups only titles are counted, never named), `sensor.py` and
-  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `calendar.py` is the calendar (it reads 14 days on each check for the next event and the Today on the calendar sensor, and asks Life Is for a calendar card's stretch in pieces of 62 days, a year at most; Only me events are left out), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
 - `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
 - What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
-  from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).
+  from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry), `core/src/calendar.ts` (`events`: the events and reminders).
 - Guide: `docs/guide/home-assistant.md`. Tests: `home-assistant-tests` (run with a Python that has Home Assistant:
   `python -m unittest discover -s home-assistant-tests`); `home-assistant-tests/live_check.py` tries it against a real
   Life Is and prints what the sensors show.

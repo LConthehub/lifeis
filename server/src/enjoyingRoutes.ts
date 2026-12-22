@@ -97,6 +97,12 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     ['PUT', at('calendar/link'), async (c) => ({ json: await calendarFeed(db, c.user.id, c.clock).turnOn(Object.hasOwn(c.body, 'kinds') ? read.texts(c.body, 'kinds') : null) })],
     ['POST', at('calendar/link/renew'), async (c) => ({ json: await calendarFeed(db, c.user.id, c.clock).renew() })],
     ['DELETE', at('calendar/link'), async (c) => ({ json: await calendarFeed(db, c.user.id, c.clock).turnOff() })],
+    // The events and reminders in a stretch of days, each once (?start=2046-03-05&days=14, up to 62): for scripts and Home Assistant.
+    ['GET', at('calendar/events'), async (c) => {
+      const start = c.query.get('start');
+      if (!start) throw notUnderstood('start');
+      return { json: await dates(c).events(start, queryNumber(c.query, 'days') ?? 14) };
+    }],
     ['POST', at('calendar/events'), async (c) => ({ status: 201, json: await dates(c).createEvent(eventFrom(c.body)) })],
     ['GET', at('calendar/events/:id'), async (c) => ({ json: await dates(c).getEvent(c.id) })],
     ['PUT', at('calendar/events/:id'), async (c) => ({ json: await dates(c).updateEvent(c.id, eventFrom(c.body)) })],
