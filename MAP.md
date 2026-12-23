@@ -46,7 +46,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `docs/social/`, `e2e/social-graphics.mjs` | Pictures for social posts, the Google Play feature graphic, the Reddit banner and the link-preview card, made from the owner's mushroom, the demo pictures and words. `docs/social/README.md` says where each goes. | PNG, JavaScript (Playwright) |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
-| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily), and the iPhone build check on a Mac (`ios.yml`). On a push to a `release-` branch, the browser walk-throughs run too, split over ten computers (`walkthroughs.yml`). One runs only when asked: sending the iPhone app to TestFlight (`testflight.yml`). | YAML |
+| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily), the iPhone build check on a Mac (`ios.yml`), and the Android one (`android.yml`: a release build, Google Play's three code numbers, and a look in a pretend phone with `scripts/android-look.sh`). On a push to a `release-` branch, the browser walk-throughs run too, split over ten computers (`walkthroughs.yml`). One runs only when asked: sending the iPhone app to TestFlight (`testflight.yml`). | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
 | `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
 | `core/src/access.ts`, `frontend/src/components/TrialEndedDialog.jsx`, `AccessNote.jsx`, `frontend/src/trialParts.js` | The one 14-day trial for Life Is, what the unlock covers, what stays free after the trial (finishing: Done, Paid, back on the shelf), and the one dialog shown when something is refused |
@@ -150,7 +150,8 @@ for Intel and ARM and publishes it as `ghcr.io/lconthehub/lifeis`. The newest ta
 ### The Android app
 
 The Play Store version is a signed app bundle (`.aab`), built on the owner's Windows PC, where the signing key is.
-Nothing on GitHub builds it.
+GitHub builds a throwaway copy to check it
+(`.github/workflows/android.yml`), never one that can go to Google Play.
 
 **How it is done today (confirmed from the Dec 7, 2026 build of 1.0.5 (6)):** the owner's PC runs a private helper,
 `bash private/phone-tools/build-release.sh <commit>`, from the top of the project. The `private/` folder is ignored by
