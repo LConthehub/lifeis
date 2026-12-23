@@ -55,7 +55,7 @@ say('words around the name do not get in the way', (await settings(page))[0] ===
 await type(page, 'settings');
 say('"settings" offers the Settings page', (await settings(page))[0] === 'all');
 await type(page, 'dark mode');
-await page.getByRole('button', { name: 'Settings', exact: true }).click(); await page.waitForTimeout(900);
+await page.getByRole('group', { name: 'What to search' }).getByRole('button', { name: 'Settings', exact: true }).click(); await page.waitForTimeout(900);
 say('the Settings kind shows only settings', (await rows(page).count()) === 1 && (await settings(page)).length === 1);
 await type(page, 'zzzz');
 say('and says so when nothing is found', /Nothing found/.test(await page.getByRole('list', { name: 'What was found' }).innerText()));
