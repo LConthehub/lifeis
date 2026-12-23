@@ -1,6 +1,6 @@
 // Starts each simulator, opens the app on its pages, takes the pictures and measures the pages. See README.md.
 //   node e2e/iphone-pictures/shoot.mjs <duo|messages-iphone|messages-ipad|iphone|iphone-middle|ipad|watch>
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,7 @@ const top = path.join(here, '..', '..');
 const products = path.join(top, 'frontend/ios/App/build/Build/Products');
 const app = path.join(products, 'Debug-iphonesimulator/App.app');
 const watchApp = path.join(products, 'Debug-watchsimulator/WatchApp.app');
-const out = path.join(top, 'iphone-pictures', which);
+const out = path.join(top, 'iphone-pictures', process.argv[3] ? `${which}-${process.argv[3]}` : which);
 const APP = 'living.lifeis.app'; const WATCH = 'living.lifeis.app.watchkitapp';
 const box = '/tmp/lifeis-pictures';
 mkdirSync(out, { recursive: true });
@@ -399,23 +399,34 @@ function messagesPicture() {
   };
 }
 
-/** Life Is inside Apple's Messages app (messages/MessagesPictures.swift presses the buttons). The chats there are Apple's stand-in people. */
+/**
+ * Life Is inside Apple's Messages app (messages/MessagesPictures.swift presses the buttons). The chats there are Apple's stand-in people.
+ * The simulator is slow to start, so it stays on between rounds: a later round waits for a changed MessagesPictures.swift on the branch
+ * and tries that on the same device. "enough" in messages/next.txt on the branch ends the waiting.
+ */
 async function messages(names) {
-  const kept = `${box}/messages`; const project = path.join(here, 'messages/MessagesPictures.xcodeproj'); const data = '/tmp/messages-build';
+  const round = Number(process.argv[3] ?? 1);
+  const kept = `${box}/messages`; const project = path.join(here, 'messages/MessagesPictures.xcodeproj'); const data = '/tmp/messages-build'; const state = `/tmp/${which}.json`;
+  const presser = path.join(here, 'messages/MessagesPictures.swift');
   const xcode = (action, more, timeout) => run('xcodebuild', [action, '-project', project, '-scheme', 'MessagesPictures', '-derivedDataPath', data, ...more], { timeout });
-  const built = xcode('build-for-testing', ['-destination', 'generic/platform=iOS Simulator', 'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO'], 600_000);
-  writeFileSync(path.join(out, 'build.log'), built.text);
-  if (!built.ok) throw new Error(`build: ${built.text.split('\n').filter((l) => /error/i.test(l)).slice(0, 12).join(' | ') || built.text.slice(-1500)}`);
-  say('the button presser is built');
-  const wanted = JSON.stringify(messagesPicture());
-  for (const version of ['27.2', '27.0']) {
-    const device = makeDevice(names, 'iOS', version);
-    // Xcode presses buttons only on an iOS it knows: asked before the slow start.
-    const seen = xcode('-showdestinations', [], 120_000).text.split('\n').filter((l) => l.includes(device.udid) || /Ineligible/i.test(l)).join(' ; ');
-    say('Xcode sees', seen.slice(0, 600) || 'no such device');
-    const refused = !seen.includes(device.udid) || (seen.includes('Ineligible') && seen.indexOf('Ineligible') < seen.indexOf(device.udid));
-    if (refused && version !== '27.0') { sim('delete', device.udid); continue; }
-    boot(device); niceBar(device.udid); await calm(420);
+  const build = () => {
+    const built = xcode('build-for-testing', ['-destination', 'generic/platform=iOS Simulator', 'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO'], 600_000);
+    writeFileSync(path.join(out, 'build.log'), built.text);
+    say(built.ok ? 'the button presser is built' : `build: ${built.text.split('\n').filter((l) => /error/i.test(l)).slice(0, 12).join(' | ') || built.text.slice(-1500)}`);
+    return built.ok;
+  };
+  let device;
+  if (round === 1) {
+    if (!build()) throw new Error('The button presser did not build');
+    for (const version of ['27.2', '27.0']) {
+      device = makeDevice(names, 'iOS', version);
+      // Xcode presses buttons only on an iOS it knows: asked before the slow start.
+      const seen = xcode('-showdestinations', [], 120_000).text.split('\n').filter((l) => l.includes(device.udid) || /Ineligible/i.test(l)).join(' ; ');
+      say('Xcode sees', seen.slice(0, 600) || 'no such device');
+      if (seen.includes(device.udid) && !(seen.includes('Ineligible') && seen.indexOf('Ineligible') < seen.indexOf(device.udid))) break;
+      if (version !== '27.0') sim('delete', device.udid);
+    }
+    boot(device); niceBar(device.udid); await calm(300);
     // A slow Mac can take many minutes to install; what counts is that the app is there afterward.
     for (let i = 1; i <= 3; i += 1) {
       const did = run('xcrun', ['simctl', 'install', device.udid, app], { timeout: 600_000 });
@@ -424,46 +435,49 @@ async function messages(names) {
       if (there.ok && there.text.includes('group.')) break;
       await sleep(15_000);
     }
-    const early = path.join(out, `first-look-${version}.png`);
-    say('Messages opens', sim('launch', device.udid, 'com.apple.MobileSMS').text); await sleep(20_000);
-    sim('io', device.udid, 'screenshot', '--type=png', early);
-    const groups = must('get_app_container', device.udid, APP, 'groups'); say('groups', groups.replace(/\n/g, ' ; '));
-    const place = groups.split('\n').map((l) => l.match(/^group\.living\.lifeis\.app\s+(.*)$/)?.[1]).find(Boolean);
-    if (!place) throw new Error('The shared space is missing');
-    const file = path.join(place.trim(), 'Library/Preferences/group.living.lifeis.app');
-    mkdirSync(path.dirname(file), { recursive: true });
-    say('data', sim('spawn', device.udid, 'defaults', 'write', file, 'sharePicture', '-string', wanted).text || 'written', existsSync(`${file}.plist`));
-    say('read back', sim('spawn', device.udid, 'defaults', 'read', file, 'sharePicture').text.length, 'of', wanted.length);
-    rmSync(box, { recursive: true, force: true }); mkdirSync(kept, { recursive: true });
-    const result = `/tmp/messages-${version}.xcresult`; rmSync(result, { recursive: true, force: true });
-    // A picture every minute from outside too, so a try that goes wrong shows where.
-    mkdirSync(path.join(out, 'each-minute'), { recursive: true });
-    const eye = spawn('bash', ['-c', `while true; do sleep 60; xcrun simctl io ${device.udid} screenshot --type=png "${out}/each-minute/$(date +%H%M%S).png" >/dev/null 2>&1; done`], { stdio: 'ignore' });
-    let done;
-    for (let i = 1; i <= 2; i += 1) {
-      rmSync(result, { recursive: true, force: true });
-      done = xcode('test-without-building', ['-destination', `id=${device.udid}`, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result], 1_080_000);
-      if (existsSync(`${kept}/steps.txt`)) break;
-      say('the presser never started, try', i, done.text.slice(-700));
+    sim('launch', device.udid, 'com.apple.MobileSMS'); await sleep(15_000);
+    writeFileSync(state, JSON.stringify({ device, good: false }));
+  } else {
+    const before = JSON.parse(readFileSync(state, 'utf8')); device = before.device;
+    const branch = process.env.GITHUB_REF_NAME; const mine = readFileSync(presser, 'utf8');
+    const until = Date.now() + (before.good ? 5 : 15) * 60_000; let next = null;
+    say('waiting for a changed button presser');
+    while (Date.now() < until) {
+      const got = run('bash', ['-c', `cd "${top}" && git fetch -q --depth 1 origin "${branch}" && git show FETCH_HEAD:e2e/iphone-pictures/messages/MessagesPictures.swift > /tmp/next.swift && git show FETCH_HEAD:e2e/iphone-pictures/messages/next.txt > /tmp/next.txt`]);
+      if (!got.ok) say('fetch', got.text.slice(-200));
+      else {
+        if (readFileSync('/tmp/next.txt', 'utf8').trim() === 'enough') { say('enough'); return; }
+        const text = readFileSync('/tmp/next.swift', 'utf8');
+        if (text !== mine) { next = text; break; }
+      }
+      await sleep(15_000);
     }
-    eye.kill();
-    writeFileSync(path.join(out, `test-${version}.log`), done.text);
-    say('test', version, done.ok, done.text.split('\n').filter((l) => /PICTURES|error|failed|Unable|eligible/i.test(l)).slice(0, 150).join('\n   '));
-    sim('io', device.udid, 'screenshot', '--type=png', path.join(out, `end-${version}.png`));
-    run('bash', ['-c', `cp -R ${kept}/. "${out}/"`]);
-    if (!existsSync(`${kept}/01-start.png`)) run('xcrun', ['xcresulttool', 'export', 'attachments', '--path', result, '--output-path', path.join(out, `kept-${version}`)]);
-    const shots = run('bash', ['-c', `cd "${out}" && ls *.png`]).text.split('\n');
-    notes.messages = { ...device, shots: shots.map((f) => `${f} ${sizeOf(path.join(out, f))}`) };
-    // What each screen said, short, in the log.
-    for (const f of run('bash', ['-c', `cd "${out}" && ls *.txt`]).text.split('\n').filter((n) => /^\d/.test(n))) {
-      const words = readFileSync(path.join(out, f), 'utf8').split('\n').filter((l) => /label: '|identifier: '|placeholder/.test(l)).map((l) => l.trim().replace(/0x[0-9a-f]+, /, '').slice(0, 170));
-      console.log(`--- ${f}\n${words.slice(0, 90).join('\n')}`);
-    }
-    const began = existsSync(`${kept}/steps.txt`);
-    sim('shutdown', device.udid);
-    if (began) return;
-    say('Xcode did not run it on', version);
+    if (!next) { say('nothing new came'); return; }
+    writeFileSync(presser, next);
+    if (!build()) return;
   }
+  const groups = must('get_app_container', device.udid, APP, 'groups');
+  const place = groups.split('\n').map((l) => l.match(/^group\.living\.lifeis\.app\s+(.*)$/)?.[1]).find(Boolean);
+  if (!place) throw new Error('The shared space is missing');
+  const file = path.join(place.trim(), 'Library/Preferences/group.living.lifeis.app');
+  mkdirSync(path.dirname(file), { recursive: true });
+  const wanted = JSON.stringify(messagesPicture());
+  say('data', sim('spawn', device.udid, 'defaults', 'write', file, 'sharePicture', '-string', wanted).text || 'written', existsSync(`${file}.plist`));
+  rmSync(box, { recursive: true, force: true }); mkdirSync(kept, { recursive: true });
+  const result = `/tmp/${which}.xcresult`; let done;
+  for (let i = 1; i <= 2; i += 1) {
+    rmSync(result, { recursive: true, force: true });
+    done = xcode('test-without-building', ['-destination', `id=${device.udid}`, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result], 1_080_000);
+    if (existsSync(`${kept}/steps.txt`)) break;
+    say('the presser never started, try', i, done.text.slice(-700));
+  }
+  writeFileSync(path.join(out, 'test.log'), done.text);
+  say('test', done.ok, done.text.split('\n').filter((l) => /PICTURES|error|failed/i.test(l)).slice(0, 150).join('\n   '));
+  sim('io', device.udid, 'screenshot', '--type=png', path.join(out, 'end.png'));
+  run('bash', ['-c', `cp -R ${kept}/. "${out}/"`]);
+  const shots = run('bash', ['-c', `cd "${out}" && ls *.png`]).text.split('\n');
+  notes.messages = { ...device, shots: shots.map((f) => `${f} ${sizeOf(path.join(out, f))}`) };
+  writeFileSync(state, JSON.stringify({ device, good: shots.includes('13-sent.png') && shots.includes('10-home.png') }));
 }
 
 const jobs = {
@@ -482,5 +496,5 @@ try { await jobs[which](); } catch (problem) {
   sim('io', 'booted', 'screenshot', '--type=png', path.join(out, 'trouble', `${which}.png`));
 }
 save();
-sim('shutdown', 'all');
+if (!which.startsWith('messages')) sim('shutdown', 'all');
 say('report', JSON.stringify(notes));

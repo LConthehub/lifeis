@@ -90,10 +90,15 @@ final class MessagesPictures: XCTestCase {
     }
 
     private func openChat() -> Bool {
-        if field() != nil, find(["Kate Bell", "John Appleseed"], loose: true) != nil, chat.cells.count == 0 { return true }
-        if let one = find(["Kate Bell", "John Appleseed"], loose: true, wait: 20) {
-            say("chat: \(one.label.prefix(80))"); one.tap(); rest(4); clearHellos()
-            if field(wait: 15) != nil { return true }
+        // Apple's two stand-in people show as +1 (555) 564-8583 and +1 (888) 555-1212.
+        for number in ["564-8583", "555-1212", "Kate", "John"] {
+            let row = chat.cells.matching(NSPredicate(format: "label CONTAINS %@", number)).firstMatch
+            guard row.waitForExistence(timeout: number == "564-8583" ? 25 : 2) else { continue }
+            say("chat: \(row.label) at \(row.frame)")
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+            rest(5); clearHellos()
+            if field(wait: 20) != nil { rest(2); clearHellos(); return true }
+            snap("02-row-did-not-open")
         }
         snap("02-no-chat")
         say("asking for a new message to Apple's stand-in person")

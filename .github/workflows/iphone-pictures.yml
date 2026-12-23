@@ -16,6 +16,8 @@ on:
       - "**"
     paths:
       - "e2e/iphone-pictures/**"
+      # Read by a run that is already going (shoot.mjs, messages), so a change here must not end it.
+      - "!e2e/iphone-pictures/messages/**"
       - ".github/workflows/iphone-pictures.yml"
 
 permissions:
@@ -28,7 +30,7 @@ concurrency:
 jobs:
   pictures:
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -118,35 +120,103 @@ jobs:
           find build/Build/Products -maxdepth 2 -name '*.app'
           otool -l build/Build/Products/Debug-iphonesimulator/App.app/App | grep -A4 LC_BUILD_VERSION
 
-      - name: Messages on iPhone
+      - name: Messages on iPhone, round 1
         if: success() && contains(steps.plan.outputs.devices, ',messages-iphone,')
         timeout-minutes: 45
         continue-on-error: true
-        run: node e2e/iphone-pictures/shoot.mjs messages-iphone
+        run: node e2e/iphone-pictures/shoot.mjs messages-iphone 1
 
-      - name: Keep the pictures (Messages on iPhone)
+      - name: Keep the pictures (Messages on iPhone, round 1)
         if: always() && contains(steps.plan.outputs.devices, ',messages-iphone,')
         uses: actions/upload-artifact@v4
         with:
-          name: pictures-messages-iphone
-          path: iphone-pictures/messages-iphone
+          name: pictures-messages-iphone-1
+          path: iphone-pictures/messages-iphone-1
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Messages on iPad
+      - name: Messages on iPhone, round 2
+        if: success() && contains(steps.plan.outputs.devices, ',messages-iphone,')
+        timeout-minutes: 45
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs messages-iphone 2
+
+      - name: Keep the pictures (Messages on iPhone, round 2)
+        if: always() && contains(steps.plan.outputs.devices, ',messages-iphone,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-messages-iphone-2
+          path: iphone-pictures/messages-iphone-2
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Messages on iPhone, round 3
+        if: success() && contains(steps.plan.outputs.devices, ',messages-iphone,')
+        timeout-minutes: 45
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs messages-iphone 3
+
+      - name: Keep the pictures (Messages on iPhone, round 3)
+        if: always() && contains(steps.plan.outputs.devices, ',messages-iphone,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-messages-iphone-3
+          path: iphone-pictures/messages-iphone-3
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Turn that one off
+        if: always() && contains(steps.plan.outputs.devices, ',messages-')
+        run: xcrun simctl shutdown all || true
+
+      - name: Messages on iPad, round 1
         if: success() && contains(steps.plan.outputs.devices, ',messages-ipad,')
         timeout-minutes: 45
         continue-on-error: true
-        run: node e2e/iphone-pictures/shoot.mjs messages-ipad
+        run: node e2e/iphone-pictures/shoot.mjs messages-ipad 1
 
-      - name: Keep the pictures (Messages on iPad)
+      - name: Keep the pictures (Messages on iPad, round 1)
         if: always() && contains(steps.plan.outputs.devices, ',messages-ipad,')
         uses: actions/upload-artifact@v4
         with:
-          name: pictures-messages-ipad
-          path: iphone-pictures/messages-ipad
+          name: pictures-messages-ipad-1
+          path: iphone-pictures/messages-ipad-1
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Messages on iPad, round 2
+        if: success() && contains(steps.plan.outputs.devices, ',messages-ipad,')
+        timeout-minutes: 45
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs messages-ipad 2
+
+      - name: Keep the pictures (Messages on iPad, round 2)
+        if: always() && contains(steps.plan.outputs.devices, ',messages-ipad,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-messages-ipad-2
+          path: iphone-pictures/messages-ipad-2
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Messages on iPad, round 3
+        if: success() && contains(steps.plan.outputs.devices, ',messages-ipad,')
+        timeout-minutes: 45
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs messages-ipad 3
+
+      - name: Keep the pictures (Messages on iPad, round 3)
+        if: always() && contains(steps.plan.outputs.devices, ',messages-ipad,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-messages-ipad-3
+          path: iphone-pictures/messages-ipad-3
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Turn that one off
+        if: always() && contains(steps.plan.outputs.devices, ',messages-')
+        run: xcrun simctl shutdown all || true
 
       - name: iPhone Duo
         if: success() && contains(steps.plan.outputs.devices, ',duo,')
