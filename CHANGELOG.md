@@ -16,9 +16,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
-- **Azalea Swamp Princess**, a theme in Settings, Look, Theme: magnolia, azalea pink, blush, Spanish moss and cypress
-  green by day, swamp night with azalea and firefly gold after dark. Colors only, in the usual fonts. It comes with the
-  unlock, and can be tried until Life Is is closed before unlocking.
+- Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,
+  and it opens in your browser. Mail and recall notices stay plain words.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
   Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
   or at the next meal planned today. The project's button goes away when the project is finished or paused.
@@ -94,6 +93,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   reminder, in short spoken sentences. A key can be turned off or deleted at once, sees only what its person can see, and
   never reaches guns or ammunition, measures, hidden gifts, money or mail. A new guide, Siri and Shortcuts, builds the
   five shortcuts step by step.
+- **Azalea Swamp Princess**, a theme in Settings, Look, Theme: magnolia, azalea pink, blush, Spanish moss and cypress
+  green by day, swamp night with azalea and firefly gold after dark. Colors only, in the usual fonts. It comes with the
+  unlock, and can be tried until Life Is is closed before unlocking.
 
 ### Changed
 

@@ -10,6 +10,7 @@ import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
 import { t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 /** The code out of a scanned sticker: the code itself, or an address ending in /p/ and the code. */
 export const stickerCode = (read) => (/(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(String(read).trim()) || [])[1]?.toUpperCase() || null;
@@ -94,7 +95,7 @@ export function PlacePage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="mr-auto">
             <h1 className="text-xl font-semibold text-life-800 dark:text-life-50"><Icon of="place" /> {place.name}</h1>
-            {place.note && <p className="text-sm text-gray-600 dark:text-life-100">{place.note}</p>}
+            {place.note && <p className="text-sm text-gray-600 dark:text-life-100"><NoteText of={place.note} /></p>}
           </div>
           <Link to={`/things/places/${id}/fill`} className={`${buttonClass} min-h-[44px] leading-[28px]`}><Icon of="scan" /> {t('Fill this place')}</Link>
           {(place.parent_id === null || inside.length > 0 || things.length > 0) && <Link to={`/things/places/${id}/map`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Map')}</Link>}
