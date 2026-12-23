@@ -15,6 +15,7 @@ import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { plural, t } from '../lang.js';
 import { saidSpecies } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 const ICONS = { emergency: 'emergency', contacts: 'contacts', house: 'home', routines: 'date' };
 const telHref = (phone) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
@@ -100,7 +101,7 @@ export default function ManualPage() {
                   </div>
                   {e.place && <p className="text-xs text-life-700 dark:text-life-200 print:text-black"><Icon of="place" /> {e.place_id ? <Link to={`/things/places/${e.place_id}`} className="hover:underline print:no-underline">{e.place}</Link> : e.place}</p>}
                   {e.phone && <p className="text-sm"><a href={telHref(e.phone)} className="font-semibold text-life-700 underline dark:text-life-100 print:text-black print:no-underline">{e.phone}</a></p>}
-                  {e.body && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100 print:text-black">{e.body}</p>}
+                  {e.body && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100 print:text-black"><NoteText of={e.body} /></p>}
                 </li>
               ))}
             </ul>
@@ -121,7 +122,7 @@ export default function ManualPage() {
                   <h3 className="font-medium text-gray-800 dark:text-life-50 print:text-black"><Link to={`/things/pets/${p.id}`} className="hover:underline print:no-underline">{p.name}</Link>{p.species && <span className="font-normal text-gray-500 dark:text-life-300"> · {saidSpecies(p.species)}</span>}</h3>
                   {p.food && <p><span className="font-medium">{t('Food:')}</span> {p.food}</p>}
                   {(p.vet_name || p.vet_phone) && <p><span className="font-medium">{t('Vet:')}</span> {p.vet_name}{p.vet_name && p.vet_phone && ' · '}{p.vet_phone && <a href={telHref(p.vet_phone)} className="underline print:no-underline">{p.vet_phone}</a>}</p>}
-                  {p.note && <p className="whitespace-pre-line">{p.note}</p>}
+                  {p.note && <p className="whitespace-pre-line"><NoteText of={p.note} /></p>}
                   {!p.food && !p.vet_name && !p.vet_phone && !p.note && <p className="text-gray-500 dark:text-life-300 print:hidden">{t('Nothing about their food or vet yet.')} <Link to={`/things/pets/${p.id}`} className="underline">{t('Add it')}</Link></p>}
                 </li>
               ))}

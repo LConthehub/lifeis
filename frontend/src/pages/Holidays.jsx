@@ -11,6 +11,7 @@ import { photoAddress } from './Plans';
 import { dateLocale, plural, said, t, tIn } from '../lang.js';
 import { saidNext, saidRule, saidStepWords, saidWhen } from '../saidLines.js';
 import { rich } from '../components/Rich';
+import NoteText from '../components/NoteText';
 
 const API = '/api/plans/holidays';
 const field = `${inputClass} min-h-[44px]`;
@@ -311,7 +312,7 @@ export function LastNote({ year }) {
   return (
     <section className={`${cardClass} border-l-4 border-honey-300`}>
       <Heading icon="reminder">{t('You left yourself a note')}</Heading>
-      <p className="whitespace-pre-wrap text-sm text-gray-800 dark:text-life-50">{year.last_notes}</p>
+      <p className="whitespace-pre-wrap text-sm text-gray-800 dark:text-life-50"><NoteText of={year.last_notes} /></p>
     </section>
   );
 }

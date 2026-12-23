@@ -16,6 +16,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,
+  and it opens in your browser. Mail and recall notices stay plain words.
 - Your AI app can set up a whole repair, or any other project, in one go: the steps in order, the tools and parts it uses
   (linked to the things you own, with where each is kept) and what you still have to pay for. It is told to look at what
   you own before it says to buy something, and never to guess a size. It can check off, change, move and remove steps,

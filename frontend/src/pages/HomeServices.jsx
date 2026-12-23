@@ -6,6 +6,7 @@ import { Badge, COLOR_CLASSES, COLOR_WORDS, ICON_WORDS, Open, inGroups } from '.
 import Icon from '../components/Icon';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 /**
  * Home lab (called home services in the code): links to the programs run at home (a media server, a photos app, the router).
@@ -56,7 +57,7 @@ export default function HomeServicesPage() {
                 <Badge icon={s.icon} color={s.color} />
                 <div className="min-w-0 flex-1 basis-40">
                   <h3 className="text-sm font-medium text-gray-800 dark:text-life-50">{s.name}</h3>
-                  {s.note && <p className="whitespace-pre-line text-xs text-gray-600 dark:text-life-200">{s.note}</p>}
+                  {s.note && <p className="whitespace-pre-line text-xs text-gray-600 dark:text-life-200"><NoteText of={s.note} /></p>}
                   {s.sharing && (
                     <p className="text-[11px] text-gray-500 dark:text-life-300">
                       {s.sharing.who === 'everyone' ? t('Everyone sees it') : s.sharing.who === 'me' ? t('Only you see it') : t('Chosen people see it ({n})', { n: s.sharing.people.length })}{s.sharing.guests ? ` · ${t('on the guest link')}` : ''}

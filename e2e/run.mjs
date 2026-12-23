@@ -176,6 +176,7 @@ const SUITE = [
   { specs: ['tags'], account: TRIAL },
   { specs: ['garden'], account: TRIAL, fixtures: [['openmeteo', 8103]], env: { OPEN_METEO_API: 'http://127.0.0.1:8103', OPEN_METEO_ARCHIVE_API: 'http://127.0.0.1:8103' } },
   { specs: ['touch-targets'], account: TRIAL },
+  { specs: ['note-links'], account: TRIAL },
   { specs: ['unreached'], account: TRIAL },
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },

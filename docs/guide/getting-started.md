@@ -73,6 +73,8 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 **Language.** Life Is opens in English or Spanish to match your phone or computer. The first screen also has **English** and **Español** buttons, and so does the sign-in page. To change it later, open **Settings › Look** and pick a **Language**. What you pick is kept and always wins over the phone. Spanish covers the whole app. Russian and Turkish cover the menus and Groceries, and you pick them yourself. Anything not translated yet shows in English. Dates follow the language you pick, not the phone's.
 
+**Links in notes.** A web address in a note, starting with `https://`, is a link. Tap it and it opens in your browser. It works in the notes on projects, things, recipes, plans, jottings and the rest.
+
 ## Finding things
 
 Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".

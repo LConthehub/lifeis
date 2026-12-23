@@ -23,6 +23,7 @@ import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { receiptGaps } from '../components/receiptGaps';
+import NoteText from '../components/NoteText';
 
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
@@ -302,7 +303,7 @@ export default function Groceries() {
                       {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{t('treat')}</span>}
                       {shop.snap_on && <SnapTag snap={l.snap} />}
                       {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
-                      {g.note && <span className="block text-xs text-gray-400">{sayIt(g.note)}</span>}
+                      {g.note && <span className="block text-xs text-gray-400"><NoteText of={sayIt(g.note)} /></span>}
                       {needOf(g)?.meals.length > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-needed-for={g.label}>{forMeals(needOf(g).meals)}</span>}
                       {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Next trip')}</button>}
                       {atHome(g) && (
@@ -612,7 +613,7 @@ export default function Groceries() {
                       </span>
                       <button type="button" onClick={() => wishCall(() => axios.delete(`/api/wishlist/${it.id}`))} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Take {name} off the wishlist for {person}', { name: it.label, person: p.name })}>✕</button>
                     </div>
-                    {it.note && <p className="text-xs text-gray-500 dark:text-life-300" data-wish-note>{it.note}</p>}
+                    {it.note && <p className="text-xs text-gray-500 dark:text-life-300" data-wish-note><NoteText of={it.note} /></p>}
                     {it.link && <p className="text-xs"><a href={it.link} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center break-all text-life-700 underline dark:text-life-200" data-wish-link>{t('Open the link for {name}', { name: it.label })}</a></p>}
                     {it.sale && !it.got_on && (
                       <p className={`text-xs ${it.sale.soon ? 'font-medium text-honey-700' : 'text-gray-500 dark:text-life-300'}`} data-wish-sale>

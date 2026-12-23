@@ -6,6 +6,7 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { clockWords } from '../print/FilledSheets';
 import { dateLocale, plural, t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 /**
  * Caring for a parent: a person you look after, with everything filed under their name (core/src/care.ts). It is private to
@@ -176,10 +177,10 @@ export function CareOnePage() {
       {c.emergency && (
         <section className={`${cardClass} space-y-1`} aria-label={t('In an emergency')} data-care-emergency>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('In an emergency')}</h2>
-          <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50">{c.emergency}</p>
+          <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50"><NoteText of={c.emergency} /></p>
         </section>
       )}
-      {c.note && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100">{c.note}</p>}
+      {c.note && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100"><NoteText of={c.note} /></p>}
 
       <Section title={t('Appointments and rides')} label="Appointments and rides" add={mine ? () => setModal({ visit: null }) : null} addText={t('+ Add an appointment or ride')}>
         {c.visits.length === 0 && <Empty>{mine ? t("Add an appointment or ride to see it on your calendar, with who's driving.") : t('Nothing coming up.')}</Empty>}
@@ -188,7 +189,7 @@ export function CareOnePage() {
             <li key={v.id} className={`${cardClass} space-y-0.5`} data-visit={v.title}>
               <p className="font-medium text-gray-800 dark:text-life-50">{v.time ? t('{day} at {time}: {title}', { day: shortDay(v.day), time: clockWords(v.time), title: v.title }) : t('{day}: {title}', { day: shortDay(v.day), title: v.title })}</p>
               <p className="text-xs text-gray-600 dark:text-life-200">{kindWord(v.kind)}{v.driver ? ` · ${t('{name} is driving', { name: v.driver })}` : ''}{v.place ? ` · ${v.place}` : ''}</p>
-              {v.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{v.note}</p>}
+              {v.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200"><NoteText of={v.note} /></p>}
               {mine && <button type="button" onClick={() => setModal({ visit: v })} className={`${smallButton} mt-1`} aria-label={t('Change {name}', { name: v.title })}>{t('Change')}</button>}
             </li>
           ))}
@@ -225,7 +226,7 @@ export function CareOnePage() {
             <li key={k.id} className={`${cardClass} space-y-0.5`} data-contact={k.name}>
               <p className="font-medium text-gray-800 dark:text-life-50">{k.name}{k.role ? <span className="font-normal text-gray-600 dark:text-life-200"> · {k.role}</span> : null}</p>
               {k.phone && <a href={tel(k.phone)} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{k.phone}</a>}
-              {k.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{k.note}</p>}
+              {k.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200"><NoteText of={k.note} /></p>}
               {mine && <div><button type="button" onClick={() => setModal({ contact: k })} className={smallButton} aria-label={t('Change {name}', { name: k.name })}>{t('Change')}</button></div>}
             </li>
           ))}
@@ -240,7 +241,7 @@ export function CareOnePage() {
             <li key={p.id} className={`${cardClass} space-y-0.5`} data-paper={p.name}>
               <p className="font-medium text-gray-800 dark:text-life-50">{p.name}{p.held_on ? <span className="font-normal text-gray-600 dark:text-life-200"> · {dayText(p.held_on)}</span> : null}</p>
               {p.where_kept && <p className="text-xs text-gray-600 dark:text-life-200">{t('Kept: {where}', { where: p.where_kept })}</p>}
-              {p.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{p.note}</p>}
+              {p.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200"><NoteText of={p.note} /></p>}
               {mine && <div><button type="button" onClick={() => setModal({ paper: p })} className={smallButton} aria-label={t('Change {name}', { name: p.name })}>{t('Change')}</button></div>}
             </li>
           ))}
@@ -420,7 +421,7 @@ function CareLog({ c, onChange }) {
         {c.log.map((n) => (
           <li key={n.id} className={`${cardClass} space-y-0.5`} data-note>
             <p className="text-xs text-gray-600 dark:text-life-200">{shortDay(n.day)}{n.by ? ` · ${n.by}` : ''}</p>
-            <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50">{n.words}</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50"><NoteText of={n.words} /></p>
             {(c.mine || n.mine) && <button type="button" onClick={() => remove(n)} className={smallButton} aria-label={t('Delete the note from {day}', { day: shortDay(n.day) })}>{t('Delete')}</button>}
           </li>
         ))}

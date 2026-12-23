@@ -12,6 +12,7 @@ import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { saidAmount, saidStarter, saidUnit } from '../saidThings.js';
 import { rich } from '../components/Rich';
 import AskReminder, { askReminder } from '../components/AskReminder';
+import NoteText from '../components/NoteText';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
 export const KINDS = { job: [t('Jobs'), 'upkeep', t('Done')], bill: [t('Bills'), 'bill', t('Paid')], renewal: [t('Renewals'), 'renewal', t('Renewed')], chore: [t('Chores'), 'chore', t('Done')] };
@@ -425,7 +426,7 @@ export function JobPage() {
           </section>
         )}
       </div>
-      {job.note && <p className={`${cardClass} whitespace-pre-line text-sm text-gray-700 dark:text-life-100`}>{job.note}</p>}
+      {job.note && <p className={`${cardClass} whitespace-pre-line text-sm text-gray-700 dark:text-life-100`}><NoteText of={job.note} /></p>}
 
       <section className={cardClass} aria-label={t('Each time it was done')}>
         <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Each time it was done')}</h2>
@@ -435,7 +436,7 @@ export function JobPage() {
               <li key={d.id} className="flex items-baseline gap-2 py-1.5 text-sm">
                 <span className="w-28 shrink-0 text-gray-800 dark:text-life-50">{dayText(d.day)}</span>
                 <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">
-                  {[d.by, d.points != null && plural(d.points, '{n} point', '{n} points'), d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note === 'before it was kept here' ? sayIt(d.note) : d.note].filter(Boolean).join(' · ')}
+                  <NoteText of={[d.by, d.points != null && plural(d.points, '{n} point', '{n} points'), d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note === 'before it was kept here' ? sayIt(d.note) : d.note].filter(Boolean).join(' · ')} />
                 </span>
                 <button type="button" onClick={() => undo(d)} aria-label={t('Undo {day}', { day: d.day })} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
               </li>
@@ -924,7 +925,7 @@ function LandlordNotes({ job }) {
           <li key={n.id} className="flex flex-wrap items-start gap-2 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-gray-600 dark:text-life-200">{dayText(n.day)}</p>
-              <p className="whitespace-pre-line break-words text-sm text-gray-800 dark:text-life-50">{n.body}</p>
+              <p className="whitespace-pre-line break-words text-sm text-gray-800 dark:text-life-50"><NoteText of={n.body} /></p>
             </div>
             <CopyButton text={n.body} what={t('the note of {day}', { day: n.day })} />
           </li>
