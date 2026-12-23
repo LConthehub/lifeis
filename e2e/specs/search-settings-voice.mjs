@@ -47,6 +47,7 @@ await page.screenshot({ path: `${shots}/search-setting-phone-dark.png` });
 await page.evaluate(() => document.documentElement.classList.remove('dark'));
 await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(1200);
 say('the arrow keys reach the setting too', page.url().endsWith('/settings/home#look'));
+say('and Enter closes the search', await page.getByRole('dialog', { name: 'Search' }).count() === 0);
 
 await open(page);
 await type(page, 'turn on the weather');

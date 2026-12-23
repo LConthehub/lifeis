@@ -203,7 +203,8 @@ function SearchWindow({ user, onClose }) {
   const keys = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAt((n) => Math.min(n + 1, results.length - 1)); }
     if (e.key === 'ArrowUp') { e.preventDefault(); setAt((n) => Math.max(n - 1, 0)); }
-    if (e.key === 'Enter' && results[at]) go(results[at]);
+    // Kept from the page: closing puts the focus back on the search button, and the same Enter would press it again.
+    if (e.key === 'Enter' && results[at]) { e.preventDefault(); go(results[at]); }
   };
 
   return createPortal(
