@@ -11,6 +11,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(LifeIsWatch())
         bridge?.registerPluginInstance(LifeIsListen())
         bridge?.registerPluginInstance(LifeIsShare())
+        bridge?.registerPluginInstance(LifeIsReview())
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardGone),
                                                name: UIResponder.keyboardDidHideNotification, object: nil)
     }

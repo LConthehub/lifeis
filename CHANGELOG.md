@@ -18,6 +18,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- The phone app now and then lets the store show its own rating box, after you finish cooking on three different days, and
+  then not again for about four months. Nothing is asked first and nothing is offered for a rating.
 - Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,
   and it opens in your browser. Mail and recall notices stay plain words.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
