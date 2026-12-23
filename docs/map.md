@@ -55,6 +55,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   turns it on)
 - Tests: `core/tests/home.test.ts`, `dashboard.test.ts`, `dontForget.test.ts`; `server/tests/homeQueries.test.ts`
   (how many database queries the front page costs on the phone)
+- Quick buttons (Shop, Cook, the project being worked on): `frontend/src/components/QuickButtons.jsx`, a row in the bar on
+  Home and one gold button on every other page, adults only. `GET /api/home/quick` (`core/src/quick.ts`) says which
+  buttons a person gets and what they lead to; `frontend/src/quickCook.js` picks today's meal by the hour. Their gold
+  icon is `quick` in `components/Icon.jsx`, a stand-in until the owner draws one. Tests: `core/tests/quick.test.ts`,
+  walk-through `quick-buttons`
 - Walk-throughs: `home`, `dont-forget`, `home-order`
 
 ### Recipes and cooking
@@ -98,6 +103,10 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Core: `core/src/kitchen.ts` (the list itself), `core/src/shopping.ts` (prices, total, coupons), `core/src/trips.ts`
   (done shopping at a store: checkout puts what is in the buggy into the pantry once, through `kitchen.putAwayLines`, then it becomes spending, and the card after it with use-by days), `core/src/keepTimes.ts`
   (suggested use-by days), `core/src/receipt.ts` (reading a receipt)
+- The list ready for the store: `/groceries?shop=1` (the Shop button) is the same page with `shopping` on: the stores to
+  tap, the find box, big boxes to check (`storeRow`) and the way to finish. The find box (`data-find-box`) matches with
+  `frontend/src/findOnList.js`; `/groceries?find=milk` opens with it filled in, which is where the top search leads.
+  Test: `core/tests/quick.test.ts`, walk-through `quick-buttons`
 - Tests: `core/tests/shopping.test.ts`, `groceryText.test.ts`, `aisles.test.ts`, `receipt.test.ts`,
   `receipts.test.ts`, `budgetTrips.test.ts`, `atHomeAndTripCard.test.ts`, `tripUseBy.test.ts`, `checkout.test.ts`
 - In the store (price tag button, price per pound, the trip budget bar, treat money): `frontend/src/pages/Groceries.jsx`
@@ -656,7 +665,7 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
   section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
-- Core: `core/src/search.ts`; how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
+- Core: `core/src/search.ts` (the grocery list and the next trip are the kind `grocery`); how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
   "quotes") is `core/src/searchQuery.ts`, shared with the boxes that narrow one list (`listRecipes` in `kitchen.ts`,
   `list` in `media.ts`, `listItems` in `inventory.ts`), the family screen's find, the AI-app tools `find_recipes` and
   `find_things` in `connector.ts`, and the assistant's `get_media`. A plain search there still matches as it did.

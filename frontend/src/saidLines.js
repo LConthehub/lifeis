@@ -251,7 +251,7 @@ export function saidTripWords(words) {
   return words;
 }
 
-const FIRST_WORD = { tag: 'Tag', recipe: 'Recipe', pantry: 'In the pantry', service: 'Home lab', job: 'Upkeep', pet: 'Pet' };
+const FIRST_WORD = { tag: 'Tag', recipe: 'Recipe', pantry: 'In the pantry', grocery: 'Grocery list', service: 'Home lab', job: 'Upkeep', pet: 'Pet' };
 const FIRST_ES = { place: 'Lugar', list: 'Lista', project: 'Proyecto', routine: 'Rutina', license: 'Licencia', plan: 'Plan' };
 const USE_THE = { oven: 'the oven', microwave: 'the microwave', stovetop: 'the stovetop', dishwasher: 'the dishwasher', freezer: 'the freezer', broiler: 'the broiler' };
 
@@ -278,6 +278,8 @@ export function saidResultDetail(result) {
     let m;
     if (i === 0 && result.kind in FIRST_WORD && part === FIRST_WORD[result.kind]) return said(part);
     if (i === 0 && result.kind in FIRST_ES && part === { place: 'Place', list: 'List', project: 'Project', routine: 'Routine', license: 'License', plan: 'Plan' }[result.kind]) return FIRST_ES[result.kind];
+    if (result.kind === 'grocery' && part === 'Next trip') return 'Próxima compra';
+    if (result.kind === 'grocery' && part === 'in the buggy') return 'en el carrito';
     if (result.kind === 'list' && part === 'shared') return 'compartida';
     if (result.kind === 'list' && part === 'shared with you') return 'compartida contigo';
     if (result.kind === 'thing' && (m = /^piece: ([\s\S]+)$/.exec(part))) return `pieza: ${m[1]}`;

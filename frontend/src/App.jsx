@@ -111,6 +111,7 @@ import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
+import QuickButtons from './components/QuickButtons';
 import { clearWatchHome, startWatchHome } from './device/watchHome';
 import { WATCH_CHANGED, clearOldCooking, watchOn } from './device/watchCook';
 import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
@@ -465,6 +466,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const newLook = true;
   useHeadingTones(page, pathname === '/connect');
   const adult = !user.kind || user.kind === 'adult';
+  // The quick buttons are a row on Home and one gold button in the bar everywhere else. Adults only, like search.
+  const atHome = pathname === '/';
+  const quickInBar = adult && !atHome;
   const opens = useCallback((to) => reachableBy(user, to), [user]);
   useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
   // The calendar ("planning") lives in "on track", so choosing it shows that.
@@ -492,20 +496,26 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         <ThemeRain />
         <div className="safe-sides">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
+          {/* One line, always: with the gold button in it, a long section word is cut short before anything drops to a second line.
+              On a narrow phone the mark makes room for one more button, and with two more (Hide now) the mark stands for "Life is". */}
+          <div className="relative flex w-full min-w-0 items-center gap-x-1 sm:gap-x-3" data-bar-line>
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
-          <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
-            <Link to="/" className="flex items-center gap-1.5 font-semibold text-white sm:gap-2">
-              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">{t('Life is')}</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
+          <div className="flex min-w-0 flex-1 items-center gap-x-1 sm:gap-x-2" data-life-sentence>
+            <Link to="/" className="flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-white sm:gap-2">
+              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 shrink-0 sm:h-9 sm:w-9 ${Boolean(onHide) !== quickInBar ? 'max-[399px]:hidden' : ''}`} /> <span className={`font-display text-base font-bold leading-none sm:text-lg ${onHide && quickInBar ? 'max-[429px]:sr-only' : ''}`}>{t('Life is')}</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
-            <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
+            <SectionMenu showing={showing} section={section} atHome={atHome} />
           </div>
-          <div className="order-2 ml-auto">{adult && <Search />}</div>
+          {quickInBar && <QuickButtons onHome={false} />}
+          <div className="shrink-0">{adult && <Search />}</div>
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label={t('Hide now')} data-hide-now
               className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">{t('Hide')}</button>
           )}
           <NavLink to="/settings" aria-label={t('Settings')} className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">{t('Settings')}</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
+          </div>
+          {adult && atHome && <QuickButtons onHome />}
           {tabs.length > 1 && (
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={t('Life is {word}', { word: t(section.shown ?? section.word) })}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
@@ -710,11 +720,11 @@ function SectionMenu({ showing, section, atHome }) {
   const word = section ? (section.shown ?? section.word) : atHome ? 'home' : pathname.startsWith('/settings') ? 'Settings' : '';
   const row = (current) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-1 font-display text-lg font-bold ${current ? 'bg-avocado-100 text-avocado-800' : 'text-white hover:bg-white/15'}`;
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative min-w-0">
       <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : t('Choose a section')} onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] items-center gap-1 rounded-lg px-0.5 font-display text-base font-bold leading-none text-avocado-100 hover:text-white sm:text-lg">
-        {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{t(word)}</span>}
-        <svg aria-hidden="true" viewBox="0 0 10 6" className={`h-2 w-3 fill-current transition-transform ${open ? 'rotate-180' : ''}`}><path d="M0 0h10L5 6z" /></svg>
+        className="flex min-h-[44px] max-w-full items-center gap-1 rounded-lg px-0.5 font-display text-base font-bold leading-none text-avocado-100 hover:text-white sm:text-lg">
+        {word && <span className="truncate py-1 underline decoration-dotted decoration-2 underline-offset-4">{t(word)}</span>}
+        <svg aria-hidden="true" viewBox="0 0 10 6" className={`h-2 w-3 shrink-0 fill-current transition-transform ${open ? 'rotate-180' : ''}`}><path d="M0 0h10L5 6z" /></svg>
       </button>
       {open && (
         <nav aria-label={t('Sections')} className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-life-bar p-2 text-white shadow-xl ring-1 ring-white/20">
