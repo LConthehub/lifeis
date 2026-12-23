@@ -101,7 +101,7 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 - **Kitchen:** your recipes, pantry, grocery list and planned meals.
 - **Calendar:** events and plans. Calendars you follow show only as busy. Meals, chores and project dates show there only when Kitchen, Things or Projects is checked too.
 - **Things:** what you own and where it is kept.
-- **Projects:** projects still going, what they use, their budgets, and the captions of their pictures. The pictures themselves are never sent.
+- **Projects:** your projects, with their steps, their notes, what they use, each cost, planned or paid, and the captions of their pictures. The pictures themselves are never sent. It can see how much more of something a project needs. How much you have, and where it is kept, show only when Things is checked too.
 - **Lists:** your lists of films, shows, music, books and games.
 - **Wishlist:** wishes for the people in your household.
 - **Money:** what you spent, a month at a time, and your budget for each category.
@@ -109,13 +109,13 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 
 **What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
 
-- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects, jottings and spending.
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
 - **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
 - **It may change pantry amounts:** set how much there is, or mark it used up.
 - **It may check off and remove grocery lines.**
 - **It may add to and change the wishlist:** add a wish, change one, or mark it got. It never takes one off.
-- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, and check off grocery lines. A change replaces what was there.
-- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings, spending, grocery lines and pantry items.
+- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, check off grocery lines, and check off, change or move a project's steps, what it uses and its planned costs. A cost already paid is left alone. A change replaces what was there.
+- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, parts of a project (its steps, what it uses and its planned costs), titles on a list, jottings, spending, grocery lines and pantry items.
 
 What it removes waits in your trash for 30 days, where you can bring it back. After that, Life Is deletes it for good. The AI app itself can't delete anything for good. A title taken off a list stays in your collection if it is kept there. Life Is marks each removal so your AI app can ask you first, but whether it asks is up to that app. The person in charge sees a line on Home saying which AI app removed how many, from which part, and for whom. It does not say what they were.
 

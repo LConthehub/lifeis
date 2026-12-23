@@ -77,6 +77,7 @@ const SUITE = [
   { specs: ['donate-pile'] },
   { specs: ['things-pieces'] },
   { specs: ['thing-links'] },
+  { specs: ['thing-projects'] },
   { specs: ['collection-things'] },
   { specs: ['reminders'], fixtures: [['ntfy', 8098]] },
   { specs: ['spending'] },

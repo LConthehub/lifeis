@@ -7,6 +7,7 @@ import { TimerNote, TimerStrip, minutesWords, shortName, useCookTimers } from '.
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
+import { useAboveKeyboard } from '../keyboard.js';
 import { t } from '../lang.js';
 import { useCookShape } from '../cookShape';
 import { askToStart } from '../trialStart';
@@ -648,7 +649,7 @@ function MoreSheet({ rows, note, onClose }) {
   const first = useRef(null);
   useEffect(() => { first.current?.focus(); }, []);
   return (
-    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40" data-more onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="safe-sides fixed inset-0 z-[55] flex items-end justify-center bg-black/40" data-more onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="group" aria-label={t('More')} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50">
         {rows.map(([words, go], i) => (
           <button key={words} ref={i === 0 ? first : null} type="button" onClick={() => { onClose(); go(); }}
@@ -666,7 +667,7 @@ function TakeOffAsk({ title, onYes, onClose }) {
   const first = useRef(null);
   useEffect(() => { first.current?.focus(); }, []);
   return (
-    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-take-off-ask>
+    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" data-take-off-ask>
       <div role="group" aria-label={t('Take {title} off', { title })} className="w-full space-y-3 rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="break-words text-lg font-semibold text-life-800 dark:text-life-50">{t('Take {title} off?', { title })}</h2>
         <p className="text-base">{t('Its timer is still running and will stop. The recipe stays in Life Is.')}</p>
@@ -682,7 +683,7 @@ function TakeOffAsk({ title, onYes, onClose }) {
 /** Before Voice is turned on the first time: what it hears, and that the sound stays on the device. */
 function VoiceNote({ onYes, onClose }) {
   return (
-    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-voice-ask>
+    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" data-voice-ask>
       <div role="group" aria-label={t('Voice')} className="max-h-[92vh] w-full space-y-3 overflow-y-auto rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{t('Voice')}</h2>
         <p className="text-base">{t('Say “Next step” or “Go back” while you cook, and the open dish moves.')}</p>
@@ -700,11 +701,13 @@ function VoiceNote({ onYes, onClose }) {
 function DishPicker({ open, onPick, onClose }) {
   const [recipes, setRecipes] = useState(null);
   const [query, setQuery] = useState('');
+  const box = useRef(null);
+  const hidden = useAboveKeyboard(box);
   useEffect(() => { axios.get('/api/kitchen/recipes').then(({ data }) => setRecipes(data)).catch(() => setRecipes([])); }, []);
   const shown = (recipes ?? []).filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-picker>
-      <div role="group" aria-label={t('Add a dish')} className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" style={hidden} data-picker>
+      <div ref={box} role="group" aria-label={t('Add a dish')} className="flex max-h-[min(92vh,100%)] w-full flex-col rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="mb-2 text-lg font-semibold text-life-800 dark:text-life-50">{t('Add a dish')}</h2>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Find a recipe')} placeholder={t('Find a recipe')} autoFocus
           className="mb-2 min-h-[48px] w-full rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />

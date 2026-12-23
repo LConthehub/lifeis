@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { dateLocale, said, t } from '../lang.js';
+import { useAboveKeyboard } from '../keyboard.js';
 import { isUnreached, markTold, UNREACHED } from '../reach.js';
 
 export const inputClass = 'min-h-11 w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
@@ -124,6 +125,7 @@ export function useDialogFocus(box) {
 /** `over`: shown above everything else that can be open (a full-screen list, the chat), for a question that must be answered first. */
 export default function Modal({ title, onClose, children, wide = false, over = false }) {
   const box = useRef(null);
+  const hidden = useAboveKeyboard(box);
   useDialogFocus(box);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -133,9 +135,9 @@ export default function Modal({ title, onClose, children, wide = false, over = f
   // Drawn on the page itself, not where it is used: the frosted panel pages sit in (backdrop-blur) would
   // otherwise hold it inside the panel, under the header, instead of over the whole screen.
   return createPortal(
-    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} flex items-end justify-center bg-black/30 sm:items-center sm:p-4`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} safe-over flex items-end justify-center bg-black/30 sm:items-center`} style={hidden} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-        className={`max-h-[92vh] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
+        className={`max-h-[min(92vh,100%)] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
           <button type="button" onClick={onClose} aria-label={t('Close')} className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>

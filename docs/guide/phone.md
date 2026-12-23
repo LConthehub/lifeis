@@ -25,8 +25,8 @@ The phone app has a free trial, then one payment. The first screen says so befor
 | | |
 |---|---|
 | **Free for good** | The kitchen by hand (your first 25 recipes, the week, groceries, the pantry), check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
-| **Free to try for 14 days** | The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks, leftovers, preserving) and everything else kept on the phone, shared costs and savings pots included. The trial does not lift the 25 recipes |
-| **Unlock Life Is: $14.99, once** | Unlocks more recipes, the time savers and everything else on that phone, for good. It is bought through Google Play. No subscription |
+| **Free to try for 14 days** | The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks, leftovers, preserving), belongings, upkeep, projects, calendar, money, shared costs, savings pots and the other parts that are in Life Is today. The trial does not lift the 25 recipes or keep a color theme |
+| **Unlock Life Is: $14.99, once** | Keeps the parts you tried, as they are in Life Is today, and adds more recipes and color themes, on that phone, for good. It is bought through Google Play. No subscription |
 
 Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 

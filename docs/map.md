@@ -163,6 +163,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 "Things" are what a person keeps (tools, fabric, anything). "Places" are where they are kept.
 
+- A thing's unfinished projects: `itemProjects` in `core/src/inventory.ts`, `GET /api/things/items/:id/projects`, the **Projects** box on
+  `frontend/src/pages/Thing.jsx` (`data-section="on-projects"`). Tests: `core/tests/thingProjects.test.ts`, walk-through `thing-projects`
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
@@ -618,6 +620,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `edit` or `remove` are checked in `refused()`. Every remove goes to the trash, and `noteRemoval` writes one
   `ai_removals` row (kept 90 days); `core/src/dontForget.ts` shows the person in charge an "AI removals" line on
   Home for 7 days. Test `core/tests/connectorChanges.test.ts`.
+  Projects can be set up whole: `add_project` takes `steps`, `uses` and `costs`, `add_to_project` adds more, `get_project`
+  reads one back with the ids, `change_project_step`, `change_project_use` and `change_project_cost` change one, and
+  `remove_from_project` removes some. The lists are checked in `partsOf` and put on in one go by `createProject` and
+  `addParts` in `core/src/projects.ts`, so a bad part adds nothing. A link to a thing, and where it is kept, needs Things
+  checked too. No tool marks a cost paid or touches a paid one. What an AI app is told on connecting, with how to set up
+  a repair, is `connectorInstructions`. Test `core/tests/connectorProjects.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`

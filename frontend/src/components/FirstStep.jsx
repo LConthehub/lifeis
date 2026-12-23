@@ -94,7 +94,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
   const words = shown ?? view?.step;
   const big = 'text-2xl font-semibold leading-snug text-life-800 dark:text-life-50 [overflow-wrap:anywhere] sm:text-3xl';
   return createPortal(
-    <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 overflow-y-auto bg-cream focus:outline-none dark:bg-life-900" role="dialog" aria-modal="true" aria-label={t('Just the first step')} data-first-step>
+    <div ref={box} tabIndex={-1} className="safe-top safe-sides safe-bottom fixed inset-0 z-50 overflow-y-auto bg-cream focus:outline-none dark:bg-life-900" role="dialog" aria-modal="true" aria-label={t('Just the first step')} data-first-step>
       <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-5 p-4 sm:p-8">
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 break-words text-sm text-gray-600 dark:text-life-200">{view ? view.name : ''}</p>

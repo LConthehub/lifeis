@@ -335,7 +335,7 @@ const ACROSS = new Set(['get_everywhere', 'get_use_soon', 'get_afford', 'get_day
 /** What each look-up, and each part of the facts, is called under an answer. */
 const WHERE: Record<string, string> = {
   get_recipes: 'Recipes', get_pantry: 'Pantry', get_grocery_list: 'Grocery list', get_meal_plan: 'Meal plan', get_things: 'Things',
-  get_projects: 'Projects', get_spending: 'Spending', get_calendar: 'Calendar', get_media: 'Media',
+  get_projects: 'Projects', get_project: 'Projects', get_spending: 'Spending', get_calendar: 'Calendar', get_media: 'Media',
   find_recipes: 'Recipes', get_meals: 'Meal plan', find_things: 'Things', get_lists: 'Media', get_wishlist: 'Wishlist', get_jottings: 'Jottings', jottings: 'Jottings',
   recipes: 'Recipes', pantry: 'Pantry', grocery_list: 'Grocery list', meals_this_week: 'Meal plan', things: 'Things', projects: 'Projects',
   spending_this_month: 'Spending', calendar_next_30_days: 'Calendar', busy_times: 'Calendar', media: 'Media',

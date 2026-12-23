@@ -77,11 +77,12 @@ intro: Life Is is built so that nobody else holds your household.
 
 ## price
 heading: One fair price
-intro: The kitchen by hand is free for good, up to 25 recipes. The rest is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
+intro: The kitchen by hand is free for good, up to 25 recipes. Cooking mode, belongings, upkeep, projects, calendar, money and more are free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Free to try
   - Your first 25 recipes, the week, groceries, the pantry, backups, and connecting to your own server: free for good
-  - The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks), more recipes, and everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
+  - Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money: free for 14 days
+  - Unlock Life Is, $14.99 once, through Google Play, for that phone: keeps them and adds more recipes and color themes
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included

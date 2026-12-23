@@ -522,6 +522,37 @@ it('changes pantry amounts only with their own tick, which is set in Settings an
   expect(await listed()).not.toContain('add_to_pantry');
 });
 
+it('sets up a whole repair over /mcp, says how to on connecting, and the person sees it in Life Is', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const hello = async (token: string) => (await rpc(app, token, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })).json.result.instructions as string;
+  const reader = await connect(admin, app, { sections: ['projects'], may_add: false });
+  expect(await hello(reader.access_token)).not.toMatch(/repair/);
+  const { access_token: access } = await connect(admin, app, { sections: ['things', 'projects'], may_add: true });
+  expect(await hello(access)).toMatch(/To set up a repair/);
+
+  const kind = (await admin.post('/api/things/kinds', { name: 'Tools', fields: [] })).json.find((k: { name: string }) => k.name === 'Tools') as { name: string };
+  const wrench = Number(/Its id is (\d+)/.exec((await call(app, access, 'add_thing', { name: 'Socket wrench', kind: kind.name })).json.result.content[0].text)![1]);
+  const made = await call(app, access, 'add_project', { name: 'Mower tune-up', activity: 'Home repair', steps: ['Tip out the old oil', 'Fill it up'], uses: [{ thing_id: wrench }, { name: 'Air filter' }], costs: [{ what: 'Air filter', planned_cents: 899 }] });
+  expect(made.json.result.isError).toBeUndefined();
+  const id = Number(/Its id is (\d+)/.exec(made.json.result.content[0].text)![1]);
+
+  // On the project's own page.
+  const page = (await admin.get(`/api/projects/${id}`)).json;
+  expect(page).toMatchObject({ name: 'Mower tune-up', activity: 'Home repair', steps: [{ text: 'Tip out the old oil' }, { text: 'Fill it up' }], lines: [{ item_id: wrench, label: 'Socket wrench' }, { item_id: null, label: 'Air filter' }], costs: [{ label: 'Air filter', planned_cents: 899, paid_on: null }] });
+  // Read back over /mcp; changing and removing stay refused until their own boxes are checked.
+  const read = JSON.parse((await call(app, access, 'get_project', { id })).json.result.content[0].text).project;
+  expect(read.steps.map((x: { text: string }) => x.text)).toEqual(['Tip out the old oil', 'Fill it up']);
+  const off = await call(app, access, 'change_project_step', { id: read.steps[0].id, done: true });
+  expect(off.json.result.isError).toBe(true);
+  const connection = (await admin.get('/api/connector')).json.connections.find((c: { may_add: boolean }) => c.may_add) as { id: number };
+  await admin.put(`/api/connector/connections/${connection.id}`, { may_edit: true });
+  expect((await call(app, access, 'change_project_step', { id: read.steps[0].id, done: true })).json.result.isError).toBeUndefined();
+  expect((await admin.get(`/api/projects/${id}`)).json).toMatchObject({ steps_done: 1, next_step: { text: 'Fill it up' } });
+  expect((await call(app, access, 'remove_from_project', { step_ids: [read.steps[0].id] })).json.result.isError).toBe(true);
+});
+
 it('checks off and removes grocery lines only with their own tick, set in Settings', async () => {
   const admin = await owner();
   await admin.put('/api/connector/household', { on: true });
