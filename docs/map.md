@@ -163,6 +163,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 "Things" are what a person keeps (tools, fabric, anything). "Places" are where they are kept.
 
+- A thing's unfinished projects: `itemProjects` in `core/src/inventory.ts`, `GET /api/things/items/:id/projects`, the **Projects** box on
+  `frontend/src/pages/Thing.jsx` (`data-section="on-projects"`). Tests: `core/tests/thingProjects.test.ts`, walk-through `thing-projects`
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),

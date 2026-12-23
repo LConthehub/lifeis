@@ -21,6 +21,7 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   you own before it says to buy something, and never to guess a size. It can check off, change, move and remove steps,
   uses and planned costs, each with the box for that checked. It never marks a cost paid. An AI app that already had
   **Projects** checked can now read a project's steps and notes too. Guide: `docs/guide/ai-app.md`.
+- A thing's page lists the unfinished projects it is on, under **Projects**, with where each one is at. Tap one to open it.
 - **Wide** or **Normal** for each box in Customize Home.
 - Checking out a stack: pick who, then scan one thing after another. What is on the shelf is checked out, and what is
   out comes back, with **Undo** and **Change date**. **Checked out** is now its own page. Each check out is due in 14
