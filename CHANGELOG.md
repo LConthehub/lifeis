@@ -16,8 +16,13 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
-- Website: a **Things to ask** page with 20 requests to copy into a connected AI app, each with the boxes it needs.
-  Linked from the AI app guide, the Meal plan prompt builder and the README.
+- Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
+  Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
+  or at the next meal planned today. The project's button goes away when the project is finished or paused.
+- **Shop** opens the grocery list ready for the store: tap a store's name, check things off, type a price if you like, and
+  choose **Done at** the store. The rest of the page waits until you choose **Done**.
+- **Find on this list** on Groceries. It looks through every store, what is in the buggy and the next trip, and can add what
+  is not there. The search at the top finds grocery lines too, and opens the list at that line.
 - Your AI app can set up a whole repair, or any other project, in one go: the steps in order, the tools and parts it uses
   (linked to the things you own, with where each is kept) and what you still have to pay for. It is told to look at what
   you own before it says to buy something, and never to guess a size. It can check off, change, move and remove steps,
@@ -30,6 +35,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   days (a household setting), and the morning list mentions what is past due. **Who had it** and **Who had what before**
   keep who had each copy and when; a kid sign-in sees only their own turns. The download has `checkout-history.csv`.
   (Migration 141.)
+- Website: a **Things to ask** page with 20 requests to copy into a connected AI app, each with the boxes it needs.
+  Linked from the AI app guide, the Meal plan prompt builder and the README.
 - Staple meals: a recipe can have a Household star (a filled star, a go-to the whole household shares) and your own Mine
   star (an outline, only visible to you), each with its words. The recipe list can show only starred recipes. **Suggest a
   meal**, when you add a meal to the week, offers the household's go-tos first, only when you ask. Your AI app can read
