@@ -762,7 +762,6 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
-| `askReview.js` | The store's own rating box, after cooking (`LifeIsReview.swift`, `LifeIsReview.java`). When and how often are two numbers at the top. `CookingView.jsx` sends `lifeis-cooked` when cooking ends; only `main.jsx` listens. Test `core/tests/askReview.test.ts`, walk-through `ask-rating-phone`. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
 | `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
 | `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |
@@ -781,8 +780,7 @@ Other files for the phone app:
 - Android settings, in `frontend/android/app/src/main`:
   - `AndroidManifest.xml`: what the app may do (camera, internet, notifications) and the links it opens.
   - `java/living/lifeis/app/MainActivity.java`: starts Capacitor. `LifeIsBilling.java` talks to Google Play for the
-    unlock (Play Billing 8.3.0), `LifeIsPrint.java` opens the phone's print screen, and
-    `LifeIsReview.java` asks Google Play for its rating box (Play In-App Review 2.0.2).
+    unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).

@@ -182,7 +182,6 @@ const SUITE = [
   { specs: ['trial'], phone: true },
   { specs: ['trial-iphone'], phone: true },
   { specs: ['cooking-lock-phone'], phone: true },
-  { specs: ['ask-rating-phone'], phone: true },
   { specs: ['lookups-phone'], phone: true },
   { specs: ['unlock'], phone: true },
   { specs: ['free-recipes'], phone: true },

@@ -409,13 +409,11 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     box.current?.focus();
   };
 
-  const afterDone = (trouble) => {
+  const afterDone = () => {
     const was = finished;
     setFinished(null);
     if (!was) return;
     if (was.none) onDone(); else setActiveId(was.rest);
-    // Finished, with nothing else on the go: the phone app may ask for a rating now (device/askReview.js). Nothing else listens.
-    if (was.none && !trouble && cook.timers.length === 0) window.dispatchEvent(new Event('lifeis-cooked'));
   };
 
   // ---------- fixing a step ----------
@@ -772,7 +770,7 @@ function DoneScreen({ finished, onClose }) {
         )}
         {said && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-base text-life-800 dark:bg-life-700 dark:text-life-100">{said}</p>}
         {problem && <p role="alert" className="text-base text-red-700 dark:text-red-300">{problem}</p>}
-        <button type="button" onClick={() => onClose(Boolean(problem))} className="min-h-[56px] w-full rounded-full bg-gradient-to-br from-life-500 to-life-700 px-8 text-lg font-semibold text-white shadow-md">{started ? t('Close') : t('Skip')}</button>
+        <button type="button" onClick={onClose} className="min-h-[56px] w-full rounded-full bg-gradient-to-br from-life-500 to-life-700 px-8 text-lg font-semibold text-white shadow-md">{started ? t('Close') : t('Skip')}</button>
       </div>
     </div>
   );

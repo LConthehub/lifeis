@@ -21,7 +21,6 @@
 		A11FE0010000000000000003 /* LifeIsPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000003 /* LifeIsPrint.swift */; };
 		A11FE0010000000000000005 /* LifeIsWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000005 /* LifeIsWatch.swift */; };
 		A11FE0010000000000000006 /* LifeIsListen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000006 /* LifeIsListen.swift */; };
-		A11FE0010000000000000007 /* LifeIsReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000007 /* LifeIsReview.swift */; };
 		B22FE00100000000000000B1 /* WatchMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B1 /* WatchMain.swift */; };
 		B22FE00100000000000000B2 /* CookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B2 /* CookStore.swift */; };
 		B22FE00100000000000000B3 /* CookScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B3 /* CookScreen.swift */; };
@@ -140,7 +139,6 @@
 		A11FE0020000000000000003 /* LifeIsPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsPrint.swift; sourceTree = "<group>"; };
 		A11FE0020000000000000005 /* LifeIsWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsWatch.swift; sourceTree = "<group>"; };
 		A11FE0020000000000000006 /* LifeIsListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsListen.swift; sourceTree = "<group>"; };
-		A11FE0020000000000000007 /* LifeIsReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsReview.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B0 /* WatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B22FE00200000000000000B1 /* WatchMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMain.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B2 /* CookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStore.swift; sourceTree = "<group>"; };
@@ -258,7 +256,6 @@
 				A11FE0020000000000000005 /* LifeIsWatch.swift */,
 				F66FE00200000000000000B2 /* LifeIsCooking.swift */,
 				A11FE0020000000000000006 /* LifeIsListen.swift */,
-				A11FE0020000000000000007 /* LifeIsReview.swift */,
 				C33FE00200000000000000B8 /* LifeIsShare.swift */,
 				C33FE00200000000000000B7 /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -554,7 +551,6 @@
 				F66FE00100000000000000A1 /* CookGlance.swift in Sources */,
 				F66FE00100000000000000C1 /* Look.swift in Sources */,
 				A11FE0010000000000000006 /* LifeIsListen.swift in Sources */,
-				A11FE0010000000000000007 /* LifeIsReview.swift in Sources */,
 				C33FE00100000000000000B8 /* LifeIsShare.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

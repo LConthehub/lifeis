@@ -6,7 +6,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import axios from 'axios';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
@@ -21,7 +21,6 @@ import Welcome from './Welcome.jsx';
 import CouldNotOpen from './CouldNotOpen.jsx';
 import { makeUnlock } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
-import { followCooking } from './askReview.js';
 import { clearSignOutState } from '../screenGuard.js';
 import { leaveForFresh, olderOnes, switchToOld } from './oldData.js';
 import { t } from '../lang.js';
@@ -37,11 +36,6 @@ if (remindsHere) import('./phoneReminders.js').then((m) => m.followReminderTaps(
 // Printing works the same wherever the household is kept. Only the phone apps need this: Android's plugin is
 // LifeIsPrint.java, the iPhone's is LifeIsPrint.swift. A browser prints by itself.
 if (['android', 'ios'].includes(Capacitor.getPlatform())) printOnPhone();
-// The store's own rating box, now and then after cooking (askReview.js). In a browser, where the app is only tried out, a
-// walk-through can hand in a stand-in as window.lifeisTryReview; without one nothing listens.
-const Review = registerPlugin('LifeIsReview');
-if (onPhone) followCooking({ kept, ask: () => Review.ask() });
-else if (window.lifeisTryReview) followCooking({ kept, ask: async () => window.lifeisTryReview() });
 /** The one-time unlock (unlock.js), once Life Is is keeping things on this device. */
 let unlock = null;
 

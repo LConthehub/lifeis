@@ -16,8 +16,6 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
-- The phone app now and then lets the store show its own rating box, after you finish cooking on three different days, and
-  then not again for about four months. Nothing is asked first and nothing is offered for a rating.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
   Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
   or at the next meal planned today. The project's button goes away when the project is finished or paused.
