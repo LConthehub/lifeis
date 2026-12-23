@@ -35,9 +35,9 @@
  * mode the `next` items carry only their time (no `text` at all), so no title can reach the face. The empty picture
  * sent on sign-out has an empty `next` and "counts".
  *
- * "Groceries" on the watch face (WatchFace/MoreFaces.swift) shows only how many lines are still to buy. The watch counts them
- * itself from this picture, so a check made there changes the count at once. `faceWords` also decides whether the "Cooking" piece
- * and the Lock Screen may name the dish and the step (setWatchNames in watchCook.js).
+ * The watch face piece (WatchFace/WatchFace.swift) also shows how many lines are still to buy during a store trip. The watch
+ * counts them itself from this picture and what was checked there, so a check changes the count at once. `faceWords` also
+ * decides whether it may name the store, the project, the dish and the step (setWatchNames in watchCook.js for cooking).
  *
  * `day`: the picture also says which day it was made for (the phone's own date, YYYY-MM-DD, the same as `today` here).
  * The watch face drops the dinner line when that is not the watch's today, and shows only counts (no titles, no dinner)
@@ -147,6 +147,7 @@ const words = () => ({
   doneStep: t('Done, next step'),
   finishProject: t('Finish the project'),
   stepOf: t('Step {n} of {total}'),
+  doneButton: t('Done'),
   repair: t('Project'),
   next: t('Next'),
 });
@@ -321,7 +322,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   // The newest thing from the watch that has been dealt with. The picture says it back, so the watch knows its marks arrived.
   const heardKey = `lifeis.watchHeard.${who}`;
   let dealt = 0;
-  try { dealt = Number(sessionStorage.getItem(heardKey)) || 0; } catch { /* none kept */ }
+  try { dealt = Number(localStorage.getItem(heardKey)) || 0; } catch { /* none kept */ }
   let thingsKept = { at: 0, value: [] };
   let dinnerKept = { key: '', at: 0, value: null };
   const appliedKey = `lifeis.watchApplied.${who}`;
@@ -498,7 +499,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     again = true;   // whatever the watch did, the affected part is read again at once
     line = line.then(() => apply(message)).catch(() => {}).then(() => {
       dealt = Math.max(dealt, at);
-      try { sessionStorage.setItem(heardKey, String(dealt)); } catch { /* kept here only */ }
+      try { localStorage.setItem(heardKey, String(dealt)); } catch { /* kept here only */ }
       return send(true);
     });
   };
