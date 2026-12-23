@@ -2,6 +2,7 @@
 //   node e2e/iphone-pictures/shoot.mjs <duo|iphone|iphone-middle|ipad|watch>
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,7 +23,7 @@ const run = (cmd, args, options = {}) => {
   const done = spawnSync(cmd, args, { encoding: 'utf8', timeout: 300_000, maxBuffer: 64 * 1024 * 1024, ...options });
   return { ok: done.status === 0, text: `${done.stdout ?? ''}${done.stderr ?? ''}`.trim() };
 };
-const sim = (...args) => run('xcrun', ['simctl', ...args]);
+const sim = (...args) => run('xcrun', ['simctl', ...args], args[0] === 'io' ? { timeout: 45_000 } : {});
 const must = (...args) => { const done = sim(...args); if (!done.ok) throw new Error(`simctl ${args.join(' ')}: ${done.text}`); return done.text; };
 
 const types = JSON.parse(execFileSync('xcrun', ['simctl', 'list', '-j', 'devicetypes'], { encoding: 'utf8' })).devicetypes;
@@ -47,6 +48,12 @@ function boot(device) {
   const done = run('xcrun', ['simctl', 'bootstatus', device.udid, '-b'], { timeout: 480_000 });
   if (!done.ok) throw new Error(`boot: ${done.text.slice(-400)}`);
   say('booted', device.name);
+}
+/** A simulator that has just started keeps a small Mac busy for minutes, and an app opened then can hang. Waits for that to pass, 4 minutes at most. */
+async function calm(most = 240) {
+  const until = Date.now() + most * 1000;
+  while (Date.now() < until && os.loadavg()[0] > os.cpus().length * 1.5) await sleep(5000);
+  say('load', os.loadavg().map((n) => n.toFixed(1)).join(' '), 'on', os.cpus().length, 'cores,', Math.round(os.freemem() / 1048576), 'MB free');
 }
 
 const launch = (udid, id, more = {}) => {
@@ -76,6 +83,7 @@ async function ask(code, wait = 30_000) {
 }
 
 async function openApp(device) {
+  await calm();
   rmSync(box, { recursive: true, force: true }); mkdirSync(box, { recursive: true });
   must('install', device.udid, app);
   launch(device.udid, APP);
@@ -96,7 +104,7 @@ async function openApp(device) {
  * changing. A simulator on a shared Mac can take many seconds. No picture is taken of a page that never got there.
  */
 async function settled(wants, inside = 'main') {
-  let last = null; let same = 0; const until = Date.now() + 90_000;
+  let last = null; let same = 0; const until = Date.now() + 60_000;
   while (Date.now() < until) {
     const text = await ask(`return document.querySelector(${JSON.stringify(inside)})?.innerText ?? ''`).catch(() => null);
     same = text !== null && text === last ? same + 1 : 0; last = text;
@@ -157,7 +165,7 @@ const roast = async () => {
 };
 const leave = () => press('Leave', '[data-cooking]').catch((e) => say(e.message));
 const STORE = [
-  ['01-home', '/', /Don't forget[\s\S]*Garage shelves[\s\S]*Morning/],
+  ['01-home', '/', /Don't forget[\s\S]*Garage shelves[\s\S]*Jot it down[\s\S]*of \d+ done/],
   ['02-week', '/week', /Sheet-pan chicken tacos[\s\S]*Leek and potato soup/],
   ['03-recipe', roast],
   ['04-cooking', async () => { await roast(); await press('Start cooking'); await settled(/Brown the roast[\s\S]*Next step/, '[data-cooking]'); }, null, leave],
@@ -175,18 +183,44 @@ const CHECKS = [
   ['19-popup', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
 ];
 
-async function tour(device, folder, { display = null, only = null, pages = STORE } = {}) {
-  const list = []; notes.devices[folder] = { ...device, pages: list };
-  for (const [name, where, wants, after] of pages.filter(([n]) => !only || only.some((o) => n.includes(o)))) {
-    try {
-      if (typeof where === 'string') await go(where, wants); else await where();
-      const size = shoot(device, folder, name, display);
-      list.push({ name, size, ...(await measure()) });
-      if (after) await after();
-    } catch (problem) { say(folder, name, problem.message); list.push({ name, problem: problem.message }); }
+/** Starts the app again, for when it has stopped answering. What is kept in it stays. */
+async function again(device) {
+  say('starting the app again');
+  launch(device.udid, APP);
+  for (let i = 0; i < 40; i += 1) {
+    await sleep(3000);
+    if (await ask("return window.picturesStage === 'ready' && document.querySelector('main h1') ? 'yes' : 'no'", 10_000).catch(() => 'no') === 'yes') { await sleep(3000); return true; }
   }
+  return false;
+}
+
+/** Takes each page's picture. Pages that did not come out are tried again after starting the app again, up to three rounds. */
+async function tour(device, folder, { display = null, only = null, pages = STORE, minutes = 14 } = {}) {
+  const list = []; notes.devices[folder] = { ...device, pages: list };
+  const until = Date.now() + minutes * 60_000;
+  let left = pages.filter(([n]) => !only || only.some((o) => n.includes(o)));
+  for (let round = 1; round <= 3 && left.length && Date.now() < until; round += 1) {
+    if (round > 1) await again(device);
+    const missed = [];
+    for (const page of left) {
+      const [name, where, wants, after] = page;
+      if (Date.now() > until) { missed.push(page); continue; }
+      try {
+        if (typeof where === 'string') await go(where, wants); else await where();
+        const size = shoot(device, folder, name, display);
+        if (!size) throw new Error('No picture came back');
+        list.push({ name, size, round, ...(await measure()) });
+        if (after) await after();
+      } catch (problem) {
+        say(folder, name, problem.message); missed.push(page);
+        if (/did not answer|No picture/.test(problem.message)) await again(device);
+      }
+    }
+    left = missed;
+  }
+  for (const [name] of left) list.push({ name, problem: 'never came out' });
   writeFileSync(path.join(out, 'report.json'), JSON.stringify(notes, null, 1));
-  say(folder, 'done', list.filter((p) => p.size).length, 'pictures');
+  say(folder, 'done', list.filter((p) => p.size).length, 'pictures, missing', left.map(([n]) => n).join(' ') || 'none');
 }
 
 // ---------- the iPhone Duo ----------
@@ -314,53 +348,38 @@ async function unlockScreen(device, folder) {
 }
 
 async function plain(names, folder) {
-  const device = makeDevice(names, 'iOS', '27.0');
+  const device = makeDevice(names, 'iOS', '27.2');
   boot(device); niceBar(device.udid);
   await openApp(device);
   await tour(device, folder);
   return device;
 }
 
-/** What the iPhone would hand the watch: the grocery list, today, projects, and one dish being cooked. */
-async function forWatch() {
-  await go('/');
-  await ask(`window.lifeisTryWatch = { showHome: async ({ home }) => { window.picturesHome = home; }, show: async ({ cook }) => { if (JSON.parse(cook).dishes.length) window.picturesCook = cook; }, status: async () => ({ supported: true, paired: true, installed: true, reachable: true }), addListener: async () => ({ remove() {} }) };
-    localStorage.setItem('lifeis.watchOn', 'on'); dispatchEvent(new Event('lifeis-watch-on')); return 'ok'`);
-  for (let i = 0; i < 30; i += 1) {
-    await sleep(1500);
-    if (await ask("const h = window.picturesHome ? JSON.parse(window.picturesHome) : null; return h && h.groceries.length && h.today.length && h.projects?.length ? 'yes' : 'no'") === 'yes') break;
-  }
-  await roast(); await press('Start cooking'); await settled(/Next step/, '[data-cooking]'); await sleep(2500);
-  const [home, cook] = JSON.parse(await ask('return JSON.stringify([window.picturesHome ?? null, window.picturesCook ?? null])'));
-  await press('Leave', '[data-cooking]').catch(() => {});
-  await ask("localStorage.removeItem('lifeis.watchOn'); return 'ok'");
-  if (!home) throw new Error('Nothing for the watch');
-  writeFileSync('/tmp/watch-home.json', home); if (cook) writeFileSync('/tmp/watch-cook.json', cook);
-  writeFileSync(path.join(out, 'watch-data.json'), JSON.stringify({ home: JSON.parse(home), cook: cook ? JSON.parse(cook) : null }, null, 1));
-}
-
+/** The watch app, given a made-up picture kept in watch-data.json (what the iPhone app once handed it), so it needs no iPhone here. */
 async function watch() {
-  if (!existsSync('/tmp/watch-home.json')) throw new Error('The iPhone made nothing for the watch');
+  const data = JSON.parse(readFileSync(path.join(here, 'watch-data.json'), 'utf8'));
   const device = makeDevice(watchNames, 'watchOS', '27.0');
-  boot(device);
+  boot(device); await calm();
   must('install', device.udid, watchApp);
   rmSync(box, { recursive: true, force: true }); mkdirSync(box, { recursive: true });
-  const cooking = existsSync('/tmp/watch-cook.json');
-  writeFileSync(`${box}/home.json`, readFileSync('/tmp/watch-home.json'));
-  if (cooking) writeFileSync(`${box}/cook.json`, readFileSync('/tmp/watch-cook.json'));
+  writeFileSync(`${box}/home.json`, JSON.stringify({ ...data.home, at: Date.now() }));
+  writeFileSync(`${box}/cook.json`, JSON.stringify({ ...data.cook, at: Date.now() }));
   const list = []; notes.devices.watch = { ...device, pages: list };
-  for (const page of ['groceries', 'today', 'outOf', 'projects', ...(cooking ? ['cooking'] : [])]) {
+  for (const [name, page, cook] of [['01-cooking', 'cooking', true], ['02-groceries', 'groceries'], ['03-today', 'today'], ['04-projects', 'projects'], ['05-out-of-it', 'outOf']]) {
     try {
-      launch(device.udid, WATCH, { LIFEIS_PAGE: page, ...(page === 'cooking' ? { LIFEIS_COOK: '1' } : {}) });
-      await sleep(list.length ? 8000 : 20_000);
-      list.push({ name: page, size: shoot(device, 'watch', page) });
-    } catch (problem) { say('watch', page, problem.message); list.push({ name: page, problem: problem.message }); }
+      launch(device.udid, WATCH, { LIFEIS_PAGE: page, ...(cook ? { LIFEIS_COOK: '1' } : {}) });
+      // Two pictures: the first may come before a slow watch has drawn the page. The later one is the one to use.
+      await sleep(list.length ? 12_000 : 45_000);
+      shoot(device, 'watch-early', name);
+      await sleep(10_000);
+      list.push({ name, size: shoot(device, 'watch', name) });
+    } catch (problem) { say('watch', name, problem.message); list.push({ name, problem: problem.message }); }
   }
 }
 
 const jobs = {
   duo,
-  async iphone() { const device = await plain(phoneNames, 'iphone-large'); await forWatch().catch((e) => { say('for the watch:', e.message); notes.watchData = e.message; }); await unlockScreen(device, 'iphone-unlock').catch((e) => { say('unlock:', e.message); notes.unlock = e.message; }); sim('shutdown', device.udid); },
+  async iphone() { const device = await plain(phoneNames, 'iphone-large'); await unlockScreen(device, 'iphone-unlock').catch((e) => { say('unlock:', e.message); notes.unlock = e.message; }); sim('shutdown', device.udid); },
   async 'iphone-middle'() { const device = await plain(middleNames, 'iphone-middle'); sim('shutdown', device.udid); },
   async ipad() { const device = await plain(padNames, 'ipad'); sim('shutdown', device.udid); },
   watch,

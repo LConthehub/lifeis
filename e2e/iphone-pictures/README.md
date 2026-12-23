@@ -10,6 +10,7 @@ the demo (`server/src/demoFill.ts`). No real data is used, and nothing is signed
 - `shoot.mjs` starts each device, opens the pages, takes the pictures and measures each page.
 - `fold.m` folds, opens and turns the iPhone Duo simulator. Apple has no command for that, so it sends what Xcode's own
   hinge slider sends. An Xcode update can break it.
-- `plan.json` says which devices to do.
+- `plan.json` says which devices to do, and can name the commit whose app is pictured.
+- `watch-data.json` is a made-up grocery list, day, projects and recipe for the watch app.
 
 The pictures come back as the run's artifacts, one for each device (`pictures-duo` and so on).

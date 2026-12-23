@@ -133,6 +133,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Apple Watch
+        if: success() && contains(steps.plan.outputs.devices, ',watch,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs watch
+
+      - name: Keep the pictures (Apple Watch)
+        if: always() && contains(steps.plan.outputs.devices, ',watch,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-watch
+          path: iphone-pictures/watch
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: iPhone, large
         if: success() && contains(steps.plan.outputs.devices, ',iphone,')
         timeout-minutes: 30
@@ -160,21 +175,6 @@ jobs:
         with:
           name: pictures-iphone-middle
           path: iphone-pictures/iphone-middle
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Apple Watch
-        if: success() && contains(steps.plan.outputs.devices, ',watch,')
-        timeout-minutes: 30
-        continue-on-error: true
-        run: node e2e/iphone-pictures/shoot.mjs watch
-
-      - name: Keep the pictures (Apple Watch)
-        if: always() && contains(steps.plan.outputs.devices, ',watch,')
-        uses: actions/upload-artifact@v4
-        with:
-          name: pictures-watch
-          path: iphone-pictures/watch
           if-no-files-found: ignore
           retention-days: 7
 
