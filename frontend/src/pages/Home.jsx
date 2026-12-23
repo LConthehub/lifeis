@@ -9,6 +9,7 @@ import TripCard from '../components/TripCard';
 import { SealCheck } from '../components/Preserving';
 import { Badge, Open } from '../components/ServiceLinks';
 import { StartCard, WeeklyCard, START_CHANGED } from '../components/Start';
+import { COOKED } from '../components/QuickButtons';
 import { RoutinesCard } from '../components/Routines';
 import GardenCard from '../components/GardenCard';
 import { HolidayRow } from '../components/HolidayCard';
@@ -169,7 +170,8 @@ export default function Home({ user }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     window.addEventListener(START_CHANGED, load);
-    return () => window.removeEventListener(START_CHANGED, load);
+    window.addEventListener(COOKED, load);
+    return () => { window.removeEventListener(START_CHANGED, load); window.removeEventListener(COOKED, load); };
   }, [load]);
   // The email card's messages come from the mail provider, so they are asked for apart and never hold the page up.
   const [post, setPost] = useState(null);

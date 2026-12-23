@@ -67,6 +67,8 @@ On a phone, the same words are in a bar along the bottom of the screen, each wit
 
 Under the top bar, each part has its own tabs, such as Week, Groceries and Recipes under **cooking**. When there are too many to fit, the tabs wrap onto a second line. Settings is at the top right.
 
+**Quick buttons.** Home has a row of buttons at the top. **Shop** opens the grocery list ready for the store. **Cook** opens cooking mode, at the dish you have going or the next meal planned today. With neither, it opens your recipes. When a project is marked **Working on it**, such as a repair, it gets a button too. On every other page, the gold button at the top opens the same choices.
+
 Only the parts you chose in step 3 above show up. You can change that in Settings.
 
 **The moving line.** The top of Home can carry one calm, slowly moving line: your next planned meal, the next thing to get ready and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a moving line on Home**. **Pause** stops it, and **Play** starts it again. It also stops while you point at it or after you tap it. If your device asks for less motion, nothing moves: the lines show one at a time. Uncheck **Say what each thing is** and the line says only when and how many ("Dinner tonight: on the plan", "3 running low"), so no one nearby can read what. With nothing to say there is no line. It reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
@@ -77,7 +79,7 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
 
 **Narrow a search.** Plain words work as always: every word has to be found, in any order. You can also say more, with words or symbols, and mix them:
 

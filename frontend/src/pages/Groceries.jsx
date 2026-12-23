@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import ArrangeAisles from '../components/ArrangeAisles';
@@ -24,6 +24,7 @@ import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { receiptGaps } from '../components/receiptGaps';
 import NoteText from '../components/NoteText';
+import { findOnList } from '../findOnList.js';
 
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
@@ -66,9 +67,22 @@ const couponWorth = (c, sign) => (c.percent_off !== null ? t('{n}% off', { n: c.
 const dealWorth = (d, sign) => (d.percent_off !== null ? t('{n}% off', { n: d.percent_off }) : t('{amount} off', { amount: money(d.cents_off, sign) }));
 const runsOut = (c) => (c.days_left === null ? null : c.days_left < 0 ? t('ran out') : c.days_left === 0 ? t('last day today') : c.days_left === 1 ? t('runs out tomorrow') : t('until {day}', { day: shortDay(c.expires_on) }));
 
-/** The grocery list, by aisle, with what things cost as you shop. Ticking something off puts it in the pantry. */
+/**
+ * The grocery list, by aisle, with what things cost as you shop. Ticking something off puts it in the pantry.
+ *
+ * Two things can come in the address. `?shop=1` (the Shop button) is the list ready for the store: the stores to tap, the
+ * find box and the lines, and nothing else until Done. `?find=milk` (an answer in the top search) opens with the find box filled in.
+ */
 export default function Groceries() {
   const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const shopping = params.get('shop') === '1';
+  const asked = params.get('find') ?? '';
+  const [find, setFind] = useState(asked);
+  useEffect(() => { if (asked) setFind(asked); }, [asked]);
+  const [wholeList, setWholeList] = useState(false);   // while shopping: every store's lines, not only this one's
+  // What was looked for leaves the address with it, so going back or a reload does not bring it up again.
+  const lookFor = (words) => { setFind(words); if (params.has('find')) setParams((was) => { const next = new URLSearchParams(was); next.delete('find'); return next; }, { replace: true }); };
   const adult = useSignInKind() === 'adult'; // scanning a note adds to-dos and groceries, which only an adult may
   const [items, setItems] = useState(null);
   const [home, setHome] = useState([]);              // what the pantry already has of what is on the list: [{ id, note }]
@@ -83,9 +97,11 @@ export default function Groceries() {
   const [laterText, setLaterText] = useState('');
   const [nextOpen, setNextOpen] = useState(false);     // the empty next-trip list stays a single row until someone asks for it
   const [needs, setNeeds] = useState([]);              // for each line still to get: the planned meals that need it, and whether it looks left over
-  const [noStoreOpen, setNoStoreOpen] = useState(false); // with only this store shown: whether the lines with no store are unfolded
+  const [noStorePick, setNoStoreOpen] = useState(null); // with only this store shown: whether the lines with no store are unfolded
+  const noStoreOpen = noStorePick ?? shopping;         // they can be got here too, so while shopping they start unfolded
   // How the list is laid out: by aisle, or by the store each thing is got at. Remembered on this device.
-  const [by, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
+  const [byPicked, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
+  const by = shopping ? 'aisle' : byPicked;            // in the store, the order to walk it in
   // By store: whether to show only where you are (with what can be got anywhere). Remembered on this device.
   const [justHere, setJustHere] = useState(() => { try { return window.localStorage.getItem('grocery-just-here') === '1'; } catch { return false; } });
   const onlyHere = (on) => { setJustHere(on); try { window.localStorage.setItem('grocery-just-here', on ? '1' : '0'); } catch { /* remembered for this visit only */ } };
@@ -141,11 +157,11 @@ export default function Groceries() {
 
   const sign = shop.currency;
   const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false, off_budget: false, snap: null, snap_fix: null, snap_food: false };
-  const add = async (e) => {
-    e.preventDefault();
+  const add = async (e, label = text) => {
+    e?.preventDefault();
     try {
       const before = new Set(items.map((g) => g.id));
-      const { data } = await axios.post('/api/kitchen/grocery', { label: text });
+      const { data } = await axios.post('/api/kitchen/grocery', { label });
       setItems(data); setText(''); loadShop(); loadAllergy();
       // Said right away, and nothing is blocked: the line is on the list either way.
       const have = await loadHome();
@@ -173,6 +189,7 @@ export default function Groceries() {
     const { data } = await axios.post(`/api/kitchen/grocery/${g.id}/tick`, { done: !g.done, put_away: putAway });
     setItems(data);
     setTreatSay('');
+    if (!g.done && find) lookFor('');                 // found and got: back to the list for the next one
     if (g.done) { await price(g, null); return; }
     const kept = lineOf(g);
     const mine = centsOf(typed[g.id] ?? '') ?? (kept.price_cents !== null && !kept.assumed ? kept.price_cents : null);
@@ -202,6 +219,12 @@ export default function Groceries() {
     setMessage(data.added ? plural(data.added, 'Added {n} item running low in the pantry.', 'Added {n} items running low in the pantry.') : t('Nothing in the pantry is running low.'));
   };
   const saveStore = async (e) => { if (!gate.ended && (e.target.value.trim() || null) !== shop.store) setShop((await axios.put('/api/shopping/settings', { store: e.target.value.trim() || null })).data); };
+  // The stores to tap while shopping: the ones with something left to get first, then the rest, each once.
+  const pickStore = gate.run(t('Sorting by store'), async (name) => {
+    setWholeList(false);
+    if ((shop.store || '') === name) return;
+    try { setShop((await axios.put('/api/shopping/settings', { store: name })).data); } catch (err) { setMessage(errorMessage(err, t("Couldn't save that. Try again."))); }
+  });
   // One tap moves a line to another store for this trip. Nothing moves unless this is tapped.
   const move = async (g, store) => {
     try { setShop((await axios.put(`/api/shopping/move/${g.id}`, { store })).data); } catch (err) { setMessage(errorMessage(err, t("Couldn't move that"))); }
@@ -238,7 +261,7 @@ export default function Groceries() {
   const storeOf = (g) => (lineOf(g).store || '').toLowerCase();
   const hereLines = here ? open.filter((g) => storeOf(g) === here) : [];
   const canNarrow = hereLines.length > 0 && open.some((g) => storeOf(g) !== here);
-  const narrowed = canNarrow && justHere;
+  const narrowed = canNarrow && (shopping ? !wholeList : justHere);
   const noStore = narrowed ? open.filter((g) => storeOf(g) === '') : [];
   const elsewhere = narrowed ? open.length - hereLines.length - noStore.length : 0;
   const listed = narrowed ? hereLines : open;
@@ -261,6 +284,13 @@ export default function Groceries() {
   const shownGroups = aisles;
   // The checkout check while still in the store: what is left to get here, by name.
   const leftHere = here && done.length > 0 ? hereLines : [];
+  // The find box looks through the whole list, whatever is folded away: every store, what is in the buggy, and the next trip.
+  const finding = find.trim() !== '';
+  const foundOpen = finding ? findOnList(open, find) : [];
+  const foundDone = finding ? findOnList(done, find) : done;
+  const foundNext = finding ? findOnList(next.items, find) : [];
+  const storesToTap = [...new Set([...(shop.stops || []).filter((x) => x.store && x.open > 0).map((x) => x.store), ...(shop.store ? [shop.store] : []), ...shop.stores])];
+  const atStore = (name) => name.toLowerCase() === here;
   const sums = shop.totals;
   const stops = shop.stops || [];
   const stopFor = (group) => stops.find((s) => (s.store || 'Any store').toLowerCase() === group.toLowerCase());
@@ -285,9 +315,28 @@ export default function Groceries() {
   // box, Scan and More (owner, Dec 17, 2026). The rest is under More until something is on the list.
   const bare = items.length === 0 && next.items.length === 0 && !nextOpen && shop.coupons.length === 0 && shop.book.length === 0 && !tripSet;
   const anyMoney = sums.trolley_cents > 0 || sums.left_cents > 0 || shop.coupons.length > 0;
+  // One line while shopping: a big box to check, its name, and the price. The rest is on the full list.
+  const storeRow = (g, l) => (
+    <li key={g.id} className="flex items-center gap-1 py-1" data-shop-line={g.label}>
+      <label className="flex min-h-[48px] min-w-0 flex-1 cursor-pointer items-center gap-3">
+        <input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={t('Got {name}', { name: g.label })} className="h-7 w-7 shrink-0 accent-life-600" />
+        <span className="min-w-0 flex-1 break-words text-base text-gray-800 dark:text-life-50">{g.label}
+          {(g.amount || l.usual_size) && <span className="ml-2 text-sm text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
+          {(finding || !narrowed) && l.likely_store && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{l.likely_store}</span>}
+          {l.coupons.length > 0 && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700"><Icon of="coupon" size={14} /> {t('coupon')}</span>}
+          {shop.snap_on && <SnapTag snap={l.snap} />}
+          {g.note && <span className="block text-xs text-gray-500 dark:text-life-300">{sayIt(g.note)}</span>}
+        </span>
+      </label>
+      {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
+      {!gate.ended && <input inputMode="decimal" value={typed[g.id] ?? (l.price_cents !== null && !l.assumed ? (l.price_cents / 100).toFixed(2) : '')} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} onBlur={() => keepTyped(g)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+        placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')} aria-label={t('Price of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 shrink-0 !px-2 text-right`} />}
+    </li>
+  );
   // One line still to get, as the list shows it. `aisle` is the heading it sits under.
   const lineRow = (g, aisle) => {
                 const l = lineOf(g);
+                if (shopping) return storeRow(g, l);
                 return (
                   <li key={g.id} className="flex flex-wrap items-start gap-x-0.5 gap-y-0 py-1">
                     <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={t('Got {name}', { name: g.label })} className="h-5 w-5 accent-life-600" /></label>
@@ -353,12 +402,19 @@ export default function Groceries() {
   };
   return (
     <div className="space-y-4">
+      {shopping ? (
+        <div className="flex flex-wrap items-center gap-2" data-shopping>
+          <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Shopping')}</h1>
+          <Link to="/groceries" className={`${quietButtonClass} min-h-[44px]`} data-shopping-done>{t('Done')}</Link>
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Groceries')}</h1>
         {!bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
         <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> {t('Scan')}</button>
       </div>
-      <TripCard again={again} />
+      )}
+      {!shopping && <TripCard again={again} />}
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
 
       {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
@@ -403,14 +459,51 @@ export default function Groceries() {
         </div>
       )}
 
-      <form onSubmit={add} className="flex w-full min-w-0 gap-2">
+      {shopping && storesToTap.length > 0 && (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5" role="group" aria-label={t('Which store')} data-stores>
+          {storesToTap.map((name) => (
+            <button key={name} type="button" onClick={() => pickStore(name)} aria-pressed={atStore(name) && !(canNarrow && wholeList)}
+              className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold ${atStore(name) && !(canNarrow && wholeList) ? 'bg-avocado-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-200 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{name}</button>
+          ))}
+          {canNarrow && <button type="button" onClick={() => setWholeList(true)} aria-pressed={wholeList}
+            className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold ${wholeList ? 'bg-avocado-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-200 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`} data-whole-list>{t('Whole list')}</button>}
+        </div>
+      )}
+      {shopping && here && open.length > 0 && hereLines.length === 0 && !finding && (
+        <p className="text-sm text-gray-600 dark:text-life-200" data-nothing-here>{t('Nothing left is set to {store}, so this is the whole list.', { store: shop.store })}</p>
+      )}
+
+      {(!shopping || open.length === 0) && <form onSubmit={add} className="flex w-full min-w-0 gap-2">
         <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder={t('Add something: 2 lb chicken thighs')} aria-label={t('Add to the list')} className={`${inputClass} min-h-[44px]`} />
         <FoodDatalist id="food-names" names={suggested} />
         <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>{t('Add')}</button>
-      </form>
+      </form>}
+
+      {(items.length > (shopping ? 0 : 1) || next.items.length > 0 || finding) && (
+        <div className="relative" data-find-box>
+          <Icon of="search" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-life-300" />
+          <input type="search" enterKeyHint="search" value={find} onChange={(e) => lookFor(e.target.value)} placeholder={t('Find on this list')} aria-label={t('Find on this list')} className={`${inputClass} min-h-[44px] !pl-10 !pr-12 [&::-webkit-search-cancel-button]:hidden`} />
+          {find && <button type="button" onClick={() => lookFor('')} aria-label={t('Clear what you typed')} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-life-200">✕</button>}
+        </div>
+      )}
+      {finding && (
+        <section className={cardClass} data-found aria-label={t('Found on the list')} aria-live="polite">
+          {foundOpen.length > 0 && <ul className="divide-y divide-life-50 dark:divide-life-700">{foundOpen.map((g) => lineRow(g, groupOf(g)))}</ul>}
+          {foundOpen.length === 0 && foundDone.length === 0 && foundNext.length === 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100" data-find-none>
+              <span className="mr-auto">{t('Not on the list.')}</span>
+              <button type="button" onClick={async (e) => { await add(e, find.trim()); }} className={`${buttonClass} min-h-[44px] max-w-full`} data-find-add><span className="truncate">{t('Add {name}', { name: find.trim() })}</span></button>
+            </div>
+          )}
+          {foundOpen.length === 0 && foundDone.length > 0 && <p className="text-sm text-gray-700 dark:text-life-100" data-find-got>{t('Already in the buggy. It is below.')}</p>}
+          {foundNext.length > 0 && (
+            <p className="mt-2 text-sm text-gray-700 first:mt-0 dark:text-life-100" data-find-next>{t('On the next-trip list: {list}', { list: foundNext.map((x) => x.label).join(', ') })}</p>
+          )}
+        </section>
+      )}
 
       {/* One row of controls: how the list is laid out, then More for the now-and-then tools. */}
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      {!shopping && <div className="flex flex-wrap items-center gap-2 text-sm">
         {open.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('How the list is laid out')}>
             <span className="text-xs text-gray-500 dark:text-life-300">{t('Laid out')}</span>
@@ -449,15 +542,15 @@ export default function Groceries() {
             </span>
           )}
         </MoreTools>
-      </div>
-      {by === 'aisle' && shop.aisle_order_from === 'learned' && shop.store_id !== null && open.length > 0 && (
+      </div>}
+      {!shopping && by === 'aisle' && shop.aisle_order_from === 'learned' && shop.store_id !== null && open.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-learned-note>
           {t('Order learned from your past trips to {store}.', { store: shop.store })}
           <button type="button" onClick={() => setModal({ arrange: true })} className="inline-flex min-h-[44px] items-center underline">{t('Set it by hand')}</button>
         </p>
       )}
-      {open.length > 0 && <AllergyLine status={allergy} />}
-      {stale.length > 0 && (
+      {open.length > 0 && !finding && <AllergyLine status={allergy} />}
+      {!shopping && !finding && stale.length > 0 && (
         <section className={cardClass} data-stale aria-label={t('Left over on the list')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Left over on the list?')}</h2>
           <p className="text-xs text-gray-500 dark:text-life-300">{t('Taken off, they wait in the trash for 30 days.')}</p>
@@ -475,7 +568,7 @@ export default function Groceries() {
           {stale.length > 1 && <div className="text-right"><button type="button" onClick={() => removeAll(stale)} className={`${quietButtonClass} min-h-[44px]`} data-stale-all>{plural(stale.length, 'Take {n} off', 'Take all {n} off')}</button></div>}
         </section>
       )}
-      <div className={cardClass}>
+      {!finding && <div className={cardClass} data-list>
         {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200" data-empty-list>{noRecipe.length > 0
           ? plural(noRecipe.length,'{names} has no recipe, so nothing was added for it. Add what it needs in the box above.', '{names} have no recipe, so nothing was added for them. Add what they need in the box above.', { names: mealNames(noRecipe) })
           : t('Nothing to buy yet. Add items in the box above, or plan meals from recipes and press "Make the grocery list" on the week.')}</p> : shownGroups.map((aisle) => (
@@ -488,7 +581,7 @@ export default function Groceries() {
         ))}
         {noStore.length > 0 && (
           <div className="mt-3 border-t border-life-50 pt-2 dark:border-life-700" data-no-store>
-            <button type="button" onClick={() => setNoStoreOpen((v) => !v)} aria-expanded={noStoreOpen} className="flex min-h-[44px] items-center text-xs font-semibold text-life-600 dark:text-life-300">
+            <button type="button" onClick={() => setNoStoreOpen(!noStoreOpen)} aria-expanded={noStoreOpen} className="flex min-h-[44px] items-center text-xs font-semibold text-life-600 dark:text-life-300">
               {noStoreOpen ? t('No store set ({n})', { n: noStore.length }) : plural(noStore.length, 'Show {n} with no store set', 'Show {n} with no store set')}
             </button>
             {noStoreOpen && <ul className="divide-y divide-life-50 dark:divide-life-700">{noStore.map((g) => lineRow(g, g.aisle || 'Everything else'))}</ul>}
@@ -497,12 +590,12 @@ export default function Groceries() {
         {elsewhere > 0 && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-elsewhere>
             {plural(elsewhere, '{n} more for other stores.', '{n} more for other stores.')}
-            <button type="button" onClick={() => onlyHere(false)} className="inline-flex min-h-[44px] items-center underline">{t('Show all')}</button>
+            <button type="button" onClick={() => (shopping ? setWholeList(true) : onlyHere(false))} className="inline-flex min-h-[44px] items-center underline">{t('Show all')}</button>
           </p>
         )}
-      </div>
+      </div>}
 
-      {items.length > 0 && (tripSet || snapSplit) && (
+      {!shopping && items.length > 0 && (tripSet || snapSplit) && (
         <section className={cardClass} data-trip-money aria-label={t("This trip's budget")}>
           <div className="flex items-center gap-2">
             <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{t('This trip')}</h2>
@@ -527,7 +620,7 @@ export default function Groceries() {
         </section>
       )}
 
-      {items.length > 0 && stops.some((s) => s.store) && (
+      {!shopping && items.length > 0 && stops.some((s) => s.store) && (
         <section className={cardClass} data-trip-card aria-label={t('The list by store')}>
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('The list by store')}</h2>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -555,13 +648,13 @@ export default function Groceries() {
         </section>
       )}
 
-      {!bare && putAwayBox}
-      {!bare && coldLastBox}
+      {!shopping && !bare && putAwayBox}
+      {!shopping && !bare && coldLastBox}
 
-      {!next.unavailable && next.items.length === 0 && !nextOpen && !bare && (
+      {!shopping && !next.unavailable && next.items.length === 0 && !nextOpen && !bare && (
         <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-next-trip-open>{t('Add for next trip')}</button>
       )}
-      {!next.unavailable && (next.items.length > 0 || nextOpen) && (
+      {!shopping && !next.unavailable && (next.items.length > 0 || nextOpen) && (
         <section className={cardClass} data-next-trip aria-label={t('The next-trip list')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Next trip')}{next.items.length > 0 ? ` (${next.items.length})` : ''}</h2>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Kept off today's list. They join the list once this trip is done.")}</p>
@@ -596,7 +689,7 @@ export default function Groceries() {
         </section>
       )}
 
-      {!wish.unavailable && wish.people.some((p) => p.items.length > 0) && (
+      {!shopping && !wish.unavailable && wish.people.some((p) => p.items.length > 0) && (
         <section className={cardClass} data-wishlists aria-label={t('Wishlists')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Wishlists')}</h2>
           <p className="text-xs text-gray-500 dark:text-life-300">{t('Gifts you spotted. Someone who signs in never sees their own list.')}</p>
@@ -634,14 +727,14 @@ export default function Groceries() {
         </section>
       )}
 
-      {done.length > 0 && (
-        <div className={cardClass}>
+      {foundDone.length > 0 && (
+        <div className={cardClass} data-got-it>
           <div className="mb-1 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-500 dark:text-life-300">{t('Got it ({n})', { n: done.length })}</h2>
             <button type="button" onClick={clearDone} className="min-h-[44px] px-1 text-xs text-life-600 hover:underline dark:text-life-200">{t('Clear these')}</button>
           </div>
           <ul>
-            {done.map((g) => {
+            {foundDone.map((g) => {
               const l = lineOf(g);
               return (
                 <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-0 py-1" data-got={g.label}>
@@ -651,12 +744,12 @@ export default function Groceries() {
                     className={`min-h-[44px] rounded px-1.5 text-sm ${l.price_cents === null ? 'text-life-600 underline dark:text-life-200' : l.assumed ? 'bg-honey-100 text-honey-700' : 'text-gray-700 dark:text-life-100'}`}>
                     {l.price_cents === null ? t('add price') : `${l.assumed ? '≈ ' : ''}${money(l.price_cents, sign)}`}
                   </button>
-                  <span className="flex basis-full items-center gap-2 pl-8 text-xs" role="group" aria-label={t('Marks for {name}', { name: g.label })}>
+                  {!shopping && <span className="flex basis-full items-center gap-2 pl-8 text-xs" role="group" aria-label={t('Marks for {name}', { name: g.label })}>
                     {[['taxable', 'Taxable'], ['treat', 'Treat'], ['off_budget', 'Off budget']].map(([key, label]) => (
                       <button key={key} type="button" aria-pressed={l[key]} onClick={() => mark(g, { [key]: !l[key] })} data-mark={key}
                         className={`inline-flex min-h-[44px] items-center rounded-full px-3 ${l[key] ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{t(label)}</button>
                     ))}
-                  </span>
+                  </span>}
                 </li>
               );
             })}
@@ -665,7 +758,18 @@ export default function Groceries() {
         </div>
       )}
 
-      {shop.coupons.length === 0 && !bare && (
+      {/* The store tools, within reach of a thumb under the list, and the way to finish here. */}
+      {shopping && (
+        <div className="flex flex-wrap gap-2" data-shopping-tools>
+          <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px] flex-1`}><Icon of="receipt" /> {t('Price tag')}</button>
+          <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px] flex-1`}><Icon of="scan" /> {t('Scan')}</button>
+          {stops.filter((s) => s.done > 0).map((s) => (
+            <button key={s.store || 'none'} type="button" onClick={() => setModal({ trip: s.store || '' })} className={`${buttonClass} min-h-[44px] basis-full`} data-done-at={s.store || ''}>{s.store ? t('Done at {store}', { store: s.store }) : t('Done at this store')}</button>
+          ))}
+        </div>
+      )}
+
+      {!shopping && shop.coupons.length === 0 && !bare && (
         <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-coupon-add>{t('+ Add a coupon')}</button>
       )}
       {shop.coupons.length > 0 && <div className={cardClass}>
@@ -694,10 +798,10 @@ export default function Groceries() {
         <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t("Check one to use it on today's trip.")}</p>
       </div>}
 
-      {shop.book.length === 0 && !bare && (
+      {!shopping && shop.book.length === 0 && !bare && (
         <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a book')}</button>
       )}
-      {shop.book.length > 0 && <div className={cardClass} data-book>
+      {!shopping && shop.book.length > 0 && <div className={cardClass} data-book>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Savings book')}</h2>
           <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>{t('+ Type in a book')}</button>
@@ -720,7 +824,7 @@ export default function Groceries() {
         )}
       </div>}
 
-      {anyMoney && (
+      {!shopping && anyMoney && (
         <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-life-300">{t('Prices are shown in')}
           <select value={sign} onChange={async (e) => setShop((await axios.put('/api/shopping/settings', { currency: e.target.value })).data)} aria-label={t('Money sign')} className="rounded border border-life-200 bg-card px-1 py-0.5 text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
             {[...new Set([sign, '$', '£', '€', 'kr', '¥', '₹', 'R'])].map((s) => <option key={s} value={s}>{s}</option>)}
