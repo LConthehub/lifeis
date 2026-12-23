@@ -435,9 +435,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
-  // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
+  // The watch's grocery list, and today's meals on an Apple Watch (the phone apps only; nothing happens anywhere else).
   const watchKind = user.kind ?? 'adult';
-  // Only once the person turned the Apple Watch on in Settings; turning it off stops this, which empties the watch.
+  // Only once the person turned the watch on in Settings; turning it off stops this, which empties the watch.
   const [watching, setWatching] = useState(watchOn);
   useEffect(() => { const look = () => setWatching(watchOn()); window.addEventListener(WATCH_CHANGED, look); return () => window.removeEventListener(WATCH_CHANGED, look); }, []);
   useEffect(() => (watching ? startWatchHome({ putAway: watchKind === 'adult', userId: user.id }) : undefined), [user.id, watchKind, watching]);

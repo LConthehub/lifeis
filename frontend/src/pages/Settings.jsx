@@ -44,7 +44,7 @@ import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
 import { CookLockService, WatchService } from '../components/WatchSwitch';
-import { watchCould } from '../device/watchCook';
+import { lockCould, watchCould, watchIsAndroid } from '../device/watchCook';
 import { shareCardsOffered } from '../device/shareCards';
 
 const IDLE_TEXT = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours'), 0: t('Stay signed in') };
@@ -101,8 +101,9 @@ const GROUPS = [
       { id: 'mail', title: t('Email'), words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
-      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, render: () => <Rowed><WatchService /></Rowed> },
-      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: watchCould, render: () => <Rowed><CookLockService /></Rowed> },
+      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: lockCould, render: () => <Rowed><WatchService /></Rowed> },
+      { id: 'watch', title: t('Android watch'), words: 'android pixel galaxy wear os watch wrist grocery list steps cooking remote', when: () => watchCould() && watchIsAndroid(), render: () => <Rowed><WatchService /></Rowed> },
+      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: lockCould, render: () => <Rowed><CookLockService /></Rowed> },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },

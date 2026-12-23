@@ -5,7 +5,7 @@ import { cardClass } from '../components/ui';
 import { linkedServer, onApple, onDevice, storeName, unlockTools } from '../where';
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
-import { LOCK, WATCH, cookLockOn, watchCould, watchOn } from '../device/watchCook';
+import { LOCK, WATCH, WATCH_ANDROID, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
 // yourself. It only reads what Life Is already knows (the same answers Settings and the privacy check-up use).
@@ -65,9 +65,12 @@ function connectionsFrom(d) {
   // The Android app only, and kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn() ? 'on' : 'off', PHONE_VOICE.sends, '/settings/connections#voice-search');
   // The iPhone app only: what Apple's own link copies to a watch, and what shows on the Lock Screen (device/watchCook.js).
-  if (watchCould()) {
+  if (lockCould()) {
     add('apple-watch', t('Apple Watch'), watchOn() ? 'on' : 'off', WATCH.sends, '/settings/connections#apple-watch');
     add('cooking-lock-screen', t('Cooking on the Lock Screen'), cookLockOn() ? 'on' : 'off', LOCK.sends, '/settings/connections#cooking-lock-screen');
+  } else if (watchCould()) {
+    // The Android app only: what Google's own link copies to a watch.
+    add('watch', t('Android watch'), watchOn() ? 'on' : 'off', WATCH_ANDROID.sends, '/settings/connections#watch');
   }
   if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through {store}', { store: t(storeName()) }), 'ask', null, '/settings/data#unlock', { says: onApple() ? `${PLAY_WORDS} ${t('The free trial starts there too, for $0.')}` : PLAY_WORDS });
   return rows;

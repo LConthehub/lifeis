@@ -16,6 +16,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- An app for Android watches (Wear OS 3 and later, such as a Pixel Watch): the grocery list, and the step you are cooking with
+  **Next step**, **Back** and its timer. Off until **Android watch** is turned on in Settings.
 - **Wide** or **Normal** for each box in Customize Home.
 - Checking out a stack: pick who, then scan one thing after another. What is on the shelf is checked out, and what is
   out comes back, with **Undo** and **Change date**. **Checked out** is now its own page. Each check out is due in 14

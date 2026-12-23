@@ -36,7 +36,8 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `scripts/lang-check.mjs` | Checks the Spanish against the pages: sentences with no Spanish, one sentence said two ways, and dropped {holes}. Reads files only. | JavaScript |
 | `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
-| `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
+| `frontend/android/` | The Android app shell. Mostly made by Capacitor; small hand-written files for Google Play billing, printing and talking to a watch (`LifeIsWatch.java`). | Java, Gradle |
+| `frontend/android/wear/` | The app for Android watches (Wear OS 3 and up, such as a Pixel Watch): the grocery list and a cooking remote. Hand-written, no Capacitor. `Kept.java` holds the rules and has tests, `Link.java` talks to the phone, `CookActivity.java` and `GroceryActivity.java` are the two screens. Its page side is `frontend/src/device/watchCook.js` and `watchHome.js`, shared with the Apple Watch. | Java, Gradle |
 | `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; small hand-written Swift files in `App/App/` for App Store buying, printing, talking to the watch (`LifeIsWatch.swift`) and voice in cooking mode (`LifeIsListen.swift`), and one that loads them. Each part (`App`, `Watch`, `Messages`, `WatchFace`, `CookingNow`) has a `PrivacyInfo.xcprivacy`, the privacy file Apple asks for: keep them true when the Swift code or a plugin changes. `App/Watch/` is the Apple Watch app (a cooking remote, timers, the grocery list, today's meals; five Swift files), built into the iPhone app. Its page-side code is `frontend/src/device/watchCook.js` and `watchHome.js`. `App/WatchFace/` is the watch face pieces "What's next", "Cooking" and "Groceries" (a WidgetKit extension inside the watch app: two Swift files, its own `Info.plist` and entitlements; it reads small copies the watch app keeps in an App Group, titles only if the person allowed names). `App/CookingNow/` is the step and timer on the iPhone's Lock Screen and in the watch's Smart Stack while cooking, started by `App/App/LifeIsCooking.swift`. `App/Shared/CookGlance.swift` decides what those may say, and `App/Shared/Look.swift` holds the theme's colors for them and the watch app. `App/Messages/` is the iMessage app (cards for a list, recipe, event, dinner vote and "Can you grab this?"; three Swift files, its own `Info.plist` and entitlements, an icon set), also built into the iPhone app. `App/App/LifeIsShare.swift` keeps the plain copy of what it may send in an App Group, only while the person turns on "Messages cards" in Settings. Page-side code: `frontend/src/device/shareCards.js` and `frontend/src/components/ShareCards.jsx`. Icons: `frontend/scripts/make-messages-art.py`. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
@@ -189,6 +190,13 @@ safe and private.** Losing it makes updating the Play app very hard.
 Some parts are hidden on Android only, because a personal Play account can't publish medicine features:
 Medicines, Caring for, Checkups, Check-in and Measures. The list is `frontend/src/storeHold.js`. Empty it to bring
 them back.
+
+**The watch app** (`frontend/android/wear`) is a second app in the same Gradle project, so `bundleRelease` also makes
+`frontend/android/wear/build/outputs/bundle/release/wear-release.aab`. It must have the phone app's ID and signing key, or
+Android will not let the two talk. Its `versionCode` counts from 100001 (in `wear/build.gradle`), so it never meets the
+phone's. In Play Console it goes on its own Wear OS track, which has to be turned on first (Advanced settings, Form factors)
+and has its own review by Google. Its rules are tested with `./gradlew :wear:testDebugUnitTest`. Not yet built with Gradle,
+sent to Play or tried on a real watch (Dec 22, 2026).
 
 An Android build is heavy on the owner's PC. Run it on its own.
 

@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react';
 import ServiceRow from './ServiceRow';
 import { OnOffBox } from './OnOff';
 import { t, said } from '../lang.js';
-import { LOCK, WATCH, WATCH_CHANGED, cookLockNames, cookLockOn, setCookLock, setCookLockNames, setWatchOn, watchOn } from '../device/watchCook';
+import { LOCK, WATCH_CHANGED, cookLockNames, cookLockOn, setCookLock, setCookLockNames, setWatchOn, watchIsAndroid, watchKind, watchOn } from '../device/watchCook';
 
-/** The Apple Watch in Settings, in the iPhone app only: what is copied, and the switch, kept on this phone (device/watchCook.js). */
+/** The watch in Settings, in the phone apps only (Apple Watch on an iPhone): what is copied, and the switch, kept on this phone (device/watchCook.js). */
 export function WatchService() {
   const [on, setOn] = useState(watchOn);
   const turn = (next) => { setWatchOn(next); setOn(next); };
+  const android = watchIsAndroid();
   return (
-    <ServiceRow icon="phone" title={t('Apple Watch')} line={t('Groceries, meals, steps and what is next on your wrist.')} on={on} anchors={['apple-watch']} data-watch-setting>
+    <ServiceRow icon="phone" title={t(watchKind().name)} line={android ? t('Groceries and cooking steps on your wrist.') : t('Groceries, meals, steps and what is next on your wrist.')} on={on} anchors={[android ? 'watch' : 'apple-watch']} data-watch-setting>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100" data-sends>
-        <span className="font-medium">{t("What it's sent:")}</span> {said(WATCH.sends)}
+        <span className="font-medium">{t("What it's sent:")}</span> {said(watchKind().sends)}
       </p>
-      <OnOffBox name="watch-on" label={t('Turn on Apple Watch')} checked={on} onChange={turn} />
-      <p className="text-xs text-gray-600 dark:text-life-200">{t('Only on this phone. Turning it off or signing out clears the watch.')}</p>
+      <OnOffBox name="watch-on" label={android ? t('Turn on Android watch') : t('Turn on Apple Watch')} checked={on} onChange={turn} />
+      <p className="text-xs text-gray-600 dark:text-life-200">{android ? t('Only on this phone. Turning it off or signing out clears the watch the next time the two connect.') : t('Only on this phone. Turning it off or signing out clears the watch.')}</p>
+      {android && <p className="text-xs text-gray-600 dark:text-life-200">{t('Needs a watch with Wear OS 3 or later, such as a Pixel Watch, and Life Is installed on it.')}</p>}
     </ServiceRow>
   );
 }
