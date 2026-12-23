@@ -1,0 +1,211 @@
+{
+ "home": {
+  "at": 1797988931001,
+  "day": "2026-12-23",
+  "groceries": [
+   {
+    "id": 5,
+    "text": "Dish soap",
+    "done": false
+   },
+   {
+    "id": 2,
+    "text": "eggs (1 dozen)",
+    "done": false
+   },
+   {
+    "id": 7,
+    "text": "Furnace filter 16x25",
+    "done": false
+   },
+   {
+    "id": 4,
+    "text": "Limes",
+    "done": false
+   },
+   {
+    "id": 1,
+    "text": "milk (1 gallon)",
+    "done": false
+   },
+   {
+    "id": 6,
+    "text": "Root beer",
+    "done": false
+   },
+   {
+    "id": 3,
+    "text": "Tortillas",
+    "done": false
+   }
+  ],
+  "today": [
+   {
+    "label": "Dinner",
+    "title": "Sheet-pan chicken tacos"
+   }
+  ],
+  "pantry": [
+   {
+    "id": 4,
+    "name": "Mayonnaise"
+   },
+   {
+    "id": 3,
+    "name": "vegetable broth"
+   },
+   {
+    "id": 6,
+    "name": "collards"
+   },
+   {
+    "id": 2,
+    "name": "Cream"
+   },
+   {
+    "id": 1,
+    "name": "flour"
+   },
+   {
+    "id": 5,
+    "name": "Hot sauce"
+   }
+  ],
+  "projects": [
+   {
+    "id": 1,
+    "name": "Linen summer dress",
+    "steps": [
+     {
+      "id": 4,
+      "text": "Sew the bodice"
+     },
+     {
+      "id": 5,
+      "text": "Add the zipper"
+     },
+     {
+      "id": 6,
+      "text": "Hem the skirt"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "name": "Garage shelves",
+    "steps": [
+     {
+      "id": 7,
+      "text": "Measure the wall"
+     },
+     {
+      "id": 8,
+      "text": "Buy the boards"
+     },
+     {
+      "id": 9,
+      "text": "Sand the boards"
+     }
+    ]
+   }
+  ],
+  "words": {
+   "groceries": "Groceries",
+   "today": "Today",
+   "cooking": "Cooking",
+   "checked": "Checked off",
+   "add": "Add to list",
+   "addTitle": "Add a grocery item",
+   "noGroceries": "The grocery list is empty.",
+   "nothingToday": "Nothing planned for today.",
+   "outTitle": "Out of it",
+   "onList": "On the list",
+   "noPantry": "Nothing in the pantry yet.",
+   "waiting": "Saved. Your iPhone gets it when Life Is opens.",
+   "nothingNext": "Nothing coming up.",
+   "dinner": "Dinner",
+   "tomorrow": "Tomorrow",
+   "more1": "1 more ahead",
+   "moreN": "{n} more ahead",
+   "left0": "Nothing to buy.",
+   "leftN": "{n} to buy",
+   "projects": "Projects",
+   "noProjectSteps": "No project steps to do."
+  },
+  "colors": {
+   "page": "#2a190d",
+   "text": "#fbf4e4",
+   "soft": "#e4cfa4",
+   "button": "#8c5a33",
+   "mark": "#eead3e",
+   "row": "#422a17"
+  },
+  "faceWords": "counts",
+  "next": [
+   {
+    "at": 1798093800000
+   }
+  ],
+  "who": "pictures"
+ },
+ "cook": {
+  "at": 1797988947727,
+  "active": 4,
+  "dishes": [
+   {
+    "id": 4,
+    "title": "Grandma's Sunday pot roast",
+    "step": 0,
+    "cs": [],
+    "at": 1797988947668,
+    "steps": [
+     {
+      "p": 0,
+      "text": "Brown the roast on all sides.",
+      "head": null,
+      "uses": [
+       "Chuck roast: 3 lb in the recipe"
+      ],
+      "min": null,
+      "tl": null
+     },
+     {
+      "p": 1,
+      "text": "Add everything else, cover, and cook low for 3 hours.",
+      "head": null,
+      "uses": [],
+      "min": 180,
+      "tl": "Start 3 hr timer"
+     }
+    ]
+   }
+  ],
+  "timers": [],
+  "words": {
+   "next": "Next step",
+   "back": "Back",
+   "stepOf": "Step {n} of {total}",
+   "last": "That is the last step.",
+   "noSteps": "This recipe has no steps.",
+   "timer": "Timer",
+   "done": "Timer done",
+   "otherDish": "Next dish",
+   "idle": "Start cooking a recipe on your iPhone. Its steps show here.",
+   "open": "Open Life Is on your iPhone to start a timer.",
+   "timers": "Timers",
+   "noTimers": "No timers running.",
+   "cooking": "Cooking",
+   "notCooking": "Nothing cooking."
+  },
+  "names": false,
+  "lockNames": true,
+  "colors": {
+   "page": "#2a190d",
+   "text": "#fbf4e4",
+   "soft": "#e4cfa4",
+   "button": "#8c5a33",
+   "mark": "#eead3e",
+   "row": "#422a17"
+  }
+ }
+}
