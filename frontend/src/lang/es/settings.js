@@ -893,7 +893,7 @@ export default {
   "Immich's address *": "Dirección de Immich *",
   "API key *": "Llave de API *",
   "Check and connect": "Comprobar y conectar",
-  "Your free trial has {n} days left.": { one: "A tu prueba gratuita le queda {n} día.", other: "A tu prueba gratuita le quedan {n} días." },
+  "Your free trial has {n} days left.": { one: "A tu prueba gratis le queda {n} día.", other: "A tu prueba gratis le quedan {n} días." },
   'SNAP / EBT': 'SNAP / EBT',
   'See everything this app sends →': 'Ver todo lo que envía esta app →',
   'On this page': 'En esta página',

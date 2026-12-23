@@ -47,6 +47,8 @@ await page.goto(base + '/settings'); await wait(1200);
 say('Settings starts with Unlock Life Is and the price', /^Unlock Life Is\s+\$14\.99, once\. No subscription\./.test(await row().innerText()) && await tidy());
 await row().click(); await wait(1800);
 say('it opens the unlock, with its button on the screen', await page.getByRole('button', { name: 'Unlock Life Is' }).evaluate((b) => { const at = b.getBoundingClientRect(); return at.top > 0 && at.bottom < innerHeight; }));
+const words = async () => (await page.locator('[data-unlock-words]').innerText()).replace(/\s+/g, ' ');
+say('before the trial it says how to try it, when the days start and what comes after', /Try the unlock free for 14 days: all of it but the extra recipes\. The days start when you first add something there\. After that you can still read what you added, but adding or changing in those parts needs the unlock\. You're never charged automatically\.$/.test(await words()));
 
 // ---------- a project, then the trial ends ----------
 await page.goto(base + '/projects'); await wait(1200);
@@ -69,6 +71,8 @@ say('Home says the days left, with the way to unlock', /Free trial: 14 days left
 await page.screenshot({ path: shots + '/unlock-home-line-375.png' });
 await line().getByRole('button', { name: 'Hide this' }).click(); await page.reload(); await wait(1800);
 say('closed, it stays closed', (await line().count()) === 0);
+await page.goto(base + '/settings/data'); await wait(1500);
+say('during the trial Settings says the days left and what comes after, and no longer offers to try it', /Your free trial has 14 days left\. After that you can still read what you added/.test(await words()) && !/Try the unlock/.test(await words()));
 await page.goto(project); await wait(1500);
 const backdate = () => page.evaluate(() => {
   for (const key of Object.keys(localStorage)) if (key.includes('trial_started')) { localStorage.setItem(key, JSON.stringify(new Date(Date.now() - 15 * 86400000).toISOString())); return key; }
@@ -91,7 +95,7 @@ say('the refusal opens the unlock dialog', await dialog.isVisible());
 
 // ---------- unlock with the stand-in for Google, from the dialog ----------
 await dialog.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(1500);
-say('unlocking from the dialog closes it, and a message says it went through', (await dialog.count()) === 0 && (await saidHow()) === 'bought' && /Your purchase went through\. Thank you\./.test(await said().innerText()));
+say('unlocking from the dialog closes it, and a message says it went through', (await dialog.count()) === 0 && (await saidHow()) === 'bought' && /Your purchase went through\. Thank you\.\s+Your unlock is yours on this device, for good\./.test(await said().innerText()));
 await page.screenshot({ path: shots + '/unlock-said-375.png' });
 await page.evaluate(() => window.lifeisApp.unlock.check()); await wait(3000);
 say('the keyboard and a screen reader stay in the message', await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')?.querySelector('[data-unlocked-said]'))));
@@ -106,7 +110,7 @@ let card = page.locator('[data-access]').filter({ hasText: 'unlocked' }).first()
 say('settings say Life Is is unlocked', (await card.getAttribute('data-access')) === 'unlocked' && !(await page.getByRole('button', { name: 'Unlock Life Is' }).count()));
 await page.screenshot({ path: shots + '/unlock-unlocked-375.png' });
 await page.goto(base + '/settings'); await wait(1200);
-say('the row in Settings says Unlocked', /^Unlocked/.test(await row().innerText()));
+say('the row in Settings says Unlocked', /^Unlocked\s+Your unlock is yours on this device\./.test(await row().innerText()));
 await page.goto(base + '/'); await wait(1800);
 say('and Home has no line, and the message is not said again', (await line().count()) === 0 && (await saidHow()) === null);
 await page.goto(base + '/settings/data'); await wait(1500);
