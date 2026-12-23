@@ -65,7 +65,7 @@ function Row({ now, onCook }) {
       {now.cook && <button type="button" onClick={onCook} data-quick="cook" className={`${shape} ${GOLD} flex-auto shrink-0`}><Icon of="cookpot" />{t('Cook')}</button>}
       {now.project && (
         <Link to={`/projects/${now.project.id}`} data-quick="open" aria-label={t('Open {name}', { name: now.project.name })} className={`${shape} ${OPEN} min-w-0 flex-auto sm:max-w-xs`}>
-          <Icon of={projectIcon(now.project)} /><span className="truncate">{now.project.name}</span>
+          <Icon of={projectIcon(now.project)} /><span className="truncate" title={now.project.name}>{now.project.name}</span>
         </Link>
       )}
     </nav>
