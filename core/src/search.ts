@@ -1,5 +1,5 @@
 /**
- * One search across everything a person keeps in Life Is: recipes, the pantry, things and the places they're
+ * One search across everything a person keeps in Life Is: recipes, the pantry, the grocery list, things and the places they're
  * in, books, films and music, projects, upkeep, plans and the calendar. Each answer says what it is and
  * leads to its own page.
  *
@@ -16,8 +16,9 @@ import { SAFE_USES, allSix, readSafeQuestion, safeLine, type SafeAnswer } from '
 import { Problem } from './problem.ts';
 import { foldText, matchesSearch, neverWhere, readSearch, searchWhere } from './searchQuery.ts';
 import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
+import { amount } from './units.ts';
 
-export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
+export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'grocery', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** The full place path, "Kitchen › Junk drawer", for something kept in a place. */ place?: string; /** For a thing kept in a spot on a room that has a map: the room and the spot, so the map can light it. */ map?: { room: number; spot: number }; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
 
@@ -79,6 +80,22 @@ export async function search(db: Db, owner: number, query: string, only?: Search
       // The place it is kept in; food with none says the old spot, if it had one.
       out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.place_id !== null ? spots.get(p.place_id) : p.location), link: '/pantry',
         ...(p.place_id !== null && spots.get(p.place_id) ? { place: spots.get(p.place_id)! } : {}) });
+    }
+  }
+
+  if (wants('grocery')) {
+    // The grocery list, then the list for the trip after it. Each opens the list with the find box already filled in, so the line is right there.
+    // Still to get comes before what is in the buggy.
+    const link = (label: string) => `/groceries?find=${encodeURIComponent(label)}`;
+    const w = await every(['label', 'note']);
+    for (const g of await db.all<{ id: number; label: string; quantity: number | null; unit: string | null; done: number }>(
+      `SELECT id, label, quantity, unit, done FROM grocery WHERE ${within('owner_id', reach)} AND ${w.sql} ORDER BY done, label COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
+      out.push({ kind: 'grocery', id: g.id, icon: '🛒', title: g.label, detail: join('Grocery list', g.quantity !== null && amount(g.quantity, g.unit), g.done && 'in the buggy'), link: link(g.label) });
+    }
+    // One waiting for the next trip has a negative id here, so it never matches a line on the list.
+    for (const g of await db.all<{ id: number; label: string; quantity: number | null; unit: string | null }>(
+      `SELECT id, label, quantity, unit FROM next_trip_items WHERE ${within('owner_id', reach)} AND ${w.sql} ORDER BY label COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
+      out.push({ kind: 'grocery', id: -g.id, icon: '🛒', title: g.label, detail: join('Next trip', g.quantity !== null && amount(g.quantity, g.unit)), link: link(g.label) });
     }
   }
 
