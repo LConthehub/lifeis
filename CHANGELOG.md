@@ -98,6 +98,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   picture of the front page. The front page has a button for Android testers at the top, and its words no longer say
   "no account". The Compare page is shorter about how each app was checked.
 - Every page uses Lucide icons in place of the emoji it chose itself.
+- A comma inside parentheses no longer cuts a grocery line or a recipe ingredient in two. "Nutritional yeast (next trip,
+  $5.29 on Dec 23)" is now "Nutritional yeast" with the note "next trip, $5.29 on Dec 23". Lines cut before this stay
+  as they are until you edit them.
 - The undo button on a paid cost says "Mark not paid".
 - A whole recipe page pasted under "Import a recipe" comes in clean: the recipe's own name, not "Skip to content" or
   the site's name, and no buttons, star ratings or photo credits among the steps. The pasted text is still kept whole.

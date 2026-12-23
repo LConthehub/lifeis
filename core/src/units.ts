@@ -216,6 +216,15 @@ const NOT_A_UNIT = /^dientes?\s+de\s+le[oó]n\b/i;
 // Right after a number it is a size, not a count ("lumber 2 x 4").
 const TIMES_AFTER = /^(.*[^\W\d_](?:.*[^\d\s])?)\s+[x×]\s?(\d{1,2})$/i;
 
+/** A closed bracket, with one more inside it at most. */
+const BRACKET = /\s*\(((?:[^()]|\([^()]*\))*)\)\s*/g;
+
+/** Where the note starts: the first comma that is not inside brackets, or -1. A bracket never closed is only a mark. */
+function noteComma(text: string): number {
+  const open = text.replace(BRACKET, (all) => all.replace(/,/g, ' '));
+  return open.indexOf(',');
+}
+
 /**
  * The amount, unit, name and note read from an ingredient line. Anything not understood is left out:
  * "Salt to taste" has no quantity and the name "Salt".
@@ -267,10 +276,14 @@ export function parseLine(line: string): ParsedLine {
     const times = TIMES_AFTER.exec(rest);
     if (times) { quantity = Number(times[2]); rest = times[1]!; }
   }
-  const comma = rest.indexOf(',');
+  const comma = noteComma(rest);
   let name = comma === -1 ? rest : rest.slice(0, comma);
   let note = comma === -1 ? '' : rest.slice(comma + 1);
-  name = name.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+  // Brackets are taken out of the name. What is in them is kept as a note when it holds a comma ("(next trip, $5.29)");
+  // a plain bracket ("(28 oz)", "(coriander)") is left out, as it always was.
+  const aside: string[] = [];
+  name = name.replace(BRACKET, (_all, inside: string) => { if (inside.includes(',')) aside.push(inside.trim()); return ' '; }).trim();
+  if (aside.length > 0) note = [note.trim(), ...aside].filter(Boolean).join(', ');
   for (const tail of [' to taste', ' as needed', ' for serving', ' for garnish', ' optional']) {
     if (name.toLowerCase().endsWith(tail)) {
       note = (tail.trim() + (note ? ', ' + note : '')).trim();
