@@ -11,7 +11,8 @@
  * What is copied, and only what the signed-in person is already shown: the grocery list (lines still to buy), their own
  * media lists, the planned meals of the coming week (titles), their next two weeks of calendar events (title, day
  * and time; events marked "just me" are left out), and their 25 most recently changed recipes (title, ingredients,
- * steps). It is made when the app starts, when the app comes back to the front (at most once every 5 minutes), when the
+ * steps). It also says which theme is picked, and light, dark or the phone's own, so the cards match (ios/App/Messages/
+ * CardPicture.swift); picking another writes it again at once. It is made when the app starts, when the app comes back to the front (at most once every 5 minutes), when the
  * switch is turned on and after an action was applied. The words the extension shows come in the picture, in the app's
  * language.
  *
@@ -50,7 +51,8 @@
  */
 import axios from 'axios';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
+import { LOOK_CHANGED } from './watchCook.js';
 
 export const SHARE_CARDS = {
   name: 'Messages cards',
@@ -210,7 +212,21 @@ export const shareWords = () => ({
   winnerSoFar: t('Winner so far: {title}', { title: '{title}' }),
   checkOff: t('Check it off my list'),
   actionSaved: t('Saved. Life Is does it the next time it opens.'),
+  kindList: t('List'),
+  kindRecipe: t('Recipe'),
+  kindEvent: t('Event'),
+  tapToVote: t('Tap to vote'),
+  steps1: plural(1, '{n} step', '{n} steps', { n: '1' }),
+  stepsN: plural(5, '{n} step', '{n} steps', { n: '{n}' }),
+  back: t('Back'),
 });
+
+/** The look picked in Life Is: the theme showing (none is the classic look), and light, dark or as the phone is set. */
+export function cardLook() {
+  let mode = 'system';
+  try { const c = localStorage.getItem('lifeis.theme'); if (c === 'light' || c === 'dark') mode = c; } catch { /* as the phone is set */ }
+  return { theme: document.documentElement.getAttribute('data-theme') ?? 'classic', mode };
+}
 
 /** A grocery line as the picture and the cards write it. */
 const groceryText = (g) => cut(g.amount ? `${g.label} (${g.amount})` : g.label, 80);
@@ -225,12 +241,15 @@ function stampFor(userId) {
   } catch { return randomHex(); }
 }
 
+const clockTime = (time) => {
+  const [h, min] = String(time).split(':').map(Number);
+  return new Date(2000, 0, 1, h, min).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
+};
 const eventWhen = (day, time) => {
   const [y, m, d] = String(day).split('-').map(Number);
   const dayWords = new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' });
   if (!time) return `${dayWords}, ${t('All day')}`;
-  const [h, min] = String(time).split(':').map(Number);
-  return `${dayWords}, ${new Date(2000, 0, 1, h, min).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' })}`;
+  return `${dayWords}, ${clockTime(time)}`;
 };
 
 /** Background requests: no spinner, no "can't be reached" bar (reach.js), and not counted as the person using Life Is. */
@@ -286,7 +305,7 @@ export async function buildPicture(who = null) {
   const detail = await inGroups(newest, (r) => getDetail('/api/kitchen/recipes/', r.id, String(r.updated_at ?? '')));
   const recipes = newest.map((r, i) => {
     const d = detail[i];
-    if (!d) return null;
+    if (!d || d.from_book) return null;   // a recipe out of a book is never sent out
     return {
       id: Number(r.id),
       title: cut(r.title, 80),
@@ -305,7 +324,7 @@ export async function buildPicture(who = null) {
   }).slice(0, MOST_EVENTS);
   const kept = await inGroups(entries, (e) => getDetail('/api/calendar/events/', e.id));
   const events = entries.map((e, i) => (kept[i] && kept[i].just_me === false
-    ? { id: `${e.id}-${e.day}`, title: cut(e.title, 80), when: eventWhen(e.day, e.time) }
+    ? { id: `${e.id}-${e.day}`, title: cut(e.title, 80), when: eventWhen(e.day, e.time), ...(e.time ? { time: clockTime(e.time) } : {}) }
     : null)).filter(Boolean);
 
   const titles = [];
@@ -314,7 +333,7 @@ export async function buildPicture(who = null) {
     if (title && !titles.includes(title)) titles.push(title);
   }
 
-  return { at: Date.now(), ...(who ? { who } : {}), words: shareWords(), lists, recipes, events, meals: titles.slice(0, 30).map((title) => ({ title })) };
+  return { at: Date.now(), ...(who ? { who } : {}), words: shareWords(), look: cardLook(), lists, recipes, events, meals: titles.slice(0, 30).map((title) => ({ title })) };
 }
 
 /**
@@ -328,6 +347,7 @@ export function startShareCards({ putAway = true, userId = 'none' } = {}) {
   const who = stampFor(userId);
   let stopped = false;
   let lastAt = 0;
+  let written = null;   // { picture, epoch } as last written, so a new look does not need everything read again
   let busy = false;
   let ready = false;   // true once an older copy that is not this person's (or not wanted) is gone
   const appliedKey = `lifeis.shareApplied.${who}`;
@@ -454,15 +474,24 @@ export function startShareCards({ putAway = true, userId = 'none' } = {}) {
     if (!live() || mine !== epoch) return;
     try {
       await link().setPicture({ picture: JSON.stringify(picture) });
+      written = { picture, epoch };
       try { localStorage.setItem(MADE_FOR, who); } catch { /* not kept */ }
     } catch { /* no shared space: nothing is shared */ }
   }
 
   const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible';
   const showing = () => { if (visible()) { takeAndApply().then(() => refresh(false)); } };
+  // Another theme, or light or dark: the same picture with the new look.
+  const recolor = async () => {
+    if (!written || written.epoch !== epoch || !live()) return;   // deleted since: only a fresh one is written
+    const picture = { ...written.picture, look: cardLook() };
+    written = { picture, epoch };
+    try { await link().setPicture({ picture: JSON.stringify(picture) }); } catch { /* the next refresh has it */ }
+  };
   const switched = () => { lastAt = 0; refresh(true); };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', showing);
   window.addEventListener(CHANGED, switched);
+  window.addEventListener(LOOK_CHANGED, recolor);
   const timer = setInterval(() => { if (visible()) takeAndApply(); }, Number.isFinite(link().actionsEvery) && link().actionsEvery >= 100 ? link().actionsEvery : ONE_MINUTE);
 
   // First, whatever an earlier start left is dealt with: nothing is kept with the switch off, and a copy made for another
@@ -484,6 +513,7 @@ export function startShareCards({ putAway = true, userId = 'none' } = {}) {
     clearInterval(timer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', showing);
     window.removeEventListener(CHANGED, switched);
+    window.removeEventListener(LOOK_CHANGED, recolor);
     clearSharePicture();
   };
 }

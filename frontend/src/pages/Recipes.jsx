@@ -24,6 +24,7 @@ import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
 import { t, said } from '../lang.js';
 import { rich } from '../components/Rich';
+import { SendCardButton } from '../components/SendCard';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { FullNote, NeedUnlock, PaidInline, RecipesLeftLine, accessChanged, useFeatureGate, useRecipeRoom } from '../components/PaidGate';
@@ -490,6 +491,7 @@ export function RecipePage() {
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>{t('Add to the week')}</button>
         <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         <MoreTools startOpen={way !== null}>
+          {!r.from_book && <SendCardButton card={{ kind: 'recipe', title: r.title, lines: r.ingredients.filter((l) => !l.is_heading).map((l) => l.text), steps: r.steps.filter((s) => !s.is_heading).map((s) => s.text) }} />}
           <PrintMenu inline ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={gate.run(t('Printing recipes'), (id) => printSoon(setWay, id))}>
             <p className="text-sm text-gray-600 dark:text-life-100">
               {rich(t('{page}: the title, the picture, the ingredients beside the steps, and the notes. {card}: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long. They are made here and go nowhere.'), { page: <b>{t('Recipe page')}</b>, card: <b>{t('Recipe card')}</b> })}

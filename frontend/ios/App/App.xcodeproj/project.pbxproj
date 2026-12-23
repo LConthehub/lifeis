@@ -32,6 +32,9 @@
 		C33FE00100000000000000B1 /* MessagesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B1 /* MessagesViewController.swift */; };
 		C33FE00100000000000000B2 /* ShareModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B2 /* ShareModel.swift */; };
 		C33FE00100000000000000B3 /* MessagesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B3 /* MessagesViews.swift */; };
+		C33FE00100000000000000C1 /* CardPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000C1 /* CardPicture.swift */; };
+		C33FE00100000000000000C2 /* CardLooks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000C2 /* CardLooks.swift */; };
+		C33FE00100000000000000C3 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000C3 /* Fonts */; };
 		C33FE00100000000000000B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B4 /* Assets.xcassets */; };
 		C33FE00100000000000000B9 /* MessagesExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B0 /* MessagesExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D44FE00100000000000000B1 /* WatchFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44FE00200000000000000B1 /* WatchFace.swift */; };
@@ -154,6 +157,9 @@
 		C33FE00200000000000000B1 /* MessagesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesViewController.swift; sourceTree = "<group>"; };
 		C33FE00200000000000000B2 /* ShareModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareModel.swift; sourceTree = "<group>"; };
 		C33FE00200000000000000B3 /* MessagesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesViews.swift; sourceTree = "<group>"; };
+		C33FE00200000000000000C1 /* CardPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPicture.swift; sourceTree = "<group>"; };
+		C33FE00200000000000000C2 /* CardLooks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardLooks.swift; sourceTree = "<group>"; };
+		C33FE00200000000000000C3 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
 		C33FE00200000000000000B4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C33FE00200000000000000B5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C33FE00200000000000000B6 /* MessagesExt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MessagesExt.entitlements; sourceTree = "<group>"; };
@@ -291,6 +297,9 @@
 				C33FE00200000000000000B1 /* MessagesViewController.swift */,
 				C33FE00200000000000000B2 /* ShareModel.swift */,
 				C33FE00200000000000000B3 /* MessagesViews.swift */,
+				C33FE00200000000000000C1 /* CardPicture.swift */,
+				C33FE00200000000000000C2 /* CardLooks.swift */,
+				C33FE00200000000000000C3 /* Fonts */,
 				C33FE00200000000000000B4 /* Assets.xcassets */,
 				C33FE00200000000000000B5 /* Info.plist */,
 				E55FE00200000000000000C1 /* PrivacyInfo.xcprivacy */,
@@ -514,6 +523,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C33FE00100000000000000B4 /* Assets.xcassets in Resources */,
+				C33FE00100000000000000C3 /* Fonts in Resources */,
 				E55FE00100000000000000C1 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -576,6 +586,8 @@
 				C33FE00100000000000000B1 /* MessagesViewController.swift in Sources */,
 				C33FE00100000000000000B2 /* ShareModel.swift in Sources */,
 				C33FE00100000000000000B3 /* MessagesViews.swift in Sources */,
+				C33FE00100000000000000C1 /* CardPicture.swift in Sources */,
+				C33FE00100000000000000C2 /* CardLooks.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

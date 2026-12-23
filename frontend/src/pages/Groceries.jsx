@@ -8,6 +8,7 @@ import ScanNote from '../components/ScanNote';
 import { useSignInKind } from '../components/signInKind';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
+import { GroceryCard, cardsOffered } from '../components/SendCard';
 import TripCard from '../components/TripCard';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
@@ -528,6 +529,7 @@ export default function Groceries() {
           {bare && <div className="basis-full">{putAwayBox}{coldLastBox}</div>}
           <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>{t("Add what's running low")}</button>
           {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Share the list')}</button>}
+          {open.length > 0 && cardsOffered() && <button type="button" onClick={() => setModal({ card: true })} className={`${quietButtonClass} min-h-[44px]`} data-grocery-card>{t('Send a card')}</button>}
           <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">{t('Paste a list')}</button>
           {items.length > 0 && !tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{t('Set a budget')}</button>}
           <label className="w-full text-xs text-gray-600 dark:text-life-200 sm:w-40">{t('Shopping at')}
@@ -877,6 +879,7 @@ export default function Groceries() {
           <ShareList items={items} lines={shop.lines} store={shop.store} startGrouping={by === 'shop' ? 'store' : 'aisle'} />
         </Modal>
       )}
+      {modal?.card && <Modal title={t('Send a card')} onClose={() => setModal(null)}><GroceryCard items={open} /></Modal>}
       {modal?.paste && (
         <Modal title={t('Paste a list')} onClose={() => setModal(null)}>
           <PasteList onDone={(data) => {

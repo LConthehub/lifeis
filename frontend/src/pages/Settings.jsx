@@ -44,7 +44,7 @@ import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
 import { CookLockService, WatchService } from '../components/WatchSwitch';
-import { watchCould } from '../device/watchCook';
+import { LOOK_CHANGED, watchCould } from '../device/watchCook';
 import { shareCardsOffered } from '../device/shareCards';
 
 const IDLE_TEXT = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours'), 0: t('Stay signed in') };
@@ -194,6 +194,7 @@ function Look() {
     try { window.localStorage.setItem(THEME_KEY, c); } catch { /* the choice lasts until this page closes */ }
     if (window.lifeisApplyTheme) window.lifeisApplyTheme();
     else document.documentElement.classList.toggle('dark', c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches));
+    window.dispatchEvent(new Event(LOOK_CHANGED));   // the iPhone's Messages cards follow it
   };
   return (
     <Titled title={t('Look')} hint={t('Cream paper by day, a deep chocolate night after dark. Light or dark is kept on this device only.')}>

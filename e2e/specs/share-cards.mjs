@@ -91,6 +91,13 @@ const stew = (pic?.recipes ?? []).find((r) => r.title === 'Share walk Tomato Ste
 check('a recipe, with its ingredients and steps', Boolean(stew) && stew.ingredients.includes('4 tomatoes') && stew.steps.length === 2 && stew.steps[0] === 'Chop it.', JSON.stringify(stew));
 const dentist = (pic?.events ?? []).find((e) => e.title === 'Share walk dentist');
 check('an event, with the day and time already written out', Boolean(dentist) && /9:30/.test(dentist.when) && dentist.when.length > 8 && !('place' in dentist), JSON.stringify(dentist));
+check('the event has its time on its own too, as the end of its words', Boolean(dentist?.time) && dentist.when.endsWith(`, ${dentist.time}`), JSON.stringify(dentist));
+check('it says which look is picked: the classic one, light or dark as the phone is', pic?.look?.theme === 'classic' && pic.look.mode === 'system', JSON.stringify(pic?.look));
+const before = await writes();
+await page.evaluate(() => { localStorage.setItem('lifeis.look', 'term'); localStorage.setItem('lifeis.theme', 'dark'); window.lifeisApplyTheme(); window.dispatchEvent(new Event('lifeis-look')); }); await wait(500);
+const recolored = await picture();
+check('another theme is written at once, with everything else the same', (await writes()) === before + 1 && recolored.look.theme === 'term' && recolored.look.mode === 'dark' && JSON.stringify(recolored.lists) === JSON.stringify(pic.lists), JSON.stringify(recolored?.look));
+await page.evaluate(() => { localStorage.removeItem('lifeis.look'); localStorage.removeItem('lifeis.theme'); window.lifeisApplyTheme(); window.dispatchEvent(new Event('lifeis-look')); }); await wait(500);
 check('an event marked "just me" is not copied', !(pic?.events ?? []).some((e) => e.title === 'Share walk surprise'));
 check('this week\'s planned meal', (pic?.meals ?? []).some((m) => m.title === 'Share walk Rice Bowl'), JSON.stringify(pic?.meals));
 check('caps hold (lists 40, 150 lines, recipes 25, events 40)', pic.lists.length <= 40 && pic.lists.every((l) => l.lines.length <= 150) && pic.recipes.length <= 25 && pic.events.length <= 40);
