@@ -302,7 +302,7 @@ async function duo() {
   notes.duo = { first, lit: lit() }; say(JSON.stringify(notes.duo));
 
   if (isOpen(first)) await move(device, 'hinge', 0, (s) => !isOpen(s));
-  if (!isOpen(await pageSize())) await tour(device, 'duo-closed', { display: best(), pages: [...STORE, ...CHECKS] });
+  if (!isOpen(await pageSize())) await tour(device, 'duo-closed', { display: best(), pages: [...STORE, ...CHECKS], minutes: 8 });
 
   let opened = await move(device, 'hinge', 180, isOpen);
   if (!opened) { openHub(device.udid); await sleep(15_000); await pressHub('Open'); opened = isOpen(await pageSize().catch(() => [0, 0])); notes.duo.byHub = opened; }
@@ -310,7 +310,7 @@ async function duo() {
   if (!opened) { shoot(device, 'duo-trouble', 'after-open'); run('screencapture', ['-x', path.join(out, 'duo-trouble-mac.png')]); return; }
 
   const now = await pageSize();
-  await tour(device, wide(now) ? 'duo-open' : 'duo-open-tall', { display: best(), pages: [...STORE, ...CHECKS] });
+  await tour(device, wide(now) ? 'duo-open' : 'duo-open-tall', { display: best(), pages: [...STORE, ...CHECKS], minutes: 8 });
   // Half open, like a laptop or a book: does anything important sit in the fold?
   await send(device.udid, 'hinge', 110, packing ?? 'binary'); await sleep(3000);
   await tour(device, 'duo-half-open', { display: best(), only: ['home', 'cooking'] });
@@ -321,7 +321,7 @@ async function duo() {
   for (const way of ['landscape-left', 'portrait', 'landscape-right']) { turned = await move(device, 'turn', way, want); if (turned) { notes.duo.turnedBy = way; break; } }
   if (!turned) { openHub(device.udid); await sleep(8000); await pressHub('Rotate Right'); turned = want(await pageSize()); }
   notes.duo.turned = turned;
-  if (turned) await tour(device, wide(now) ? 'duo-open-tall' : 'duo-open', { display: best(), pages: [...STORE, ...CHECKS] });
+  if (turned) await tour(device, wide(now) ? 'duo-open-tall' : 'duo-open', { display: best(), pages: [...STORE, ...CHECKS], minutes: 8 });
   // Folding shut in the middle of something keeps the page.
   await go('/pantry'); const was = await ask('return location.pathname');
   await send(device.udid, 'turn', 'portrait', packing ?? 'binary'); await send(device.udid, 'hinge', 0, packing ?? 'binary'); await sleep(4000);
