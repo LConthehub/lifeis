@@ -118,6 +118,36 @@ jobs:
           find build/Build/Products -maxdepth 2 -name '*.app'
           otool -l build/Build/Products/Debug-iphonesimulator/App.app/App | grep -A4 LC_BUILD_VERSION
 
+      - name: Messages on iPhone
+        if: success() && contains(steps.plan.outputs.devices, ',messages-iphone,')
+        timeout-minutes: 45
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs messages-iphone
+
+      - name: Keep the pictures (Messages on iPhone)
+        if: always() && contains(steps.plan.outputs.devices, ',messages-iphone,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-messages-iphone
+          path: iphone-pictures/messages-iphone
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Messages on iPad
+        if: success() && contains(steps.plan.outputs.devices, ',messages-ipad,')
+        timeout-minutes: 45
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs messages-ipad
+
+      - name: Keep the pictures (Messages on iPad)
+        if: always() && contains(steps.plan.outputs.devices, ',messages-ipad,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-messages-ipad
+          path: iphone-pictures/messages-ipad
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: iPhone Duo
         if: success() && contains(steps.plan.outputs.devices, ',duo,')
         timeout-minutes: 50

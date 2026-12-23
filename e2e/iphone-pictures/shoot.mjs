@@ -1,5 +1,5 @@
 // Starts each simulator, opens the app on its pages, takes the pictures and measures the pages. See README.md.
-//   node e2e/iphone-pictures/shoot.mjs <duo|iphone|iphone-middle|ipad|watch>
+//   node e2e/iphone-pictures/shoot.mjs <duo|messages-iphone|messages-ipad|iphone|iphone-middle|ipad|watch>
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -377,8 +377,75 @@ async function watch() {
   }
 }
 
+// ---------- Messages ----------
+
+/** What Life Is would hand its Messages part (shareCards.js, buildPicture), from the made-up household. */
+function messagesPicture() {
+  const day = (ahead) => new Date(Date.now() + ahead * 86_400_000).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const recipe = (id, title, ingredients, steps) => ({ id, title, ingredients, steps });
+  return {
+    at: Date.now(), who: 'pictures',
+    lists: [{ id: 'grocery', name: 'Groceries', lines: ['Dish soap', 'eggs (1 dozen)', 'Furnace filter 16x25', 'Limes', 'milk (1 gallon)', 'Root beer', 'Tortillas'], ids: [5, 2, 7, 4, 1, 6, 3] }],
+    recipes: [
+      recipe(1, 'Leek and potato soup', ['3 leeks, sliced', '2 large potatoes, diced', '1 onion', '4 cups vegetable broth', '1/2 cup heavy cream'], ['Soften the leeks and onion in butter.', 'Add the potatoes and broth; simmer 20 minutes.', 'Blend, then stir in the cream.']),
+      recipe(2, 'Sheet-pan chicken tacos', ['1.5 lb chicken thighs', '2 bell peppers', '1 red onion', '2 tbsp taco seasoning', '8 tortillas', '1 lime'], ['Toss everything but the tortillas with the seasoning.', 'Roast at 425°F for 25 minutes.', 'Serve in warm tortillas with lime.']),
+      recipe(4, "Grandma's Sunday pot roast", ['3 lb chuck roast', '4 carrots', '3 potatoes', '1 onion', '2 cups beef broth', '2 sprigs rosemary'], ['Brown the roast on all sides.', 'Add everything else, cover, and cook low for 3 hours.']),
+      recipe(3, 'Blueberry muffins', ['2 cups flour', '3/4 cup sugar', '2 tsp baking powder', '1 egg', '1 cup milk', '1/3 cup oil', '1.5 cups blueberries'], ['Mix dry and wet separately, then fold together with the berries.', 'Bake at 400°F for 20 minutes.']),
+      recipe(5, 'Campfire chili', ['2 lb ground beef', '2 cans kidney beans', '1 can diced tomatoes', '1 onion', '2 tbsp chili powder'], ['Brown the beef and onion in a pot.', 'Add everything else and simmer for 30 minutes.']),
+      recipe(6, 'Roast turkey', ['1 turkey, about 16 lb', '4 tbsp butter', '2 tsp salt', '1 tsp pepper'], ['Thaw the turkey in the refrigerator.', 'Rub it with butter, salt and pepper.', 'Roast at 325 F until it is 165 F inside.']),
+    ],
+    events: [{ id: '1-a', title: 'Dentist appointment', when: `${day(6)}, 3:30 PM` }, { id: '3-a', title: 'School concert', when: `${day(11)}, 6:00 PM` }],
+    meals: [{ title: 'Sheet-pan chicken tacos' }, { title: 'Leek and potato soup' }, { title: 'Blueberry muffins' }],
+  };
+}
+
+/** Life Is inside Apple's Messages app (messages/MessagesPictures.swift presses the buttons). The chats there are Apple's stand-in people. */
+async function messages(names) {
+  const kept = `${box}/messages`; const project = path.join(here, 'messages/MessagesPictures.xcodeproj'); const data = '/tmp/messages-build';
+  const xcode = (action, more, timeout) => run('xcodebuild', [action, '-project', project, '-scheme', 'MessagesPictures', '-derivedDataPath', data, ...more], { timeout });
+  const built = xcode('build-for-testing', ['-destination', 'generic/platform=iOS Simulator', 'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO'], 600_000);
+  writeFileSync(path.join(out, 'build.log'), built.text);
+  if (!built.ok) throw new Error(`build: ${built.text.split('\n').filter((l) => /error/i.test(l)).slice(0, 12).join(' | ') || built.text.slice(-1500)}`);
+  say('the button presser is built');
+  const wanted = JSON.stringify(messagesPicture());
+  // Xcode presses buttons only on an iOS it knows, so its own version goes first.
+  for (const version of ['27.1', '27.2']) {
+    const device = makeDevice(names, 'iOS', version);
+    boot(device); niceBar(device.udid); await calm();
+    must('install', device.udid, app);
+    const groups = must('get_app_container', device.udid, APP, 'groups'); say('groups', groups.replace(/\n/g, ' ; '));
+    const place = groups.split('\n').map((l) => l.match(/^group\.living\.lifeis\.app\s+(.*)$/)?.[1]).find(Boolean);
+    if (!place) throw new Error('The shared space is missing');
+    const file = path.join(place.trim(), 'Library/Preferences/group.living.lifeis.app');
+    mkdirSync(path.dirname(file), { recursive: true });
+    say('data', sim('spawn', device.udid, 'defaults', 'write', file, 'sharePicture', '-string', wanted).text || 'written', existsSync(`${file}.plist`));
+    say('read back', sim('spawn', device.udid, 'defaults', 'read', file, 'sharePicture').text.length, 'of', wanted.length);
+    rmSync(box, { recursive: true, force: true }); mkdirSync(kept, { recursive: true });
+    const result = `/tmp/messages-${version}.xcresult`; rmSync(result, { recursive: true, force: true });
+    const done = xcode('test-without-building', ['-destination', `id=${device.udid}`, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result], 1_200_000);
+    writeFileSync(path.join(out, `test-${version}.log`), done.text);
+    say('test', version, done.ok, done.text.split('\n').filter((l) => /PICTURES|error|failed|Unable|eligible/i.test(l)).slice(0, 150).join('\n   '));
+    sim('io', device.udid, 'screenshot', '--type=png', path.join(out, `end-${version}.png`));
+    run('bash', ['-c', `cp -R ${kept}/. "${out}/"`]);
+    if (!existsSync(`${kept}/01-start.png`)) run('xcrun', ['xcresulttool', 'export', 'attachments', '--path', result, '--output-path', path.join(out, `kept-${version}`)]);
+    const shots = run('bash', ['-c', `cd "${out}" && ls *.png`]).text.split('\n');
+    notes.messages = { ...device, shots: shots.map((f) => `${f} ${sizeOf(path.join(out, f))}`) };
+    // What each screen said, short, in the log.
+    for (const f of run('bash', ['-c', `cd "${out}" && ls *.txt`]).text.split('\n').filter((n) => /^\d/.test(n))) {
+      const words = readFileSync(path.join(out, f), 'utf8').split('\n').filter((l) => /label: '|identifier: '|placeholder/.test(l)).map((l) => l.trim().replace(/0x[0-9a-f]+, /, '').slice(0, 170));
+      console.log(`--- ${f}\n${words.slice(0, 90).join('\n')}`);
+    }
+    const began = existsSync(`${kept}/steps.txt`);
+    sim('shutdown', device.udid);
+    if (began) return;
+    say('Xcode did not run it on', version);
+  }
+}
+
 const jobs = {
   duo,
+  'messages-iphone': () => messages(['iPhone 17 Pro', 'iPhone 17', 'iPhone 18 Pro']),
+  'messages-ipad': () => messages(padNames),
   async iphone() { const device = await plain(phoneNames, 'iphone-large'); await unlockScreen(device, 'iphone-unlock').catch((e) => { say('unlock:', e.message); notes.unlock = e.message; }); sim('shutdown', device.udid); },
   async 'iphone-middle'() { const device = await plain(middleNames, 'iphone-middle'); sim('shutdown', device.udid); },
   async ipad() { const device = await plain(padNames, 'ipad'); sim('shutdown', device.udid); },

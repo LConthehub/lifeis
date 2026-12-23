@@ -11,6 +11,8 @@ the demo (`server/src/demoFill.ts`). No real data is used, and nothing is signed
 - `fold.m` folds, opens and turns the iPhone Duo simulator. Apple has no command for that, so it sends what Xcode's own
   hinge slider sends. An Xcode update can break it.
 - `plan.json` says which devices to do, and can name the commit whose app is pictured.
+- `messages/` is a small test that opens Apple's Messages app and presses the buttons there, so Life Is can be pictured inside a chat.
+  Apple's stand-in people are the only ones in it.
 - `watch-data.json` is a made-up grocery list, day, projects and recipe for the watch app.
 
 The pictures come back as the run's artifacts, one for each device (`pictures-duo` and so on).
