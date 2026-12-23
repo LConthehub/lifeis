@@ -91,11 +91,26 @@ async function openApp(device) {
   throw new Error(`The app never opened: ${last}`);
 }
 
-const go = async (where) => {
+/**
+ * Waits until the page has what it should show: its own words are there (`wants`), nothing says Loading, and the words have stopped
+ * changing. A simulator on a shared Mac can take many seconds. No picture is taken of a page that never got there.
+ */
+async function settled(wants, inside = 'main') {
+  let last = null; let same = 0; const until = Date.now() + 90_000;
+  while (Date.now() < until) {
+    const text = await ask(`return document.querySelector(${JSON.stringify(inside)})?.innerText ?? ''`).catch(() => null);
+    same = text !== null && text === last ? same + 1 : 0; last = text;
+    if (text && wants.test(text) && !/Loading…|One moment/.test(text) && same >= 2) return;
+    await sleep(900);
+  }
+  throw new Error(`Never showed ${wants}: ${String(last).replace(/\s+/g, ' ').slice(0, 200)}`);
+}
+const go = async (where, wants = /\S/) => {
   await ask(`history.pushState({}, '', ${JSON.stringify(where)}); dispatchEvent(new PopStateEvent('popstate')); return 'ok'`);
-  await sleep(2600);
-  await ask("window.scrollTo(0, 0); await document.fonts.ready; return 'ok'");
-  await sleep(400);
+  await sleep(1200);
+  await settled(wants);
+  await ask("window.scrollTo(0, 0); document.activeElement?.blur?.(); await document.fonts.ready; return 'ok'");
+  await sleep(700);
 };
 /** Presses the first button or link whose words start with these. */
 const press = async (words, inside = 'body') => {
@@ -131,32 +146,40 @@ function shoot(device, folder, name, display = null) {
   return sizeOf(file);
 }
 
-const niceBar = (udid) => sim('status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100', '--cellularBars', '4', '--wifiBars', '3');
+const niceBar = (udid) => sim('status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'discharging', '--batteryLevel', '100', '--cellularBars', '4', '--wifiBars', '3');
 
-/** The pages to picture. `then` does something on the page first. */
-const taco = async () => {
-  await go('/recipes');
+/** The pages to picture: name, address (or what to do), the words that show it is loaded, and what to do afterward. */
+const roast = async () => {
+  await go('/recipes', /pot roast/i);
   const href = await ask("const a = [...document.querySelectorAll('main a')].find((x) => /pot roast/i.test(x.innerText)); return a ? a.getAttribute('href') : ''");
-  if (!href) throw new Error('No pot roast recipe on the Recipes page');
-  await go(href);
+  if (!href) throw new Error('No link to the pot roast recipe');
+  await go(href, /chuck roast[\s\S]*Brown the roast/i);
 };
-const PAGES = [
-  ['01-home', '/'], ['02-recipes', '/recipes'], ['03-recipe', taco],
-  ['04-cooking', async () => { await taco(); await press('Start cooking'); await sleep(1500); }, async () => { await press('Leave', '[data-cooking]').catch((e) => say(e.message)); }],
-  ['05-week', '/week'], ['06-groceries', '/groceries'], ['07-pantry', '/pantry'], ['08-things', '/things'], ['09-upkeep', '/things/upkeep'],
-  ['10-projects', '/projects'], ['11-calendar', '/calendar'], ['12-garden', '/garden'], ['13-media', '/media'], ['14-money', '/money'], ['15-plans', '/plans'],
-  ['16-search', async () => { await go('/'); await press('Search'); }, async () => { await go('/groceries'); await go('/'); }],
-  ['17-menu', async () => { await go('/groceries'); await ask("document.querySelector('[data-life-sentence] button').click(); return 'ok'"); await sleep(500); }, async () => { await go('/'); }],
-  ['18-settings', '/settings'],
-  ['19-popup', async () => { await go('/projects'); await press('+ New project'); }, async () => { await press('Close', '[role=dialog]').catch((e) => say(e.message)); }],
-  ['20-ask', async () => { await go('/'); await press('Ask Life Is'); }, async () => { await press('Close', '[data-chat-panel]').catch((e) => say(e.message)); }],
+const leave = () => press('Leave', '[data-cooking]').catch((e) => say(e.message));
+const STORE = [
+  ['01-home', '/', /Don't forget[\s\S]*Garage shelves[\s\S]*Morning/],
+  ['02-week', '/week', /Sheet-pan chicken tacos[\s\S]*Leek and potato soup/],
+  ['03-recipe', roast],
+  ['04-cooking', async () => { await roast(); await press('Start cooking'); await settled(/Brown the roast[\s\S]*Next step/, '[data-cooking]'); }, null, leave],
+  ['05-groceries', '/groceries', /Dish soap[\s\S]*Tortillas/],
+  ['06-pantry', '/pantry', /Hot sauce/i],
+  ['07-things', '/things', /Blue linen/],
+  ['08-projects', '/projects', /Linen summer dress[\s\S]*Garage shelves/],
+  ['09-garden', '/garden', /Watering[\s\S]*Tomatoes/],
+  ['10-recipes', '/recipes', /pot roast/i],
+  ['11-calendar', '/calendar', /Sheet-pan chicken tacos/],
+];
+const CHECKS = [
+  ['16-search', async () => { await go('/', /Don't forget/); await press('Search'); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
+  ['17-menu', async () => { await go('/groceries', /Dish soap/); await ask("document.querySelector('[data-life-sentence] button').click(); return 'ok'"); await sleep(500); }],
+  ['19-popup', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
 ];
 
-async function tour(device, folder, { display = null, only = null } = {}) {
+async function tour(device, folder, { display = null, only = null, pages = STORE } = {}) {
   const list = []; notes.devices[folder] = { ...device, pages: list };
-  for (const [name, where, after] of PAGES.filter(([n]) => !only || only.some((o) => n.includes(o)))) {
+  for (const [name, where, wants, after] of pages.filter(([n]) => !only || only.some((o) => n.includes(o)))) {
     try {
-      if (typeof where === 'string') await go(where); else await where();
+      if (typeof where === 'string') await go(where, wants); else await where();
       const size = shoot(device, folder, name, display);
       list.push({ name, size, ...(await measure()) });
       if (after) await after();
@@ -245,7 +268,7 @@ async function duo() {
   notes.duo = { first, lit: lit() }; say(JSON.stringify(notes.duo));
 
   if (isOpen(first)) await move(device, 'hinge', 0, (s) => !isOpen(s));
-  if (!isOpen(await pageSize())) await tour(device, 'duo-closed', { display: best() });
+  if (!isOpen(await pageSize())) await tour(device, 'duo-closed', { display: best(), pages: [...STORE, ...CHECKS] });
 
   let opened = await move(device, 'hinge', 180, isOpen);
   if (!opened) { openHub(device.udid); await sleep(15_000); await pressHub('Open'); opened = isOpen(await pageSize().catch(() => [0, 0])); notes.duo.byHub = opened; }
@@ -253,7 +276,7 @@ async function duo() {
   if (!opened) { shoot(device, 'duo-trouble', 'after-open'); run('screencapture', ['-x', path.join(out, 'duo-trouble-mac.png')]); return; }
 
   const now = await pageSize();
-  await tour(device, wide(now) ? 'duo-open' : 'duo-open-tall', { display: best() });
+  await tour(device, wide(now) ? 'duo-open' : 'duo-open-tall', { display: best(), pages: [...STORE, ...CHECKS] });
   // Half open, like a laptop or a book: does anything important sit in the fold?
   await send(device.udid, 'hinge', 110, packing ?? 'binary'); await sleep(3000);
   await tour(device, 'duo-half-open', { display: best(), only: ['home', 'cooking'] });
@@ -264,7 +287,7 @@ async function duo() {
   for (const way of ['landscape-left', 'portrait', 'landscape-right']) { turned = await move(device, 'turn', way, want); if (turned) { notes.duo.turnedBy = way; break; } }
   if (!turned) { openHub(device.udid); await sleep(8000); await pressHub('Rotate Right'); turned = want(await pageSize()); }
   notes.duo.turned = turned;
-  if (turned) await tour(device, wide(now) ? 'duo-open-tall' : 'duo-open', { display: best() });
+  if (turned) await tour(device, wide(now) ? 'duo-open-tall' : 'duo-open', { display: best(), pages: [...STORE, ...CHECKS] });
   // Folding shut in the middle of something keeps the page.
   await go('/pantry'); const was = await ask('return location.pathname');
   await send(device.udid, 'turn', 'portrait', packing ?? 'binary'); await send(device.udid, 'hinge', 0, packing ?? 'binary'); await sleep(4000);
@@ -279,6 +302,17 @@ const middleNames = ['iPhone 18 Pro', 'iPhone 17 Pro', 'iPhone 16 Pro'];
 const padNames = ['iPad Pro 13-inch (M6)', 'iPad Pro 13-inch (M5)', 'iPad Pro 13-inch (M4)', 'iPad Air 13-inch (M4)', 'iPad Air 13-inch (M3)'];
 const watchNames = ['Apple Watch Ultra 4 (49mm)', 'Apple Watch Ultra 3 (49mm)', 'Apple Watch Series 12 (46mm)', 'Apple Watch Series 11 (46mm)'];
 
+/** The unlock screen, for Apple's review of the purchase: the app as a new person has it, before the trial and the unlock. */
+async function unlockScreen(device, folder) {
+  await ask("await window.picturesKept.set('unlocked', false); setTimeout(() => location.replace('/'), 200); return 'ok'");
+  await sleep(8000);
+  await settled(/Don't forget/);
+  await go('/settings/data', /Unlocking Life Is/);
+  await ask("const h = [...document.querySelectorAll('main h2')].find((x) => /Unlocking Life Is/.test(x.innerText)); const bar = document.querySelector('header').getBoundingClientRect().height; window.scrollTo(0, h.getBoundingClientRect().top + scrollY - bar - 32); return 'ok'");
+  await sleep(1200);
+  notes.unlock = { size: shoot(device, folder, 'unlock'), words: await ask("return document.querySelector('main').innerText.slice(0, 1500)") };
+}
+
 async function plain(names, folder) {
   const device = makeDevice(names, 'iOS', '27.0');
   boot(device); niceBar(device.udid);
@@ -292,8 +326,11 @@ async function forWatch() {
   await go('/');
   await ask(`window.lifeisTryWatch = { showHome: async ({ home }) => { window.picturesHome = home; }, show: async ({ cook }) => { if (JSON.parse(cook).dishes.length) window.picturesCook = cook; }, status: async () => ({ supported: true, paired: true, installed: true, reachable: true }), addListener: async () => ({ remove() {} }) };
     localStorage.setItem('lifeis.watchOn', 'on'); dispatchEvent(new Event('lifeis-watch-on')); return 'ok'`);
-  await sleep(9000);
-  await taco(); await press('Start cooking'); await sleep(2500);
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(1500);
+    if (await ask("const h = window.picturesHome ? JSON.parse(window.picturesHome) : null; return h && h.groceries.length && h.today.length && h.projects?.length ? 'yes' : 'no'") === 'yes') break;
+  }
+  await roast(); await press('Start cooking'); await settled(/Next step/, '[data-cooking]'); await sleep(2500);
   const [home, cook] = JSON.parse(await ask('return JSON.stringify([window.picturesHome ?? null, window.picturesCook ?? null])'));
   await press('Leave', '[data-cooking]').catch(() => {});
   await ask("localStorage.removeItem('lifeis.watchOn'); return 'ok'");
@@ -323,7 +360,7 @@ async function watch() {
 
 const jobs = {
   duo,
-  async iphone() { const device = await plain(phoneNames, 'iphone-large'); await forWatch().catch((e) => { say('for the watch:', e.message); notes.watchData = e.message; }); sim('shutdown', device.udid); },
+  async iphone() { const device = await plain(phoneNames, 'iphone-large'); await forWatch().catch((e) => { say('for the watch:', e.message); notes.watchData = e.message; }); await unlockScreen(device, 'iphone-unlock').catch((e) => { say('unlock:', e.message); notes.unlock = e.message; }); sim('shutdown', device.udid); },
   async 'iphone-middle'() { const device = await plain(middleNames, 'iphone-middle'); sim('shutdown', device.udid); },
   async ipad() { const device = await plain(padNames, 'ipad'); sim('shutdown', device.udid); },
   watch,
@@ -336,3 +373,4 @@ try { await jobs[which](); } catch (problem) {
 }
 save();
 sim('shutdown', 'all');
+say('report', JSON.stringify(notes));

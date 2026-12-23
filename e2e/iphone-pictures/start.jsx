@@ -21,6 +21,9 @@ async function fill() {
     const now = new Date().toISOString().slice(0, 19) + '+00:00';
     const me = await db.run("INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES ('demo', 'none', 1, 1, ?)", [now]);
     await fillHousehold(db, me.lastId, today(), async () => 'none');
+    // The phone apps leave out the health pages (storeHold.js), so what the demo has for them goes: Home would list some of it.
+    await db.run("DELETE FROM routines WHERE name = 'Medicines'");
+    for (const table of ['medicines', 'checkups', 'checkins', 'care_people']) await db.run(`DELETE FROM ${table}`);
   }
   // Unlocked, so no trial line shows in the pictures.
   await kept.set('unlocked', true);
@@ -30,6 +33,7 @@ async function fill() {
 }
 
 async function start() {
+  window.picturesKept = kept;
   if (Capacitor.isNativePlatform() && !(await kept.get('place'))) await fill();
   window.picturesStage = 'ready';
   await import('./main.jsx');

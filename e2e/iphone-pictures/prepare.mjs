@@ -1,5 +1,5 @@
 // Gets the copy on GitHub's Mac ready for pictures. It changes app files in place, so it refuses to run anywhere else.
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +12,15 @@ const swap = (file, from, to) => {
   if (!text.includes(from)) throw new Error(`${file} no longer has: ${from}`);
   writeFileSync(name, text.replace(from, () => to));
 };
+
+// The demo's household names some real brands and stores. In store pictures they are plain names.
+const PLAIN = { Cheerwine: 'Root beer', "Duke's mayonnaise": 'Mayonnaise', 'Texas Pete hot sauce': 'Hot sauce', 'Food Lion': 'Corner market', 'Harris Teeter': 'Green grocer', Costco: 'Warehouse store', Aldi: 'Village foods' };
+const samples = path.join(front, '..', 'server/src');
+for (const name of readdirSync(samples).filter((n) => /^demo.*\.ts$/.test(n))) {
+  let text = readFileSync(path.join(samples, name), 'utf8');
+  for (const [from, to] of Object.entries(PLAIN)) text = text.replaceAll(from, to);
+  writeFileSync(path.join(samples, name), text);
+}
 
 copyFileSync(path.join(here, 'start.jsx'), path.join(front, 'src/device/picturesStart.jsx'));
 swap('device.html', '/src/device/main.jsx', '/src/device/picturesStart.jsx');

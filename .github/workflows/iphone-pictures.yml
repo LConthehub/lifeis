@@ -36,6 +36,15 @@ jobs:
         id: plan
         run: echo "devices=,$(jq -r '.devices | join(",")' e2e/iphone-pictures/plan.json)," >> "$GITHUB_OUTPUT"
 
+      # plan.json can name the commit whose app is pictured (the build going to Apple); without one it is this branch's own.
+      - name: Which code
+        run: |
+          code=$(jq -r '.code // empty' e2e/iphone-pictures/plan.json)
+          if [ -n "$code" ]; then
+            git fetch --depth 1 origin "$code"
+            git checkout FETCH_HEAD -- core server frontend
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -154,21 +163,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: iPad
-        if: success() && contains(steps.plan.outputs.devices, ',ipad,')
-        timeout-minutes: 30
-        continue-on-error: true
-        run: node e2e/iphone-pictures/shoot.mjs ipad
-
-      - name: Keep the pictures (iPad)
-        if: always() && contains(steps.plan.outputs.devices, ',ipad,')
-        uses: actions/upload-artifact@v4
-        with:
-          name: pictures-ipad
-          path: iphone-pictures/ipad
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Apple Watch
         if: success() && contains(steps.plan.outputs.devices, ',watch,')
         timeout-minutes: 30
@@ -181,5 +175,20 @@ jobs:
         with:
           name: pictures-watch
           path: iphone-pictures/watch
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: iPad
+        if: success() && contains(steps.plan.outputs.devices, ',ipad,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs ipad
+
+      - name: Keep the pictures (iPad)
+        if: always() && contains(steps.plan.outputs.devices, ',ipad,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-ipad
+          path: iphone-pictures/ipad
           if-no-files-found: ignore
           retention-days: 7
