@@ -8,7 +8,7 @@ import {
   Cog, Volleyball, Scissors, Pencil, PenTool, Sprout, CookingPot, GraduationCap, SlidersHorizontal, Headphones, Palette, Crosshair, Guitar, Music2, Shirt,
   Footprints, Lightbulb, Laptop, Ruler, Library, Cable, Nut, UtensilsCrossed, Brush, Frame, Bike, Bed, Fuel, TreePine, Shovel, Toolbox,
   Spool, Flower2, TreeDeciduous, PaintBucket,
-  Soup, ClipboardList, IdCard, Banknote,
+  Soup, ClipboardList, IdCard, Banknote, Zap,
 } from 'lucide-react';
 
 /**
@@ -30,6 +30,8 @@ const MEANINGS = {
   warning: TriangleAlert, unknown: CircleHelp, add: Plus, trophy: Trophy, attachment: Paperclip, flag: Flag, emergency: Siren,
   contacts: Phone, handwritten: PenLine, warranty: ShieldCheck, receipt: Receipt, paper: FileText, cart: ShoppingCart, moved: CornerUpRight,
   packed: PackageCheck, moving: Truck, dog: Dog, cat: Cat, rabbit: Rabbit, bird: Bird, fish: Fish,
+  // The quick buttons (components/QuickButtons.jsx). `quick` is a stand-in until the owner draws one.
+  quick: Zap, cookpot: CookingPot,
   settings: Settings, recipe: ChefHat, weather: CloudSun,
   // Holidays
   gift: Gift, holiday: PartyPopper, guests: Users, timer: Timer, box: Box,
@@ -43,7 +45,7 @@ const MEANINGS = {
   '☀️': Sun, '🌤': CloudSun, '⛅': CloudSun, '☁️': Cloud, '🌫': CloudFog, '🌦': CloudSunRain, '🌧': CloudRain, '🌨': CloudSnow, '⛈': CloudLightning,
   '🌡': Thermometer, drizzle: CloudDrizzle, hail: CloudHail,
   // What search and the tags page send for each kind of result (emoji from core)
-  '🏷': Tag, '🏷️': Tag, '🥫': Soup, '🥫️': Soup, '📍': MapPin, '📍️': MapPin, '📋': ClipboardList, '📋️': ClipboardList, '🔗': Link2, '🔗️': Link2, '✅': ListChecks, '✅️': ListChecks, '🐾': PawPrint, '🐾️': PawPrint, '🪪': IdCard, '🪪️': IdCard, '✨': Sparkles, '✨️': Sparkles, '💵': Banknote, '💵️': Banknote, '🎬': Clapperboard, '🎬️': Clapperboard, '📌': Pin, '📌️': Pin, '🏠': House, '🏠️': House,
+  '🛒': ShoppingCart, '🏷': Tag, '🏷️': Tag, '🥫': Soup, '🥫️': Soup, '📍': MapPin, '📍️': MapPin, '📋': ClipboardList, '📋️': ClipboardList, '🔗': Link2, '🔗️': Link2, '✅': ListChecks, '✅️': ListChecks, '🐾': PawPrint, '🐾️': PawPrint, '🪪': IdCard, '🪪️': IdCard, '✨': Sparkles, '✨️': Sparkles, '💵': Banknote, '💵️': Banknote, '🎬': Clapperboard, '🎬️': Clapperboard, '📌': Pin, '📌️': Pin, '🏠': House, '🏠️': House,
 };
 
 /** True when there is an icon for this meaning. */
