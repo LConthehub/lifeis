@@ -144,7 +144,7 @@ const measure = () => ask(`
     else if (r.left < edge.left - 1) hidden.push(['left', says, Math.round(r.left)]);
   }
   return JSON.stringify({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio, edge, scrollWidth: document.documentElement.scrollWidth, seen: window.visualViewport ? { top: Math.round(visualViewport.offsetTop), height: Math.round(visualViewport.height) } : null,
-    close: (() => { const x = document.querySelector('[role=dialog] button[aria-label=Close]')?.getBoundingClientRect(); return x ? { top: Math.round(x.top - visualViewport.offsetTop), right: Math.round(x.right) } : null; })(), hidden: hidden.slice(0, 12), path: location.pathname })`).then(JSON.parse);
+    close: (() => { const x = document.querySelector('[role=dialog] button[aria-label=Close]')?.getBoundingClientRect(); return x ? { top: Math.round(x.top), right: Math.round(x.right) } : null; })(), hidden: hidden.slice(0, 12), path: location.pathname })`).then(JSON.parse);
 
 const sizeOf = (file) => { const text = run('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', file]).text; const n = [...text.matchAll(/pixel(?:Width|Height): (\d+)/g)].map((m) => Number(m[1])); return n.length === 2 ? `${n[0]}x${n[1]}` : 'unknown'; };
 function shoot(device, folder, name, display = null) {
@@ -183,7 +183,7 @@ const CHECKS = [
   ['17-menu', async () => { await go('/groceries', /Dish soap/); await ask("document.querySelector('[data-life-sentence] button').click(); return 'ok'"); await sleep(500); }],
   ['19-popup', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); await sleep(2500); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
   // The same pop-up held where it was before it knew about the keyboard, to compare.
-  ['20-popup-before', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); await sleep(2500); await ask("const b = document.querySelector('[role=dialog]').parentElement; b.style.setProperty('top', '0', 'important'); b.style.setProperty('height', '100%', 'important'); return 'ok'"); await sleep(800); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
+  ['20-popup-before', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); await sleep(2500); await ask("const b = document.querySelector('[role=dialog]').parentElement; b.style.setProperty('--hidden-top', '0px', 'important'); b.style.setProperty('--hidden-bottom', '0px', 'important'); return 'ok'"); await sleep(800); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
 ];
 
 /** Starts the app again, for when it has stopped answering. What is kept in it stays. */

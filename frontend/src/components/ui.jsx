@@ -125,7 +125,7 @@ export function useDialogFocus(box) {
 /** `over`: shown above everything else that can be open (a full-screen list, the chat), for a question that must be answered first. */
 export default function Modal({ title, onClose, children, wide = false, over = false }) {
   const box = useRef(null);
-  const seen = useAboveKeyboard(box);
+  const hidden = useAboveKeyboard(box);
   useDialogFocus(box);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -135,7 +135,7 @@ export default function Modal({ title, onClose, children, wide = false, over = f
   // Drawn on the page itself, not where it is used: the frosted panel pages sit in (backdrop-blur) would
   // otherwise hold it inside the panel, under the header, instead of over the whole screen.
   return createPortal(
-    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} safe-over flex items-end justify-center bg-black/30 sm:items-center`} style={seen} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} safe-over flex items-end justify-center bg-black/30 sm:items-center`} style={hidden} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         className={`max-h-[min(92vh,100%)] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">

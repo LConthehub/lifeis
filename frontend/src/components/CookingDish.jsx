@@ -284,7 +284,7 @@ export function FixAmounts({ dish, step, onSave, onClear, onClose, ended = false
   useEffect(() => { first.current?.focus(); }, []);
   const set = (i, patch) => setRows((before) => before.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const box = useRef(null);
-  const seen = useAboveKeyboard(box);
+  const hidden = useAboveKeyboard(box);
   const go = async (what) => {
     setBusy(true); setProblem('');
     const said = await what();
@@ -296,7 +296,7 @@ export function FixAmounts({ dish, step, onSave, onClear, onClose, ended = false
     ...extras.map((u) => ({ name: u.name, ...(u.amount ? { amount: u.amount } : {}) })),
   ]));
   return (
-    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" style={seen} data-fix>
+    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" style={hidden} data-fix>
       <div ref={box} role="group" aria-label={t('Fix amounts for this step')} className="max-h-[min(92vh,100%)] w-full overflow-y-auto rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{t('Fix amounts')}</h2>
         <p className="mt-1 break-words text-sm text-gray-700 dark:text-life-100">{withoutNumber(step.text)}</p>

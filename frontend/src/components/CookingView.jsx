@@ -702,11 +702,11 @@ function DishPicker({ open, onPick, onClose }) {
   const [recipes, setRecipes] = useState(null);
   const [query, setQuery] = useState('');
   const box = useRef(null);
-  const seen = useAboveKeyboard(box);
+  const hidden = useAboveKeyboard(box);
   useEffect(() => { axios.get('/api/kitchen/recipes').then(({ data }) => setRecipes(data)).catch(() => setRecipes([])); }, []);
   const shown = (recipes ?? []).filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" style={seen} data-picker>
+    <div className="safe-over fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center" style={hidden} data-picker>
       <div ref={box} role="group" aria-label={t('Add a dish')} className="flex max-h-[min(92vh,100%)] w-full flex-col rounded-t-2xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="mb-2 text-lg font-semibold text-life-800 dark:text-life-50">{t('Add a dish')}</h2>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Find a recipe')} placeholder={t('Find a recipe')} autoFocus

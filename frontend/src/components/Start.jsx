@@ -31,7 +31,7 @@ const FIRST = ['meals', 'things', 'house'];
 /** The shell: a dialog with a name, closed by Escape or the close button, scrolling inside itself. */
 function Shell({ title, onClose, children }) {
   const box = useRef(null);
-  const seen = useAboveKeyboard(box);
+  const hidden = useAboveKeyboard(box);
   useDialogFocus(box);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -39,7 +39,7 @@ function Shell({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return createPortal(
-    <div className="safe-over fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center" style={seen}>
+    <div className="safe-over fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center" style={hidden}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         className="max-h-[min(92vh,100%)] max-h-[min(92dvh,100%)] w-full overflow-y-auto focus:outline-none overscroll-contain rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:max-w-lg sm:rounded-2xl sm:p-6">
         <div className="mb-3 flex items-center justify-between gap-3">
