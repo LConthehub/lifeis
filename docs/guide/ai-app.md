@@ -49,7 +49,7 @@ Only the sections you check for that connection, and only what you can see yours
 - **Kitchen:** the grocery list, the week's meals, the pantry, and recipes. A recipe the household starred as a go-to says so, and the app can list just those, so it can find your staple meals. Your own personal stars are never shown.
 - **Calendar:** events and plans coming up. Meals, chores and project dates show there only when their own section is checked too.
 - **Things:** what you own and where it is.
-- **Projects:** your projects still going, what they use, their budgets, and the captions of their pictures. Never the pictures.
+- **Projects:** your projects, with their steps, notes, what they use, what they cost, and the captions of their pictures. Never the pictures. If Things is checked too, it also sees where each thing a project uses is kept.
 - **Lists:** your lists of films, shows, books and music.
 - **Money:** your spending, a month at a time, and your budget for each category. This one carries its own warning on the page.
 - **Wishlist:** the wishlists of the people in your household, with price, link and note. A wish someone put on your own list as a gift for you is never shown.
@@ -68,7 +68,7 @@ Only when you check **It may add things** and also check the section it belongs 
 - A meal on the meal plan (Kitchen). It names the day and the meal (breakfast, lunch, dinner, a snack, any time, or one of your own meal names), and either one of your saved recipes or plain words, like "Tacos". The same meal already planned that day is left alone. Nothing is cooked, and your pantry and grocery list stay as they are.
 - A new recipe (Kitchen), with its ingredients, steps, servings, times, tags and the web address it came from, if it knows them. A recipe with the same name already saved is left alone.
 - A thing you own, with where it is (Things).
-- A project (Projects).
+- A project (Projects), with its steps, what it uses and what it should cost, or more of these on a project you already have. See **Set up a repair** below.
 - A jotting (Jottings).
 - Spending, with the amount, day and what it was for (Money).
 - More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It can give a use-by day and a place. A food that already has a use-by day keeps the earlier one, and one that is kept somewhere stays there.
@@ -76,6 +76,23 @@ Only when you check **It may add things** and also check the section it belongs 
 To change a planned meal or a saved recipe, see **Change and remove almost anything** below.
 
 Each grocery line, event, reminder, title, meal and recipe it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
+
+## Set up a repair
+
+Your AI app can set up a whole repair for you, such as a lawn mower tune-up, a leaky faucet or a bike. Check **Things**, **Projects** and **It may add things** for the connection. Then ask it, in your own words.
+
+When it connects, Life Is tells it how to go about it:
+
+1. It looks at what you already own, and where you keep it, before it says to buy something.
+2. It asks for what it needs to know, such as the make, model and year.
+3. It makes one project with the steps in order, the tools and parts it uses, and what you still have to pay for.
+4. It is told never to guess a size, an amount or a torque, and to say in the notes where each one came from. Check them yourself before you start. An AI app can still be wrong.
+
+A tool or part you own is linked to the project, so the project shows where it is. Something you still have to get goes on by name. When you have it, your AI app can add it to your things and link it.
+
+With **It may change things** checked as well, it can check off a step when you say it is done, change a step or move it, and change what the project uses or a cost you planned.
+
+It never marks a cost paid, and it never changes or removes a paid one, because that is in your spending too. You do that on the project's own page.
 
 ## Remove pantry items
 
@@ -99,13 +116,13 @@ Two more boxes, both off when you connect. You turn them on in Settings, under *
 - Change a planned meal, or move it to another day or meal.
 - Change a recipe: its name, ingredients, steps, servings, times or tags.
 - Change a thing you own, or where it is.
-- Change a project, or mark it done.
+- Change a project, or mark it done. Check off, change or move its steps, and change what it uses and the costs you planned.
 - Mark a title on a list watched, read or played.
 - Change a jotting, or check it off.
 - Change a line of spending.
 - Change a pantry amount, and check off a grocery line.
 
-**It may remove things (to the trash)** lets it remove events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings and spending. It covers grocery lines and pantry items too.
+**It may remove things (to the trash)** lets it remove events, reminders, planned meals, recipes, things you own, projects or parts of one, titles on a list, jottings and spending. It covers grocery lines and pantry items too.
 
 It finds each one by the id Life Is gives it, never by a name. Life Is marks removing so your AI app can ask you first, but whether it asks is up to that app. It should only remove something you asked it to. What it removes goes to your trash, in Settings under **Your data**, for 30 days, and **Bring back** puts it back. It never deletes anything for good, and it never takes a wish off a list.
 

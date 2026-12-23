@@ -10,7 +10,7 @@
  */
 import type { IncomingMessage } from 'node:http';
 import {
-  callTool, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE,CONNECTOR_NEVER, CONNECTOR_SECTIONS, CONNECTOR_SERVICE, connectionTools, connector, householdOn, isLocalAddress, Problem, UNUSED_DAYS,
+  callTool, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE,CONNECTOR_NEVER, CONNECTOR_SECTIONS, CONNECTOR_SERVICE, connectionTools, connector, connectorInstructions, householdOn, isLocalAddress, Problem, UNUSED_DAYS,
   type Db, type Live,
 } from '../../core/src/index.ts';
 import type { Clock } from './auth.ts';
@@ -22,7 +22,6 @@ const VERSION = '0.2.0';
 const MAX_OAUTH_BODY = 64 * 1024;
 const MAX_MCP_BODY = 1024 * 1024;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const INSTRUCTIONS = 'Life Is is a private home organizer. These tools read what the person allowed and, if they allowed it, add things, change things, and move things to the trash, each only with its own box checked. Removing is only on request, always goes to the trash for 30 days, and the person in charge sees it on Home. Nothing is deleted for good.';
 const sent = (body: Body, name: string) => Object.hasOwn(body, name);
 
 /** Whether an AI app out on the internet could reach this address. Looks at the address only; never contacts anything. */
@@ -206,7 +205,7 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
       case 'initialize': {
         const asked = typeof given.protocolVersion === 'string' ? given.protocolVersion : '';
         return ok({ protocolVersion: PROTOCOLS.includes(asked) ? asked : '2025-06-18', capabilities: { tools: {} },
-          serverInfo: { name: 'Life Is', version: VERSION }, instructions: INSTRUCTIONS });
+          serverInfo: { name: 'Life Is', version: VERSION }, instructions: connectorInstructions(live) });
       }
       case 'ping': return ok({});
       case 'tools/list': return ok({ tools: connectionTools(live) });

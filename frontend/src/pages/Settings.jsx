@@ -12,7 +12,7 @@ import { LifeAreasPicker } from '../components/LifeAreas';
 import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
-import { inApp, linkedServer, oldData, onDevice, serverOrigin, unlockTools } from '../where';
+import { inApp, linkedServer, oldData, onDevice, serverOrigin } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService, HideAi } from '../components/Assistant';
@@ -30,7 +30,8 @@ import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons from '../components/UnlockButtons';
-import TrialWords from '../components/TrialWords';
+import { UnlockRow } from '../components/UnlockSpots';
+import UnlockWords from '../components/UnlockWords';
 import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
@@ -42,7 +43,7 @@ import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt 
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
-import { WatchService } from '../components/WatchSwitch';
+import { CookLockService, WatchService } from '../components/WatchSwitch';
 import { watchCould } from '../device/watchCook';
 import { shareCardsOffered } from '../device/shareCards';
 
@@ -101,10 +102,11 @@ const GROUPS = [
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
       { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, render: () => <Rowed><WatchService /></Rowed> },
+      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: watchCould, render: () => <Rowed><CookLockService /></Rowed> },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
-      { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
+      { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: onDevice() ? 'isbn book grocery scan open library food facts' : 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
       { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
       { id: 'media', title: t('Jellyfin or Emby'), words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
       { id: 'bank', under: t('Money'), title: t('Bank accounts (SimpleFIN)'), words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
@@ -319,6 +321,8 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">{rich(t('Signed in as {name}'), { name: <span className="font-medium">{user.username}</span> })}</p>}
       </div>
 
+      {adult && onDevice() && !matches && <UnlockRow className={group ? 'max-md:hidden' : ''} />}
+
       <div className={`max-w-2xl ${group ? 'hidden md:block' : ''}`} data-settings-search>{search}</div>
 
       {results && <div className={`${cardClass} max-w-2xl`} data-settings-groups>{results}</div>}
@@ -523,29 +527,17 @@ function Unlock() {
     return () => window.removeEventListener('lifeis-access', look);
   }, []);
   if (!access) return null;
-  const days = access.days_left;
-  const free = access.recipes?.free ?? 25;
   return (
     <section className={cardClass} data-access={access.state}>
       <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{access.state === 'unlocked' ? t('Life Is is unlocked') : t('Unlocking Life Is')}</h2>
       {access.state === 'unlocked' ? (
         <>
-          <p className="text-sm text-gray-600 dark:text-life-100">{t('Every part of Life Is is yours on this device, for good. Thank you.')}</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{t('The unlock is yours on this device, for good. Thank you.')}</p>
         </>
       ) : (
         <>
-          <p className="text-sm text-gray-600 dark:text-life-100">{t('Free for good: your first {free} recipes, the week, the grocery list, the pantry, the allergy check and backups.', { free })}</p>
-          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('The unlock adds more recipes, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving. It covers the rest of Life Is too.')}</p>
-          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{unlockTools()?.mode() === 'windows'
-            ? t('One payment (made on your phone). No subscription, nothing to renew.')
-            : t('One payment of {price}. No subscription, nothing to renew.', { price: access.price })}</p>
-          {access.asks_first && <div className="mt-2"><TrialWords access={access} /></div>}
-          <p className="mt-2 text-sm text-gray-600 dark:text-life-100">
-            {access.state === 'unstarted' && !access.asks_first && t('You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.', { days: access.trial_days })}
-            {access.state === 'trial' && plural(days, 'Your free trial has {n} day left.', 'Your free trial has {n} days left.')}
-            {access.state === 'ended' && t('Your free trial has ended. Nothing you entered has been hidden or removed: it can all still be read and backed up, and can be changed again once unlocked.')}
-          </p>
-          <UnlockButtons price={access.price} trial={access.asks_first === true} />
+          <UnlockWords access={access} />
+          <UnlockButtons price={access.price} trial={access.asks_first === true} brief />
         </>
       )}
     </section>
@@ -1164,14 +1156,15 @@ function BookLookupService() {
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-books" label={t('Turn on book lookups')} checked={l.books} onChange={turn} />}
     </ServiceRow>
-    <ServiceRow icon="film" title={t('Film, music and game lookups')} line={t('Fills in a title when you scan a DVD, record or game.')} on={l.titles} anchors={['lookups', 'lookups-titles']}>
+    {/* Left out of the phone app keeping everything on the phone, like TMDB below: these services are not free to an app that is sold. */}
+    {!onDevice() && l.title_services && <ServiceRow icon="film" title={t('Film, music and game lookups')} line={t('Fills in a title when you scan a DVD, record or game.')} on={l.titles} anchors={['lookups', 'lookups-titles']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Scan a DVD, record or game you don't have yet and its title, and what it's on, are filled in for you to check, from {services}."), { services: <>{l.title_services.sites.map((s, i) => <span key={s.name}>{i > 0 && ` ${t('and')} `}<a href={s.site} target="_blank" rel="noreferrer" className="underline">{s.name}</a></span>)}</> })}
         {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.title_services.sends)}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-titles" label={t('Turn on film, music and game lookups')} checked={l.titles} onChange={turnTitles} />}
-    </ServiceRow>
+    </ServiceRow>}
     {!onDevice() && <FilmLookupService l={l} setL={setL} />}
     </>
   );

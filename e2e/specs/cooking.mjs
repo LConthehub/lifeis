@@ -107,8 +107,11 @@ const secs = (t) => t.split(':').reduce((a, n) => a * 60 + Number(n), 0);
 check('"+1 min" adds a minute', secs(after) - secs(before) >= 58 && secs(after) - secs(before) <= 62, `${before} -> ${after}`);
 const mine = await send('GET', '/api/cooking/timers');
 check('the server holds both timers', mine.length === 2 && mine.every((t) => t.seconds_left > 0), JSON.stringify(mine));
-check('a line says running timers are lost if Life Is restarts', /Timers are kept in memory\. If Life Is restarts, running timers are lost\./.test(await view.locator('[data-timers]').innerText()));
-check('with no reminder way on, a line points to Settings', (await view.locator('[data-timers] a[href="/settings/reminders#reminders"]').count()) === 1 && /phone and Watch/.test(await view.locator('[data-timers]').innerText()));
+// On a phone the line about how timers are kept is behind More.
+await view.getByRole('button', { name: 'More', exact: true }).click(); await wait(200);
+check('a line says running timers are lost if Life Is restarts', /Timers are kept in memory\. If Life Is restarts, running timers are lost\./.test(await page.locator('[data-more]').innerText()));
+check('with no reminder way on, a line points to Settings', (await page.locator('[data-more] a[href="/settings/reminders#reminders"]').count()) === 1 && /phone and Watch/.test(await page.locator('[data-more]').innerText()));
+await page.keyboard.press('Escape'); await wait(200);
 
 // Sizes and fit at 375px.
 const small = await view.locator('button').evaluateAll((all) => all.map((b) => [b.textContent.trim().slice(0, 20), Math.round(b.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
@@ -262,7 +265,7 @@ const startTimer = async (p, minutes) => {
   await q.locator('[data-timer-done]').getByRole('button', { name: 'OK' }).click(); await pause(300);
   await kept.locator('[role=checkbox]').nth(0).click(); await pause(300);
   check('its checks still work', (await kept.locator('[role=checkbox][aria-checked=true]').count()) >= 1);
-  await kept.getByRole('button', { name: 'One big step', exact: true }).click(); await pause(300);
+  await kept.getByRole('button', { name: 'More', exact: true }).click(); await pause(200); await q.locator('[data-more]').getByRole('button', { name: 'One big step', exact: true }).click(); await pause(300);
   const before = (await kept.locator('[data-step-count]').innerText()).trim();
   await kept.getByRole('button', { name: 'Next step', exact: true }).click(); await pause(300);
   check('Next step works', (await kept.locator('[data-step-count]').innerText()).trim() !== before);

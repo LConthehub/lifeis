@@ -28,6 +28,8 @@
 	<string>Lets you pick a person from your contacts for a "who to call" entry. Life Is keeps only the name and number you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used only in cooking mode, after you turn on Voice, to hear "Next step" and "Go back". The sound stays on this device.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Cooking mode turns what you say into words on this device, to hear "Next step" and "Go back". Nothing is sent to Apple or anyone else.</string>
 	<key>LSRequiresIPhoneOS</key>

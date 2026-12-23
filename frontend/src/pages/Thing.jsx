@@ -39,6 +39,8 @@ export function historyLine(h) {
   const what = [h.project && t('for {project}', { project: h.project }), h.activity && !h.project?.includes(h.activity) && `(${saidStarter(h.activity)})`].filter(Boolean).join(' ');
   return what ? t('Used {what}', { what }) : t('Used');
 }
+/** Where an unfinished project is at, in the same words as the Projects page. */
+const PROJECT_STATUS = { idea: t('An idea'), planned: t('Planned'), active: t('Working on it'), paused: t('Paused') };
 const HISTORY_ICONS = { added: 'plan', moved: 'moved', used: 'session' };
 
 export function HistoryList({ history }) {
@@ -75,6 +77,7 @@ export default function Thing() {
   const [modal, setModal] = useState(null);       // 'edit', 'use' or 'gone'
   const [jobs, setJobs] = useState([]);
   const [routines, setRoutines] = useState([]);
+  const [onProjects, setOnProjects] = useState([]);   // the unfinished projects it is on
   const [error, setError] = useState('');
   const [quick, setQuick] = useState(null);       // { rec, details }: the use the last tap recorded, while it can still be taken back
   const [offer, setOffer] = useState(0);          // goes up when the check of its pieces should be offered (a lent thing came back)
@@ -92,6 +95,7 @@ export default function Thing() {
     axios.get('/api/things/kinds').then(({ data }) => setKinds(data)).catch(() => {});
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {});
     axios.get(`/api/routines/for-thing/${id}`).then(({ data }) => setRoutines(data)).catch(() => setRoutines([]));
+    axios.get(`/api/things/items/${id}/projects`).then(({ data }) => setOnProjects(data)).catch(() => setOnProjects([]));
     loadJobs();
   }, [load, loadJobs, id]);
 
@@ -264,6 +268,19 @@ export default function Thing() {
                   <span className="text-xs text-gray-500 dark:text-life-300"> · {j.item?.id === id ? t('for this') : t('needs this')}</span></Link>
                 <DueBadge job={j} />
               </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {onProjects.length > 0 && (
+        <section className={cardClass} aria-label={t('Projects')} data-section="on-projects">
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Projects')}</h2>
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {onProjects.map((p) => (
+              <li key={p.id}><Link to={`/projects/${p.id}`} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">
+                <span className="min-w-0 flex-1">{p.name}</span>
+                <span className="text-xs text-gray-500 dark:text-life-300">{PROJECT_STATUS[p.status]}</span></Link></li>
             ))}
           </ul>
         </section>

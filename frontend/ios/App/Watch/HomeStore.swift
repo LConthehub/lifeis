@@ -74,6 +74,8 @@ struct HomeState: Codable, Equatable {
     var faceWords: String?
     /// The day (the iPhone's own date, "2026-12-18") that `today` and the dinner were made for. Optional, so an older picture still decodes.
     var day: String?
+    /// The colors of the theme on the iPhone (Shared/Look.swift). Optional, so an older picture still decodes.
+    var colors: LookColors?
 
     static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, projects: nil, who: nil, next: nil, faceWords: nil, day: nil)
 }
@@ -87,6 +89,8 @@ struct FaceCopy: Codable {
     var dinner: String?
     /// The day the dinner is for (the iPhone's date). The face shows the dinner only on that day.
     var day: String?
+    /// How many grocery lines are still to buy, for the "Groceries" piece. Missing when nobody is signed in.
+    var left: Int?
     var words: [String: String]
 }
 
@@ -196,7 +200,7 @@ final class HomeStore: ObservableObject {
             let label = picture.words?["dinner"] ?? "Dinner"
             dinner = picture.today.first(where: { $0.label == label })?.title
         }
-        let keep = ["nothingNext", "dinner", "tomorrow", "more1", "moreN"]
+        let keep = ["nothingNext", "dinner", "tomorrow", "more1", "moreN", "groceries", "left0", "leftN"]
         var words: [String: String] = [:]
         for key in keep {
             if let one = picture.words?[key] { words[key] = one }
@@ -208,6 +212,7 @@ final class HomeStore: ObservableObject {
             next: (picture.next ?? []).map { HomeNext(at: $0.at, text: names ? $0.text : nil) },
             dinner: dinner,
             day: picture.day,
+            left: picture.who == nil ? nil : lines.filter { !$0.done }.count,
             words: words
         )
         if let defaults = UserDefaults(suiteName: "group.living.lifeis.app.watch"),
@@ -227,6 +232,7 @@ final class HomeStore: ObservableObject {
         let at = nowMs()
         checks[line.id] = LocalCheck(done: done, at: at)
         objectWillChange.send()
+        writeFace(state)   // the count on the watch face follows at once
         WKInterfaceDevice.current().play(.click)
         queue(["kind": "grocery", "id": line.id, "done": done, "at": at])
     }

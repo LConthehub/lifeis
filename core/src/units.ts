@@ -122,6 +122,11 @@ const CANDIDATES = [...TABLE.keys(), ...OWN.keys()]
   .sort((x, y) => y.length - x.length)
   .map((word) => ({ word, starts: new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.?(?=\\s|$|,)`) }));
 
+/** ".5 cup" is 0.5 cup, and "1 to .5" ends in 0.5: a zero is put in front of the point, at the start of a line only. */
+export function pointAmount(line: string): string {
+  return line.replace(/^\.(?=\d)/, '0.').replace(/^(\d+(?:\.\d+)?\s*(?:-|–|to)\s*)\.(?=\d)/, '$10.');
+}
+
 /** The number in "1 1/2", "½", "1½", "2,5". Throws on a fraction over zero. */
 function number(text: string): number {
   let total = 0;
@@ -216,7 +221,7 @@ const TIMES_AFTER = /^(.*[^\W\d_](?:.*[^\d\s])?)\s+[x×]\s?(\d{1,2})$/i;
  * "Salt to taste" has no quantity and the name "Salt".
  */
 export function parseLine(line: string): ParsedLine {
-  let rest = line.trim();
+  let rest = pointAmount(line.trim());
   let quantity: number | null = null;
   rest = rest.replace(SPANISH_AND, (_all, whole: string, part: string) => `${whole} ${/^(media|medio)$/i.test(part) ? '1/2' : part}`);
   rest = rest.replace(SPANISH_COUNT, (_all, word: string) => `${SPANISH_COUNTS[word.toLowerCase()]!} `);

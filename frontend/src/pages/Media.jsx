@@ -388,6 +388,8 @@ async function lookUp(code) {
   if (!can[which]) {
     if (!can.available) return {};
     const service = isbn ? can.service : can.title_services;
+    // The phone app keeping everything on the phone looks up books only: the title is typed.
+    if (!service) return {};
     return { offer: { which, name: sayIt(service.name), sends: sayIt(service.sends) } };
   }
   try {

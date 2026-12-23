@@ -27,9 +27,11 @@ struct FaceCopy: Codable {
     var next: [FaceItem]
     var dinner: String?
     var day: String?
+    /// How many grocery lines are still to buy (GroceryFace in MoreFaces.swift). Missing until there is a list.
+    var left: Int?
     var words: [String: String]
 
-    static let empty = FaceCopy(at: 0, faceWords: "counts", next: [], dinner: nil, day: nil, words: [:])
+    static let empty = FaceCopy(at: 0, faceWords: "counts", next: [], dinner: nil, day: nil, left: nil, words: [:])
 }
 
 enum FaceStore {
@@ -256,7 +258,7 @@ struct FaceView: View {
     }
 }
 
-@main
+/// One of the pieces in LifeIsFaces (MoreFaces.swift). Its kind stays "LifeIsNext", so a face that has it keeps it.
 struct LifeIsFace: Widget {
     let kind = "LifeIsNext"
 

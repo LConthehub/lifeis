@@ -2,9 +2,10 @@ import SwiftUI
 
 /// The cooking remote: the open step of the dish the iPhone is cooking, a big Next step button (Double Tap presses
 /// it, so messy hands never touch the screen), Back, the step's timer, and the timers that are running.
-/// The watch only shows what the iPhone hands it (CookStore.swift). Plain system look, no art.
+/// The watch only shows what the iPhone hands it (CookStore.swift). The theme's colors (Shared/Look.swift), no art.
 struct CookScreen: View {
     @EnvironmentObject var store: CookStore
+    @Environment(\.look) private var look
 
     var body: some View {
         if let dish = store.dish {
@@ -13,6 +14,7 @@ struct CookScreen: View {
             ScrollView {
                 Text(store.word("idle", "Start cooking a recipe on your iPhone. Its steps show here."))
                     .font(.body)
+                    .foregroundStyle(look.text)
                     .multilineTextAlignment(.leading)
                     .padding()
             }
@@ -22,6 +24,7 @@ struct CookScreen: View {
 
 private struct DishView: View {
     @EnvironmentObject var store: CookStore
+    @Environment(\.look) private var look
     let dish: CookDish
 
     var body: some View {
@@ -40,20 +43,20 @@ private struct DishView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(look.mark)
                     .accessibilityLabel(Text(store.word("otherDish", "Next dish")))
                 } else {
-                    Text(dish.title).font(.footnote).bold().lineLimit(1).foregroundStyle(.secondary)
+                    Text(dish.title).font(.footnote).bold().lineLimit(1).foregroundStyle(look.soft)
                 }
 
-                TimersView(timers: store.state.timers, dishes: store.state.dishes, done: store.word("done", "Timer done"))
+                TimersView(timers: store.state.timers, dishes: store.state.dishes, open: dish.id, step: step?.p, done: store.word("done", "Timer done"))
 
                 if let step = step {
-                    Text(count(at + 1, dish.steps.count)).font(.caption2).foregroundStyle(.secondary)
+                    Text(count(at + 1, dish.steps.count)).font(.caption2).foregroundStyle(look.soft)
                     if let head = step.head, !head.isEmpty {
-                        Text(head).font(.caption2).bold().foregroundStyle(.secondary)
+                        Text(head).font(.caption2).bold().foregroundStyle(look.soft)
                     }
-                    Text(step.text).font(.title3).fixedSize(horizontal: false, vertical: true)
+                    Text(step.text).font(.title3).foregroundStyle(look.text).fixedSize(horizontal: false, vertical: true)
                     if let uses = step.uses, !uses.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(uses, id: \.self) { use in
@@ -61,20 +64,23 @@ private struct DishView: View {
                             }
                         }
                         .padding(.top, 2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(look.soft)
                     }
                     if step.min != nil {
                         Button(step.tl ?? store.word("timer", "Start timer")) { store.startTimer(step, in: dish) }
+                            .buttonStyle(.borderedProminent)
+                            .tint(look.row)
+                            .foregroundStyle(look.text)
                             .padding(.top, 4)
                     }
                     if last {
-                        Text(store.word("last", "That is the last step.")).font(.footnote).foregroundStyle(.secondary)
+                        Text(store.word("last", "That is the last step.")).font(.footnote).foregroundStyle(look.soft)
                     }
                 } else {
-                    Text(store.word("noSteps", "This recipe has no steps.")).font(.body)
+                    Text(store.word("noSteps", "This recipe has no steps.")).font(.body).foregroundStyle(look.text)
                 }
                 if let note = store.note {
-                    Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(note).font(.footnote).foregroundStyle(look.soft).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,6 +91,9 @@ private struct DishView: View {
                 Button(action: { store.back() }) {
                     Image(systemName: "chevron.left")
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(look.row)
+                .foregroundStyle(look.text)
                 .frame(width: 52)
                 .disabled(at <= 0)
                 .accessibilityLabel(Text(store.word("back", "Back")))
@@ -93,12 +102,14 @@ private struct DishView: View {
                     Text(store.word("next", "Next step")).bold().lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(look.button)
+                .foregroundStyle(.white)
                 .disabled(step == nil || last)
                 // Double Tap (pinch thumb and finger twice, Series 9 and later) presses this button.
                 .handGestureShortcut(.primaryAction)
             }
             .padding(.horizontal, 2)
-            .background(.black)
+            .background(look.page)
         }
     }
 
@@ -110,10 +121,54 @@ private struct DishView: View {
     }
 }
 
+/// Every timer that is running, big, soonest first. They stay here after cooking mode is closed on the iPhone.
+struct TimersScreen: View {
+    @EnvironmentObject var store: CookStore
+    @Environment(\.look) private var look
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let now = context.date
+            let shown = store.state.timers
+                .filter { now.timeIntervalSince1970 - $0.ends / 1000 < 60 }
+                .sorted(by: { $0.ends < $1.ends })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(store.word("timers", "Timers")).font(.footnote).bold().foregroundStyle(look.soft)
+                    if shown.isEmpty {
+                        Text(store.word("noTimers", "No timers running."))
+                            .font(.body)
+                            .foregroundStyle(look.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(shown) { timer in
+                        let end = Date(timeIntervalSince1970: timer.ends / 1000)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if end > now {
+                                Text(timerInterval: now...end, countsDown: true).font(.title.monospacedDigit()).bold().foregroundStyle(look.mark)
+                            } else {
+                                Text(store.word("done", "Timer done")).font(.title3).bold().foregroundStyle(look.mark)
+                            }
+                            Text(timer.label).font(.footnote).foregroundStyle(look.soft).lineLimit(2)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
 /// The timers that are running, counting down, soonest first. One that ended in the last minute says so.
+/// The open step's own timer has no name beside it: the step is right below, so its words and number are said once.
 private struct TimersView: View {
+    @Environment(\.look) private var look
     let timers: [CookTimer]
     let dishes: [CookDish]
+    let open: Int
+    let step: Int?
     let done: String
 
     var body: some View {
@@ -126,12 +181,14 @@ private struct TimersView: View {
                         if end > now {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Text(timerInterval: now...end, countsDown: true)
-                                    .font(.body.monospacedDigit()).bold()
+                                    .font(.body.monospacedDigit()).bold().foregroundStyle(look.mark)
                                     .frame(minWidth: 54, alignment: .leading)
-                                Text(name(timer)).font(.caption2).lineLimit(1).foregroundStyle(.secondary)
+                                if let words = name(timer) {
+                                    Text(words).font(.caption2).lineLimit(1).foregroundStyle(look.soft)
+                                }
                             }
                         } else if now.timeIntervalSince(end) < 60 {
-                            Text("\(done): \(name(timer))").font(.caption2).bold().lineLimit(2)
+                            Text(name(timer).map { "\(done): \($0)" } ?? done).font(.caption2).bold().foregroundStyle(look.mark).lineLimit(2)
                         }
                     }
                 }
@@ -140,7 +197,8 @@ private struct TimersView: View {
         }
     }
 
-    private func name(_ timer: CookTimer) -> String {
+    private func name(_ timer: CookTimer) -> String? {
+        if let step = step, timer.dish == open, timer.p == step { return nil }
         if dishes.count > 1, let dish = dishes.first(where: { $0.id == timer.dish }) { return "\(dish.title): \(timer.label)" }
         return timer.label
     }

@@ -5,6 +5,7 @@ import { onDevice } from '../where';
 import { errorMessage } from './ui';
 import { heldUntil, holdUseUntil } from '../screenGuard';
 import { t } from '../lang.js';
+import { withoutNumber } from '../cookShape';
 import { rich } from './Rich';
 
 /**
@@ -57,13 +58,15 @@ function beep(ctx) {
 }
 
 let localCount = 0;
+/** The timers of a phone that keeps its own data: there is no server to ask, so they are kept here while cooking mode is closed. */
+let localTimers = [];
 
 /**
  * What the cooking view needs to run timers. `initial` ({ timers, done }) is what a screen that stays up after the idle sign-out
  * carries over from the one before it.
  */
 export function useCookTimers({ signedOut = false, initial = null } = {}) {
-  const [timers, setTimers] = useState(() => initial?.timers ?? []);   // { id, label, recipeId, endsAt (ms, on this page's clock) }
+  const [timers, setTimers] = useState(() => initial?.timers ?? (onDevice() ? localTimers.filter((tm) => tm.endsAt > Date.now()) : []));   // { id, label, recipeId, endsAt (ms, on this page's clock) }
   const [done, setDone] = useState(() => initial?.done ?? []);         // { id, label, recipeId }: ended, with the notice still showing
   const [, tick] = useState(0);
   const [ways, setWays] = useState(null);            // { push, ntfy } when asked of the server; null while unknown
@@ -102,7 +105,7 @@ export function useCookTimers({ signedOut = false, initial = null } = {}) {
 
   // One beat a second: shows the time left, and notices a timer that has run out.
   const timersRef = useRef(timers);
-  useEffect(() => { timersRef.current = timers; }, [timers]);
+  useEffect(() => { timersRef.current = timers; if (local) localTimers = timers; }, [timers, local]);
 
   // While a timer runs here, the idle sign-out waits until the last one ends, so "Timer done" shows to someone still signed
   // in. Its clock starts again from that end. A timer stopped by hand, or leaving this view, ends the wait at that moment.
@@ -184,20 +187,37 @@ export function useCookTimers({ signedOut = false, initial = null } = {}) {
 
 const buttonClass = 'min-h-[44px] rounded-full border-2 border-life-500 px-4 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100';
 
+/** How a timer is kept, and what tells you it has ended. Under the timers on a tablet; behind More on a phone, where the step needs the room. */
+export function TimerNote({ cook }) {
+  const { local, signedOut, ways } = cook;
+  const noWay = !local && !signedOut && ways && !ways.push && !ways.ntfy;
+  return (
+    <p className="text-xs text-gray-600 dark:text-life-200">
+      {signedOut
+        ? t('These timers are counted on this page only.')
+        : local
+          ? t('The phone shows a notice when a timer ends, even if the app is closed.')
+          : t('Timers are kept in memory. If Life Is restarts, running timers are lost.')}
+      {noWay && <> {rich(t('To get a notice on your phone and Watch, turn on browser notifications or ntfy in {settings}.'), { settings: <Link to="/settings/reminders#reminders" className="underline">{t('Settings')}</Link> })}</>}
+    </p>
+  );
+}
+
 /**
  * The running timers as one bar at the top of the cooking view, for every dish, each naming its dish; and the notice for one that
  * has ended. `titleOf(recipeId)` gives a dish's name. `onGo(timer)` takes the person to that timer's dish and step.
  */
-export function TimerStrip({ cook, titleOf = () => '', onGo = null }) {
-  const { timers, done, local, signedOut, ways } = cook;
+export function TimerStrip({ cook, titleOf = () => '', onGo = null, shape = 'tablet' }) {
+  const { timers, done } = cook;
+  const phone = shape !== 'tablet';
+  const wide = shape === 'wide';
   const now = Date.now();
-  const noWay = !local && !signedOut && ways && !ways.push && !ways.ntfy;
   const sorted = [...timers].sort((a, b) => a.endsAt - b.endsAt);
   const many = sorted.length > 1;
   return (
     <>
       {done.length > 0 && (
-        <div role="alert" className="fixed inset-x-0 top-0 z-[60] space-y-2 bg-honey-100 p-3 shadow-lg dark:bg-honey-700" data-timer-done>
+        <div role="alert" className="fixed inset-x-0 top-0 z-[60] space-y-2 bg-honey-100 p-3 pl-[calc(0.75rem+env(safe-area-inset-left))] pr-[calc(0.75rem+env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-lg dark:bg-honey-700" data-timer-done>
           {done.map((d) => {
             const dish = titleOf(d.recipeId);
             return (
@@ -217,15 +237,15 @@ export function TimerStrip({ cook, titleOf = () => '', onGo = null }) {
         </div>
       )}
       {timers.length > 0 && (
-        <section aria-label={t('Timers')} data-timers className="max-h-[34vh] shrink-0 space-y-2 overflow-y-auto border-b border-life-200 bg-card px-4 py-2 shadow-sm dark:border-life-600 dark:bg-life-800">
-          <ul className="space-y-2">
+        <section aria-label={t('Timers')} data-timers className={`shrink-0 space-y-2 border-b border-life-200 bg-card px-4 shadow-sm dark:border-life-600 dark:bg-life-800 ${wide ? 'py-1' : `max-h-[34vh] overflow-y-auto ${phone ? 'py-1.5' : 'py-2'}`}`}>
+          <ul className={wide ? 'flex gap-6 overflow-x-auto' : 'space-y-2'}>
             {sorted.map((tm, i) => {
               const dish = titleOf(tm.recipeId);
               return (
-                <li key={tm.id} data-timer className="flex flex-wrap items-center gap-2">
-                  <span className="w-full min-w-0 break-words text-base text-gray-900 dark:text-life-50">
-                    {dish && <span className="mr-2 text-sm font-semibold text-life-700 dark:text-life-200" data-timer-dish>{dish}</span>}
-                    {tm.label}
+                <li key={tm.id} data-timer className={`flex items-center gap-2 ${wide ? 'min-w-[24rem] flex-1' : phone ? 'flex-wrap min-[360px]:flex-nowrap' : 'flex-wrap'}`}>
+                  <span className={`min-w-0 text-base text-gray-900 dark:text-life-50 ${wide ? 'flex-1 truncate' : phone ? 'w-full truncate min-[360px]:w-auto min-[360px]:flex-1' : 'w-full break-words'}`}>
+                    {dish && <span className={`text-sm font-semibold text-life-700 dark:text-life-200 ${shape === 'tall' ? 'block truncate' : 'mr-2'}`} data-timer-dish>{dish}</span>}
+                    {shape === 'tall' ? <span className="block truncate text-sm">{withoutNumber(tm.label)}</span> : withoutNumber(tm.label)}
                   </span>
                   <span className="mr-auto font-mono text-2xl font-semibold tabular-nums text-life-700 dark:text-life-100" aria-label={t('{time} left', { time: clockOf(Math.ceil((tm.endsAt - now) / 1000)) })}>{clockOf(Math.ceil((tm.endsAt - now) / 1000))}</span>
                   <button type="button" onClick={() => cook.more(tm.id)} className={buttonClass} aria-label={many ? t('Add 1 minute to {label} (+1 min {n})', { label: tm.label, n: i + 1 }) : t('Add 1 minute to {label}', { label: tm.label })}>{many ? t('+1 min {n}', { n: i + 1 }) : t('+1 min')}</button>
@@ -234,14 +254,7 @@ export function TimerStrip({ cook, titleOf = () => '', onGo = null }) {
               );
             })}
           </ul>
-          <p className="text-xs text-gray-600 dark:text-life-200">
-            {signedOut
-              ? t('These timers are counted on this page only.')
-              : local
-                ? t('The phone shows a notice when a timer ends, even if the app is closed.')
-                : t('Timers are kept in memory. If Life Is restarts, running timers are lost.')}
-            {noWay && <> {rich(t('To get a notice on your phone and Watch, turn on browser notifications or ntfy in {settings}.'), { settings: <Link to="/settings/reminders#reminders" className="underline">{t('Settings')}</Link> })}</>}
-          </p>
+          {!phone && <TimerNote cook={cook} />}
         </section>
       )}
     </>
@@ -250,9 +263,11 @@ export function TimerStrip({ cook, titleOf = () => '', onGo = null }) {
 
 /**
  * Under a step: the one-tap button when the step names a time, and a small Timer button to type minutes. `recipeId` is the dish.
- * `bare` drops the left space that lines it up under a step in the list. `signedOut` shows nothing (a new timer needs a sign-in).
+ * The one-tap button is put away while a timer for this step is running.
+ * `bare` drops the left space that lines it up under a step in the list. `around(timer, start)` lets a phone put the two buttons in its
+ * own rows (`slim` is their look); the minutes are then typed on a row above them. `signedOut` shows nothing (a new timer needs a sign-in).
  */
-export function StepTimer({ step, name, cook, recipeId = null, bare = false }) {
+export function StepTimer({ step, name, cook, recipeId = null, bare = false, around = null, slim = '' }) {
   const [typing, setTyping] = useState(false);
   const [minutes, setMinutes] = useState('');
   const [problem, setProblem] = useState('');
@@ -262,21 +277,37 @@ export function StepTimer({ step, name, cook, recipeId = null, bare = false }) {
     if (said) setProblem(said); else { setTyping(false); setMinutes(''); }
   };
   const typed = Number(minutes);
+  const running = cook.timers.some((tm) => tm.recipeId === recipeId && tm.label === shortName(name));
+  const offered = running ? null : step.timer_minutes;
   const ok = Number.isFinite(typed) && typed >= 1 && typed <= 1440;
+  const form = typing && (
+    <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) go(Math.round(typed)); }}>
+      <input type="number" inputMode="numeric" min="1" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} autoFocus
+        aria-label={t('Minutes')} placeholder={t('Minutes')} className="min-h-[44px] w-28 rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
+      <button type="submit" disabled={!ok} className="min-h-[44px] rounded-full bg-life-700 px-5 text-base font-semibold text-white disabled:opacity-50">{t('Start')}</button>
+      <button type="button" onClick={() => setTyping(false)} className={buttonClass}>{t('Cancel')}</button>
+    </form>
+  );
+  const said = problem && <span role="alert" className="text-sm text-red-700 dark:text-red-300">{problem}</span>;
+  if (around) {
+    if (cook.signedOut) return around(null, null);
+    return (
+      <>
+        {(form || said) && <div className="mb-2 flex flex-wrap items-center gap-2">{form}{said}</div>}
+        {around(
+          typing ? null : <button type="button" onClick={() => setTyping(true)} className={slim} aria-label={t('Set a timer for step: {name}', { name })}>{t('Timer')}</button>,
+          offered ? <button type="button" onClick={() => go(offered)} className={`${slim} bg-life-50 dark:bg-life-700`}>{t('Start {time} timer', { time: minutesWords(offered) })}</button> : null,
+        )}
+      </>
+    );
+  }
   if (cook.signedOut) return null;
   return (
     <div className={`flex flex-wrap items-center gap-2 ${bare ? '' : 'pb-2 pl-16 pr-3'}`}>
       {!typing && <button type="button" onClick={() => setTyping(true)} className={`${buttonClass} ${bare ? 'min-h-[48px] flex-1' : ''}`} aria-label={t('Set a timer for step: {name}', { name })}>{t('Timer')}</button>}
-      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>{t('Start {time} timer', { time: minutesWords(step.timer_minutes) })}</button> : null}
-      {typing && (
-        <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) go(Math.round(typed)); }}>
-          <input type="number" inputMode="numeric" min="1" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} autoFocus
-            aria-label={t('Minutes')} placeholder={t('Minutes')} className="min-h-[44px] w-28 rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
-          <button type="submit" disabled={!ok} className="min-h-[44px] rounded-full bg-life-700 px-5 text-base font-semibold text-white disabled:opacity-50">{t('Start')}</button>
-          <button type="button" onClick={() => setTyping(false)} className={buttonClass}>{t('Cancel')}</button>
-        </form>
-      )}
-      {problem && <span role="alert" className="text-sm text-red-700 dark:text-red-300">{problem}</span>}
+      {offered ? <button type="button" onClick={() => go(offered)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>{t('Start {time} timer', { time: minutesWords(offered) })}</button> : null}
+      {form}
+      {said}
     </div>
   );
 }

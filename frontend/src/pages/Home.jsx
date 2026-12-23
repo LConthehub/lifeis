@@ -15,6 +15,7 @@ import { HolidayRow } from '../components/HolidayCard';
 import DontForget from '../components/DontForget';
 import JotLine from '../components/JotLine';
 import { TickerLine } from '../components/Ticker';
+import { HomeUnlockLine } from '../components/UnlockSpots';
 import { refreshTicker } from '../tickerStore';
 import Icon, { hasIcon } from '../components/Icon';
 import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
@@ -517,6 +518,7 @@ export default function Home({ user }) {
         </div>
       </div>
 
+      <HomeUnlockLine />
       <TickerLine />
       <StartCard onChanged={load} />
       <WeeklyCard />

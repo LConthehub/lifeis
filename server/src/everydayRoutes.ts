@@ -61,6 +61,8 @@ export type Outside = {
   fetcher?: Fetcher;
   /** The weather is held back, whatever is saved: the phone app keeping things on the phone (Open-Meteo's free service is not for an app that is sold). */
   noWeather?: boolean;
+  /** Film, music and game lookups are held back, whatever is saved: the phone app again (MusicBrainz's free service is not for an app that is sold). */
+  noTitles?: boolean;
   /** How a media server is reached and its key locked. Left out: none can be connected. */
   reach?: Reach;
   mail?: MailTools;
@@ -189,9 +191,9 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
   const skies = (c: Context) => weather(db, c.user.id, c.clock, outside, options.noWeather);
   // TMDB's key is locked with the same lock as the assistant's (or a media server's), and so is kept only where one of them is.
   const finder = (c: Context) => lookups(db, c.user.id, c.clock, outside, {
-    sealer: options.assistant?.sealer ?? options.reach?.sealer, api: tmdbAddress('TMDB_API', TMDB_API), images: tmdbAddress('TMDB_IMAGES', TMDB_IMAGES),
+    sealer: options.assistant?.sealer ?? options.reach?.sealer, api: tmdbAddress('TMDB_API', TMDB_API), images: tmdbAddress('TMDB_IMAGES', TMDB_IMAGES), noTitles: options.noTitles,
   });
-  const lookupState = async (c: Context) => ({ ...await finder(c).status(), service: BOOK_SERVICE, grocery_service: GROCERY_SERVICE, title_services: TITLE_SERVICES, film_service: FILM_SERVICE });
+  const lookupState = async (c: Context) => ({ ...await finder(c).status(), service: BOOK_SERVICE, grocery_service: GROCERY_SERVICE, ...(options.noTitles ? {} : { title_services: TITLE_SERVICES }), film_service: FILM_SERVICE });
   const book = (c: Context) => manual(db, c.user.id, c.clock);
   const services = (c: Context) => homeServices(db, c.user.id, c.clock);
   const serviceFrom = (body: Body) => ({

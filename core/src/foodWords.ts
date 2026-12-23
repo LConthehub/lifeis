@@ -189,7 +189,8 @@ const TAIL = /\s+(?:cut\s+(?:into|in|crosswise|lengthwise)|sliced\s+(?:into|in|c
  * a label); after it, the foods, any one of which will do. Null for any other line (a colon with no "or" after it is
  * only a note). Nothing is guessed from the words themselves: the choices are what the person typed.
  */
-export function readChoices(text: string): { head: string; choices: string[] } | null {
+export function readChoices(line: string): { head: string; choices: string[] } | null {
+  const text = units.pointAmount(line.trim());
   const colon = text.indexOf(':');
   if (colon < 1) return null;
   const tail = text.slice(colon + 1).trim();
@@ -209,7 +210,7 @@ export function readChoices(text: string): { head: string; choices: string[] } |
  */
 export function readLine(text: string): FoodLine {
   const notes: string[] = [];
-  let line = text.trim().replace(/^[-•*·]\s+/, '');
+  let line = units.pointAmount(text.trim().replace(/^[-•*·]\s+/, ''));
   let vague = false;
 
   // "juice of 1 lemon" is one lemon.
@@ -217,8 +218,8 @@ export function readLine(text: string): FoodLine {
   if (from) { notes.push(`${from[1]!.toLowerCase()} of`); line = from[2]!; }
 
   // "about 2 cups", "scant 1 cup"
-  const loosely = new RegExp(`^(about|approximately|approx\\.?|roughly|around|nearly|almost|at least|up to|scant|heaping|heaped|generous)\\s+(?=[\\d${F}]|an?\\s|half\\s|${COUNT_WORD}\\s)`, 'i').exec(line);
-  if (loosely) { notes.push(loosely[1]!.toLowerCase()); line = line.slice(loosely[0].length); }
+  const loosely = new RegExp(`^(about|approximately|approx\\.?|roughly|around|nearly|almost|at least|up to|scant|heaping|heaped|generous)\\s+(?=\\.?[\\d${F}]|an?\\s|half\\s|${COUNT_WORD}\\s)`, 'i').exec(line);
+  if (loosely) { notes.push(loosely[1]!.toLowerCase()); line = units.pointAmount(line.slice(loosely[0].length)); }
 
   // Numbers written as words. "half and half" is a food, not a number.
   line = line

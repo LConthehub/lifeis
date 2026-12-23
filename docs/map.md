@@ -77,7 +77,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   `frontend/src/components/CookingDish.jsx` and `frontend/src/cookingKeep.js` (the place kept on the device),
   routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
   and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
-  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`.
+  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`. Which
+  layout fits (a phone upright, a phone sideways, a tablet) is decided in `frontend/src/cookShape.js`.
 
 ### The week and prep reminders
 
@@ -162,6 +163,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 "Things" are what a person keeps (tools, fabric, anything). "Places" are where they are kept.
 
+- A thing's unfinished projects: `itemProjects` in `core/src/inventory.ts`, `GET /api/things/items/:id/projects`, the **Projects** box on
+  `frontend/src/pages/Thing.jsx` (`data-section="on-projects"`). Tests: `core/tests/thingProjects.test.ts`, walk-through `thing-projects`
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
@@ -610,6 +613,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `edit` or `remove` are checked in `refused()`. Every remove goes to the trash, and `noteRemoval` writes one
   `ai_removals` row (kept 90 days); `core/src/dontForget.ts` shows the person in charge an "AI removals" line on
   Home for 7 days. Test `core/tests/connectorChanges.test.ts`.
+  Projects can be set up whole: `add_project` takes `steps`, `uses` and `costs`, `add_to_project` adds more, `get_project`
+  reads one back with the ids, `change_project_step`, `change_project_use` and `change_project_cost` change one, and
+  `remove_from_project` removes some. The lists are checked in `partsOf` and put on in one go by `createProject` and
+  `addParts` in `core/src/projects.ts`, so a bad part adds nothing. A link to a thing, and where it is kept, needs Things
+  checked too. No tool marks a cost paid or touches a paid one. What an AI app is told on connecting, with how to set up
+  a repair, is `connectorInstructions`. Test `core/tests/connectorProjects.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
@@ -671,7 +680,11 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 - Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
-- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is", with its words in
+  `UnlockWords.jsx`. The unlock covers what is in Life Is today: don't call it "everything"
+- Easy to find (owner, Dec 22, 2026): `components/UnlockSpots.jsx` has the first row in Settings and the line on Home, which can be closed
+- After a purchase, a restore, or one approved later: `frontend/src/unlocked.js` holds the message and `components/UnlockedDialog.jsx`
+  shows it until it is closed. `device/unlock.js` is what says it
 - iPhone and iPad only: the trial starts with a tap, as a $0 App Store purchase (`trial_14_day`). `trialStart.js` holds the question,
   `device/adapter.js` holds the change that waits for the answer, `components/TrialStartDialog.jsx` and `TrialWords.jsx` are the step, and
   `startTrial` in `device/unlock.js` keeps Apple's first day. Everywhere else the first change starts it. More in `docs/iphone.md`,
@@ -735,7 +748,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `database.js` | A stand-in database for trying the phone app in a browser. Not the real one on the phone. |
 | `kept.js` | The few settings the app must remember: where Life Is is kept, and the pass for a hosted one. |
 | `remote.js` | The mode where the phone is only a window onto a Life Is you host yourself. |
-| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather: `answer.js` holds it back and refuses open-meteo.com. |
+| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather, or a film, album or game's barcode: `answer.js` holds them back and refuses open-meteo.com, musicbrainz.org and upcitemdb.com. |
 | `autoBackup.js` | The weekly backup, made when the app is opened, put in the phone's Documents. |
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |

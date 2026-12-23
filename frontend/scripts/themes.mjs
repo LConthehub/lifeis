@@ -1,4 +1,4 @@
-// Builds src/themes.css from the theme colors below, and checks that words stay readable.
+// Builds src/themes.css, src/themeList.js and src/device/watchColors.js from the theme colors below, and checks that words stay readable.
 //   node scripts/themes.mjs          write src/themes.css, then print the reading check
 //   node scripts/themes.mjs --check  only check (exits 1 if a pair is too faint)
 //
@@ -158,12 +158,22 @@ export function check(theme) {
     say('dark', `red-300 on ${bg[0]}`, '#fca5a5', bg[1], 4.5);
   }
   say('dark', 'white on button', '#ffffff', D['life-600'], 4.5);
+  // The Apple Watch and the Lock Screen (watchColors, below): timers on the page, and white on Next step.
+  say('dark', 'watch timer on night', D['honey-400'], D.night, 4.5);
+  say('dark', 'white on watch button', '#ffffff', D['life-500'], 4.5);
+  say('dark', 'watch circle on life-800', D['honey-400'], D['life-800'], 3);
   say('dark', 'bar words', t.dark.barText, t.dark.bar, 4.5);
   say('dark', 'page heading', t.dark.title, t.dark.page, 3);
   say('dark', 'box heading on box', t.dark.head, box, 3);
   say('dark', 'box heading on page', t.dark.head, t.dark.page, 3);
   say('dark', 'current spot', t.dark.mark, t.dark.bar, 3);
   return { bad, all, box };
+}
+
+// ---- The Apple Watch and the iPhone's Lock Screen: a few of each theme's dark colors (ios/App/Shared/Look.swift) ----
+export function watchColors(theme) {
+  const p = theme ? palette(theme, 'dark') : { night: CLASSIC.night, 'honey-400': CLASSIC.honey[400], ...Object.fromEntries(Object.entries(CLASSIC.life).map(([k, h]) => [`life-${k}`, h])) };
+  return { page: p.night, text: p['life-50'], soft: p['life-200'], button: p['life-500'], mark: p['honey-400'], row: p['life-800'] };
 }
 
 // ---- Writing the CSS ----
@@ -201,6 +211,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       light: { page: t.light.page, box: t.light.box, bar: t.light.bar, barText: t.light.barText, title: t.light.title, text: t.light.text },
       dark: { page: t.dark.page, box: check(id).box, bar: t.dark.bar, barText: t.dark.barText, title: t.dark.title, text: t.dark.text } }));
     writeFileSync(new URL('../src/themeList.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand.\nexport const THEME_LIST = ${JSON.stringify(list, null, 1)};\n`);
+  }
+  if (!only) {
+    const colors = { classic: watchColors(null), ...Object.fromEntries(Object.keys(THEMES).map((k) => [k, watchColors(k)])) };
+    writeFileSync(new URL('../src/device/watchColors.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand. Each theme's dark colors for the Apple Watch and the Lock Screen.\nexport const WATCH_COLORS = ${JSON.stringify(colors, null, 1)};\n`);
   }
   let bad = [];
   for (const k of Object.keys(THEMES)) {
