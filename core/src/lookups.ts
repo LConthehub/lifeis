@@ -33,6 +33,12 @@ export const TITLE_SERVICES = {
 };
 
 /**
+ * Said by the phone app keeping things on the phone, where these are held back: MusicBrainz's free service is for
+ * non-commercial use, UPCitemdb's terms do not say, and the app is sold.
+ */
+export const TITLES_NOT_HERE = 'Film, music and game lookups are only in a Life Is you host, not in the phone app.';
+
+/**
  * Films and shows from The Movie Database (TMDB). Unlike the others it needs a key, which TMDB gives free to an
  * individual: the person brings their own, and it is kept sealed. Its terms ask for the notice below wherever
  * its details are shown (and for its logo, which Life Is does not load from anywhere).
@@ -102,14 +108,14 @@ export function isbnOf(read: string): string | null {
 }
 
 /** What TMDB's own answers need to be asked from and kept by: a sealer for the key, and (for a stand-in in a test) the addresses. */
-export type FilmTools = { sealer?: Sealer; api?: string; images?: string };
+export type FilmTools = { sealer?: Sealer; api?: string; images?: string; /** Film, music and game lookups are held back, whatever is saved: see TITLES_NOT_HERE. */ noTitles?: boolean };
 
 export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(), fetcher?: Fetcher, tools: FilmTools = {}) {
   const isOn = async (key: string) => (await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]))?.value === '1';
   const on = () => isOn(SETTING);
   const hasFilmKey = async () => Boolean((await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, FILMS_KEY]))?.value);
   const status = async (): Promise<Lookups> => ({
-    available: Boolean(fetcher), books: Boolean(fetcher) && await on(), groceries: Boolean(fetcher) && await isOn(GROCERIES), titles: Boolean(fetcher) && await isOn(TITLES),
+    available: Boolean(fetcher), books: Boolean(fetcher) && await on(), groceries: Boolean(fetcher) && await isOn(GROCERIES), titles: Boolean(fetcher) && !tools.noTitles && await isOn(TITLES),
     films: Boolean(fetcher) && await isOn(FILMS) && await hasFilmKey(), film_key: await hasFilmKey(),
   });
   const api = (tools.api ?? TMDB_API).replace(/\/+$/, '');
@@ -188,7 +194,10 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
     setGroceries: (wanted: boolean) => turn(GROCERIES, wanted),
 
     /** Turn looking films, music and games up on or off. Off, nothing is ever asked. */
-    setTitles: (wanted: boolean) => turn(TITLES, wanted),
+    async setTitles(wanted: boolean): Promise<Lookups> {
+      if (wanted && tools.noTitles) throw new Problem(400, TITLES_NOT_HERE);
+      return turn(TITLES, wanted);
+    },
 
     /**
      * Turn TMDB on or off. A key typed here is sealed and kept for this person; it is never given back. Turning it
@@ -287,6 +296,7 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
     async title(read: string): Promise<FoundTitle | null> {
       const barcode = read.replace(/[\s-]/g, '');
       if (!/^\d{8,14}$/.test(barcode)) throw new Problem(400, "That isn't a product's barcode");
+      if (tools.noTitles) throw new Problem(400, TITLES_NOT_HERE);
       if (!fetcher || !(await isOn(TITLES))) throw new Problem(400, 'Looking films, music and games up is turned off. Turn it on in Settings, under "Connections".');
       // A shop's own number means nothing anywhere else: asking would only bring back something unrelated.
       if (shopsOwnBarcode(barcode)) return null;
@@ -358,7 +368,7 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
       if (!fetcher || !(await on())) throw new Problem(400, 'Looking books up is turned off. Turn it on in Settings, under "Connections".');
       let answer: Answer;
       try {
-        answer = await fetcher(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, { Accept: 'application/json' });
+        answer = await fetcher(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, { Accept: 'application/json', 'User-Agent': 'LifeIs/0.1 (self-hosted household app)' });
       } catch {
         throw new Problem(400, "Open Library couldn't be reached just now");
       }

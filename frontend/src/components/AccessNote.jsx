@@ -30,14 +30,14 @@ export default function AccessNote({ show, pathname, kitchen = false }) {
     ? (access.state === 'ended'
       ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The rest of the kitchen stays free.')
       : access.state === 'trial'
-        ? plural(days, 'Free trial: {n} day left for all of Life Is. The rest of the kitchen stays free.', 'Free trial: {n} days left for all of Life Is. The rest of the kitchen stays free.')
+        ? plural(days, 'Free trial: {n} day left. The rest of the kitchen stays free.', 'Free trial: {n} days left. The rest of the kitchen stays free.')
         : access.asks_first
           ? t('Free to try for {n} days, once you start the trial. The rest of the kitchen stays free.', { n: access.trial_days })
           : t('Free to try for {n} days, starting when you first add something. The rest of the kitchen stays free.', { n: access.trial_days }))
     : access.state === 'ended'
       ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.')
       : access.state === 'trial'
-        ? plural(days, 'Free trial: {n} day left for all of Life Is. The kitchen by hand stays free.', 'Free trial: {n} days left for all of Life Is. The kitchen by hand stays free.')
+        ? plural(days, 'Free trial: {n} day left. The kitchen by hand stays free.', 'Free trial: {n} days left. The kitchen by hand stays free.')
         : access.asks_first
           ? t('Free to try for {n} days, once you start the trial. The kitchen by hand stays free.', { n: access.trial_days })
           : t('Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.', { n: access.trial_days });

@@ -61,7 +61,7 @@ let form = page.getByRole('dialog');
 await form.getByLabel('What it is *').fill('Shirt dress');
 await form.getByRole('button', { name: /Save|Add|Create/ }).first().click(); await wait(1800);
 if (!/What it costs/.test(await text())) { await page.getByRole('link', { name: 'Shirt dress' }).first().click(); await wait(1200); }
-say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left for all of Life Is/.test(await text()) && !/this part/i.test(await text()));
+say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left\./.test(await text()) && !/this part/i.test(await text()));
 
 // ---------- on paper ----------
 // Found on a real phone: the trial line was printed at the top of the chore chart and the stickers, and it pushed the
@@ -198,7 +198,7 @@ say('but adding to it opens the unlock dialog first, with no form', /free trial 
 await page.keyboard.press('Escape'); await wait(300);
 await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('[data-access]').filter({ hasText: 'Unlock' }).first();
-say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()) && /free for good/i.test(await card.innerText()));
+say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /You can still read what you added/.test(await card.innerText()) && /free for good/i.test(await card.innerText()));
 say('and a backup can still be made', await page.getByRole('button', { name: 'Make a backup' }).isVisible());
 // ---------- unlocking from the note itself: cooking mode then opens ----------
 await page.setViewportSize({ width: 375, height: 812 });

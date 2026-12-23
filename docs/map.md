@@ -672,7 +672,8 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 - Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
-- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is", with its words in
+  `UnlockWords.jsx`. The unlock covers what is in Life Is today: don't call it "everything"
 - Easy to find (owner, Dec 22, 2026): `components/UnlockSpots.jsx` has the first row in Settings and the line on Home, which can be closed
 - After a purchase, a restore, or one approved later: `frontend/src/unlocked.js` holds the message and `components/UnlockedDialog.jsx`
   shows it until it is closed. `device/unlock.js` is what says it
@@ -739,7 +740,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `database.js` | A stand-in database for trying the phone app in a browser. Not the real one on the phone. |
 | `kept.js` | The few settings the app must remember: where Life Is is kept, and the pass for a hosted one. |
 | `remote.js` | The mode where the phone is only a window onto a Life Is you host yourself. |
-| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather: `answer.js` holds it back and refuses open-meteo.com. |
+| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather, or a film, album or game's barcode: `answer.js` holds them back and refuses open-meteo.com, musicbrainz.org and upcitemdb.com. |
 | `autoBackup.js` | The weekly backup, made when the app is opened, put in the phone's Documents. |
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |

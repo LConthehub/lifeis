@@ -14,17 +14,18 @@ const said = 'mt-2 text-sm text-life-800 dark:text-life-50';
  * for the code from the phone. On a hosted Life Is nothing shows (it is free there). Tells the rest of the page
  * to look again (the 'lifeis-access' event) once the answer changes. Those places then take the buttons away, so the words after
  * a purchase are not here: UnlockedDialog says them. `trial` adds "Start free trial" in front (the iPhone, while the
- * trial waits to be started): show it only beside TrialWords, which say what the trial is.
+ * trial waits to be started): show it only beside TrialWords or UnlockWords, which say what the trial is.
+ * `brief`: the price and what it covers are already on the screen (UnlockWords), so the line under the buttons leaves them out.
  */
-export default function UnlockButtons({ price, trial = false }) {
+export default function UnlockButtons({ price, trial = false, brief = false }) {
   const tools = unlockTools();
   if (!tools) return null;
   if (tools.mode() === 'windows') return <WindowsCode tools={tools} />;
   if (!tools.available()) return null;
-  return <PhoneButtons tools={tools} price={price} trial={trial && tools.trialByHand()} />;
+  return <PhoneButtons tools={tools} price={price} trial={trial && tools.trialByHand()} brief={brief} />;
 }
 
-function PhoneButtons({ tools, price, trial }) {
+function PhoneButtons({ tools, price, trial, brief }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const run = (what) => async () => {
@@ -53,7 +54,8 @@ function PhoneButtons({ tools, price, trial }) {
         <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>{t('Restore my purchase')}</button>
       </div>
       <p className={small}>
-        {price
+        {brief ? t('Paid through {store}. No account needed, and Life Is sends nothing about you. Already bought it, on this phone or another? Restore it.', { store: t(storeName()) })
+          : price
           ? t('{price}, once, through {store}. It unlocks Life Is on this phone. No account needed, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.', { price, store: t(storeName()) })
           : t('One purchase, through {store}. It unlocks Life Is on this phone. No account needed, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.', { store: t(storeName()) })}
       </p>
@@ -99,7 +101,7 @@ function WindowsCode({ tools }) {
 /**
  * In Settings, once the phone is unlocked: adding the Windows version, and making the code for a PC. Phone only.
  * The Windows add-on is paused (Dec 15, 2026): nothing offers it. To bring it back, import this in
- * pages/Settings.jsx and show <AddWindows /> under the "Every part of Life Is is yours" line, and offer the
+ * pages/Settings.jsx and show <AddWindows /> under the "The unlock is yours" line, and offer the
  * add_windows product again in Google Play and App Store Connect (and in ios/App/LifeIs.storekit).
  */
 export function AddWindows() {

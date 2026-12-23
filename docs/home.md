@@ -101,7 +101,7 @@ android soon: Coming soon to Google Play.
 android ready: Free to try on Google Play.
 android button: Get it on Google Play
 android address: https://play.google.com/store/apps/details?id=living.lifeis.app
-android open: no
+android open: yes
 iphone: iPhone and iPad
 iphone soon: Coming to the App Store.
 iphone ready: Free to try on the App Store.

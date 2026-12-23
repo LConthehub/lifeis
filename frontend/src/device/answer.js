@@ -25,6 +25,14 @@ export const withoutOpenMeteo = (fetcher) => fetcher && (async (url, ...rest) =>
   if (/(^|\.)open-meteo\.com$/i.test(new URL(url).hostname)) throw new Error(t('Weather is not in the phone app'));
   return fetcher(url, ...rest);
 });
+/**
+ * Film, music and game lookups are left out the same way: MusicBrainz's free service is for non-commercial use, and
+ * UPCitemdb's terms do not say. A switch turned on earlier, or brought in a backup, no longer does anything here.
+ */
+export const withoutTitleServices = (fetcher) => fetcher && (async (url, ...rest) => {
+  if (/(^|\.)(musicbrainz\.org|upcitemdb\.com)$/i.test(new URL(url).hostname)) throw new Error(t('Film, music and game lookups are not in the phone app'));
+  return fetcher(url, ...rest);
+});
 const notHere = async () => { throw new Refusal(400, t("There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own.")); };
 
 /** The one person this device belongs to. Made the first time the app opens. */
@@ -53,7 +61,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
   recipeRoom();
   const accessAnswer = async () => ({ json: { ...access(), recipes: standing.unlocked ? null : { kept: await recipesKept(db), free: FREE_RECIPES, warn_from: WARN_FROM } } });
   const account = async () => ({ json: { idle_minutes: 0, idle_choices: [0] } });
-  const limited = { ...outside, noWeather: true, ...(outside.fetcher ? { fetcher: withoutOpenMeteo(outside.fetcher) } : {}) };
+  const limited = { ...outside, noWeather: true, noTitles: true, ...(outside.fetcher ? { fetcher: withoutTitleServices(withoutOpenMeteo(outside.fetcher)) } : {}) };
   const routes = [
     ['GET', /^\/api\/health$/, async () => ({ json: { status: 'ok' } })],
     ['GET', /^\/api\/access$/, accessAnswer],
