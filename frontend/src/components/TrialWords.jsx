@@ -20,7 +20,7 @@ export default function TrialWords({ access }) {
       <p className={line}>{t('In the kitchen it covers cooking mode, printing, plan 2 weeks, leftovers, prep reminders, scanning, adding recipes from a file or photo, store prices and preserving.')}</p>
       <p className={line}>{t('After {days} days, adding or changing in those parts needs the unlock: {price}, once. The trial never turns into a charge.', { days, price: access.price })}</p>
       <p className={line}>{t('Everything you entered can still be read and backed up. Finishing things still works.')}</p>
-      <p className={line}>{t('The kitchen basics stay free: your first {free} recipes, the week, groceries and the pantry. The trial does not add more recipes.', { free: access.recipes?.free ?? 25 })}</p>
+      <p className={line}>{t('The kitchen basics stay free: your first {free} recipes, the week, groceries and the pantry. The trial does not add more recipes or themes.', { free: access.recipes?.free ?? 25 })}</p>
       <p className="text-xs text-gray-600 dark:text-life-100">{t('The App Store asks you to confirm, for $0. Nothing about you is sent by Life Is.')}</p>
     </div>
   );

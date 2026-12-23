@@ -13,14 +13,14 @@ export default function UnlockWords({ access }) {
   return (
     <div data-unlock-words className="space-y-2">
       <p className={line}><Lead>{t('Free for good:')}</Lead> {t('{free} recipes, the week, groceries, pantry, allergy check and backups.', { free: access.recipes?.free ?? 25 })}</p>
-      <p className={line}><Lead>{t('{price}, once:', { price })}</Lead> {t('more recipes, cooking mode, scanning, belongings, upkeep, projects, calendar and money, as they are in Life Is today. No subscription.')}</p>
+      <p className={line}><Lead>{t('{price}, once:', { price })}</Lead> {t('more recipes, color themes, cooking mode, scanning, belongings, upkeep, projects, calendar and money, as they are in Life Is today. No subscription.')}</p>
       {/* On the iPhone, while "Start free trial" is on this screen: Apple wants every part the trial covers named before it starts (App Review
           guideline 3.1.1). With the line above, this names each part in PAID_PARTS and PAID_KITCHEN (core/src/access.ts) that the app
           shows (storeHold.js holds some back). A new part there is added here and in TrialWords.jsx. */}
       {access.asks_first && <p data-unlock-also className={line}>{t('Also printing, plan 2 weeks, leftovers, prep reminders, recipes from a file or photo, store prices, preserving, the house manual, home services, keys, recalls, routines, garden, plans, mail, media, shared costs, savings pots, and tags outside recipes.')}</p>}
       {state === 'unstarted' && (
         <p className={line}>
-          <Lead>{t('Try the unlock free for {days} days:', { days })}</Lead> {t('all of it but the extra recipes.')}
+          <Lead>{t('Try the unlock free for {days} days:', { days })}</Lead> {t('all of it but the extra recipes and themes.')}
           {/* Everywhere but the iPhone the days start by themselves, so it says when. */}
           {!access.asks_first && ` ${t('The days start when you first add something there.')}`}
           {' '}{t('After that you can still read what you added, but adding or changing in those parts needs the unlock.')} {t("You're never charged automatically.")}

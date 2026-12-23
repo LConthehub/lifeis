@@ -48,7 +48,7 @@ say('Settings starts with Unlock Life Is and the price', /^Unlock Life Is\s+\$14
 await row().click(); await wait(1800);
 say('it opens the unlock, with its button on the screen', await page.getByRole('button', { name: 'Unlock Life Is' }).evaluate((b) => { const at = b.getBoundingClientRect(); return at.top > 0 && at.bottom < innerHeight; }));
 const words = async () => (await page.locator('[data-unlock-words]').innerText()).replace(/\s+/g, ' ');
-say('before the trial it says how to try it, when the days start and what comes after', /Try the unlock free for 14 days: all of it but the extra recipes\. The days start when you first add something there\. After that you can still read what you added, but adding or changing in those parts needs the unlock\. You're never charged automatically\.$/.test(await words()));
+say('before the trial it says how to try it, when the days start and what comes after', /Try the unlock free for 14 days: all of it but the extra recipes and themes\. The days start when you first add something there\. After that you can still read what you added, but adding or changing in those parts needs the unlock\. You're never charged automatically\.$/.test(await words()));
 
 // ---------- a project, then the trial ends ----------
 await page.goto(base + '/projects'); await wait(1200);
@@ -126,7 +126,7 @@ await page.evaluate(async () => { await window.lifeisApp.unlock.check(); await w
 await page.goto(base + '/settings/data'); await wait(1500);
 card = page.locator('[data-access]').filter({ hasText: 'Unlocking Life Is' }).first();
 say('after the check the app is locked again, and what was entered is still there', (await card.getAttribute('data-access')) === 'ended' && /You can still read what you added/.test(await card.innerText()));
-say('Settings says what is free, what the unlock adds, and that there is no subscription', /Free for good: 25 recipes/.test(await card.innerText()) && /\$14\.99, once: more recipes, cooking mode/.test(await card.innerText()) && /No subscription/.test(await card.innerText()));
+say('Settings says what is free, what the unlock adds, and that there is no subscription', /Free for good: 25 recipes/.test(await card.innerText()) && /\$14\.99, once: more recipes, color themes, cooking mode/.test(await card.innerText()) && /No subscription/.test(await card.innerText()));
 await page.goto(base + '/'); await wait(1800);
 say('closed during the trial, the line on Home comes back once it has ended', /Your trial has ended\. Unlock for \$14\.99/.test((await line().innerText()).replace(/\s+/g, ' ')));
 await page.goto(base + '/projects'); await wait(1200);
