@@ -65,7 +65,8 @@ async function onThisPhone() {
   // What has been in the trash 30 days is deleted for good each time the app opens (and when the Trash page opens).
   await tidyTrash(db, new Date()).catch(() => {});
   const { deviceAnswers } = await import('./answer.js');
-  const fetcher = onPhone ? (await import('./outside.js')).phoneFetcher : undefined;
+  // In a browser nothing reaches outside, unless a walk-through brought a stand-in.
+  const fetcher = onPhone ? (await import('./outside.js')).phoneFetcher : window.lifeisTryOutside;
   // Webhook reminders (a chore come due, pantry food run low) go only while the app is open: looked at now and every 5 minutes.
   if (fetcher) { const remind = () => remindHooks(db, fetcher, new Date()).catch(() => {}); remind(); setInterval(remind, 5 * 60_000); }
   // The phone's own built-in AI, where it has one. In a browser, where the app is only tried out, a test can

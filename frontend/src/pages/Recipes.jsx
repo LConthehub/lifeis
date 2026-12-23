@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import axios from 'axios';
 import { onDevice } from '../where';
 import CookingView from '../components/CookingView';
+import { withoutNumber } from '../cookShape';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
 import MealBoardPaste from '../components/MealBoardPaste';
@@ -557,7 +558,7 @@ export function RecipePage() {
               : (
                 <li key={s.id} className="flex gap-3">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-life-100 text-xs font-semibold text-life-700 dark:bg-life-700 dark:text-life-100">{++stepNumber}</span>
-                  <span className="whitespace-pre-wrap text-gray-800 dark:text-life-50">{s.text}</span>
+                  <span className="whitespace-pre-wrap text-gray-800 dark:text-life-50">{withoutNumber(s.text)}</span>
                 </li>
               )))}
           </ol>

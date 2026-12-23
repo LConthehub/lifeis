@@ -156,6 +156,9 @@ jobs:
           put "$app/Watch/WatchApp.app/PlugIns/WatchFace.appex" WatchFace/WatchFace.entitlements group.living.lifeis.app.watch
           put "$app/Watch/WatchApp.app" Watch/WatchApp.entitlements group.living.lifeis.app.watch
           put "$app/PlugIns/MessagesExt.appex" Messages/MessagesExt.entitlements group.living.lifeis.app
+          # The Lock Screen piece for cooking reads no App Group, so it only needs a stand-in signature.
+          [ -d "$app/PlugIns/CookingNow.appex" ] || { echo "::error title=Missing piece::CookingNow.appex is not in the archive"; exit 1; }
+          codesign --force --sign - "$app/PlugIns/CookingNow.appex"
           put "$app" App/App.entitlements group.living.lifeis.app
           /usr/libexec/PlistBuddy -c 'Print' "$app/PlugIns/MessagesExt.appex/Info.plist" | grep -i icon || echo "::warning title=Messages icon::No icon entry in the Messages piece"
 

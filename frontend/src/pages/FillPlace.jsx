@@ -190,13 +190,13 @@ export default function FillPlace() {
   };
 
   const turnOnLookups = async () => {
-    const { data } = await axios.put('/api/lookups', { books: true, titles: true });
+    const { data } = await axios.put('/api/lookups', { books: true, ...(can.title_services ? { titles: true } : {}) });
     setCan(data);
   };
 
   if (!places || !kinds) return null;
   if (!place) return <p className="text-sm text-gray-500 dark:text-life-300">{t("That place isn't here anymore. It may have been deleted.")} <Link to="/things/places" className="underline">{t('All places')}</Link></p>;
-  const lookupsOff = can?.available && (!can.books || !can.titles);
+  const lookupsOff = can?.available && (!can.books || (can.title_services && !can.titles));
   const kind = kinds.find((k) => k.id === Number(kindId));
 
   return (
@@ -227,7 +227,10 @@ export default function FillPlace() {
 
       {lookupsOff && (
         <div className="space-y-2 rounded-xl border border-life-200 p-3 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">
-          <p>{rich(t('Turn on look-ups and scanned books, films, music and games fill themselves in. {sent} only the number under each new barcode, to {services}. No account, no key.'), { sent: <span className="font-medium">{t("What's sent:")}</span>, services: [can.books ? null : can.service?.name, can.titles ? null : can.title_services?.name].filter(Boolean).join(` ${t('and')} `) })}</p>
+          {/* The phone app keeping everything on the phone looks up books only, so it has no title_services. */}
+          <p>{rich(can.title_services
+            ? t('Turn on look-ups and scanned books, films, music and games fill themselves in. {sent} only the number under each new barcode, to {services}. No account, no key.')
+            : t('Turn on look-ups and scanned books fill themselves in. {sent} only the number under each new barcode, to {services}. No account, no key.'), { sent: <span className="font-medium">{t("What's sent:")}</span>, services: [can.books ? null : can.service?.name, can.titles || !can.title_services ? null : can.title_services.name].filter(Boolean).join(` ${t('and')} `) })}</p>
           <button type="button" onClick={turnOnLookups} className={quietButtonClass}>{t('Turn look-ups on')}</button>
         </div>
       )}

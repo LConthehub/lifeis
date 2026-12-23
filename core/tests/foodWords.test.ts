@@ -161,4 +161,12 @@ describe('lines that list choices', () => {
     expect(readChoices('1 tsp salt: 2 tsp or to taste')).toBeNull();
     expect(readChoices('1 cup flour: this or more')).toBeNull();
   });
+  it('reads an amount that starts with a point', () => {
+    const say = (text: string) => { const r = readLine(text); return [r.quantity, r.unit, r.name]; };
+    expect(say('.5 cup whole milk')).toEqual([0.5, 'cup', readLine('0.5 cup whole milk').name]);
+    expect(say('.5 cup bottled chili sauce')).toEqual(say('0.5 cup bottled chili sauce'));
+    expect(say('about .25 tsp salt')).toEqual([0.25, 'tsp', 'salt']);
+    expect(say('.25-.5 tsp salt')).toEqual([0.5, 'tsp', 'salt']);
+    expect(readChoices('.5 lb ground meat: turkey or beef')?.choices).toEqual(['turkey', 'beef']);
+  });
 });

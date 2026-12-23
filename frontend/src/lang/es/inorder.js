@@ -549,6 +549,7 @@ export default {
   'Filling': 'Llenando',
   'New things are': 'Las cosas nuevas son',
   'Books here are': 'Los libros aquí son',
+  'Turn on look-ups and scanned books fill themselves in. {sent} only the number under each new barcode, to {services}. No account, no key.': 'Activa las búsquedas y los libros que escanees se llenan solos. {sent} solo el número debajo de cada código de barras nuevo, a {services}. Sin cuenta ni clave.',
   'Turn on look-ups and scanned books, films, music and games fill themselves in. {sent} only the number under each new barcode, to {services}. No account, no key.': 'Activa las búsquedas y los libros, películas, música y juegos que escanees se llenan solos. {sent} solo el número debajo de cada código de barras nuevo, a {services}. Sin cuenta ni clave.',
   "What's sent:": 'Lo que se envía:',
   'Turn look-ups on': 'Activar las búsquedas',

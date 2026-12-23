@@ -4,6 +4,7 @@ import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
+import { LOCK, WATCH, cookLockOn, watchCould, watchOn } from '../device/watchCook';
 import { hideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { dateLocale, plural, t, said } from '../lang.js';
@@ -51,7 +52,7 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (lookups) {
     add('lookups', t('Grocery lookups'), Boolean(lookups.groceries), lookups.grocery_service?.sends, '/settings/connections#lookups');
     add('lookups', t('Book lookups'), Boolean(lookups.books), lookups.service?.sends, '/settings/connections#lookups');
-    add('lookups', t('Film, music and game lookups'), Boolean(lookups.titles), lookups.title_services?.sends, '/settings/connections#lookups');
+    if (lookups.title_services) add('lookups', t('Film, music and game lookups'), Boolean(lookups.titles), lookups.title_services.sends, '/settings/connections#lookups');
     if (lookups.film_service) add('lookups', t('TMDB film lookups'), Boolean(lookups.films), lookups.film_service.sends, '/settings/connections#lookups');
   }
   if (photos) add('photos', t('Photos from Immich'), photos.connected && !paused?.photos, photos.service?.sends, '/settings/connections#photos');
@@ -62,6 +63,11 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (assistant) add('assistant', t('AI assistant'), Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
   // The Android app only, kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn(), PHONE_VOICE.sends, '/settings/connections#voice-search');
+  // The iPhone app only: what Apple's own link copies to a watch, and what shows on the Lock Screen (device/watchCook.js).
+  if (watchCould()) {
+    add('apple-watch', t('Apple Watch'), watchOn(), WATCH.sends, '/settings/connections#apple-watch');
+    add('cooking-lock-screen', t('Cooking on the Lock Screen'), cookLockOn(), LOCK.sends, '/settings/connections#cooking-lock-screen');
+  }
   if (connector && connector.available !== false) add('ai-apps', t('Use Life Is from your AI app'), Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }

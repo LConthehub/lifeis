@@ -8,7 +8,7 @@ The **entertaining** section is what you own and what you have watched, read or 
 
 ## Adding
 
-- **Scan the barcode.** A book's ISBN fills in its title and author. This looks it up outside, so it is off until you turn it on.
+- **Scan the barcode.** A book's ISBN fills in its title and author. This looks it up outside, so it is off until you turn it on. On a Life Is you host, a film, album or game can be looked up too. In the phone app, type its title: the barcode is kept.
 - **Type it.** A title is enough. What it is on can be any word: VHS, Vinyl, Kindle.
 - **Say where it is kept.** In **Where it is**, type a few letters of a spot, or pick one used lately. You can add a spot while you add the book. See [Your home](home.html#places).
 

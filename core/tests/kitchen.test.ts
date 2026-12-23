@@ -268,6 +268,26 @@ it('Cooked it keeps each day with a short note, newest first, and a meal marked 
   await expect(k.removeCooked(9999)).rejects.toEqual(problem(404));
 });
 
+it('a line saved before ".5 cup" could be read is put right when the recipe is opened, words unchanged', async () => {
+  await k.savePantry({ name: 'whole milk', quantity: 4, unit: 'cup' });
+  const r = await k.createRecipe({ title: 'Pie', ingredients_text: '.5 cup whole milk\n1 onion' });
+  expect(await k.canMake(r.id)).toEqual({ total: 2, have: 1, missing: ['onion'] });
+  // As an earlier version left it: no amount, and a food named after the whole line.
+  const odd = await db.run("INSERT INTO ingredients (owner_id, name, key, never_buy) SELECT owner_id, '.5 cup whole milk', '5 cup whole milk', 0 FROM recipes WHERE id = ?", [r.id]);
+  await db.run('UPDATE recipe_lines SET quantity = NULL, unit = NULL, ingredient_id = ? WHERE id = ?', [odd.lastId, r.ingredients[0]!.id]);
+  const line = (await k.getRecipe(r.id)).ingredients[0]!;
+  expect([line.text, line.quantity, line.unit, line.ingredient]).toEqual(['.5 cup whole milk', 0.5, 'cup', 'whole milk']);
+  expect((await k.canMake(r.id)).missing).toEqual(['onion']);
+});
+
+it('the same line with a bullet or a word in front is put right too, and a line with no amount is left alone', async () => {
+  const r = await k.createRecipe({ title: 'Pudding', ingredients_text: '- .5 cup whole milk\nabout .5 cup sugar\nsalt, size no.2 grind' });
+  const right = r.ingredients.map((l) => [l.text, l.quantity, l.unit, l.ingredient]);
+  expect(right.slice(0, 2).map((l) => l[1])).toEqual([0.5, 0.5]);
+  await db.run('UPDATE recipe_lines SET quantity = NULL, unit = NULL WHERE recipe_id = ? AND part = ?', [r.id, 'ingredients']);
+  expect((await k.getRecipe(r.id)).ingredients.map((l) => [l.text, l.quantity, l.unit, l.ingredient])).toEqual(right);
+});
+
 it('a line with "or" choices: had when any choice is in the pantry; the list adds only the first choice, with the others named', async () => {
   const r = await k.createRecipe({ title: 'Turkey and gravy', servings: 4,
     ingredients_text: '1 lb ground meat: ground turkey or ground beef or ground chicken\n1 cup gravy with onions\n2 lb mashed potatoes' });

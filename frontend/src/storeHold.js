@@ -10,7 +10,7 @@
  * routines. Nothing is deleted: the pages, the data and
  * the server are untouched, and a browser or a Life Is someone hosts shows them as before.
  *
- * TO BRING THEM BACK: empty this list (or take one address out), and build again.
+ * TO BRING THEM BACK: empty this list (or take one address out), name the part again in components/TrialWords.jsx and UnlockWords.jsx, and build again.
  */
 const HELD_ON_PHONE_APPS = ['/medicines', '/care', '/checkups', '/check-in', '/measures'];
 

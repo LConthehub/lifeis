@@ -86,6 +86,7 @@ await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 pic = await last();
 const oats = pic.groceries.find((g) => /^Watch walk oats/.test(g.text));
 const limes = pic.groceries.find((g) => /^Watch walk limes/.test(g.text));
+check('the home picture carries the theme\'s colors for the watch app', /^#[0-9a-f]{6}$/.test(pic.colors?.page ?? '') && Object.keys(pic.colors).sort().join() === 'button,mark,page,row,soft,text', JSON.stringify(pic.colors));
 check('when the page is shown again, the picture holds the grocery lines (id, text, done)', Boolean(oats && limes) && Number.isInteger(oats.id) && oats.done === false, JSON.stringify(pic.groceries.slice(0, 4)));
 check('and today\'s planned meal, with its meal name', pic.today.some((m) => m.label === 'Dinner' && m.title === 'Watch walk Tomato Stew'), JSON.stringify(pic.today));
 check('the list is capped at 150 lines', pic.groceries.length <= 150);
@@ -242,6 +243,7 @@ await page.unroute('**/api/reminders');
 await send('PUT', '/api/reminders', { say: { phone: wasSaying } });
 for (const id of made) await send('DELETE', `/api/calendar/events/${id}`);
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1200);
+check('the picture has the words for the grocery count on the watch face', pic.words.leftN === '{n} to buy' && pic.words.left0 === 'Nothing to buy.' && pic.words.groceries === 'Groceries');
 check('the face words are in the picture, in the app\'s language', pic.words.nothingNext === 'Nothing coming up.' && pic.words.dinner === 'Dinner' && pic.words.tomorrow === 'Tomorrow' && pic.words.more1 === '1 more ahead' && pic.words.moreN === '{n} more ahead', JSON.stringify(pic.words));
 
 // ---- Tidy up ----

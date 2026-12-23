@@ -38,7 +38,7 @@ On an iPhone or iPad, the 14 days start only when you tap **Start free trial**. 
 
 ### Unlock the phone
 
-Open **Settings**, then **Your data**, and find **Unlocking Life Is**. Choose **Unlock Life Is** and finish the purchase in Google Play. It unlocks that phone only. If you bought it before, on this phone or another, choose **Restore my purchase**. Life Is checks with Google Play from time to time, so a refunded purchase locks the app again at the next check.
+Open **Settings** and tap **Unlock Life Is** at the top. During the trial, and once it ends, a line on Home goes to the same place. Then choose **Unlock Life Is** and finish the purchase in Google Play. A message says **Life Is is unlocked**, and stays until you close it. It unlocks that phone only. If you bought it before, on this phone or another, choose **Restore my purchase**. Life Is checks with Google Play from time to time, so a refunded purchase locks the app again at the next check.
 
 ## If the phone can't open its data
 

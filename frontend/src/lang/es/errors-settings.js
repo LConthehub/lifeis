@@ -493,6 +493,7 @@ export default {
   "{1} isn't ready on this device.": '{1} no está listo en este dispositivo.',
   "That person isn't here anymore. They may have been taken out of Caring for.": 'Esa persona ya no está aquí. Puede que se haya quitado de Cuidado de otros.',
   "There's a long number in this. Take out any account, policy, ID or Social Security number, then save again.": 'Aquí hay un número largo. Quita cualquier número de cuenta, póliza, identificación o Seguro Social, y guarda de nuevo.',
+  "Film, music and game lookups are only in a Life Is you host, not in the phone app.": 'La búsqueda de películas, música y juegos solo está en un Life Is que tú alojas, no en la app del teléfono.',
   "Weather is only in a Life Is you host, not in the phone app.": 'El clima solo está en un Life Is que tú alojas, no en la app del teléfono.',
   "That one is for grown-ups.": 'Eso es solo para adultos.',
   "That medicine isn't here anymore. It may have been deleted.": 'Ese medicamento ya no está aquí. Puede que se haya borrado.',
