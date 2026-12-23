@@ -106,7 +106,7 @@ const GROUPS = [
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
-      { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
+      { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: onDevice() ? 'isbn book grocery scan open library food facts' : 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
       { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
       { id: 'media', title: t('Jellyfin or Emby'), words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
       { id: 'bank', under: t('Money'), title: t('Bank accounts (SimpleFIN)'), words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
@@ -1156,14 +1156,15 @@ function BookLookupService() {
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-books" label={t('Turn on book lookups')} checked={l.books} onChange={turn} />}
     </ServiceRow>
-    <ServiceRow icon="film" title={t('Film, music and game lookups')} line={t('Fills in a title when you scan a DVD, record or game.')} on={l.titles} anchors={['lookups', 'lookups-titles']}>
+    {/* Left out of the phone app keeping everything on the phone, like TMDB below: these services are not free to an app that is sold. */}
+    {!onDevice() && l.title_services && <ServiceRow icon="film" title={t('Film, music and game lookups')} line={t('Fills in a title when you scan a DVD, record or game.')} on={l.titles} anchors={['lookups', 'lookups-titles']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Scan a DVD, record or game you don't have yet and its title, and what it's on, are filled in for you to check, from {services}."), { services: <>{l.title_services.sites.map((s, i) => <span key={s.name}>{i > 0 && ` ${t('and')} `}<a href={s.site} target="_blank" rel="noreferrer" className="underline">{s.name}</a></span>)}</> })}
         {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.title_services.sends)}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-titles" label={t('Turn on film, music and game lookups')} checked={l.titles} onChange={turnTitles} />}
-    </ServiceRow>
+    </ServiceRow>}
     {!onDevice() && <FilmLookupService l={l} setL={setL} />}
     </>
   );
