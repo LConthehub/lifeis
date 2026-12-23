@@ -1,6 +1,6 @@
 // Starts each simulator, opens the app on its pages, takes the pictures and measures the pages. See README.md.
 //   node e2e/iphone-pictures/shoot.mjs <duo|messages-iphone|messages-ipad|iphone|iphone-middle|ipad|watch>
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -408,11 +408,25 @@ async function messages(names) {
   if (!built.ok) throw new Error(`build: ${built.text.split('\n').filter((l) => /error/i.test(l)).slice(0, 12).join(' | ') || built.text.slice(-1500)}`);
   say('the button presser is built');
   const wanted = JSON.stringify(messagesPicture());
-  // Xcode presses buttons only on an iOS it knows, so its own version goes first.
-  for (const version of ['27.1', '27.2']) {
+  for (const version of ['27.2', '27.0']) {
     const device = makeDevice(names, 'iOS', version);
-    boot(device); niceBar(device.udid); await calm();
-    must('install', device.udid, app);
+    // Xcode presses buttons only on an iOS it knows: asked before the slow start.
+    const seen = xcode('-showdestinations', [], 120_000).text.split('\n').filter((l) => l.includes(device.udid) || /Ineligible/i.test(l)).join(' ; ');
+    say('Xcode sees', seen.slice(0, 600) || 'no such device');
+    const refused = !seen.includes(device.udid) || (seen.includes('Ineligible') && seen.indexOf('Ineligible') < seen.indexOf(device.udid));
+    if (refused && version !== '27.0') { sim('delete', device.udid); continue; }
+    boot(device); niceBar(device.udid); await calm(420);
+    // A slow Mac can take many minutes to install; what counts is that the app is there afterward.
+    for (let i = 1; i <= 3; i += 1) {
+      const did = run('xcrun', ['simctl', 'install', device.udid, app], { timeout: 600_000 });
+      const there = sim('get_app_container', device.udid, APP, 'groups');
+      say('install', i, did.ok, did.text.slice(-200), 'there:', there.ok);
+      if (there.ok && there.text.includes('group.')) break;
+      await sleep(15_000);
+    }
+    const early = path.join(out, `first-look-${version}.png`);
+    say('Messages opens', sim('launch', device.udid, 'com.apple.MobileSMS').text); await sleep(20_000);
+    sim('io', device.udid, 'screenshot', '--type=png', early);
     const groups = must('get_app_container', device.udid, APP, 'groups'); say('groups', groups.replace(/\n/g, ' ; '));
     const place = groups.split('\n').map((l) => l.match(/^group\.living\.lifeis\.app\s+(.*)$/)?.[1]).find(Boolean);
     if (!place) throw new Error('The shared space is missing');
@@ -422,7 +436,17 @@ async function messages(names) {
     say('read back', sim('spawn', device.udid, 'defaults', 'read', file, 'sharePicture').text.length, 'of', wanted.length);
     rmSync(box, { recursive: true, force: true }); mkdirSync(kept, { recursive: true });
     const result = `/tmp/messages-${version}.xcresult`; rmSync(result, { recursive: true, force: true });
-    const done = xcode('test-without-building', ['-destination', `id=${device.udid}`, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result], 1_200_000);
+    // A picture every minute from outside too, so a try that goes wrong shows where.
+    mkdirSync(path.join(out, 'each-minute'), { recursive: true });
+    const eye = spawn('bash', ['-c', `while true; do sleep 60; xcrun simctl io ${device.udid} screenshot --type=png "${out}/each-minute/$(date +%H%M%S).png" >/dev/null 2>&1; done`], { stdio: 'ignore' });
+    let done;
+    for (let i = 1; i <= 2; i += 1) {
+      rmSync(result, { recursive: true, force: true });
+      done = xcode('test-without-building', ['-destination', `id=${device.udid}`, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result], 1_080_000);
+      if (existsSync(`${kept}/steps.txt`)) break;
+      say('the presser never started, try', i, done.text.slice(-700));
+    }
+    eye.kill();
     writeFileSync(path.join(out, `test-${version}.log`), done.text);
     say('test', version, done.ok, done.text.split('\n').filter((l) => /PICTURES|error|failed|Unable|eligible/i.test(l)).slice(0, 150).join('\n   '));
     sim('io', device.udid, 'screenshot', '--type=png', path.join(out, `end-${version}.png`));
