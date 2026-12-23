@@ -7,6 +7,7 @@ import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidWho } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 /**
  * Medicines: a private list for a person, a child or a pet. Life Is only keeps what is typed here and reminds. It never gives
@@ -185,7 +186,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
             <Line label={t('What it is for')}>{m.reason}</Line>
             <Line label={t('Prescriber')}>{(m.prescriber_name || m.prescriber_phone) && <>{m.prescriber_name}{m.prescriber_name && m.prescriber_phone ? ' · ' : ''}{m.prescriber_phone && <a href={tel(m.prescriber_phone)} className="inline-flex min-h-[44px] items-center underline">{m.prescriber_phone}</a>}</>}</Line>
             <Line label={t('Pharmacy')}>{(m.pharmacy_name || m.pharmacy_phone) && <>{m.pharmacy_name}{m.pharmacy_name && m.pharmacy_phone ? ' · ' : ''}{m.pharmacy_phone && <a href={tel(m.pharmacy_phone)} className="inline-flex min-h-[44px] items-center underline">{m.pharmacy_phone}</a>}</>}</Line>
-            <Line label={t('Notes')}><span className="whitespace-pre-line">{m.note}</span></Line>
+            <Line label={t('Notes')}><span className="whitespace-pre-line"><NoteText of={m.note} /></span></Line>
           </dl>
           {m.photo && (
             <button type="button" onClick={() => setShowPhoto(true)} aria-label={t('The photo of the label of {name}', { name: m.name })} className="block">

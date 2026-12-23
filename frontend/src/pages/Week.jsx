@@ -21,6 +21,7 @@ import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
 import { LineFlags, RecipeFound, useFlaggedRecipes, useMealFlags } from '../components/Allergies';
 import AskReminder, { askReminder } from '../components/AskReminder';
+import NoteText from '../components/NoteText';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -214,7 +215,7 @@ export default function Week() {
                           {m.servings && <span className="text-xs text-gray-500 dark:text-life-300"> · {t('{n} servings', { n: m.servings })}</span>}
                           {m.leftover && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-leftover>· {t('Leftovers')}</span>}
                           {m.cooked_on && <span className="ml-1 text-xs text-life-600 dark:text-life-300">· {m.leftover_id ? t('eaten') : t('cooked')} ✓</span>}
-                          {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note>{m.note}</span>}
+                          {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note><NoteText of={m.note} /></span>}
                           {m.recipe_id && flaggedRecipes.ids.includes(m.recipe_id) && <RecipeFound found={flaggedRecipes.found?.[m.recipe_id]} />}
                           {!m.recipe_id && <LineFlags flags={mealFlags[m.id]} />}
                         </span>

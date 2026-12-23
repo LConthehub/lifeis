@@ -16,6 +16,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,
+  and it opens in your browser. Mail and recall notices stay plain words.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
   Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
   or at the next meal planned today. The project's button goes away when the project is finished or paused.
