@@ -147,6 +147,7 @@ const SUITE = [
   { specs: ['two-week-plan'], account: TRIAL },
   { specs: ['ask-app'], account: TRIAL },
   { specs: ['shopping-store'], account: TRIAL },
+  { specs: ['quick-buttons'], account: TRIAL },
   { specs: ['shopping-tools'], account: TRIAL },
   { specs: ['snap-tags'], account: TRIAL },
   { specs: ['allergies'], account: TRIAL },

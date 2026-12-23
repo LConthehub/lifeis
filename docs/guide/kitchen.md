@@ -162,6 +162,10 @@ Coupons about to run out appear on the front page.
 
 ## In the store: price tags, a trip budget and treat money
 
+**Shop.** Tap **Shop** on Home, or under the gold button on any other page. The list opens ready for the store: tap the store's name to see only what you get there, then check things off as they go in. You can type a price beside each one. **Whole list** shows every store. **Done at** the store, at the bottom, writes the trip down. **Done** at the top goes back to the full list.
+
+**Find on this list.** Type part of a name and the list shows only what matches, whichever store it is for. It says when the item is already in the buggy or waiting for the next trip, and offers to add it when it is not there.
+
 The grey bar at the top of the list is **In the buggy**. It adds up what you have checked off as you shop.
 
 **Price tag.** Choose **Price tag** at the top of the list, then take a photo of the shelf tag. The words are read on your own device, and nothing is sent to anyone. Life Is shows the price it found, and the other prices on the tag, for you to check. Pick a thing on the list, or type a new one. Choosing **Put it in the buggy** checks it off at that price. A thing that was not on the list is added, then checked off. Above that button, Life Is says how much of the trip budget is left after it. Each line also has its own tag button.

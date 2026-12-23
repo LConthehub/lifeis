@@ -11,6 +11,7 @@ import CookLook from '../components/CookLook';
 import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
+import { COOKED } from '../components/QuickButtons';
 import TwoWeeks from '../components/TwoWeeks';
 import { useFeatureGate } from '../components/PaidGate';
 import { LeftoverAsk } from '../components/Leftovers';
@@ -66,7 +67,7 @@ export default function Week() {
     axios.get('/api/kitchen/grocery').then(({ data }) => setGroceries(data.filter((g) => !g.done))).catch(() => setGroceries([]));
     axios.get('/api/prep/coming', { params: { meals_from: startText, days: 7 } }).then(({ data }) => setPrepList(data)).catch(() => setPrepList([]));
   }, [startText]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); window.addEventListener(COOKED, load); return () => window.removeEventListener(COOKED, load); }, [load]);
   const loadNames = useCallback(() => axios.get('/api/kitchen/meal-names').then(({ data }) => setNames(data)).catch(() => {}), []);
   useEffect(() => { loadNames(); }, [loadNames]);
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };

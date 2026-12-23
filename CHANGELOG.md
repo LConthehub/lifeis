@@ -18,15 +18,22 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
-- **Dinners from my AI app** (Week, More) and **List what's on a shelf** (Things, More), for the phone app and a Life Is
-  you host. Life Is writes a request and shows all of it. You share or copy it to an AI app you already have, paste the
-  answer back, check each line, and add. It only adds, and **Undo** takes it back. No server and no key.
+- Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
+  Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
+  or at the next meal planned today. The project's button goes away when the project is finished or paused.
+- **Shop** opens the grocery list ready for the store: tap a store's name, check things off, type a price if you like, and
+  choose **Done at** the store. The rest of the page waits until you choose **Done**.
+- **Find on this list** on Groceries. It looks through every store, what is in the buggy and the next trip, and can add what
+  is not there. The search at the top finds grocery lines too, and opens the list at that line.
 - Your AI app can set up a whole repair, or any other project, in one go: the steps in order, the tools and parts it uses
   (linked to the things you own, with where each is kept) and what you still have to pay for. It is told to look at what
   you own before it says to buy something, and never to guess a size. It can check off, change, move and remove steps,
   uses and planned costs, each with the box for that checked. It never marks a cost paid. An AI app that already had
   **Projects** checked can now read a project's steps and notes too. Guide: `docs/guide/ai-app.md`.
 - A thing's page lists the unfinished projects it is on, under **Projects**, with where each one is at. Tap one to open it.
+- **Dinners from my AI app** (Week, More) and **List what's on a shelf** (Things, More), for the phone app and a Life Is
+  you host. Life Is writes a request and shows all of it. You share or copy it to an AI app you already have, paste the
+  answer back, check each line, and add. It only adds, and **Undo** takes it back. No server and no key.
 - **Wide** or **Normal** for each box in Customize Home.
 - Checking out a stack: pick who, then scan one thing after another. What is on the shelf is checked out, and what is
   out comes back, with **Undo** and **Change date**. **Checked out** is now its own page. Each check out is due in 14
