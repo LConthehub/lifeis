@@ -52,7 +52,7 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (lookups) {
     add('lookups', t('Grocery lookups'), Boolean(lookups.groceries), lookups.grocery_service?.sends, '/settings/connections#lookups');
     add('lookups', t('Book lookups'), Boolean(lookups.books), lookups.service?.sends, '/settings/connections#lookups');
-    add('lookups', t('Film, music and game lookups'), Boolean(lookups.titles), lookups.title_services?.sends, '/settings/connections#lookups');
+    if (lookups.title_services) add('lookups', t('Film, music and game lookups'), Boolean(lookups.titles), lookups.title_services.sends, '/settings/connections#lookups');
     if (lookups.film_service) add('lookups', t('TMDB film lookups'), Boolean(lookups.films), lookups.film_service.sends, '/settings/connections#lookups');
   }
   if (photos) add('photos', t('Photos from Immich'), photos.connected && !paused?.photos, photos.service?.sends, '/settings/connections#photos');

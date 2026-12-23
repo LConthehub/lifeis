@@ -485,10 +485,12 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   if (pathname === '/connect') return <main className="safe-sides mx-auto max-w-5xl px-3 py-4"><Suspense fallback={<PageLoading />}><Connect /></Suspense></main>;
   return (
     <SignInKindContext.Provider value={user.kind ?? 'adult'}>
-    <div className="safe-sides min-h-screen">
+    <div className="min-h-screen">
+      {/* The bar's color runs to both edges of the screen; what is on it, and the page, keep clear of the sides (safe-sides). */}
       {/* The bar and the stripe under it stay in sight together. The stripe sits close under the bar's last row. */}
       <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
         <ThemeRain />
+        <div className="safe-sides">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
@@ -513,9 +515,12 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             </nav>
           )}
         </div>
+        </div>
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
         <BarStripe />
       </header>
+      <div aria-hidden="true" className="side-strip print:hidden" />
+      <div className="safe-sides">
       <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}
         <div ref={page} data-look={newLook ? 'true' : undefined} data-flat={newLook ? '' : undefined} className={newLook ? '' : 'rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6'}>
@@ -627,6 +632,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         </Suspense>
         </div>
       </main>
+      </div>
       {/* Where a page puts its printouts: beside <main>, so the screen's own page holds only what is seen. */}
       <div id="print-root" />
       {/* Phones: the heart and "Life is" (Home) and the sections along the bottom, an icon over each word, always

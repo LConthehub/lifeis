@@ -29,7 +29,8 @@ function connectionsFrom(d) {
   const l = d.lookups;
   add('lookups', t('Grocery lookups'), !l ? 'missing' : l.groceries ? 'on' : 'off', l?.grocery_service?.sends, '/settings/connections#lookups');
   add('lookups', t('Book lookups'), !l ? 'missing' : l.books ? 'on' : 'off', l?.service?.sends, '/settings/connections#lookups');
-  add('lookups', t('Film, music and game lookups'), !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
+  // Not in the phone app keeping things on the phone either.
+  if (!onDevice()) add('lookups', t('Film, music and game lookups'), !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
   if (!l || l.film_service) add('lookups', t('TMDB film lookups'), !l ? 'missing' : l.films ? 'on' : 'off', l?.film_service?.sends, '/settings/connections#lookups');
   const p = d.photos;
   add('photos', t('Photos from Immich'), !p ? 'missing' : p.connected && !paused.photos ? 'on' : 'off', p?.service?.sends, '/settings/connections#photos');

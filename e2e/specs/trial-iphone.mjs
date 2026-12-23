@@ -55,7 +55,7 @@ say('projects say the trial waits to be started', /Free to try for 14 days, once
 await saveProject('Shirt dress');
 say('the first change opens the step, and starts nothing', await step().isVisible() && (await keptDay()) === null);
 const words = await step().innerText();
-say('it says how long, what it covers, what stops, the price, and what stays free', /free for 14 days/.test(words) && /It covers belongings, upkeep/.test(words) && /In the kitchen it covers cooking mode/.test(words) && /adding or changing in those parts needs the unlock: \$14\.99, once/.test(words) && /still be read and backed up/.test(words) && /Finishing things still works/.test(words) && /kitchen basics stay free/.test(words));
+say('it says how long, what it covers, what stops, the price, and what stays free', /free for 14 days/.test(words) && /It covers belongings, upkeep/.test(words) && /In the kitchen it covers cooking mode/.test(words) && /adding or changing in those parts needs the unlock: \$14\.99, once/.test(words) && /still be read and backed up/.test(words) && /Finishing things still works/.test(words) && /kitchen basics stay free/.test(words) && /does not add more recipes or themes/.test(words));
 say('it names no part this app hides', !/medicine|care for|checkup|check-in|measure/i.test(words));
 say('it names only the App Store', /App Store/.test(words) && !/Google/.test(await text()));
 const sizes = await step().locator('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
@@ -94,10 +94,16 @@ await phone.close();
 phone = await newPhone(APPLE);
 await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('section[data-access]').first();
-say('Settings has the button beside the unlock, with the same words', await card.getByRole('button', { name: 'Start free trial' }).isVisible() && await card.getByRole('button', { name: 'Unlock Life Is' }).isVisible() && await card.locator('[data-trial-words]').isVisible());
+say('Settings has the button beside the unlock', await card.getByRole('button', { name: 'Start free trial' }).isVisible() && await card.getByRole('button', { name: 'Unlock Life Is' }).isVisible());
+const short = await card.innerText();
+say('and says how long, what stops and the price first', /Try the unlock free for 14 days/.test(short) && /adding or changing in those parts needs the unlock/.test(short) && /\$14\.99, once/.test(short) && /never charged automatically/.test(short));
+const parts = ['more recipes', 'color themes', 'cooking mode', 'scanning', 'belongings', 'upkeep', 'projects', 'calendar', 'money', 'printing', 'plan 2 weeks', 'leftovers', 'prep reminders', 'recipes from a file or photo', 'store prices', 'preserving', 'house manual', 'home services', 'keys', 'recalls', 'routines', 'garden', 'plans', 'mail', 'media', 'shared costs', 'savings pots', 'tags outside recipes'];
+say('and names every part the trial covers', parts.every((p) => short.includes(p)));
+say('the price is said once, and nothing calls it all of Life Is or names an add-on', short.split('$14.99').length === 2 && !/all of Life Is|every part|everything|wardrobe|garage|sewing|\$4\.99|\$24\.99/i.test(short));
 await page.screenshot({ path: shots + '/trial-iphone-settings-375.png', fullPage: true });
 await card.getByRole('button', { name: 'Start free trial' }).click(); await wait(1200);
 say('it starts from there too', (await card.getAttribute('data-access')) === 'trial' && /Your free trial started/.test(await card.innerText()));
+say('once it has started, the long list goes and the days left show', (await card.locator('[data-unlock-also]').count()) === 0 && /Your free trial has 14 days left/.test(await card.innerText()));
 await phone.close();
 
 // ---------- unlocking from the step ----------
@@ -140,8 +146,8 @@ await phone.close();
 phone = await newPhone(APPLE);
 await page.evaluate(() => localStorage.setItem('lifeis.language', 'es'));
 await page.goto(base + '/settings/data'); await wait(1500);
-say('the words are in Spanish too', /Prueba todo Life Is gratis durante 14 días/.test(await text()) && await page.getByRole('button', { name: 'Empezar prueba gratis' }).isVisible() && !/Start free trial/.test(await text()));
-say('and name no hidden part there either', !/medicina|cuidas|medidas/i.test(await page.locator('[data-trial-words]').innerText()));
+say('the words are in Spanish too', /Prueba el desbloqueo gratis durante 14 días/.test(await text()) && await page.getByRole('button', { name: 'Empezar prueba gratis' }).isVisible() && !/Start free trial/.test(await text()));
+say('and name no hidden part there either', !/medicina|cuidas|medidas/i.test(await page.locator('[data-unlock-words]').innerText()));
 await page.screenshot({ path: shots + '/trial-iphone-settings-es-375.png', fullPage: true });
 await phone.close();
 

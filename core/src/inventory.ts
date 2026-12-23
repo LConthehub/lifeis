@@ -1318,6 +1318,15 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       return historyOf(db, owner, { item_id: id });
     },
 
+    /** The unfinished projects this thing is on, the one being worked on first. Finished ones are in its history. */
+    async itemProjects(id: number): Promise<{ id: number; name: string; status: string }[]> {
+      await ownedItem(db, id);
+      return db.all<{ id: number; name: string; status: string }>(
+        `SELECT p.id, p.name, p.status FROM projects p
+         WHERE p.owner_id = ? AND p.status IN ('idea', 'planned', 'active', 'paused') AND p.id IN (SELECT project_id FROM project_items WHERE item_id = ?)
+         ORDER BY CASE p.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'planned' THEN 2 ELSE 3 END, p.name, p.id`, [owner, id]);
+    },
+
     /** A time it was used: on a day, for a project or an activity, with a note. */
     logUse(id: number, input: { day?: string | null; project_id?: number | null; activity?: string | null; note?: string | null }): Promise<HistoryEntry[]> {
       return atomic(db, async (tx) => {

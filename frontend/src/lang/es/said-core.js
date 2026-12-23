@@ -171,6 +171,11 @@ export default {
   'Time spent on projects': 'Tiempo dedicado a proyectos',
   'What you watched, read and heard': 'Lo que viste, leíste y escuchaste',
 
+  // ---- The steps of a project ----
+  'Say what the step is': 'Di cuál es el paso',
+  'A project holds {1} steps at most': 'Un proyecto guarda {1} pasos como máximo',
+  'A place in the steps is a whole number, 1 or more': 'Un lugar en los pasos es un número entero, 1 o más',
+
   // ---- Small leftovers ----
   '{1} usually does it': '{1} suele hacerlo',
   'There are no examples to clear.': 'No hay ejemplos que borrar.',

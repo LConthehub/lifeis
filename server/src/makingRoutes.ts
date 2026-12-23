@@ -289,6 +289,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['POST', at('things/items/:id/dropped-off'), async (c) => ({ json: await things(c).dropOff(c.id, read.maybeText(c.body, 'day')) })],
     ['DELETE', at('things/items/:id/dropped-off'), async (c) => ({ json: await things(c).undoDropOff(c.id) })],
     ['GET', at('things/items/:id/history'), async (c) => ({ json: await things(c).itemHistory(c.id) })],
+    ['GET', at('things/items/:id/projects'), async (c) => ({ json: await things(c).itemProjects(c.id) })],
     ['POST', at('things/items/:id/uses'), async (c) => ({
       status: 201,
       json: await things(c).logUse(c.id, { day: read.maybeText(c.body, 'day'), project_id: read.maybeWhole(c.body, 'project_id'), activity: read.maybeText(c.body, 'activity'), note: read.maybeText(c.body, 'note') }),

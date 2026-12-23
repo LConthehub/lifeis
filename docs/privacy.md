@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -47,7 +47,7 @@ These work in the phone app, and on a Life Is you host too.
 | Turn on the weather (a Life Is you host, never the phone app keeping things on the phone) | Open-Meteo | The town name you type, then the rounded position (to about half a mile) of the place you pick |
 | Scan a book's barcode | Open Library | The number under the barcode |
 | Scan a grocery's barcode | Open Food Facts | The number under the barcode |
-| Scan the barcode of a film, album or game | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
+| Scan the barcode of a film, album or game (a Life Is you host, never the phone app keeping things on the phone) | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
 | Turn on voice search and tap the mic in search (Android app only) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
@@ -99,7 +99,7 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 - **Kitchen:** your recipes, pantry, grocery list and planned meals.
 - **Calendar:** events and plans. Calendars you follow show only as busy. Meals, chores and project dates show there only when Kitchen, Things or Projects is checked too.
 - **Things:** what you own and where it is kept.
-- **Projects:** projects still going, what they use, their budgets, and the captions of their pictures. The pictures themselves are never sent.
+- **Projects:** your projects, with their steps, their notes, what they use, each cost, planned or paid, and the captions of their pictures. The pictures themselves are never sent. It can see how much more of something a project needs. How much you have, and where it is kept, show only when Things is checked too.
 - **Lists:** your lists of films, shows, music, books and games.
 - **Wishlist:** wishes for the people in your household.
 - **Money:** what you spent, a month at a time, and your budget for each category.
@@ -107,13 +107,13 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 
 **What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
 
-- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects, jottings and spending.
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
 - **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
 - **It may change pantry amounts:** set how much there is, or mark it used up.
 - **It may check off and remove grocery lines.**
 - **It may add to and change the wishlist:** add a wish, change one, or mark it got. It never takes one off.
-- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, and check off grocery lines. A change replaces what was there.
-- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings, spending, grocery lines and pantry items.
+- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, check off grocery lines, and check off, change or move a project's steps, what it uses and its planned costs. A cost already paid is left alone. A change replaces what was there.
+- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, parts of a project (its steps, what it uses and its planned costs), titles on a list, jottings, spending, grocery lines and pantry items.
 
 What it removes waits in your trash for 30 days, where you can bring it back. After that, Life Is deletes it for good. The AI app itself can't delete anything for good. A title taken off a list stays in your collection if it is kept there. Life Is marks each removal so your AI app can ask you first, but whether it asks is up to that app. The person in charge sees a line on Home saying which AI app removed how many, from which part, and for whom. It does not say what they were.
 
