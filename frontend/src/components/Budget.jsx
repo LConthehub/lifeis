@@ -5,6 +5,7 @@ import { inputClass, buttonClass, cardClass, errorMessage } from './ui';
 import { dateLocale, t } from '../lang.js';
 import { readMoney as readTyped } from './moneyText';
 import { rich } from './Rich';
+import NoteText from './NoteText';
 
 /**
  * Money as people write it ("45", "45.5", "1,200.00") to whole cents, or null when nothing was typed or the amount
@@ -102,7 +103,7 @@ export default function Budget({ project, onChange }) {
           <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
             <span className={`min-w-0 flex-1 ${c.paid_on ? 'text-gray-500 dark:text-life-300' : 'text-gray-800 dark:text-life-50'}`}>
               {c.label}
-              {c.note && <span className="block text-xs text-gray-500 dark:text-life-300">{c.note}</span>}
+              {c.note && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={c.note} /></span>}
             </span>
             {paying?.id === c.id ? (
               <form onSubmit={pay} className="flex flex-wrap items-center gap-1.5">

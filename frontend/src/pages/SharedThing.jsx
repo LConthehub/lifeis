@@ -8,6 +8,7 @@ import { Dots, Mark } from '../components/Icon';
 import { goneText } from './Things';
 import { dateLocale, t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -40,7 +41,7 @@ export default function SharedThing() {
             <div key={label} className="contents"><dt className="text-xs text-gray-500 dark:text-life-300">{label}</dt><dd className="break-words text-gray-800 dark:text-life-50">{value}</dd></div>
           ))}
         </dl>
-        {thing.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100">{thing.note}</p>}
+        {thing.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100"><NoteText of={thing.note} /></p>}
       </section>
     </div>
   );

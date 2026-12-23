@@ -12,6 +12,7 @@ import { PetRoutines } from './Routines';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { plural, t, said } from '../lang.js';
 import { saidSpecies } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 const ICONS = { dog: 'dog', cat: 'cat', rabbit: 'rabbit', bird: 'bird', fish: 'fish' };
 const iconOf = (pet) => ICONS[pet.species] ?? 'pet';
@@ -157,7 +158,7 @@ export function PetPage() {
                 <dd className="text-gray-800 dark:text-life-50">{phone ? <>{pet.vet_name && `${pet.vet_name} · `}<a href={`tel:${phone.replace(/[^0-9+]/g, '')}`} className="underline">{phone}</a></> : value}</dd></div>
             ))}
           </dl>
-          {pet.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100">{pet.note}</p>}
+          {pet.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100"><NoteText of={pet.note} /></p>}
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         </div>
       </section>

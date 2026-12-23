@@ -15,6 +15,7 @@ import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSele
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t, tIn, said } from '../lang.js';
 import { rich } from '../components/Rich';
+import NoteText from '../components/NoteText';
 
 const ENTRY_ICONS = { meal: 'meal', session: 'session', media: 'media' };
 // What a plan can hold besides its checklist, where each is listed, and how one of them is named.
@@ -132,7 +133,7 @@ function Outdoor({ plan }) {
       {view.trip && view.last_notes && (
         <section className={`${cardClass} border-l-4 border-honey-300`} style={{ order: -1 }} aria-label={t('A note from last year')}>
           <Heading icon="reminder">{t('You left yourself a note')}</Heading>
-          <p className="whitespace-pre-wrap text-sm text-gray-800 dark:text-life-50">{view.last_notes}</p>
+          <p className="whitespace-pre-wrap text-sm text-gray-800 dark:text-life-50"><NoteText of={view.last_notes} /></p>
         </section>
       )}
       {view.checks.licenses.length > 0 && (uses('seasons') || uses('harvest')) && box(firstWithChecks, <Licenses year={view} />)}
@@ -430,7 +431,7 @@ function SavedPlanPage() {
           {(plan.start_time || plan.place) && <p className="text-sm text-gray-600 dark:text-life-200" data-when-where>{[timesText(plan), plan.place].filter(Boolean).join(' · ')}</p>}
           {yearly && <p className="text-sm text-gray-600 dark:text-life-200">{yearly.rule.every > 1 ? '' : `${t('Yearly')} · `}{saidRule(yearly.rule_words)}{g.view?.turns ? ` · ${plural(g.view.turns, '{n} year', '{n} years')}` : ''}</p>}
           {trip && <p className="text-sm text-gray-600 dark:text-life-200" data-trip-line>{[t('Outdoor trip'), trip.parts.length > 0 ? trip.parts.map((p) => t(p[0].toUpperCase() + p.slice(1))).join(', ') : null, trip.private ? t('private') : null].filter(Boolean).join(' · ')}</p>}
-          {plan.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{plan.note}</p>}
+          {plan.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={plan.note} /></p>}
         </div>
         <button type="button" onClick={() => setModal('edit')} className={`${quietButtonClass} min-h-[44px]`}>{t('Change')}</button>
         <button type="button" onClick={() => setModal('parts')} className={`${quietButtonClass} min-h-[44px]`}>{t('Parts')}</button>
@@ -511,7 +512,7 @@ function SavedPlanPage() {
                       <span className="flex-1">
                         {i.link ? <Link to={i.link} className="text-gray-800 hover:underline dark:text-life-50">{i.label}</Link> : <span className="text-gray-500 dark:text-life-300">{i.link === null && i.label === 'A private thing' ? said(i.label) : i.label}</span>}
                         {i.quantity !== null && <span className="ml-1 text-gray-500 dark:text-life-300">× {i.quantity}</span>}
-                        {[i.detail, i.note].filter(Boolean).length > 0 && <span className="block text-xs text-gray-500 dark:text-life-300">{[i.detail, i.note].filter(Boolean).join(' · ')}</span>}
+                        {[i.detail, i.note].filter(Boolean).length > 0 && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={[i.detail, i.note].filter(Boolean).join(' · ')} /></span>}
                         {kind === 'recipe' && i.link && (
                           <button type="button" onClick={() => setModal({ eaten: i })} className="block text-xs text-life-600 hover:underline dark:text-life-200">
                             {i.on_week ? <><Icon of="date" /> {onWeekText(i.on_week)}</> : t('Not on the week yet: put it on')}
@@ -636,7 +637,7 @@ function FoodCard({ plan, act, onAdd, onWhen }) {
                     <Icon of="meal" />
                     <span className="min-w-0 flex-1">
                       {i.link ? <Link to={i.link} className="text-gray-800 hover:underline dark:text-life-50">{i.label}</Link> : <span className="text-gray-500 dark:text-life-300">{i.link === null && i.label === 'A private thing' ? said(i.label) : i.label}</span>}
-                      {[i.detail, i.note].filter(Boolean).length > 0 && <span className="block text-xs text-gray-500 dark:text-life-300">{[i.detail, i.note].filter(Boolean).join(' · ')}</span>}
+                      {[i.detail, i.note].filter(Boolean).length > 0 && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={[i.detail, i.note].filter(Boolean).join(' · ')} /></span>}
                     </span>
                   </span>
                   <Remove label={t('Take {label} off the plan', { label: i.label })} onClick={() => act(() => axios.delete(`/api/plans/items/${i.id}`))} />

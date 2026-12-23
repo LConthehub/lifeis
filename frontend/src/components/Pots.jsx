@@ -3,6 +3,7 @@ import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { money, readMoney } from './Budget';
 import { dateLocale, t, tIn } from '../lang.js';
+import NoteText from './NoteText';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
@@ -51,7 +52,7 @@ export default function PotsSection() {
             <ul className="mt-2 divide-y divide-life-100 text-sm dark:divide-life-800">
               {p.lines.map((l) => (
                 <li key={l.id} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 py-2 text-gray-600 dark:text-life-100">{dayText(l.day)}{l.note ? `: ${l.note}` : ''}{!l.mine && l.by ? <span className="text-xs text-gray-500 dark:text-life-300"> ({l.by})</span> : null}</span>
+                  <span className="min-w-0 flex-1 py-2 text-gray-600 dark:text-life-100">{dayText(l.day)}{l.note ? <>: <NoteText of={l.note} /></> : ''}{!l.mine && l.by ? <span className="text-xs text-gray-500 dark:text-life-300"> ({l.by})</span> : null}</span>
                   <span className={`tabular-nums ${l.cents < 0 ? 'text-red-600' : 'text-gray-800 dark:text-life-50'}`}>{l.cents < 0 ? `${t('out')} ` : ''}{money(Math.abs(l.cents), sign)}</span>
                   {(p.mine || l.mine) && <button type="button" aria-label={t('Remove the {day} line for {name}', { day: dayText(l.day), name: p.name })} onClick={() => removeLine(l)} className="flex h-11 w-11 items-center justify-center text-gray-400 hover:text-red-600">✕</button>}
                 </li>

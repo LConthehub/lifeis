@@ -5,6 +5,7 @@ import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 import { onDevice } from '../where';
 import { dateLocale, t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 /**
  * The incident log: dated entries only this person can see, for something like a break-in, a dispute or a problem with a
@@ -140,15 +141,15 @@ export default function IncidentLogPage() {
                 {x.locked ? t('Written {when}. It can only be added to now.', { when: momentText(x.written_at) }) : t('Written {when}. You can change or delete it until {until}.', { when: momentText(x.written_at), until: momentText(x.changeable_until) })}
               </p>
             </div>
-            <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50" data-what>{x.what}</p>
-            {x.who && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100"><span className="font-medium">{t('Who was there:')}</span> {x.who}</p>}
-            {x.kept && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100"><span className="font-medium">{t('What I kept:')}</span> {x.kept}</p>}
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50" data-what><NoteText of={x.what} /></p>
+            {x.who && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100"><span className="font-medium">{t('Who was there:')}</span> <NoteText of={x.who} /></p>}
+            {x.kept && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100"><span className="font-medium">{t('What I kept:')}</span> <NoteText of={x.kept} /></p>}
             {x.additions.length > 0 && (
               <ul className="space-y-2 border-l-2 border-life-200 pl-3 dark:border-life-700" aria-label={t('Added later')}>
                 {x.additions.map((a) => (
                   <li key={a.id} className="text-sm" data-addition>
                     <p className="text-xs text-gray-600 dark:text-life-200">{t('Added {when}', { when: momentText(a.written_at) })}</p>
-                    <p className="whitespace-pre-wrap break-words text-gray-800 dark:text-life-50">{a.words}</p>
+                    <p className="whitespace-pre-wrap break-words text-gray-800 dark:text-life-50"><NoteText of={a.words} /></p>
                   </li>
                 ))}
               </ul>

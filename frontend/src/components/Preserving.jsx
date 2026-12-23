@@ -6,6 +6,8 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import PlacePicker from './PlacePicker';
 import { useSignInKind } from './signInKind';
 import { dateLocale, plural, t } from '../lang.js';
+import NoteText from './NoteText';
+import { rich } from './Rich';
 
 /**
  * Canning and preserving, part 1. The jars are pantry food; this is the log of what was put up, and the morning question
@@ -297,7 +299,7 @@ function BatchCard({ b, adult, data, onMakeAgain, onChanged }) {
             </div>
           )}
         </div>
-      ) : b.next_year && <p className="text-sm text-gray-800 dark:text-life-50">{t('Next year: {note}', { note: b.next_year })}</p>}
+      ) : b.next_year && <p className="text-sm text-gray-800 dark:text-life-50">{rich(t('Next year: {note}'), { note: <NoteText of={b.next_year} /> })}</p>}
       {editing && (
         <Modal title={t('Edit batch')} onClose={() => setEditing(false)}>
           <EditForm data={data} batch={b} onDone={() => { setEditing(false); onChanged(); }} />

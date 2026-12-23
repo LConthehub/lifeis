@@ -19,6 +19,7 @@ import { lastUsedText, todayHere } from '../ago';
 import { rich } from '../components/Rich';
 import { dateLocale, t } from '../lang.js';
 import { saidAmount, saidChoice, saidStarter } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -54,7 +55,7 @@ export function HistoryList({ history }) {
             {h.what === 'used' && h.project_id ? <>{rich(t('Used for {project}'), { project: <Link to={`/projects/${h.project_id}`} className="underline">{h.project}</Link> })}</>
               : h.what === 'used' && h.job ? <>{rich(t('Used for {job}'), { job: h.job_id ? <Link to={`/things/upkeep/${h.job_id}`} className="underline">{h.job}</Link> : h.job })}</>
                 : historyLine(h)}
-            {h.note && <span className="block text-xs text-gray-500 dark:text-life-300">{h.note}</span>}
+            {h.note && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={h.note} /></span>}
           </span>
           <span className="whitespace-nowrap text-xs text-gray-500 dark:text-life-300">{dayText(h.day)}</span>
         </li>
@@ -195,7 +196,7 @@ export default function Thing() {
           )}
           {waitingToDonate(item) && (
             <div className="space-y-2 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-700 dark:bg-life-700 dark:text-life-100" role="status" data-donate>
-              <p>{t('To donate: {place}', { place: item.donate.place })}{item.donate.note ? `. ${item.donate.note}` : ''}</p>
+              <p>{t('To donate: {place}', { place: item.donate.place })}{item.donate.note ? <>. <NoteText of={item.donate.note} /></> : ''}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <DropOff item={item} onDone={(saved) => { setItem(saved); load(); }} onError={setError} />
                 <button type="button" onClick={() => setModal('donate')} className={quietButtonClass}>{t('Change place')}</button>
@@ -232,7 +233,7 @@ export default function Thing() {
               ))}
             </dl>
           )}
-          {item.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100">{item.note}</p>}
+          {item.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100"><NoteText of={item.note} /></p>}
           {!item.gone && (
             <div className="flex flex-wrap gap-2">
               {!item.guard && !waitingToDonate(item) && <button type="button" onClick={() => setModal('donate')} className={`${quietButtonClass} min-h-[44px]`} data-donate-button>{t('Donate')}</button>}
