@@ -209,7 +209,7 @@ export function GoThrough({ time: start, onChange, onClose }) {
   // Drawn on the page itself (like Modal), so the frosted panel the page sits in does not hold it under the header.
   return createPortal(
     <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('Going through {title}', { title: time.title })} data-go-through
-      className="fixed inset-0 z-50 focus:outline-none overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
+      className="safe-top safe-sides safe-bottom fixed inset-0 z-50 focus:outline-none overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
       <div className="mx-auto flex min-h-full max-w-xl flex-col gap-5 px-4 pb-8 pt-4">
         <div className="flex items-start gap-3">
           <h1 className="mr-auto min-w-0 break-words text-xl font-semibold text-life-800 dark:text-life-50">{time.title}</h1>
