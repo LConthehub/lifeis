@@ -501,7 +501,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <div className="relative flex w-full min-w-0 items-center gap-x-1 sm:gap-x-3" data-bar-line>
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex min-w-0 flex-1 items-center gap-x-1 sm:gap-x-2" data-life-sentence>
-            <Link to="/" className="flex shrink-0 items-center gap-1.5 font-semibold text-white sm:gap-2">
+            <Link to="/" className="flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-white sm:gap-2">
               <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 shrink-0 sm:h-9 sm:w-9 ${Boolean(onHide) !== quickInBar ? 'max-[399px]:hidden' : ''}`} /> <span className={`font-display text-base font-bold leading-none sm:text-lg ${onHide && quickInBar ? 'max-[429px]:sr-only' : ''}`}>{t('Life is')}</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={atHome} />
