@@ -49,3 +49,32 @@ export function useKeyboardOpen() {
   }, []);
   return open;
 }
+
+/**
+ * For a pop-up. While the keyboard is up, where to put what is behind the pop-up: only the part of the screen that is seen, so the
+ * pop-up's title and close button stay below the phone's clock and its end stays above the keyboard. An iPhone otherwise slides the
+ * whole pop-up up, under the clock. Undefined the rest of the time, and on a page someone has zoomed. `box` is the pop-up's own box:
+ * what is being typed in stays in view inside it.
+ */
+export function useAboveKeyboard(box) {
+  const [seen, setSeen] = useState(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return undefined;
+    const look = () => {
+      const up = Math.abs((v.scale ?? 1) - 1) < 0.01 && takesTyping(document.activeElement) && document.documentElement.clientHeight - v.height > 150;
+      const next = up ? { top: Math.round(v.offsetTop), height: Math.round(v.height) } : null;
+      setSeen((was) => (was?.top === next?.top && was?.height === next?.height ? was : next));
+    };
+    look();
+    v.addEventListener('resize', look);
+    v.addEventListener('scroll', look);
+    return () => { v.removeEventListener('resize', look); v.removeEventListener('scroll', look); };
+  }, []);
+  const height = seen?.height;
+  useEffect(() => {
+    const at = document.activeElement;
+    if (height && box.current?.contains(at)) at.scrollIntoView({ block: 'nearest' });
+  }, [box, height]);
+  return seen ? { top: seen.top, height: seen.height, bottom: 'auto' } : undefined;
+}

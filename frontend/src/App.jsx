@@ -519,6 +519,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
         <BarStripe />
       </header>
+      <div aria-hidden="true" className="side-strip print:hidden" />
       <div className="safe-sides">
       <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}

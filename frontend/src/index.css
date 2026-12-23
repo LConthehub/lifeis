@@ -23,13 +23,18 @@ html { -webkit-text-size-adjust: 100%; }
 }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 /* Behind a pop-up: the dark part covers the whole screen, and the pop-up keeps clear of the sides. The iPhone Duo puts its clock
-   and camera down one side, and a phone held sideways has its camera there. With room (640px and up) there is always a little space around. */
-.safe-over { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+   and camera down one side, and a phone in landscape has its camera there. With room (640px and up) there is always a little space around. */
+.safe-over { padding-top: max(0.5rem, env(safe-area-inset-top)); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 @media (min-width: 640px) {
   .safe-over {
     padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
 }
+/* The iPhone Duo keeps its clock down one side. That strip is the bar's color from top to bottom, so iOS draws the clock in white
+   and it can be read. A phone held in landscape asks for the same room on both sides, and gets no strip (the difference is 0). */
+.side-strip::before, .side-strip::after { content: ''; position: fixed; top: 0; bottom: 0; z-index: 30; pointer-events: none; background: rgb(var(--c-bar, 95 54 27)); }
+.side-strip::before { left: 0; width: max(0px, env(safe-area-inset-left) - env(safe-area-inset-right)); }
+.side-strip::after { right: 0; width: max(0px, env(safe-area-inset-right) - env(safe-area-inset-left)); }
 body { @apply text-gray-800 dark:text-life-50; }
 
 /* Behind everything, a quiet cream (or coffee in the dark): the look of a 1970s kitchen, kept calm. Each page lies on a

@@ -143,7 +143,8 @@ const measure = () => ask(`
     if (r.right > innerWidth - edge.right + 1) hidden.push(['right', says, Math.round(r.right)]);
     else if (r.left < edge.left - 1) hidden.push(['left', says, Math.round(r.left)]);
   }
-  return JSON.stringify({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio, edge, scrollWidth: document.documentElement.scrollWidth, hidden: hidden.slice(0, 12), path: location.pathname })`).then(JSON.parse);
+  return JSON.stringify({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio, edge, scrollWidth: document.documentElement.scrollWidth, seen: window.visualViewport ? { top: Math.round(visualViewport.offsetTop), height: Math.round(visualViewport.height) } : null,
+    close: (() => { const x = document.querySelector('[role=dialog] button[aria-label=Close]')?.getBoundingClientRect(); return x ? { top: Math.round(x.top - visualViewport.offsetTop), right: Math.round(x.right) } : null; })(), hidden: hidden.slice(0, 12), path: location.pathname })`).then(JSON.parse);
 
 const sizeOf = (file) => { const text = run('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', file]).text; const n = [...text.matchAll(/pixel(?:Width|Height): (\d+)/g)].map((m) => Number(m[1])); return n.length === 2 ? `${n[0]}x${n[1]}` : 'unknown'; };
 function shoot(device, folder, name, display = null) {
@@ -180,7 +181,9 @@ const STORE = [
 const CHECKS = [
   ['16-search', async () => { await go('/', /Don't forget/); await press('Search'); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
   ['17-menu', async () => { await go('/groceries', /Dish soap/); await ask("document.querySelector('[data-life-sentence] button').click(); return 'ok'"); await sleep(500); }],
-  ['19-popup', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
+  ['19-popup', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); await sleep(2500); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
+  // The same pop-up held where it was before it knew about the keyboard, to compare.
+  ['20-popup-before', async () => { await go('/projects', /Linen summer dress/); await press('+ New project'); await sleep(2500); await ask("const b = document.querySelector('[role=dialog]').parentElement; b.style.setProperty('top', '0', 'important'); b.style.setProperty('height', '100%', 'important'); return 'ok'"); await sleep(800); }, null, () => press('Close', '[role=dialog]').catch((e) => say(e.message))],
 ];
 
 /** Starts the app again, for when it has stopped answering. What is kept in it stays. */
@@ -332,7 +335,7 @@ async function duo() {
 // ---------- iPhone, iPad and watch ----------
 
 const phoneNames = ['iPhone 18 Pro Max', 'iPhone 17 Pro Max', 'iPhone 16 Pro Max'];
-const middleNames = ['iPhone 18 Pro', 'iPhone 17 Pro', 'iPhone 16 Pro'];
+const middleNames = ['iPhone 17 Pro', 'iPhone 18 Pro', 'iPhone 16 Pro'];
 const padNames = ['iPad Pro 13-inch (M6)', 'iPad Pro 13-inch (M5)', 'iPad Pro 13-inch (M4)', 'iPad Air 13-inch (M4)', 'iPad Air 13-inch (M3)'];
 const watchNames = ['Apple Watch Ultra 4 (49mm)', 'Apple Watch Ultra 3 (49mm)', 'Apple Watch Series 12 (46mm)', 'Apple Watch Series 11 (46mm)'];
 
@@ -347,11 +350,11 @@ async function unlockScreen(device, folder) {
   notes.unlock = { size: shoot(device, folder, 'unlock'), words: await ask("return document.querySelector('main').innerText.slice(0, 1500)") };
 }
 
-async function plain(names, folder) {
+async function plain(names, folder, pages = STORE) {
   const device = makeDevice(names, 'iOS', '27.2');
   boot(device); niceBar(device.udid);
   await openApp(device);
-  await tour(device, folder);
+  await tour(device, folder, { pages });
   return device;
 }
 
@@ -485,7 +488,7 @@ const jobs = {
   'messages-iphone': () => messages(['iPhone 17 Pro', 'iPhone 17', 'iPhone 18 Pro']),
   'messages-ipad': () => messages(padNames),
   async iphone() { const device = await plain(phoneNames, 'iphone-large'); await unlockScreen(device, 'iphone-unlock').catch((e) => { say('unlock:', e.message); notes.unlock = e.message; }); sim('shutdown', device.udid); },
-  async 'iphone-middle'() { const device = await plain(middleNames, 'iphone-middle'); sim('shutdown', device.udid); },
+  async 'iphone-middle'() { const device = await plain(middleNames, 'iphone-middle', [...STORE.filter(([n]) => /home|week|groceries/.test(n)), ...CHECKS]); sim('shutdown', device.udid); },
   async ipad() { const device = await plain(padNames, 'ipad'); sim('shutdown', device.udid); },
   watch,
 };
