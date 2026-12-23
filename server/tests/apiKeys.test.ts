@@ -254,7 +254,7 @@ it('guns and ammunition are never reached by a key, even one that may change thi
   expect(seenKinds.text).not.toMatch(/Firearms|Ammunition/);
   for (const [method, address, body] of [
     ['GET', `/api/things/items/${gun.id}`], ['PUT', `/api/things/items/${gun.id}`, { name: 'x' }], ['DELETE', `/api/things/items/${gun.id}`],
-    ['GET', `/api/things/items/${gun.id}/photo`], ['GET', `/api/things/items/${gun.id}/history`], ['POST', `/api/things/items/${gun.id}/gone`, {}],
+    ['GET', `/api/things/items/${gun.id}/photo`], ['GET', `/api/things/items/${gun.id}/history`], ['GET', `/api/things/items/${gun.id}/projects`], ['POST', `/api/things/items/${gun.id}/gone`, {}],
     ['POST', '/api/things/items', { kind_id: gunKind, name: 'Another' }], ['PUT', `/api/things/items/${ladder.id}`, { kind_id: gunKind, name: 'Ladder' }],
   ] as [string, string, unknown?][]) {
     const r = method === 'GET' ? await s.get(address) : method === 'DELETE' ? await s.delete(address) : method === 'PUT' ? await s.put(address, body) : await s.post(address, body);

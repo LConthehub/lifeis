@@ -16,6 +16,7 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- A thing's page lists the unfinished projects it is on, under **Projects**, with where each one is at. Tap one to open it.
 - **Wide** or **Normal** for each box in Customize Home.
 - Checking out a stack: pick who, then scan one thing after another. What is on the shelf is checked out, and what is
   out comes back, with **Undo** and **Change date**. **Checked out** is now its own page. Each check out is due in 14
