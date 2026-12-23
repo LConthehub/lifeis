@@ -106,8 +106,8 @@ it('lists tools by the sections ticked, and adds only with the tick too', () => 
   expect(names(['kitchen'], true)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe']);
   expect(names(['calendar', 'lists'], true)).toEqual(['get_calendar', 'get_lists', 'add_event', 'add_reminder', 'add_to_list']);
   expect(names(['money'], true)).toEqual(['get_spending', 'add_spending']);
-  expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects', 'add_thing', 'add_project']);
-  expect(names(ALL, true)).toHaveLength(19);
+  expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects', 'get_project', 'add_thing', 'add_project', 'add_to_project']);
+  expect(names(ALL, true)).toHaveLength(21);
   expect(connectionTools({ sections: ['kitchen'], may_add: true, may_trash_pantry: true }).map((t) => t.name)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe', 'remove_from_pantry']);
   for (const t of connectionTools({ sections: ALL, may_add: true, may_change_pantry: true })) {
     expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false, readOnlyHint: t.name.startsWith('add_') || t.name.startsWith('change_') ? false : true });
