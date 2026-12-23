@@ -50,7 +50,6 @@
 		F66FE00100000000000000C4 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000C1 /* Look.swift */; };
 		F66FE00100000000000000B2 /* LifeIsCooking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B2 /* LifeIsCooking.swift */; };
 		F66FE00100000000000000B3 /* CookingNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B3 /* CookingNow.swift */; };
-		F66FE00100000000000000B6 /* MoreFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B6 /* MoreFaces.swift */; };
 		F66FE00100000000000000B5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */; };
 		F66FE00100000000000000B0 /* CookingNow.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B0 /* CookingNow.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -173,7 +172,6 @@
 		F66FE00200000000000000B3 /* CookingNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingNow.swift; sourceTree = "<group>"; };
 		F66FE00200000000000000B4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		F66FE00200000000000000B6 /* MoreFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreFaces.swift; sourceTree = "<group>"; };
 		F66FE00200000000000000B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -303,7 +301,6 @@
 			isa = PBXGroup;
 			children = (
 				D44FE00200000000000000B1 /* WatchFace.swift */,
-				F66FE00200000000000000B6 /* MoreFaces.swift */,
 				D44FE00200000000000000B5 /* Info.plist */,
 				E55FE00200000000000000D1 /* PrivacyInfo.xcprivacy */,
 				D44FE00200000000000000B6 /* WatchFace.entitlements */,
@@ -584,7 +581,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				D44FE00100000000000000B1 /* WatchFace.swift in Sources */,
-				F66FE00100000000000000B6 /* MoreFaces.swift in Sources */,
 				F66FE00100000000000000A3 /* CookGlance.swift in Sources */,
 				F66FE00100000000000000C3 /* Look.swift in Sources */,
 			);
