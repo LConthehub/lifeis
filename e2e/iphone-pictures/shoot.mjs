@@ -1,18 +1,22 @@
 // Starts each simulator, opens the app on its pages, takes the pictures and measures the pages. See README.md.
-//   node e2e/iphone-pictures/shoot.mjs <App.app> <WatchApp.app> <out folder>
+//   node e2e/iphone-pictures/shoot.mjs <duo|iphone|iphone-middle|ipad|watch>
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const [app, watchApp, out] = process.argv.slice(2);
-const plan = JSON.parse(readFileSync(path.join(here, 'plan.json'), 'utf8'));
+const which = process.argv[2];
+const top = path.join(here, '..', '..');
+const products = path.join(top, 'frontend/ios/App/build/Build/Products');
+const app = path.join(products, 'Debug-iphonesimulator/App.app');
+const watchApp = path.join(products, 'Debug-watchsimulator/WatchApp.app');
+const out = path.join(top, 'iphone-pictures', which);
 const APP = 'living.lifeis.app'; const WATCH = 'living.lifeis.app.watchkitapp';
 const box = '/tmp/lifeis-pictures';
 mkdirSync(out, { recursive: true });
 const notes = { devices: {} };
-const say = (...words) => console.log(new Date().toISOString().slice(11, 19), ...words);
+const say = (...words) => { const line = [new Date().toISOString().slice(11, 19), ...words].join(' '); console.log(line); appendFileSync(path.join(out, 'log.txt'), `${line}\n`); };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const run = (cmd, args, options = {}) => {
   const done = spawnSync(cmd, args, { encoding: 'utf8', timeout: 300_000, maxBuffer: 64 * 1024 * 1024, ...options });
@@ -40,7 +44,7 @@ function makeDevice(names, platform, before = null) {
 }
 
 function boot(device) {
-  const done = run('xcrun', ['simctl', 'bootstatus', device.udid, '-b'], { timeout: 600_000 });
+  const done = run('xcrun', ['simctl', 'bootstatus', device.udid, '-b'], { timeout: 480_000 });
   if (!done.ok) throw new Error(`boot: ${done.text.slice(-400)}`);
   say('booted', device.name);
 }
@@ -75,7 +79,7 @@ async function openApp(device) {
   rmSync(box, { recursive: true, force: true }); mkdirSync(box, { recursive: true });
   must('install', device.udid, app);
   launch(device.udid, APP);
-  const until = Date.now() + 900_000; let last = '';
+  const until = Date.now() + 420_000; let last = '';
   while (Date.now() < until) {
     await sleep(3000);
     const stage = await ask("return JSON.stringify([window.picturesStage ?? 'none', Boolean(document.querySelector('main h1, header')), location.href, document.body.innerText.slice(0, 200)])", 15_000).catch((e) => `["${String(e.message).slice(0, 80).replace(/["\\\n]/g, ' ')}",false]`);
@@ -144,6 +148,8 @@ const PAGES = [
   ['16-search', async () => { await go('/'); await press('Search'); }, async () => { await go('/groceries'); await go('/'); }],
   ['17-menu', async () => { await go('/groceries'); await ask("document.querySelector('[data-life-sentence] button').click(); return 'ok'"); await sleep(500); }, async () => { await go('/'); }],
   ['18-settings', '/settings'],
+  ['19-popup', async () => { await go('/projects'); await press('+ New project'); }, async () => { await press('Close', '[role=dialog]').catch((e) => say(e.message)); }],
+  ['20-ask', async () => { await go('/'); await press('Ask Life Is'); }, async () => { await press('Close', '[data-chat-panel]').catch((e) => say(e.message)); }],
 ];
 
 async function tour(device, folder, { display = null, only = null } = {}) {
@@ -156,6 +162,7 @@ async function tour(device, folder, { display = null, only = null } = {}) {
       if (after) await after();
     } catch (problem) { say(folder, name, problem.message); list.push({ name, problem: problem.message }); }
   }
+  writeFileSync(path.join(out, 'report.json'), JSON.stringify(notes, null, 1));
   say(folder, 'done', list.filter((p) => p.size).length, 'pictures');
 }
 
@@ -321,13 +328,11 @@ const jobs = {
   async ipad() { const device = await plain(padNames, 'ipad'); sim('shutdown', device.udid); },
   watch,
 };
-for (const name of plan.devices) {
-  say(`==== ${name}`);
-  try { await jobs[name](); } catch (problem) {
-    say(name, 'stopped:', problem.message); notes[`${name}Stopped`] = problem.message;
-    mkdirSync(path.join(out, 'trouble'), { recursive: true });
-    sim('io', 'booted', 'screenshot', '--type=png', path.join(out, 'trouble', `${name}.png`));
-  }
-  if (name === 'duo') sim('shutdown', 'all');
-  writeFileSync(path.join(out, 'report.json'), JSON.stringify(notes, null, 1));
+const save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(notes, null, 1));
+try { await jobs[which](); } catch (problem) {
+  say(which, 'stopped:', problem.message); notes.stopped = problem.message;
+  mkdirSync(path.join(out, 'trouble'), { recursive: true });
+  sim('io', 'booted', 'screenshot', '--type=png', path.join(out, 'trouble', `${which}.png`));
 }
+save();
+sim('shutdown', 'all');

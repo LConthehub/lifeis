@@ -32,6 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Which devices
+        id: plan
+        run: echo "devices=,$(jq -r '.devices | join(",")' e2e/iphone-pictures/plan.json)," >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -105,17 +109,77 @@ jobs:
           find build/Build/Products -maxdepth 2 -name '*.app'
           otool -l build/Build/Products/Debug-iphonesimulator/App.app/App | grep -A4 LC_BUILD_VERSION
 
-      - name: Take the pictures
-        run: |
-          products="$PWD/frontend/ios/App/build/Build/Products"
-          watch=$(find "$products" -maxdepth 2 -name 'WatchApp.app' | head -1)
-          node e2e/iphone-pictures/shoot.mjs "$products/Debug-iphonesimulator/App.app" "$watch" "$PWD/iphone-pictures"
+      - name: iPhone Duo
+        if: success() && contains(steps.plan.outputs.devices, ',duo,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs duo
 
-      - name: Keep the pictures
-        if: always()
+      - name: Keep the pictures (iPhone Duo)
+        if: always() && contains(steps.plan.outputs.devices, ',duo,')
         uses: actions/upload-artifact@v4
         with:
-          name: iphone-pictures
-          path: iphone-pictures
+          name: pictures-duo
+          path: iphone-pictures/duo
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: iPhone, large
+        if: success() && contains(steps.plan.outputs.devices, ',iphone,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs iphone
+
+      - name: Keep the pictures (iPhone, large)
+        if: always() && contains(steps.plan.outputs.devices, ',iphone,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-iphone
+          path: iphone-pictures/iphone
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: iPhone, middle
+        if: success() && contains(steps.plan.outputs.devices, ',iphone-middle,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs iphone-middle
+
+      - name: Keep the pictures (iPhone, middle)
+        if: always() && contains(steps.plan.outputs.devices, ',iphone-middle,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-iphone-middle
+          path: iphone-pictures/iphone-middle
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: iPad
+        if: success() && contains(steps.plan.outputs.devices, ',ipad,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs ipad
+
+      - name: Keep the pictures (iPad)
+        if: always() && contains(steps.plan.outputs.devices, ',ipad,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-ipad
+          path: iphone-pictures/ipad
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Apple Watch
+        if: success() && contains(steps.plan.outputs.devices, ',watch,')
+        timeout-minutes: 30
+        continue-on-error: true
+        run: node e2e/iphone-pictures/shoot.mjs watch
+
+      - name: Keep the pictures (Apple Watch)
+        if: always() && contains(steps.plan.outputs.devices, ',watch,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-watch
+          path: iphone-pictures/watch
           if-no-files-found: ignore
           retention-days: 7

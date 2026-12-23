@@ -12,4 +12,4 @@ the demo (`server/src/demoFill.ts`). No real data is used, and nothing is signed
   hinge slider sends. An Xcode update can break it.
 - `plan.json` says which devices to do.
 
-The pictures come back as the run's artifact, `iphone-pictures`.
+The pictures come back as the run's artifacts, one for each device (`pictures-duo` and so on).
