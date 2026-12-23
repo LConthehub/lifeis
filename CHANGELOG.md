@@ -6,6 +6,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- Messages cards on the iPhone match your theme, light or dark, with its colors and fonts. So do the screens where you pick
+  and open one. A recipe that came out of a book is no longer offered there.
 - A new look, starting with Home: a rust, orange and gold stripe under the top bar, big headings with a soft gold
   shadow, and soft rounded boxes with no borders. **Don't forget** is one row for each item, routine steps keep their
   low-stock note on the same row, the next three days sit side by side on a wide screen, and the ticker tip card is
@@ -16,6 +18,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
+  goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
+  sends nothing itself.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
   Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
   or at the next meal planned today. The project's button goes away when the project is finished or paused.

@@ -32,6 +32,8 @@ Import a recipe these ways:
 
 A recipe can say which pans and dishes it needs, from the things you keep. Planning a big meal, Life Is tells you if you are short of an 8x8 dish before the day.
 
+**Send a card.** On Android, choose **More**, then **Send a card** on a recipe or on Groceries. It makes a picture in your theme, with the same thing in words, and your phone's share sheet asks which chat it goes to. On Groceries you can send the whole list or one line as "Can you grab this?". On the Week, **More** has **Dinner vote**: pick 2 to 4 meals, and people reply with a number. Calendar events have **Send a card** too, except ones marked **Just me**. A recipe from a book is never sent. On an iPhone, turn on **Messages cards** in Settings instead: those cards can be tapped.
+
 **Printing a recipe.** On a recipe, choose **More**, then **Print**. **Recipe page** is a letter page with the title, the picture, the ingredients in a column beside the steps, and the notes. **Recipe card** makes 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when the recipe runs long. **Print style** is Life Is look (the stripe, the mushroom, chocolate and gold), Plain chocolate or Plain black. The plain styles have no art, no stripe and no card frame, and the page is laid out the same. Your pick is kept on this device. Nothing leaves it.
 
 ## The cooking view
