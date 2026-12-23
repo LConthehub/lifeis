@@ -133,7 +133,7 @@ export default function Modal({ title, onClose, children, wide = false, over = f
   // Drawn on the page itself, not where it is used: the frosted panel pages sit in (backdrop-blur) would
   // otherwise hold it inside the panel, under the header, instead of over the whole screen.
   return createPortal(
-    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} flex items-end justify-center bg-black/30 sm:items-center sm:p-4`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`fixed inset-0 ${over ? 'z-[80]' : 'z-40'} safe-over flex items-end justify-center bg-black/30 sm:items-center`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         className={`max-h-[92vh] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">

@@ -538,7 +538,7 @@ export function ChatButton({ onHome = false, path = '' }) {
         <div className="fixed inset-0 z-50 print:hidden" data-chat-panel-wrap>
           <div className="absolute inset-0 bg-black/40" onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-label={t('Ask Life Is')} tabIndex={-1} data-chat-panel
-            className="safe-bottom absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl bg-card shadow-xl focus:outline-none dark:bg-life-800 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[26rem] sm:rounded-none">
+            className="safe-bottom safe-sides absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl bg-card shadow-xl focus:outline-none dark:bg-life-800 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[calc(26rem+env(safe-area-inset-right))] sm:rounded-none sm:pt-[env(safe-area-inset-top)]">
             <div className="flex items-center justify-between gap-2 border-b border-life-100 px-4 py-2 dark:border-life-700">
               <h2 className="font-display text-base font-bold text-life-800 dark:text-life-50">{t('Ask Life Is')} <AiBadge className="ml-1 align-middle" /></h2>
               <button type="button" onClick={close} className={quietButtonClass}>{t('Close')}</button>

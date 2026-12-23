@@ -22,6 +22,14 @@ html { -webkit-text-size-adjust: 100%; }
   padding-right: env(safe-area-inset-right);
 }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+/* Behind a pop-up: the dark part covers the whole screen, and the pop-up keeps clear of the sides. The iPhone Duo puts its clock
+   and camera down one side, and a phone held sideways has its camera there. With room (640px and up) there is always a little space around. */
+.safe-over { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+@media (min-width: 640px) {
+  .safe-over {
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  }
+}
 body { @apply text-gray-800 dark:text-life-50; }
 
 /* Behind everything, a quiet cream (or coffee in the dark): the look of a 1970s kitchen, kept calm. Each page lies on a

@@ -86,7 +86,7 @@ function Sheet({ title, onClose, search, children, busy }) {
     };
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-x-0 z-50 flex items-end justify-center bg-black/30 sm:items-center sm:p-4" style={{ top: visible.top, height: visible.height }}
+    <div className="safe-over fixed inset-x-0 z-50 flex items-end justify-center bg-black/30 sm:items-center" style={{ top: visible.top, height: visible.height }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} aria-busy={busy || undefined}
         className="flex max-h-full w-full flex-col rounded-t-2xl bg-card p-4 shadow-xl focus:outline-none dark:bg-life-800 sm:max-h-[85vh] sm:max-w-lg sm:rounded-2xl sm:p-6"

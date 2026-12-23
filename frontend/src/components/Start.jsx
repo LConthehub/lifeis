@@ -37,7 +37,7 @@ function Shell({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center sm:p-4">
+    <div className="safe-over fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center">
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         className="max-h-[92vh] max-h-[92dvh] w-full overflow-y-auto focus:outline-none overscroll-contain rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:max-w-lg sm:rounded-2xl sm:p-6">
         <div className="mb-3 flex items-center justify-between gap-3">
