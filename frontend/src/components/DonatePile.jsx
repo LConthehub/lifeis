@@ -4,6 +4,7 @@ import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from './ui';
 import Icon, { Dots } from './Icon';
 import { dateLocale, plural, t } from '../lang.js';
+import NoteText from './NoteText';
 
 const NEW = 'new';
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -52,7 +53,7 @@ export function DonateForm({ item, onDone }) {
           </select>
         </Field>
       )}
-      {!typing && chosen?.note && <p className="text-sm text-gray-700 dark:text-life-100" data-place-note>{chosen.note}</p>}
+      {!typing && chosen?.note && <p className="text-sm text-gray-700 dark:text-life-100" data-place-note><NoteText of={chosen.note} /></p>}
       {typing && (
         <>
           <Field label={t('Name of the place')}><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} placeholder={t('Classy Seconds')} className={`${inputClass} min-h-[44px]`} /></Field>
@@ -138,7 +139,7 @@ export function DonatePile({ onChanged }) {
       {pile.groups.map(({ place, items }) => (
         <section key={place.id} className={cardClass} aria-label={t('To donate: {place}', { place: place.name })} data-donate-place>
           {placeHead(place)}
-          {place.note && <p className="mb-1 text-sm text-gray-700 dark:text-life-100" data-place-note>{place.note}</p>}
+          {place.note && <p className="mb-1 text-sm text-gray-700 dark:text-life-100" data-place-note><NoteText of={place.note} /></p>}
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {items.map((item) => (
               <li key={item.id} className="space-y-1 py-2">
@@ -161,7 +162,7 @@ export function DonatePile({ onChanged }) {
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {quiet.map((p) => (
               <li key={p.id} className="flex items-start gap-2 py-1">
-                <span className="mr-auto text-sm text-gray-800 dark:text-life-50">{p.name}{p.note && <span className="block text-xs text-gray-500 dark:text-life-300">{p.note}</span>}</span>
+                <span className="mr-auto text-sm text-gray-800 dark:text-life-50">{p.name}{p.note && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={p.note} /></span>}</span>
                 <button type="button" onClick={() => setEditing(p)} className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">{t('Edit place')}</button>
               </li>
             ))}

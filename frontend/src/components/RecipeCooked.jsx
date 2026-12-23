@@ -4,6 +4,7 @@ import CookLook from './CookLook';
 import { LeftoverAsk } from './Leftovers';
 import Modal, { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
 import { dateLocale, plural, t } from '../lang.js';
+import NoteText from './NoteText';
 
 /** "2046-03-05" as "Mar 5". A day from another year shows the year too. */
 function dayWords(day) {
@@ -76,7 +77,7 @@ export default function RecipeCooked({ recipe, servings, onChanged }) {
               <li key={c.id} className="flex items-start gap-2 py-1.5 text-sm">
                 <span className="min-w-0 flex-1">
                   <span className="font-medium text-gray-800 dark:text-life-50">{dayWords(c.day)}</span>
-                  {c.note && <span className="block break-words text-gray-700 dark:text-life-100">{c.note}</span>}
+                  {c.note && <span className="block break-words text-gray-700 dark:text-life-100"><NoteText of={c.note} /></span>}
                 </span>
                 <button type="button" onClick={() => remove(c)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-500 hover:text-red-600 dark:text-life-300" aria-label={t('Remove {day}', { day: dayWords(c.day) })}>{t('Remove')}</button>
               </li>

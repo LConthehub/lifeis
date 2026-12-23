@@ -13,6 +13,7 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
 import { rich } from '../components/Rich';
+import NoteText from '../components/NoteText';
 
 const STATUSES = [['idea', t('An idea')], ['planned', t('Planned')], ['active', t('Working on it')], ['paused', t('Paused')], ['done', t('Finished')], ['dropped', t('Dropped')]];
 const statusName = (status) => (STATUSES.find(([id]) => id === status) || ['', status])[1];
@@ -232,7 +233,7 @@ export function ProjectPage() {
                 <li key={s.id} className="flex items-start gap-2 py-2">
                   <span className="flex-1">
                     <span className="block text-sm text-gray-800 dark:text-life-50">{shortDay(s.day)}{s.minutes != null ? ` · ${minutesText(s.minutes)}` : ''}</span>
-                    {s.note && <span className="block text-xs text-gray-500 dark:text-life-300">{s.note}</span>}
+                    {s.note && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={s.note} /></span>}
                     {s.media.length > 0 && (
                       <span className="block text-xs text-gray-500 dark:text-life-300">{rich(t('with {titles}'), { titles: s.media.map((m, i) => (
                         <span key={m.id}>{i > 0 && ', '}<Link to={`/media/${m.id}`} className="underline">{m.title}</Link></span>
@@ -266,7 +267,7 @@ export function ProjectPage() {
       {project.notes && (
         <section className={cardClass}>
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2>
-          <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{project.notes}</p>
+          <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={project.notes} /></p>
         </section>
       )}
       <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">{t('Remove this project')}</button></p>

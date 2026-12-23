@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import Modal, { buttonClass, cardClass, errorMessage, HowThisWorks, inputClass, quietButtonClass, shortDay } from '../components/ui';
 import ScanNote from '../components/ScanNote';
 import { t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 /**
  * Jottings: a person's own scratch list for stray thoughts, newest first, each with the day it was jotted. A jotting
@@ -48,7 +49,7 @@ function Line({ jotting, onChanged, onError }) {
               <input type="checkbox" checked={jotting.done} onChange={(e) => change({ done: e.target.checked })} aria-label={t('Check off: {text}', { text: jotting.text })} className="h-5 w-5 accent-life-600" />
             </label>
             <div className="min-w-0 flex-1 py-2">
-              <p className={`break-words text-sm ${jotting.done ? 'text-gray-500 line-through dark:text-life-300' : 'text-gray-800 dark:text-life-50'}`}>{jotting.text}</p>
+              <p className={`break-words text-sm ${jotting.done ? 'text-gray-500 line-through dark:text-life-300' : 'text-gray-800 dark:text-life-50'}`}><NoteText of={jotting.text} /></p>
               <p className="text-xs text-gray-500 dark:text-life-300">{shortDay(jotting.day)}</p>
             </div>
           </div>

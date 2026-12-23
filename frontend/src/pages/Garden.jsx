@@ -11,6 +11,7 @@ import { PutUpSheet, usePreserving } from '../components/Preserving';
 import { useSignInKind } from '../components/signInKind';
 import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { rich } from '../components/Rich';
+import NoteText from '../components/NoteText';
 
 const touch = 'min-h-[44px]';
 const Oops = ({ children }) => (children ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p> : null);
@@ -384,7 +385,7 @@ function Harvests({ plant, onChanged }) {
         <ul className="mt-3 divide-y divide-life-100 text-sm dark:divide-life-700">
           {plant.harvests.map((h) => (
             <li key={h.id} className="flex min-h-[44px] items-center gap-2">
-              <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{dayWords(h.day)}: {h.amount ?? t('some')}{h.unit ? ` ${h.unit}` : ''}{h.note ? <span className="block text-xs text-gray-600 dark:text-life-200">{h.note}</span> : null}</span>
+              <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{dayWords(h.day)}: {h.amount ?? t('some')}{h.unit ? ` ${h.unit}` : ''}{h.note ? <span className="block text-xs text-gray-600 dark:text-life-200"><NoteText of={h.note} /></span> : null}</span>
               {adult && putUp && <button type="button" onClick={() => setPutting({ what: plant.name, note: `From the garden${h.amount != null ? `, ${h.amount}${h.unit ? ` ${h.unit}` : ''}` : ''}` })} aria-label={t('Put some up from the harvest of {day}', { day: h.day })} className="min-h-[44px] px-2 text-xs text-life-700 hover:underline dark:text-life-100">{t('Put some up')}</button>}
               <button type="button" onClick={() => remove(h)} aria-label={t('Remove the harvest of {day}', { day: h.day })} className="min-h-[44px] px-2 text-xs text-red-700 hover:underline dark:text-red-300">{t('Remove')}</button>
             </li>
