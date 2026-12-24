@@ -48,7 +48,7 @@ tap() {
 
 bad=0
 # Words that only show once a home is kept on this phone.
-setup="What bugs you most at home.|You...re all set|Who lives here.|What do you want help with.|Start with the usual upkeep.|A sample to look at.|Choose everything myself|Set up Life Is"
+setup="What bugs you most at home.|You...re all set|Who lives here.|What do you want help with.|Start with the usual upkeep.|A sample to look at.|Choose everything myself|Good (morning|afternoon|evening)|Your jottings"
 say() { echo "$1"; echo "::${2:-notice} title=Pretend phone::$1"; }
 fail() { say "FAIL $1" error; bad=1; }
 
@@ -61,6 +61,7 @@ tap "Start on this phone" || fail "nothing to tap"
 if sees "$setup" 90; then say "PASS the encrypted database opens and setup shows"; else fail "nothing came after Start on this phone"; fi
 picture 2-started
 adb shell am force-stop "$app"
+sleep 3
 adb shell am start -W -n "$app/.MainActivity"
 if sees "$setup" 90; then say "PASS opened again with what was kept"; else fail "opening it again did not find what was kept"; fi
 picture 3-again
@@ -72,5 +73,6 @@ trouble=$( { grep -A12 "Process: $app" "$out/crash.txt"; grep -A3 -F ">>> $app <
   if [ -n "$mine" ]; then grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | grep -E "ClassNotFoundException|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|UnsatisfiedLinkError|VerifyError|Unable to load plugin|not implemented on android"; fi; } | cut -c32- | awk '!seen[$0]++' | head -25 || true)
 if [ -n "$trouble" ]; then echo "$trouble"; fail "in the phone's log: $(echo "$trouble" | tr '\n' ' ' | cut -c1-900)"; else say "PASS no crash and no missing part in the phone's log"; fi
 if [ "$bad" = 1 ]; then for f in "$out"/*.xml; do echo "== $f"; grep -oE "(text|content-desc)=\"[^\"]+\"" "$f" | head -30 || true; done
-  echo "== the app's own log"; [ -z "$mine" ] || grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | cut -c7-300 | tail -150 || true; adb shell wm size; adb shell dumpsys window | grep -E "mCurrentFocus|isKeyguardShowing" || true; fi
+  echo "== the app's own log"; [ -z "$mine" ] || grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | cut -c7-300 | tail -60 || true
+  echo "== what the phone did with it"; grep -E "$app" "$out/logcat.txt" | grep -E "ActivityManager|ActivityTaskManager|lmkd|Killing|Force|died|WindowManager" | cut -c7-260 | tail -40 || true; adb shell wm size; adb shell dumpsys window | grep -E "mCurrentFocus|isKeyguardShowing" || true; fi
 exit "$bad"

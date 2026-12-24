@@ -76,6 +76,10 @@ jobs:
         working-directory: frontend/android
         run: bash ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx5g bundleRelease assembleRelease
 
+      - name: Who brings in Google's logging (one look)
+        working-directory: frontend/android
+        run: bash ./gradlew --no-daemon -q :app:dependencyInsight --dependency transport-backend-cct --configuration releaseRuntimeClasspath
+
       - name: Google Play's three numbers
         run: |
           aab=$(ls frontend/android/app/build/outputs/bundle/release/*.aab)
@@ -115,7 +119,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [swiftshader_indirect hard, swangle_indirect hard]
+        look: [swangle_indirect hard, guest hard]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
