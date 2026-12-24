@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The cooking remote: the open step of the dish the iPhone is cooking, a big Next step button (Double Tap presses
 /// it, so messy hands never touch the screen), Back, the step's timer, and the timers that are running.
-/// The watch only shows what the iPhone hands it (CookStore.swift). The theme's colors (Shared/Look.swift), no art.
+/// The dish comes from cooking mode on the iPhone, or is tonight's dinner started here (CookStore.swift). With nothing
+/// cooking it offers tonight's dinner. The theme's colors (Shared/Look.swift), no art.
 struct CookScreen: View {
     @EnvironmentObject var store: CookStore
+    @EnvironmentObject var home: HomeStore
     @Environment(\.look) private var look
 
     var body: some View {
@@ -12,11 +14,24 @@ struct CookScreen: View {
             DishView(dish: dish)
         } else {
             ScrollView {
-                Text(store.word("idle", "Start cooking a recipe on your iPhone. Its steps show here."))
-                    .font(.body)
-                    .foregroundStyle(look.text)
-                    .multilineTextAlignment(.leading)
-                    .padding()
+                VStack(alignment: .leading, spacing: 8) {
+                    if let dinner = home.state.dinner, !dinner.steps.isEmpty {
+                        Text(home.word("tonight", "Tonight")).font(.footnote).bold().foregroundStyle(look.soft)
+                        Text(dinner.title).font(.title3).foregroundStyle(look.text).fixedSize(horizontal: false, vertical: true)
+                        Button(home.word("startCooking", "Start cooking")) { store.startDinner() }
+                            .buttonStyle(.borderedProminent)
+                            .tint(look.button)
+                            .foregroundStyle(.white)
+                            .handGestureShortcut(.primaryAction)
+                    } else {
+                        Text(store.word("idle", "Nothing planned to cook tonight."))
+                            .font(.body)
+                            .foregroundStyle(look.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
             }
         }
     }
@@ -24,7 +39,9 @@ struct CookScreen: View {
 
 private struct DishView: View {
     @EnvironmentObject var store: CookStore
+    @EnvironmentObject var home: HomeStore
     @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
     let dish: CookDish
 
     var body: some View {
@@ -34,7 +51,7 @@ private struct DishView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                if store.state.dishes.count > 1 {
+                if store.dishes.count > 1 {
                     // More than one dish is open: a tap here goes to the next one.
                     Button(action: { store.nextDish() }) {
                         HStack(spacing: 4) {
@@ -49,7 +66,7 @@ private struct DishView: View {
                     Text(dish.title).font(.footnote).bold().lineLimit(1).foregroundStyle(look.soft)
                 }
 
-                TimersView(timers: store.state.timers, dishes: store.state.dishes, open: dish.id, step: step?.p, done: store.word("done", "Timer done"))
+                TimersView(timers: store.timers, dishes: store.dishes, open: dish.id, step: step?.p, done: store.word("done", "Timer done"))
 
                 if let step = step {
                     Text(count(at + 1, dish.steps.count)).font(.caption2).foregroundStyle(look.soft)
@@ -75,6 +92,14 @@ private struct DishView: View {
                     }
                     if last {
                         Text(store.word("last", "That is the last step.")).font(.footnote).foregroundStyle(look.soft)
+                        Button(home.word("doneCooking", "Done cooking")) {
+                            store.close(dish)
+                            dismiss()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(look.row)
+                        .foregroundStyle(look.text)
+                        .padding(.top, 4)
                     }
                 } else {
                     Text(store.word("noSteps", "This recipe has no steps.")).font(.body).foregroundStyle(look.text)
@@ -121,20 +146,19 @@ private struct DishView: View {
     }
 }
 
-/// Every timer that is running, big, soonest first. They stay here after cooking mode is closed on the iPhone.
+/// Every timer that is running, big, soonest first, and four to start. A timer started here runs on the watch and can
+/// be stopped here; one from the iPhone is stopped there.
 struct TimersScreen: View {
     @EnvironmentObject var store: CookStore
+    @EnvironmentObject var home: HomeStore
     @Environment(\.look) private var look
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
-            let shown = store.state.timers
-                .filter { now.timeIntervalSince1970 - $0.ends / 1000 < 60 }
-                .sorted(by: { $0.ends < $1.ends })
+            let shown = store.timers.filter { now.timeIntervalSince1970 - $0.ends / 1000 < 60 }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(store.word("timers", "Timers")).font(.footnote).bold().foregroundStyle(look.soft)
                     if shown.isEmpty {
                         Text(store.word("noTimers", "No timers running."))
                             .font(.body)
@@ -150,14 +174,30 @@ struct TimersScreen: View {
                                 Text(store.word("done", "Timer done")).font(.title3).bold().foregroundStyle(look.mark)
                             }
                             Text(timer.label).font(.footnote).foregroundStyle(look.soft).lineLimit(2)
+                            if store.isOwn(timer) {
+                                Button(home.word("stopTimer", "Stop timer")) { store.stop(timer) }
+                                    .buttonStyle(.bordered)
+                                    .foregroundStyle(look.text)
+                            }
                         }
-                        .accessibilityElement(children: .combine)
+                    }
+                    Text(home.word("startOne", "Start one")).font(.footnote).bold().foregroundStyle(look.soft)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 4) {
+                        ForEach([5, 10, 15, 30], id: \.self) { minutes in
+                            Button(home.word("minutes", "{n} min").replacingOccurrences(of: "{n}", with: String(minutes))) {
+                                store.startTimer(minutes: minutes)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(look.row)
+                            .foregroundStyle(look.text)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
             }
         }
+        .navigationTitle(home.word("timers", "Timers"))
     }
 }
 

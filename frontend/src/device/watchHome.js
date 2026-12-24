@@ -11,7 +11,7 @@
  *
  * What the person does on the watch comes back as "fromWatch" events: { kind: 'grocery', id, done, at } for a check
  * and { kind: 'addGrocery', text, at } for a typed or dictated line, and { kind: 'outOf', id, at } for "We're out of
- * it" on a pantry food. They are applied through the same addresses the
+ * it" on a pantry food, and { kind: 'trip', store, at } when a store trip is started there. They are applied through the same addresses the
  * Groceries page uses, one after the other in the order they arrive. A check for a line that is gone is dropped.
  *
  * "Out of it": the picture also carries the names of up to 150 pantry foods (no amounts), foods running low
@@ -35,19 +35,26 @@
  * mode the `next` items carry only their time (no `text` at all), so no title can reach the face. The empty picture
  * sent on sign-out has an empty `next` and "counts".
  *
- * "Groceries" on the watch face (WatchFace/MoreFaces.swift) shows only how many lines are still to buy. The watch counts them
- * itself from this picture, so a check made there changes the count at once. `faceWords` also decides whether the "Cooking" piece
- * and the Lock Screen may name the dish and the step (setWatchNames in watchCook.js).
+ * The watch face piece (WatchFace/WatchFace.swift) also shows how many lines are still to buy during a store trip. The watch
+ * counts them itself from this picture and what was checked there, so a check changes the count at once. `faceWords` also
+ * decides whether it may name the store, the project, the dish and the step (setWatchNames in watchCook.js for cooking).
  *
  * `day`: the picture also says which day it was made for (the phone's own date, YYYY-MM-DD, the same as `today` here).
  * The watch face drops the dinner line when that is not the watch's today, and shows only counts (no titles, no dinner)
  * when the copy is more than 3 hours old.
  *
+ * Also for the watch's pages: `stores` and each line's `store` (/api/shopping, as the Groceries page lays them out),
+ * `things` (your own things, name and place only, from /api/things/items, which leaves out guns and ammunition),
+ * `dinner` (tonight's recipe and its steps, so it can be started with the iPhone locked), `agenda` (today's events with
+ * names, shown on the watch's Today page only, never written for the face) and `heard` (the newest thing from the watch
+ * that has been dealt with, so the watch knows which of its own checks to stop holding). Things and then pantry foods are
+ * cut if the picture is too big for Apple's link.
+ *
  * `colors`: a few dark colors of the theme picked in Settings, so the watch app matches (watchColors.js).
  *
  * How often things are read (each is a quiet background request, X-Background, so it shows nothing and does not count
  * as the person using Life Is): the grocery list, today's plan and the pantry every 30 seconds while the page shows;
- * the reminders setting, the calendar and each event's "just me" flag at most every 5 minutes; the projects list every
+ * the stores every 30 seconds; things, tonight's recipe, the reminders setting, the calendar and each event's "just me" flag at most every 5 minutes; the projects list every
  * 30 seconds, but a project's own steps (GET /api/projects/:id) only when its row in the list changed since last time.
  * Coming back to the front, and anything that arrives from the watch, read the affected parts again at once.
  *
@@ -61,7 +68,8 @@
  */
 import axios from 'axios';
 import { t } from '../lang.js';
-import { LOOK_CHANGED, nothingCooking, onWatch, setWatchNames, showOnWatch, themeColors, watchLink } from './watchCook.js';
+import { minutesWords } from '../components/CookTimers.jsx';
+import { LOOK_CHANGED, nothingCooking, onWatch, setWatchNames, showOnWatch, themeColors, watchLink, watchSteps } from './watchCook.js';
 
 /** Background requests: no spinner, no "can't be reached" bar (reach.js). */
 const quietly = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ...(params ? { params } : {}) });
@@ -111,6 +119,37 @@ const words = () => ({
   leftN: t('{n} to buy', { n: '{n}' }),
   projects: t('Projects'),
   noProjectSteps: t('No project steps to do.'),
+  // Home and the pages under it.
+  shop: t('Shop'),
+  cook: t('Cook'),
+  timers: t('Timers'),
+  find: t('Find'),
+  more: t('More'),
+  backButton: t('Back'),
+  shopWhere: t('Shop where?'),
+  shopping: t('Shopping'),
+  shopStart: t('Start shopping'),
+  shopDone: t('Done shopping'),
+  addOrFind: t('Add or find'),
+  addThis: t('Add {name}', { name: '{name}' }),
+  tonight: t('Tonight'),
+  startCooking: t('Start cooking'),
+  doneCooking: t('Done cooking'),
+  nextDinner: t('Next: dinner'),
+  startOne: t('Start one'),
+  minutes: t('{n} min', { n: '{n}' }),
+  stopTimer: t('Stop timer'),
+  sayFind: t('Say what to find'),
+  findElse: t('Find something else'),
+  itsIn: t("It's in"),
+  noPlace: t('No place set.'),
+  notFound: t('Nothing by that name.'),
+  doneStep: t('Done, next step'),
+  finishProject: t('Finish the project'),
+  stepOf: t('Step {n} of {total}'),
+  doneButton: t('Done'),
+  repair: t('Project'),
+  next: t('Next'),
 });
 
 const FACE_MOST = 8;
@@ -146,7 +185,11 @@ export function eventsAhead(entries, now = Date.now()) {
 }
 
 const MOST_PROJECTS = 12;
-const MOST_STEPS = 3;
+const MOST_STEPS = 6;
+const MOST_THINGS = 300;
+const MOST_STORES = 12;
+/** The most the whole picture may weigh. Apple's link drops one that is too big, and the cooking picture travels with it. */
+export const MOST_BYTES = 40_000;
 /**
  * This person's open projects that still have a step to do, as the Projects page's own addresses give them. `read` is
  * an axios-style get. Names and step texts only: no notes, costs, dates or pictures.
@@ -169,14 +212,36 @@ async function openProjects(read, kept = null) {
         .map((x) => ({ id: Number(x.id), text: cut(x.text, 80) }));
     }
     next.set(p.id, { row, steps });
-    if (steps.length) found.push({ id: Number(p.id), name: cut(p.name, 60), steps });
+    if (steps.length) found.push({ id: Number(p.id), name: cut(p.name, 60), done: Number(p.steps_done) || 0, total: Number(p.steps_total) || 0, steps });
   }
   if (kept) { kept.clear(); next.forEach((value, key) => kept.set(key, value)); }
   return found;
 }
 
-/** The picture for the watch, from the list and the day's meals the API gave this person. */
-export function homePicture(list, meals, today, pantry = [], who = null, face = null, projects = null) {
+/** Tonight's planned recipe that is not cooked yet, or null. */
+const dinnerMeal = (meals, today) => (Array.isArray(meals) ? meals : []).find((m) => m.day === today && m.meal === 'dinner' && !m.any_time && m.recipe_id && !m.cooked_on) ?? null;
+
+/** The stores to offer: the ones with something to get first, then the one picked last, then the rest. */
+function storeNames(shop) {
+  const names = [...(shop?.stops ?? []).filter((x) => x.store && x.open > 0).map((x) => x.store), ...(shop?.store ? [shop.store] : []), ...(shop?.stores ?? [])];
+  return [...new Set(names.map((n) => cut(n, 40)).filter(Boolean))].slice(0, MOST_STORES);
+}
+
+/** Takes things, then pantry foods, off the end until the picture is small enough to travel. The grocery list stays. */
+function trim(picture) {
+  const size = () => new TextEncoder().encode(JSON.stringify(picture)).length;
+  for (const key of ['things', 'pantry']) {
+    while (size() > MOST_BYTES && picture[key]?.length) picture[key] = picture[key].slice(0, Math.floor(picture[key].length * 0.8));
+  }
+  return picture;
+}
+
+/**
+ * The picture for the watch, from the list and the day's meals the API gave this person. `more` is the rest: `shop`
+ * (/api/shopping), `things` (/api/things/items), `dinner` (tonight's recipe with its steps), `agenda` (today's events,
+ * for the Today page, never for the face) and `heard` (the time of the newest thing from the watch already applied).
+ */
+export function homePicture(list, meals, today, pantry = [], who = null, face = null, projects = null, more = {}) {
   const lines = Array.isArray(list) ? list : [];
   // Lines still to buy come first, so the cap never hides one of them.
   const ordered = [...lines.filter((g) => !g.done), ...lines.filter((g) => g.done)].slice(0, MOST_LINES);
@@ -187,15 +252,23 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
     .map((p) => ({ p, name: cut(p.name, 60) }));
   const byName = (a, b) => a.name.localeCompare(b.name);
   const pantryOut = [...sorted.filter((x) => x.p.low).sort(byName), ...sorted.filter((x) => !x.p.low).sort(byName)].slice(0, MOST_LINES);
-  return {
+  const storeOf = new Map((more.shop?.lines ?? []).filter((l) => l.store).map((l) => [Number(l.id), cut(l.store, 40)]));
+  return trim({
     at: Date.now(),
     day: today,
+    heard: Number(more.heard) || 0,
+    stores: storeNames(more.shop),
+    things: (Array.isArray(more.things) ? more.things : []).filter((x) => x && !x.guard && String(x.name ?? '').trim()).slice(0, MOST_THINGS)
+      .map((x) => ({ id: Number(x.id), name: cut(x.name, 50), ...(x.place ? { place: cut(x.place, 60) } : {}) })),
+    ...(more.dinner ? { dinner: more.dinner } : {}),
+    agenda: (Array.isArray(more.agenda) ? more.agenda : []).slice(0, FACE_MOST).map((e) => ({ at: Number(e.at), text: cut(e.text, FACE_TEXT) })),
     ...(who ? { who } : {}),
     groceries: ordered.map((g) => ({
       id: Number(g.id),
       text: cut(g.amount ? `${g.label} (${g.amount})` : g.label, 80),
       done: Boolean(g.done),
       ...(g.aisle ? { group: cut(g.aisle, 40) } : {}),
+      ...(storeOf.has(Number(g.id)) ? { store: storeOf.get(Number(g.id)) } : {}),
     })),
     today: (Array.isArray(meals) ? meals : []).filter((m) => m.day === today).slice(0, 12).map((m) => ({
       label: cut(m.any_time ? t('Any time') : m.meal_name || t(MEALS[m.meal] ?? 'Dinner'), 30),
@@ -214,7 +287,7 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
     next: (Array.isArray(face?.next) ? face.next : []).slice(0, FACE_MOST).map((x) => (face.names === true && x.text
       ? { at: Number(x.at), text: cut(x.text, FACE_TEXT) }
       : { at: Number(x.at) })),
-  };
+  });
 }
 
 
@@ -246,6 +319,12 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const newest = new Map();   // a line's id -> the time of the newest check applied to it
   const newestOut = new Map();   // a pantry food's id -> the time of the newest "out of it" applied to it
   const newestStep = new Map();   // a project step's id -> the time of the newest check applied to it
+  // The newest thing from the watch that has been dealt with. The picture says it back, so the watch knows its marks arrived.
+  const heardKey = `lifeis.watchHeard.${who}`;
+  let dealt = 0;
+  try { dealt = Number(localStorage.getItem(heardKey)) || 0; } catch { /* none kept */ }
+  let thingsKept = { at: 0, value: [] };
+  let dinnerKept = { key: '', at: 0, value: null };
   const appliedKey = `lifeis.watchApplied.${who}`;
   let applied = new Set();   // "text|at" of every added line already applied, kept for a remount
   try { applied = new Set(JSON.parse(sessionStorage.getItem(appliedKey) ?? '[]')); } catch { /* none kept */ }
@@ -272,6 +351,31 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     try { await Promise.resolve(link.showHome({ home: JSON.stringify(picture) })); } catch { /* no watch */ }
   };
   const empty = () => homePicture([], [], dayText(new Date()), [], who, null, []);
+
+  /** Tonight's recipe with its steps, so the watch can start it with the iPhone locked. Read again when it changes, or now and then. */
+  async function dinnerFor(meals, today) {
+    const meal = dinnerMeal(meals, today);
+    if (!meal) return null;
+    const key = `${meal.recipe_id}|${meal.servings ?? ''}|${meal.id}`;
+    if (dinnerKept.key === key && Date.now() - dinnerKept.at < faceEvery) return dinnerKept.value;
+    try {
+      const params = meal.servings ? { servings: meal.servings } : undefined;
+      const recipe = (await axios.get(`/api/kitchen/recipes/${meal.recipe_id}`, quietly(params))).data;
+      const steps = (await axios.get(`/api/cooking/recipes/${meal.recipe_id}/steps`, quietly(params))).data.steps;
+      const value = { id: Number(meal.recipe_id), title: cut(meal.recipe_title || meal.title, 80), steps: watchSteps(steps, recipe, (m) => t('Start {time} timer', { time: minutesWords(m) })).slice(0, 30) };
+      dinnerKept = { key, at: Date.now(), value };
+      return value;
+    } catch { return dinnerKept.key === key ? dinnerKept.value : null; }
+  }
+
+  /** Own things and their places, read now and then: they move far less often than the grocery list. */
+  async function thingsFor() {
+    if (thingsKept.at > 0 && Date.now() - thingsKept.at < faceEvery) return thingsKept.value;
+    let value = thingsKept.value;
+    try { value = (await axios.get('/api/things/items', quietly())).data; } catch { /* keep what was read */ }
+    thingsKept = { at: Date.now(), value };
+    return value;
+  }
 
   /** What is next on the watch face: { next, names }. Nothing (and counts only) when the calendar or setting cannot be read. */
   async function faceFor(fresh) {
@@ -306,6 +410,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
 
   async function send(force = true) {
     if (stopped) return;
+    const heardNow = dealt;   // taken before the list is read, so the picture never claims more than it shows
     let list;
     try { list = (await axios.get('/api/kitchen/grocery', quietly())).data; } catch (problem) {
       const code = problem?.response?.status;
@@ -326,12 +431,21 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
       if (fresh) projectRows.clear();
       projects = await openProjects((address) => axios.get(address, quietly()), projectRows);
     } catch { /* no projects to show */ }
+    let shop = null;
+    try { shop = (await axios.get('/api/shopping', quietly())).data; } catch { /* no stores to offer */ }
+    const dinner = await dinnerFor(meals, today);
+    const things = await thingsFor();
     if (stopped) return;
-    await show(homePicture(list, meals, today, pantry, who, face, projects), force);
+    const agenda = face.next.filter((e) => dayText(new Date(e.at)) === today);
+    await show(homePicture(list, meals, today, pantry, who, face, projects, { shop, things, dinner, agenda, heard: heardNow }), force);
   }
 
   async function apply(message) {
-    if (message.kind === 'grocery') {
+    if (message.kind === 'trip') {
+      const { data } = await get('/api/shopping');
+      const store = storeNames(data).find((name) => name === message.store);
+      if (store && data.store !== store) await put('/api/shopping/settings', { store });   // what tapping the store on the Groceries page does
+    } else if (message.kind === 'grocery') {
       const id = Number(message.id);
       if (!Number.isInteger(id)) return;
       const at = Number(message.at) || 0;
@@ -378,12 +492,16 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   let line = Promise.resolve();
   const heard = (message) => {
     if (stopped) return;
-    if (!message || (message.kind !== 'grocery' && message.kind !== 'addGrocery' && message.kind !== 'outOf' && message.kind !== 'projectStep')) return;   // not ours
+    if (!message || (message.kind !== 'grocery' && message.kind !== 'addGrocery' && message.kind !== 'outOf' && message.kind !== 'projectStep' && message.kind !== 'trip')) return;   // not ours
     if (typeof message.who !== 'string' || message.who !== who) return;   // queued for someone else, or by an older watch app
     const at = Number(message.at);
     if (!Number.isFinite(at) || Date.now() - at > DAY) return;   // too old to trust
     again = true;   // whatever the watch did, the affected part is read again at once
-    line = line.then(() => apply(message)).catch(() => {}).then(() => send(true));
+    line = line.then(() => apply(message)).catch(() => {}).then(() => {
+      dealt = Math.max(dealt, at);
+      try { localStorage.setItem(heardKey, String(dealt)); } catch { /* kept here only */ }
+      return send(true);
+    });
   };
 
   const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') { again = true; send(true); } };
