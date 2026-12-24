@@ -205,7 +205,7 @@ export function cardColors(id, mode) {
   return { page: c.page, box: mode === 'dark' ? check(id).box : c.box, line: c.line, bar: c.bar, barText: c.barText, title: c.title, shade: c.titleShade, head, text: c.text, button };
 }
 export const cardLooks = () => Object.fromEntries(['classic', ...Object.keys(THEMES)].map((id) => [id, {
-  corner: THEMES[id]?.corner ?? 14, shadow: THEMES[id]?.shadow ?? 'offset', bigger: CARD_BIGGER[id] ?? 1, fonts: CARD_FONTS[id],
+  corner: THEMES[id]?.corner ?? 14, shadow: THEMES[id]?.shadow ?? 'offset', bigger: CARD_BIGGER[id] ?? 1, fonts: CARD_FONTS[id] ?? CARD_FONTS.classic,   // a new theme has the classic fonts until it is named above
   light: cardColors(id, 'light'), dark: cardColors(id, 'dark'),
 }]));
 export function checkCards() {

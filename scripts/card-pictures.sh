@@ -29,14 +29,18 @@ xcrun simctl install "$phone" "$app"
 
 xcrun simctl launch "$phone" "$id" sheets
 box="$(xcrun simctl get_app_container "$phone" "$id" data)"
-for _ in $(seq 30); do [ -f "$box/Documents/cards-dark.png" ] && break; sleep 1; done
-sleep 2
+for _ in $(seq 60); do [ -f "$box/Documents/report.txt" ] && break; sleep 1; done
 cp "$box"/Documents/cards-*.png "$out/"
+cat "$box/Documents/report.txt"
+! grep -q '^FAIL' "$box/Documents/report.txt"
 
 shot() {  # theme, light or dark, what to show
-  xcrun simctl launch --terminate-running-process "$phone" "$id" "$1" "$2" "$3" >/dev/null
-  sleep 3
-  xcrun simctl io "$phone" screenshot "$out/screen-$1-$2-$3.png" >/dev/null 2>&1
+  local file="$out/screen-$1-$2-$3.png"
+  xcrun simctl terminate "$phone" "$id" 2>/dev/null || true
+  xcrun simctl launch "$phone" "$id" "$1" "$2" "$3"
+  sleep 4
+  # The Simulator's screen is sometimes not ready the first time.
+  xcrun simctl io "$phone" screenshot --type=png "$file" || { sleep 15; xcrun simctl io "$phone" screenshot --type=png "$file"; }
 }
 shot classic light home
 shot classic dark vote

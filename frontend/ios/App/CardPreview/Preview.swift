@@ -69,6 +69,42 @@ private func sheet(dark: Bool) -> UIImage {
     }
 }
 
+/// What can be checked without looking: every theme's fonts are the ones asked for, the paper and the bar have the theme's
+/// colors, and a card survives the trip through its address with its look.
+private func report() -> String {
+    var lines: [String] = []
+    func say(_ ok: Bool, _ what: String) { lines.append((ok ? "PASS " : "FAIL ") + what) }
+    for (id, theme) in cardThemes.sorted(by: { $0.key < $1.key }) {
+        let look = CardLook(id, dark: true)
+        let got = [look.display(20), look.sans(15), look.bold(15)].map { $0.fontName }
+        say(got == ["LifeIsCard-" + theme.display[0], "LifeIsCard-" + theme.sans, "LifeIsCard-" + theme.bold], id + " fonts: " + got.joined(separator: ", "))
+        for dark in [false, true] {
+            let colors = dark ? theme.dark : theme.light
+            let picture = CardPicture.draw(sample("vote").face(ShareWords(table: [:])), CardLook(id, dark: dark))
+            let bar = pixel(picture, 4, 4), page = pixel(picture, 4, picture.size.height - 4)
+            say(bar == colors.bar && page == colors.page, id + (dark ? " dark" : " light") + ": " + String(Int(picture.size.width)) + " by " + String(Int(picture.size.height))
+                + ", bar " + String(bar, radix: 16) + ", paper " + String(page, radix: 16))
+        }
+    }
+    var sent = sample("event", spanish: true)
+    sent.th = "school"
+    sent.dk = true
+    let back = sent.url().flatMap { Card.from(url: $0) }
+    say(back == sent && back?.dayAndTime.time == "5:00 p. m.", "a card comes back from its address the same")
+    sent.th = "no-such-theme"
+    say(sent.url().flatMap { Card.from(url: $0) }?.th == nil, "a theme this version does not have is dropped")
+    return lines.joined(separator: "\n") + "\n"
+}
+
+private func pixel(_ image: UIImage, _ x: CGFloat, _ y: CGFloat) -> UInt32 {
+    var bytes = [UInt8](repeating: 0, count: 4)
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    // One point of the picture, moved to the only point there is. Core Graphics counts from the bottom.
+    context.draw(image.cgImage!, in: CGRect(x: -x, y: y - image.size.height + 1, width: image.size.width, height: image.size.height))
+    return UInt32(bytes[0]) << 16 | UInt32(bytes[1]) << 8 | UInt32(bytes[2])
+}
+
 @main
 struct PreviewApp: App {
     @StateObject private var model = ShareModel()
@@ -86,6 +122,7 @@ struct PreviewApp: App {
             let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             try? sheet(dark: false).pngData()?.write(to: folder.appendingPathComponent("cards-light.png"))
             try? sheet(dark: true).pngData()?.write(to: folder.appendingPathComponent("cards-dark.png"))
+            try? report().write(to: folder.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
             return
         }
         guard given.count >= 3 else { return }
