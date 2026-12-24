@@ -25,8 +25,11 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
 bad.length = 0;
 
-const oats = await send('POST', '/api/kitchen/grocery', { label: 'Card walk oats', amount: '2 bags' });
-const milk = await send('POST', '/api/kitchen/grocery', { label: 'Card walk milk' });
+await send('POST', '/api/kitchen/grocery', { label: 'Card walk oats', quantity: 2, unit: 'lb' });
+await send('POST', '/api/kitchen/grocery', { label: 'Card walk milk' });
+// A line with an amount: the card writes it the way the list does.
+const listed = (await send('GET', '/api/kitchen/grocery')).find((g) => g.label === 'Card walk oats');
+const oatsWords = `Card walk oats (${listed.amount})`;
 const recipe = await send('POST', '/api/kitchen/recipes', { title: 'Card walk Stew', ingredients_text: '# For the pot\n4 tomatoes\n1 onion', steps_text: 'Chop it.\n\nSimmer it.' });
 const meal = await send('POST', '/api/kitchen/plan', { day: dayOf(0), meal: 'dinner', title: 'Card walk Rice Bowl' });
 const open = await send('POST', '/api/calendar/events', { title: 'Card walk supper', day: dayOf(0), time: '17:00' });
@@ -56,11 +59,11 @@ await page.getByRole('button', { name: /^More/ }).first().click(); await wait(30
 await page.locator('[data-grocery-card]').click();
 await page.locator('[data-card-picture]').waitFor({ timeout: 8000 });
 check('nothing is handed over before Send is pressed', (await page.evaluate(() => window.sentCards().length)) === 0);
-check('the picture has the words as its description', /Card walk oats \(2 bags\)/.test(await page.locator('[data-card-picture]').getAttribute('alt')));
+check('the picture has the words as its description', (await page.locator('[data-card-picture]').getAttribute('alt')).includes(oatsWords));
 let card = await press();
-check('the grocery list goes as a PNG 1080 wide, with every line in words', card.type === 'image/png' && card.width === 1080 && /- Card walk oats \(2 bags\)/.test(card.words) && /- Card walk milk/.test(card.words), JSON.stringify(card));
+check('the grocery list goes as a PNG 1080 wide, with every line in words', card.type === 'image/png' && card.width === 1080 && card.words.includes(`- ${oatsWords}`) && /- Card walk milk/.test(card.words), JSON.stringify(card));
 check('in the classic look: its bar and its paper', card.bar === '95,54,27' && card.page === '241,229,200', JSON.stringify(card));
-await page.locator('[data-card-line]').selectOption(String(milk.id ?? milk.item?.id ?? '')).catch(() => page.locator('[data-card-line]').selectOption({ label: 'Card walk milk' })); await wait(900);
+await page.locator('[data-card-line]').selectOption({ label: 'Card walk milk' }); await wait(900);
 card = await press();
 check('one line goes as "Can you grab this?"', card.words === 'Can you grab this? Card walk milk', card.words);
 check('no sideways scroll at 375', await page.evaluate(() => document.documentElement.scrollWidth <= 375));
@@ -98,7 +101,6 @@ check('the vote asks for a number', card.words === "What's for dinner? Reply wit
 
 // ---- Tidy up ----
 for (const g of (await send('GET', '/api/kitchen/grocery')).filter((x) => /^Card walk /.test(x.label))) await send('DELETE', `/api/kitchen/grocery/${g.id}`);
-void oats;
 await send('DELETE', `/api/kitchen/recipes/${recipe.id}`);
 await send('DELETE', `/api/kitchen/plan/${meal.id}`);
 for (const e of [open, secret]) await send('DELETE', `/api/calendar/events/${e.id}`);
