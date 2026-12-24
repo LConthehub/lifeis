@@ -81,7 +81,9 @@ jobs:
           jq . r8.json
           echo "Keep rules, ours and the libraries', without comments:"
           grep -vE '^\s*(#|$)' frontend/android/app/build/outputs/mapping/release/configuration.txt
-          echo "::notice title=Code size and R8::$dex bytes of code (Play's 25% rule starts at 10,000,000). $(jq -c '.stats // .' r8.json | head -c 1500)"
+          # r8.json holds what is left out; Play counts the rest.
+          echo "::notice title=Google Play's numbers::$(jq -r '.stats | "shrinking \(100 - .noShrinkingPercentage | round)%, optimization \(100 - .noOptimizationPercentage | round)%, obfuscation \(100 - .noObfuscationPercentage | round)%"' r8.json). Code: $dex bytes (the 25% rule starts at 10 MB)."
+          jq -e '.stats | [.noShrinkingPercentage, .noOptimizationPercentage, .noObfuscationPercentage] | max <= 75' r8.json > /dev/null || { echo "::error::One of Google Play's numbers is under 25%"; exit 1; }
 
       - name: Sign with a throwaway key
         run: |

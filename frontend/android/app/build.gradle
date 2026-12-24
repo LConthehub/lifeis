@@ -37,7 +37,8 @@ android {
             if (signingFile) { signingConfig signingConfigs.release }
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // The "optimize" file: the plain one tells R8 not to optimize, and Google Play wants at least 25% (android.yml shows the numbers).
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
