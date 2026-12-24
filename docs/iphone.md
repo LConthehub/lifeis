@@ -13,6 +13,8 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   product more, `trial_14_day`: see "The free trial" below.
   `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
 - `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
+- `frontend/ios/App/App/LifeIsReview.swift`: asks Apple for its own rating box. Apple shows it at most 3 times in 365
+  days, and never in TestFlight. When to ask is in `frontend/src/device/askReview.js`.
 - `frontend/ios/App/App/MainViewController.swift`: registers the plugins (the iPhone's `MainActivity.java`).
 - `frontend/ios/App/App/LifeIsWatch.swift`: hands the watch what cooking mode shows and hears back what was done
   there. The pages use it through `frontend/src/device/watchCook.js`.

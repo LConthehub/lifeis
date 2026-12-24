@@ -37,7 +37,8 @@ android {
             if (signingFile) { signingConfig signingConfigs.release }
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // The "optimize" file: the plain one tells R8 not to optimize, and Google Play wants at least 25% (android.yml shows the numbers).
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
@@ -54,8 +55,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    // Google Play Billing, for the one-time unlock (LifeIsBilling.java). Nothing else.
+    // Google Play Billing, for the one-time unlock (LifeIsBilling.java).
     implementation 'com.android.billingclient:billing:8.3.0'
+    // Google Play's own rating box (LifeIsReview.java). Nothing else.
+    implementation 'com.google.android.play:review:2.0.2'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

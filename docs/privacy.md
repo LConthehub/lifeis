@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -147,6 +147,10 @@ On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", onl
 ## Payments
 
 The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment. We do not receive your card details. A Life Is you host yourself is free.
+
+## Ratings
+
+Now and then, after you finish cooking, the phone app asks the store you got it from (Google Play, or Apple's App Store) to show its own rating box. You can close it. If you rate or write a review, it goes to that store, under its own terms, not to us. Life Is sends nothing about you, and the store does not tell the app what you did.
 
 ## Children
 

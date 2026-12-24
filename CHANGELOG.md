@@ -23,6 +23,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 - **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
   goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
   sends nothing itself.
+- The phone app now and then lets the store show its own rating box, after you finish cooking on three different days, and
+  then not again for about four months. Nothing is asked first and nothing is offered for a rating.
 - Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,
   and it opens in your browser. Mail and recall notices stay plain words.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
