@@ -17,7 +17,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
 echo no | "$bin/avdmanager" create avd --force --name look --package "$image" --device pixel_6 > /dev/null
-"$ANDROID_HOME/emulator/emulator" -avd look -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$out/emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd look -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 3072 > "$out/emulator.log" 2>&1 &
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 stuck() { echo "::error title=Pretend phone::It never started"; tail -40 "$out/emulator.log"; exit 1; }
 timeout 120 adb wait-for-device || stuck
@@ -27,7 +27,9 @@ adb shell settings put global window_animation_scale 0
 words() { timeout 20 adb shell uiautomator dump /sdcard/look.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/look.xml 2>/dev/null || true; }
 picture() { adb exec-out screencap -p > "$out/$1.png"; words > "$out/$1.xml"; }
 # Waits up to $2 seconds for words on the screen.
-sees() { local end=$((SECONDS + $2)); until words | grep -qiE "$1"; do [ "$SECONDS" -lt "$end" ] || return 1; sleep 2; done; }
+sees() { local end=$((SECONDS + $2)); until words | grep -qiE "$1"; do alive; [ "$SECONDS" -lt "$end" ] || return 1; sleep 2; done; }
+# The emulator itself stopping says nothing about the app, so it is told apart.
+alive() { adb get-state > /dev/null 2>&1 || { echo "::error title=Pretend phone::The emulator itself stopped. This says nothing about the app: run the check again"; tail -30 "$out/emulator.log"; exit 1; }; }
 # Taps the middle of the first thing with these words.
 tap() {
   local at
