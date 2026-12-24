@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LifeIsBilling.class);
         registerPlugin(LifeIsPrint.class);
         registerPlugin(LifeIsListen.class);
+        registerPlugin(LifeIsReview.class);
         super.onCreate(savedInstanceState);
     }
 }
