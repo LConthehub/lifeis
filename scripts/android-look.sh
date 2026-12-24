@@ -23,8 +23,8 @@ stuck() { echo "::error title=Pretend phone::It never started"; tail -40 "$out/e
 timeout 120 adb wait-for-device || stuck
 timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || stuck
 adb shell settings put global window_animation_scale 0
-# The app's pages are drawn without the (pretend) graphics chip, which is what brings emulators down.
-adb shell 'echo "_ --disable-gpu --disable-gpu-compositing" > /data/local/tmp/webview-command-line'
+# With "soft" the app's pages are drawn without the (pretend) graphics chip, which is what brings some emulators down.
+if [ "${3:-}" = soft ]; then adb shell 'echo "_ --disable-gpu" > /data/local/tmp/webview-command-line'; fi
 
 words() { timeout 20 adb shell uiautomator dump /sdcard/look.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/look.xml 2>/dev/null || true; }
 picture() { adb exec-out screencap -p > "$out/$1.png"; words > "$out/$1.xml"; }
@@ -58,9 +58,13 @@ adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.MainActivity"
 sleep 25
 picture 3-again
-if grep -qiE "Start on this phone|couldn.t open|won.t open" "$out/3-again.xml"; then fail "opening it again did not find what was kept"; else say "PASS opened again with what was kept"; fi
+if ! grep -q "package=\"$app\"" "$out/3-again.xml" || grep -qiE "Start on this phone|couldn.t open|won.t open|keeps stopping" "$out/3-again.xml"; then fail "opening it again did not find what was kept"; else say "PASS opened again with what was kept"; fi
 adb logcat -d > "$out/logcat.txt"
-trouble=$(grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|UnsatisfiedLinkError|VerifyError|Unable to load plugin|is not implemented on android" "$out/logcat.txt" | grep -v " E/GoogleApi\| GmsCore" | sort -u | head -10 || true)
-if [ -n "$trouble" ]; then fail "in the phone's log: $(echo "$trouble" | tr '\n' ' ' | cut -c1-800)"; else say "PASS no crash and no missing part in the phone's log"; fi
+# Only this app's own lines count: the pretend phone's own apps complain about missing pieces all day.
+adb logcat -b crash -d > "$out/crash.txt"
+mine=$(grep -oE "Start proc [0-9]+:$app/" "$out/logcat.txt" | grep -oE "[0-9]+" | sort -u | paste -sd'|' || true)
+trouble=$( { grep -A12 "Process: $app" "$out/crash.txt"; grep -A3 -F ">>> $app <<<" "$out/crash.txt"
+  if [ -n "$mine" ]; then grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | grep -E "ClassNotFoundException|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|UnsatisfiedLinkError|VerifyError|Unable to load plugin|not implemented on android"; fi; } | cut -c32- | awk '!seen[$0]++' | head -25 || true)
+if [ -n "$trouble" ]; then echo "$trouble"; fail "in the phone's log: $(echo "$trouble" | tr '\n' ' ' | cut -c1-900)"; else say "PASS no crash and no missing part in the phone's log"; fi
 if [ "$bad" = 1 ]; then for f in "$out"/*.xml; do echo "== $f"; grep -oE "(text|content-desc)=\"[^\"]+\"" "$f" | head -30; done; fi
 exit "$bad"

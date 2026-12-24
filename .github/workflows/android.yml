@@ -115,18 +115,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gpu: [swiftshader_indirect, swangle_indirect, guest]
+        look: [swiftshader_indirect soft, swangle_indirect hard, guest hard]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: android-build
       - name: Open it in a pretend phone
-        run: bash scripts/android-look.sh look.apk ${{ matrix.gpu }}
+        run: bash scripts/android-look.sh look.apk ${{ matrix.look }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-look-${{ matrix.gpu }}
+          name: android-look-${{ strategy.job-index }}
           retention-days: 7
           if-no-files-found: ignore
           path: android-look
