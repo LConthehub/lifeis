@@ -54,6 +54,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Kept between runs: Maven Central turns away computers that ask for everything each time.
+          cache: gradle
+          cache-dependency-path: |
+            frontend/android/**/*.gradle
+            frontend/package-lock.json
 
       - name: Core - install packages
         working-directory: core
