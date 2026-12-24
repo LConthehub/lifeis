@@ -17,12 +17,14 @@ mkdir -p "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
 echo no | "$bin/avdmanager" create avd --force --name look --package "$image" --device pixel_6 > /dev/null
-"$ANDROID_HOME/emulator/emulator" -avd look -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 3072 > "$out/emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd look -no-window -no-audio -no-boot-anim -no-snapshot -gpu "${2:-swiftshader_indirect}" -feature -Vulkan -memory 3072 -skin 480x960 > "$out/emulator.log" 2>&1 &
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 stuck() { echo "::error title=Pretend phone::It never started"; tail -40 "$out/emulator.log"; exit 1; }
 timeout 120 adb wait-for-device || stuck
 timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || stuck
 adb shell settings put global window_animation_scale 0
+# The app's pages are drawn without the (pretend) graphics chip, which is what brings emulators down.
+adb shell 'echo "_ --disable-gpu --disable-gpu-compositing" > /data/local/tmp/webview-command-line'
 
 words() { timeout 20 adb shell uiautomator dump /sdcard/look.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/look.xml 2>/dev/null || true; }
 picture() { adb exec-out screencap -p > "$out/$1.png"; words > "$out/$1.xml"; }

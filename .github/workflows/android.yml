@@ -92,17 +92,36 @@ jobs:
           "$tools/zipalign" -p 4 frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks throwaway.jks --ks-pass pass:throwaway --out look.apk aligned.apk
 
-      - name: Open it in a pretend phone
-        run: bash scripts/android-look.sh look.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-build
+          retention-days: 7
+          path: |
+            look.apk
+            r8.json
+            frontend/android/app/build/outputs/mapping/release/configuration.txt
+            frontend/android/app/build/outputs/mapping/release/mapping.txt
 
+  # A job of its own, so it can be run again without building again.
+  pretend-phone:
+    needs: release-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swiftshader_indirect, swangle_indirect, guest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+      - name: Open it in a pretend phone
+        run: bash scripts/android-look.sh look.apk ${{ matrix.gpu }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-look
+          name: android-look-${{ matrix.gpu }}
           retention-days: 7
           if-no-files-found: ignore
-          path: |
-            r8.json
-            android-look
-            frontend/android/app/build/outputs/mapping/release/configuration.txt
-            frontend/android/app/build/outputs/mapping/release/mapping.txt
+          path: android-look
