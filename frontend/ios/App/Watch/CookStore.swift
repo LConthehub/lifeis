@@ -282,7 +282,9 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
         // A step moved here that the iPhone has not heard of yet stays, and is sent again.
         var again: [CookDish] = []
         for i in new.dishes.indices {
-            if let mine = state.dishes.first(where: { $0.id == new.dishes[i].id }), mine.at > new.dishes[i].at {
+            // The dinner started here counts too, the first time the iPhone shows it.
+            let here = state.dishes.first(where: { $0.id == new.dishes[i].id }) ?? (own?.id == new.dishes[i].id ? own : nil)
+            if let mine = here, mine.at > new.dishes[i].at {
                 new.dishes[i].step = mine.step
                 new.dishes[i].cs = mine.cs
                 new.dishes[i].at = mine.at

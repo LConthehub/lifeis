@@ -54,7 +54,7 @@
  *
  * How often things are read (each is a quiet background request, X-Background, so it shows nothing and does not count
  * as the person using Life Is): the grocery list, today's plan and the pantry every 30 seconds while the page shows;
- * the reminders setting, the calendar and each event's "just me" flag at most every 5 minutes; the projects list every
+ * the stores every 30 seconds; things, tonight's recipe, the reminders setting, the calendar and each event's "just me" flag at most every 5 minutes; the projects list every
  * 30 seconds, but a project's own steps (GET /api/projects/:id) only when its row in the list changed since last time.
  * Coming back to the front, and anything that arrives from the watch, read the affected parts again at once.
  *
