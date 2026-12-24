@@ -74,6 +74,9 @@ const pageSmall = await tooSmall([page.locator('main button'), page.locator('mai
 say('the page has 44px controls and nothing scrolls sideways' + (pageSmall.length ? ` (too small: ${pageSmall})` : ''), pageSmall.length === 0 && await noSideways());
 await page.evaluate(() => { for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position; if ((p === 'fixed' || p === 'sticky') && !e.closest('main')) e.style.visibility = 'hidden'; } });
 await page.locator('main').screenshot({ path: `${shots}/jot-page-375.png` });
+await page.setViewportSize({ width: 834, height: 1194 }); await wait(400);
+await page.screenshot({ path: `${shots}/jot-page-834.png` });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(400);
 await page.reload(); await wait(800);
 await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Delete' }).click(); await wait(300);
 await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Yes, delete it' }).click(); await wait(800);

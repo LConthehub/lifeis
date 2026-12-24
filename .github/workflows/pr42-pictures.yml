@@ -1,0 +1,46 @@
+name: Pictures for this branch (temporary)
+
+# Runs a few walk-throughs and keeps their pictures. Removed before merging. No key or secret, nothing put live.
+on:
+  push:
+    branches:
+      - "claude/project-thread-w4usfs"
+
+permissions:
+  contents: read
+
+env:
+  TZ: America/Los_Angeles
+  E2E_CHANNEL: chrome
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - name: Walk through
+        run: |
+          set -o pipefail
+          node e2e/run.mjs --build quick-buttons jot note-scan sections languages accessibility 2>&1 | tee walk.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: |
+            walk.log
+            e2e/shots
+          retention-days: 7
