@@ -82,7 +82,7 @@ intro: The kitchen by hand is free for good, up to 25 recipes. Cooking mode, bel
 - The phone app | Free to try
   - Your first 25 recipes, the week, groceries, the pantry, backups, and connecting to your own server: free for good
   - Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money: free for 14 days
-  - Unlock Life Is, $14.99 once, through Google Play, for that phone: keeps them and adds more recipes and color themes
+  - Unlock Life Is, $14.99 once, through Google Play or the App Store, for that phone: keeps them and adds more recipes and color themes
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included
@@ -107,8 +107,8 @@ iphone: iPhone and iPad
 iphone soon: Coming to the App Store.
 iphone ready: Free to try on the App Store.
 iphone button: Get it on the App Store
-iphone address: none yet
-iphone open: no
+iphone address: https://apps.apple.com/us/app/life-is-home-family/id6847880093
+iphone open: yes
 own: Your own computer
 own ready: Free, with every part included. Run it at home and open it from any browser.
 own button: See how

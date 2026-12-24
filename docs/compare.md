@@ -7,8 +7,8 @@ Everything about the other apps comes from each app's own site, checked on Nov 2
 ## What Life Is is
 
 - **Where data lives:** on your phone, or on a computer you run at home. It is encrypted. There is no Life Is cloud, so nobody else holds a copy.
-- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen by hand free for good (up to 25 recipes). Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money are free for 14 days. One payment of $14.99 through Google Play, for that phone, keeps them and adds more recipes and color themes. No subscription.
-- **Platforms:** any web browser (including on an iPhone, through a Life Is you run), and an Android app on Google Play. There is no iPhone app yet.
+- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen by hand free for good (up to 25 recipes). Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money are free for 14 days. One payment of $14.99 through Google Play or the App Store, for that phone, keeps them and adds more recipes and color themes. No subscription.
+- **Platforms:** any web browser (including on an iPhone, through a Life Is you run), an Android app on Google Play, and an iPhone and iPad app on the App Store.
 - **AI:** optional, and off until you set it up. Bring your own: a local AI or a cloud model of your choice. No AI costs are built into the price, and there are no ads, ever.
 - **What it covers:** recipes kept as you wrote them, the week's meals (with a two-week dinner plan from your pantry), a grocery list that knows your pantry and what things cost, and allergy word checks on recipes and labels; things and places with receipts and warranties, QR stickers for shelves, upkeep, chores, routines and workouts, pets, a House Manual; a monthly budget; a calendar, projects, plans, holidays and trips; medicines, caring for a parent, a garden; books, films, music and games. On a Life Is you run: sign-ins for kids and helpers, a family screen for a shared tablet or computer, and Home Assistant.
 
@@ -48,7 +48,7 @@ A free family organizer: a shared calendar color-coded by person, shopping and t
 
 - **Choose Cozi if** your main need is a family calendar and lists that everyone sees at once on their own phone, and a company-run service is fine with you.
 - **Choose Life Is if** you want your household's records to stay on a device you control, with no ads and no subscription.
-- **Where Life Is lacks:** Cozi has iPhone and Android apps today, shared live lists, and imports of school and sports schedules. Life Is has no iPhone app yet, and phone-only Life Is does not sync between family phones. To share, run Life Is on a home computer.
+- **Where Life Is lacks:** Cozi has iPhone and Android apps today, shared live lists, and imports of school and sports schedules. Phone-only Life Is does not sync between family phones. To share, run Life Is on a home computer.
 
 Checked: https://cozi.com/
 
@@ -58,7 +58,7 @@ A recipe manager for iPhone, iPad, Mac, Android and Windows. It saves recipes fr
 
 - **Choose Paprika if** you want a mature recipe app on every kind of device, with a spoken cooking mode, and cloud sync is fine.
 - **Choose Life Is if** you want recipes kept word for word on your own device, with the pantry, prices and the week connected to them.
-- **Where Life Is lacks:** Paprika works on iPhone, Mac and Windows as apps. Life Is has no spoken cooking mode and no iPhone app yet.
+- **Where Life Is lacks:** Paprika works on iPhone, Mac and Windows as apps. Life Is has no Mac app and no Windows app.
 
 Checked: https://www.paprikaapp.com/
 
@@ -68,7 +68,7 @@ A cloud inventory service built for teams that track items and assets across loc
 
 - **Choose Sortly if** you run a shop, a crew or a small business and need purchase orders and many users on a paid service.
 - **Choose Life Is if** you want a home inventory with receipts, warranties and shelf stickers, for a one-time price or free, kept on your own device.
-- **Where Life Is lacks:** Life Is has no purchase orders, pick lists or business tools, and no iPhone app yet.
+- **Where Life Is lacks:** Life Is has no purchase orders, pick lists or business tools.
 
 Checked: https://www.sortly.com/ and https://www.sortly.com/pricing/
 
@@ -78,7 +78,7 @@ An app for saving recipes, planning meals and making shopping lists, which it ca
 
 - **Choose MealBoard if** you use an iPhone or iPad and want a kitchen app from the App Store. Its site says little more than that, so read it before you decide.
 - **Choose Life Is if** you want recipes and the pantry connected to the rest of the home, and your data on your own device.
-- **Where Life Is lacks:** MealBoard has an iPhone and iPad app. Life Is does not yet.
+- **Where Life Is lacks:** MealBoard is built around the kitchen alone, if that is all you want.
 
 Checked: https://www.mealboard.com/
 
@@ -88,7 +88,7 @@ An app for cataloging collections: movies, books, music, comics, games, action f
 
 - **Choose iCollect Everything if** your main need is a catalog of collectibles of every kind, on many platforms, with sync.
 - **Choose Life Is if** your collection is books, films, music and games, and you want it next to your other things, with who borrowed what, on your own device.
-- **Where Life Is lacks:** iCollect covers many more kinds of collectibles from the start and has apps for more platforms. Life Is has no iPhone app and no Mac app yet. On those it runs in a browser, through a Life Is you run.
+- **Where Life Is lacks:** iCollect covers many more kinds of collectibles from the start and has apps for more platforms. Life Is has no Mac app yet. On those it runs in a browser, through a Life Is you run.
 
 Checked: https://www.icollecteverything.com/
 
@@ -100,7 +100,7 @@ Checked: https://www.icollecteverything.com/
 
 ## Where Life Is is behind
 
-- No iPhone app yet. An iPhone can use a Life Is you run, through the browser.
+- No Mac or Windows app. A computer can use a Life Is you run, through the browser.
 - No live sharing between phones unless you run Life Is on a computer at home.
 - Newer than most of these apps, with fewer users and no add-on ecosystem.
 - Fewer ways in for other programs than the older apps here. There are API keys, webhooks, a Home Assistant integration and a connector for AI apps, but no plugin system.

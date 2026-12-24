@@ -8,7 +8,7 @@ import ActivityKit
 /// cooking mode uses this and nothing else, because other people can see those places:
 ///
 ///   - the iPhone's Lock Screen and Dynamic Island, and the watch's Smart Stack (CookingNow/CookingNow.swift)
-///   - the "Cooking" piece on a watch face (WatchFace/MoreFaces.swift)
+///   - the Life Is piece on a watch face (WatchFace/WatchFace.swift)
 ///
 /// It is made from the picture the pages hand over (frontend/src/device/watchCook.js), on the iPhone by
 /// App/LifeIsWatch.swift and on the watch by Watch/CookStore.swift. This one file is built into all four pieces.
