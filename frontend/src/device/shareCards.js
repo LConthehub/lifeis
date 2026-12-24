@@ -56,7 +56,7 @@ import { LOOK_CHANGED } from './watchCook.js';
 
 export const SHARE_CARDS = {
   name: 'Messages cards',
-  sends: "Life Is copies your grocery list, your own media lists, this week's planned meals, your events for the next 2 weeks (not ones marked just me) and your 25 most recently changed recipes. The copy stays on this iPhone, for the Messages app part of Life Is to read. A card goes only to the chat you send it to, through Apple's Messages. A card button changes Life Is only after you tap it.",
+  sends: "Life Is copies your grocery list, your own media lists, this week's planned meals, your events for the next 2 weeks (not ones marked just me), your 25 most recently changed recipes and which theme you picked. The copy stays on this iPhone, for the Messages app part of Life Is to read. A card goes only to the chat you send it to, through Apple's Messages. A card button changes Life Is only after you tap it.",
 };
 
 const KEY = 'lifeis.shareCards';
