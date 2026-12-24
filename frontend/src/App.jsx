@@ -496,18 +496,21 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         <ThemeRain />
         <div className="safe-sides">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
-          {/* One line, always: with the gold button in it, a long section word is cut short before anything drops to a second line.
+          {/* On Home from 768px up, Shop and Cook sit on this line beside "Life is home"; narrower, they take a second line.
+              One line, always, on every other page: with the gold button in it, a long section word is cut short before anything drops to a second line.
               On a narrow phone the mark makes room for one more button, and with two more (Hide now) the mark stands for "Life is". */}
-          <div className="relative flex w-full min-w-0 items-center gap-x-1 sm:gap-x-3" data-bar-line>
+          <div className={`relative flex w-full min-w-0 items-center gap-x-1 sm:gap-x-3 ${atHome ? 'flex-wrap gap-y-1 md:flex-nowrap' : ''}`} data-bar-line>
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
-          <div className="flex min-w-0 flex-1 items-center gap-x-1 sm:gap-x-2" data-life-sentence>
+          <div className={`flex min-w-0 flex-1 items-center gap-x-1 sm:gap-x-2 ${atHome ? 'md:flex-none' : ''}`} data-life-sentence>
             <Link to="/" className="flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-white sm:gap-2">
               <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 shrink-0 sm:h-9 sm:w-9 ${Boolean(onHide) !== quickInBar ? 'max-[399px]:hidden' : ''}`} /> <span className={`font-display text-base font-bold leading-none sm:text-lg ${onHide && quickInBar ? 'max-[429px]:sr-only' : ''}`}>{t('Life is')}</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={atHome} />
           </div>
+          {/* One place in the page at every width, so turning the tablet never closes cooking mode. */}
+          {adult && atHome && <QuickButtons onHome />}
           {quickInBar && <QuickButtons onHome={false} />}
-          <div className="shrink-0">{adult && <Search user={user} />}</div>
+          <div className="ml-auto shrink-0">{adult && <Search user={user} />}</div>
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label={t('Hide now')} data-hide-now
@@ -515,7 +518,6 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           )}
           <NavLink to="/settings" aria-label={t('Settings')} className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">{t('Settings')}</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           </div>
-          {adult && atHome && <QuickButtons onHome />}
           {tabs.length > 1 && (
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={t('Life is {word}', { word: t(section.shown ?? section.word) })}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
@@ -716,8 +718,8 @@ function SectionMenu({ showing, section, atHome }) {
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
-  // Settings belongs to no section: its own name stands in, so the header never ends in a bare arrow.
-  const word = section ? (section.shown ?? section.word) : atHome ? 'home' : pathname.startsWith('/settings') ? 'Settings' : '';
+  // Settings and Jottings belong to no section: a word of their own stands in, so the header never ends in a bare arrow.
+  const word = section ? (section.shown ?? section.word) : atHome ? 'home' : pathname.startsWith('/settings') ? 'Settings' : pathname === '/jottings' ? 'jotting' : '';
   const row = (current) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-1 font-display text-lg font-bold ${current ? 'bg-avocado-100 text-avocado-800' : 'text-white hover:bg-white/15'}`;
   return (
     <div ref={box} className="relative min-w-0">

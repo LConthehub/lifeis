@@ -67,7 +67,7 @@ On a phone, the same words are in a bar along the bottom of the screen, each wit
 
 Under the top bar, each part has its own tabs, such as Week, Groceries and Recipes under **cooking**. When there are too many to fit, the tabs wrap onto a second line. Settings is at the top right.
 
-**Quick buttons.** Home has a row of buttons at the top. **Shop** opens the grocery list ready for the store. **Cook** opens cooking mode, at the dish you have going or the next meal planned today. With neither, it opens your recipes. When a project is marked **Working on it**, such as a repair, it gets a button too. On every other page, the gold button at the top opens the same choices.
+**Quick buttons.** Home has buttons at the top, beside **Life is home**, or just under it on a phone. **Shop** opens the grocery list ready for the store. **Cook** opens cooking mode, at the dish you have going or the next meal planned today. With neither, it opens your recipes. When a project is marked **Working on it**, such as a repair, it gets a button too. On every other page, the gold button at the top opens the same choices.
 
 Only the parts you chose in step 3 above show up. You can change that in Settings.
 

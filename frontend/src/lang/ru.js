@@ -11,6 +11,7 @@ export default {
   'budgeted': 'в бюджете',
   'entertaining': 'в радость',
   'home': 'дома',
+  'jotting': 'в заметках',
   'Home and sections': 'Главная и разделы',
   'Sections': 'Разделы',
   'Choose a section': 'Выберите раздел',
