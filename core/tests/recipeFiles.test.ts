@@ -153,6 +153,14 @@ it('reads a pasted list: marks off, blank lines and headings out, one thing a li
   expect(readGroceryList(pasted)).toEqual(['Groceries', 'apples', '2 lb chicken thighs', 'bread', 'oat milk', 'eggs', 'butter', 'peas', '3 limes', '1.5 lb flour']);
 });
 
+it('leaves out the talk, bold headings and code marks an AI app puts around a list, and only when the things have list marks', () => {
+  const answer = ["Sure! Here's what you need for the week.", '', '**Produce**', '- **2 lb** chicken thighs', '* 3 limes', '```', '1. `oat milk`', '```', 'Enjoy your week of dinners!', 'Want me to sort it by store?'].join('\n');
+  expect(readGroceryList(answer)).toEqual(['2 lb chicken thighs', '3 limes', 'oat milk']);
+  // A short line with no mark may still be a thing to buy, and a list with no marks at all is read as it was.
+  expect(readGroceryList('- milk\nbread\nDr. Pepper')).toEqual(['milk', 'bread', 'Dr. Pepper']);
+  expect(readGroceryList('milk\nget the big bag of rice.')).toEqual(['milk', 'get the big bag of rice.']);
+});
+
 it('splits a line on commas only when it plainly lists short things', () => {
   expect(readGroceryList('milk, eggs, bread')).toEqual(['milk', 'eggs', 'bread']);
   expect(readGroceryList('milk, eggs, and bread')).toEqual(['milk', 'eggs', 'bread']);

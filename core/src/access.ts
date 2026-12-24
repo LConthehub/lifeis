@@ -162,6 +162,8 @@ export function isPaidPath(path: string): boolean {
   const part = /^\/api\/([a-z-]+)/.exec(path)?.[1];
   // Working out what a split would come to writes nothing, so it stays free like reading.
   if (path === '/api/splits/preview') return false;
+  // Looking over a pasted answer from an AI app writes nothing either. Adding it does.
+  if (path === '/api/assistant/app/read') return false;
   // Closing the after-trip card changes no money, so it can always be put away.
   if (/^\/api\/shopping\/trips\/[0-9]+\/dismiss$/.test(path)) return false;
   if (FREE_SHOPPING.test(path)) return false;
