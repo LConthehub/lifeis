@@ -76,10 +76,6 @@ jobs:
         working-directory: frontend/android
         run: bash ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx5g bundleRelease assembleRelease
 
-      - name: Who brings in Google's logging (one look)
-        working-directory: frontend/android
-        run: bash ./gradlew --no-daemon -q :app:dependencyInsight --dependency transport-backend-cct --configuration releaseRuntimeClasspath
-
       - name: Google Play's three numbers
         run: |
           aab=$(ls frontend/android/app/build/outputs/bundle/release/*.aab)
@@ -116,21 +112,17 @@ jobs:
     needs: release-build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        look: [swangle_indirect hard, guest hard]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: android-build
       - name: Open it in a pretend phone
-        run: bash scripts/android-look.sh look.apk ${{ matrix.look }}
+        run: bash scripts/android-look.sh look.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-look-${{ strategy.job-index }}
+          name: android-look
           retention-days: 7
           if-no-files-found: ignore
           path: android-look
