@@ -23,6 +23,7 @@ stuck() { echo "::error title=Pretend phone::It never started"; tail -40 "$out/e
 timeout 120 adb wait-for-device || stuck
 timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || stuck
 adb shell settings put global window_animation_scale 0
+adb shell wm dismiss-keyguard
 # With "soft" the app's pages are drawn without the (pretend) graphics chip, which is what brings some emulators down.
 if [ "${3:-}" = soft ]; then adb shell 'echo "_ --disable-gpu" > /data/local/tmp/webview-command-line'; fi
 
@@ -39,6 +40,7 @@ tap() {
   [ -n "$at" ] || return 1
   # shellcheck disable=SC2086
   set -- $at
+  echo "tapping at $((($1 + $3) / 2)) $((($2 + $4) / 2)), bounds $*"
   adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
 
@@ -66,5 +68,6 @@ mine=$(grep -oE "Start proc [0-9]+:$app/" "$out/logcat.txt" | grep -oE "[0-9]+" 
 trouble=$( { grep -A12 "Process: $app" "$out/crash.txt"; grep -A3 -F ">>> $app <<<" "$out/crash.txt"
   if [ -n "$mine" ]; then grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | grep -E "ClassNotFoundException|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|UnsatisfiedLinkError|VerifyError|Unable to load plugin|not implemented on android"; fi; } | cut -c32- | awk '!seen[$0]++' | head -25 || true)
 if [ -n "$trouble" ]; then echo "$trouble"; fail "in the phone's log: $(echo "$trouble" | tr '\n' ' ' | cut -c1-900)"; else say "PASS no crash and no missing part in the phone's log"; fi
-if [ "$bad" = 1 ]; then for f in "$out"/*.xml; do echo "== $f"; grep -oE "(text|content-desc)=\"[^\"]+\"" "$f" | head -30; done; fi
+if [ "$bad" = 1 ]; then for f in "$out"/*.xml; do echo "== $f"; grep -oE "(text|content-desc)=\"[^\"]+\"" "$f" | head -30; done
+  echo "== the app's own log"; [ -z "$mine" ] || grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | cut -c7-300 | tail -150; adb shell wm size; adb shell dumpsys window | grep -E "mCurrentFocus|isKeyguardShowing"; fi
 exit "$bad"
