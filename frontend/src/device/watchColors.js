@@ -47,5 +47,13 @@ export const WATCH_COLORS = {
   "button": "#8d5472",
   "mark": "#fc9cbf",
   "row": "#4a2138"
+ },
+ "azalea": {
+  "page": "#18231D",
+  "text": "#fef1f6",
+  "soft": "#f2c6d8",
+  "button": "#825a6b",
+  "mark": "#d0b76a",
+  "row": "#432733"
  }
 };

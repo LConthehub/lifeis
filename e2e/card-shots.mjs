@@ -62,10 +62,10 @@ try {
       sheets[dark ? 'android-dark' : 'android-light'] = sheet.toDataURL('image/png');
       sheets[dark ? 'one-dark' : 'one-light'] = (await drawCard(cards[0], { id: 'classic', dark })).toDataURL('image/png');
     }
-    return { sheets, sizes, missing, words: cards.slice(0, 5).map(cardWords) };
+    return { themes: Object.keys(CARD_LOOKS).length, sheets, sizes, missing, words: cards.slice(0, 5).map(cardWords) };
   });
   for (const [name, data] of Object.entries(made.sheets)) writeFileSync(path.join(out, `${name}.png`), Buffer.from(data.split(',')[1], 'base64'));
-  check('every card is drawn 1080 wide', made.sizes.length === 84 && made.sizes.every((s) => s === 1080), made.sizes.join(' '));
+  check('every card is drawn 1080 wide', made.sizes.length === made.themes * 14 && made.sizes.every((s) => s === 1080), made.sizes.join(' '));
   check('every theme font is there', made.missing.length === 0, made.missing.join('; '));
   check('the words carry every line, choice and step', made.words[0].split('\n').length === 7 && /1\. Tacos\n2\. Chicken and rice/.test(made.words[3]) && /Steps\n1\. a/.test(made.words[2]) && made.words[1] === "New Year's supper\nFriday, Jan 1, 5:00 PM" && made.words[4] === 'Can you grab this? Buttermilk', JSON.stringify(made.words));
   console.log(`Pictures: ${out}`);

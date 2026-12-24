@@ -79,6 +79,7 @@ dinner?", "Where is the drill?", "Add eggs to the list."
 - When your AI app asks, what is in the parts you checked goes to the company that makes it.
 
 [The full guide](https://lifeis.living/docs/ai-app.html) has the steps and what it can do.
+[Things to ask](https://lifeis.living/things-to-ask) has 20 requests to copy, each with the boxes it needs.
 
 **Keep your records safe.** They are kept by Docker, encrypted, with the key kept apart from them. **Never run
 `docker compose down -v`**: the `-v` deletes them.

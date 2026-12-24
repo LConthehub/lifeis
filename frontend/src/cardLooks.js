@@ -215,5 +215,41 @@ export const CARD_LOOKS = {
    "text": "#f2e7ee",
    "button": "#8d5472"
   }
+ },
+ "azalea": {
+  "corner": 20,
+  "shadow": "offset",
+  "bigger": 1,
+  "fonts": {
+   "display": "\"Fraunces Card\"",
+   "displayWeight": 600,
+   "sans": "\"Nunito Variable\"",
+   "weight": 600,
+   "boldWeight": 800
+  },
+  "light": {
+   "page": "#FBF1EC",
+   "box": "#FBF1EC",
+   "line": "#9AA38B",
+   "bar": "#2F4A3A",
+   "barText": "#FBF1EC",
+   "title": "#D94F87",
+   "shade": "#F6C4D6",
+   "head": "#2F4A3A",
+   "text": "#3B2A20",
+   "button": "#3f5749"
+  },
+  "dark": {
+   "page": "#18231D",
+   "box": "#27392e",
+   "line": "#7E8A72",
+   "bar": "#5E2A43",
+   "barText": "#FBF1EC",
+   "title": "#F06BA0",
+   "shade": "#5E2A43",
+   "head": "#F2D16B",
+   "text": "#FBF1EC",
+   "button": "#825a6b"
+  }
  }
 };

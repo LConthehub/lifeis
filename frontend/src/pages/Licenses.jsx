@@ -6,6 +6,7 @@ import CopyButton from '../components/Copy';
 import Modal, { Field, inputClass as baseInput, buttonClass as baseButton, quietButtonClass as baseQuiet, cardClass, errorMessage } from '../components/ui';
 import { rich } from '../components/Rich';
 import { dateLocale, plural, t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 // Every control is at least 44px tall, so a thumb finds it.
 const inputClass = `${baseInput} min-h-[44px]`;
@@ -159,7 +160,7 @@ function LicenseCard({ license: l, onChange, onRemind, onRemove }) {
       {(l.issuer || l.issued_on) && (
         <p className="text-xs text-gray-500 dark:text-life-300">{[l.issuer, l.issued_on && t('issued {day}', { day: dayText(l.issued_on) })].filter(Boolean).join(' · ')}</p>
       )}
-      {l.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100">{l.note}</p>}
+      {l.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100"><NoteText of={l.note} /></p>}
 
       {l.has_number && (
         <div className="flex flex-wrap items-center gap-2">

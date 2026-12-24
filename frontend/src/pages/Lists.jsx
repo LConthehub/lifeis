@@ -8,6 +8,7 @@ import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessa
 import { rich } from '../components/Rich';
 import { plural, t } from '../lang.js';
 import { saidList } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 const KINDS = [['film', 'Film'], ['show', 'Show'], ['music', 'Music'], ['book', 'Book'], ['game', 'Game'], ['other', 'Other']];
 // "watched 3 times", by kind.
@@ -178,7 +179,7 @@ export function ListPage() {
                     <span className="block text-xs text-gray-500 dark:text-life-300">
                       <Dots parts={[t(KINDS.find(([k]) => k === e.type)?.[1] ?? 'Other'), e.creator, e.year, e.added_by && t('added by {name}', { name: e.added_by }), e.owned === false && t('not owned yet'), e.owned === true && t('you have it'), e.times > 0 && didTimes(e.type, e.times), e.stars != null && <span key="stars" aria-label={t('rated {n} out of 5', { n: e.stars })}>{starsText(e.stars)}</span>]} />
                     </span>
-                    {e.note && <span className="block whitespace-pre-wrap text-xs text-gray-700 dark:text-life-100">{e.note}</span>}
+                    {e.note && <span className="block whitespace-pre-wrap text-xs text-gray-700 dark:text-life-100"><NoteText of={e.note} /></span>}
                   </span>
                 </div>
                 {ordering && ordered ? (

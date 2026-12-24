@@ -21,6 +21,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 - **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
   goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
   sends nothing itself.
+- Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,
+  and it opens in your browser. Mail and recall notices stay plain words.
 - Quick buttons. Home has a row in the top bar: **Shop**, **Cook**, and the project you are working on, such as a repair.
   Every other page has one gold button that opens the same three. **Cook** opens cooking mode at the dish on the stove,
   or at the next meal planned today. The project's button goes away when the project is finished or paused.
@@ -28,6 +30,11 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   choose **Done at** the store. The rest of the page waits until you choose **Done**.
 - **Find on this list** on Groceries. It looks through every store, what is in the buggy and the next trip, and can add what
   is not there. The search at the top finds grocery lines too, and opens the list at that line.
+- The search at the top finds settings. Type "password", "dark mode" or "weather" and tap the answer to go straight to that
+  part of Settings. **Find a setting** on the Settings page now knows Spanish words for them too.
+- Voice search in the iPhone and iPad app, and on Android phones that can, with the sound turned into words by the phone
+  itself. It is not sent anywhere. An Android phone that can't is still offered its usual voice typing, which may send the
+  sound to Google and is off until you turn it on.
 - Your AI app can set up a whole repair, or any other project, in one go: the steps in order, the tools and parts it uses
   (linked to the things you own, with where each is kept) and what you still have to pay for. It is told to look at what
   you own before it says to buy something, and never to guess a size. It can check off, change, move and remove steps,
@@ -40,6 +47,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   days (a household setting), and the morning list mentions what is past due. **Who had it** and **Who had what before**
   keep who had each copy and when; a kid sign-in sees only their own turns. The download has `checkout-history.csv`.
   (Migration 141.)
+- Website: a **Things to ask** page with 20 requests to copy into a connected AI app, each with the boxes it needs.
+  Linked from the AI app guide, the Meal plan prompt builder and the README.
 - Staple meals: a recipe can have a Household star (a filled star, a go-to the whole household shares) and your own Mine
   star (an outline, only visible to you), each with its words. The recipe list can show only starred recipes. **Suggest a
   meal**, when you add a meal to the week, offers the household's go-tos first, only when you ask. Your AI app can read
@@ -96,6 +105,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   reminder, in short spoken sentences. A key can be turned off or deleted at once, sees only what its person can see, and
   never reaches guns or ammunition, measures, hidden gifts, money or mail. A new guide, Siri and Shortcuts, builds the
   five shortcuts step by step.
+- **Azalea Swamp Princess**, a theme in Settings, Look, Theme: magnolia, azalea pink, blush, Spanish moss and cypress
+  green by day, swamp night with azalea and firefly gold after dark. Colors only, in the usual fonts. It comes with the
+  unlock, and can be tried until Life Is is closed before unlocking.
 
 ### Changed
 
@@ -103,6 +115,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   picture of the front page. The front page has a button for Android testers at the top, and its words no longer say
   "no account". The Compare page is shorter about how each app was checked.
 - Every page uses Lucide icons in place of the emoji it chose itself.
+- A comma inside parentheses no longer cuts a grocery line or a recipe ingredient in two. "Nutritional yeast (next trip,
+  $5.29 on Dec 23)" is now "Nutritional yeast" with the note "next trip, $5.29 on Dec 23". Lines cut before this stay
+  as they are until you edit them.
 - The undo button on a paid cost says "Mark not paid".
 - A whole recipe page pasted under "Import a recipe" comes in clean: the recipe's own name, not "Skip to content" or
   the site's name, and no buttons, star ratings or photo credits among the steps. The pasted text is still kept whole.

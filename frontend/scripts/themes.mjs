@@ -66,6 +66,20 @@ export const THEMES = {
     dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',
       hue: { life: ['#e67eb6', 0.6], honey: ['#fc4c9c', 0.7], plum: ['#e67eb6', 1], avocado: ['#4b86a6', 0.8], gray: ['#b9a7b8', 1] } },
   },
+  // The owner's Southern swamp colors (Dec 16, 2026): magnolia, azalea, blush, Spanish moss, cypress and blackwater by
+  // day; swamp night, azalea, dusk, moss, cypress and firefly after dark. Colors only, in the classic fonts and shapes.
+  // Where each one goes is chosen for reading: white or blackwater on light azalea is under 4.5 to 1, so light buttons
+  // and the bar are cypress and azalea is for the big page heading; light moss is too faint for words, so it is for lines.
+  // Blush is too dark to hold the app's small gray words, green words and red error words (under 4.5 to 1), so light
+  // boxes are magnolia with a moss edge, and blush is the shadow under the headings and the spot you are on.
+  azalea: {
+    name: 'Azalea Swamp Princess', free: false,
+    fonts: { display: '"Fraunces Variable"', sans: '"Nunito Variable"' }, corner: 20, shadow: 'offset', edge: 'line',
+    light: { page: '#FBF1EC', box: '#FBF1EC', line: '#9AA38B', bar: '#2F4A3A', barText: '#FBF1EC', mark: '#F6C4D6', title: '#D94F87', titleShade: '#F6C4D6', head: '#2F4A3A', headShade: '#F6C4D6', text: '#3B2A20', quiet: '#2F4A3A', link: '#2F4A3A', glow: '#D94F87',
+      hue: { life: ['#2F4A3A', 0.9], honey: ['#D94F87', 0.8], plum: ['#D94F87', 1], avocado: ['#2F4A3A', 0.9], gray: ['#3B2A20', 1] } },
+    dark: { page: '#18231D', box: '#2A3D31', line: '#7E8A72', bar: '#5E2A43', barText: '#FBF1EC', mark: '#F2D16B', title: '#F06BA0', titleShade: '#5E2A43', head: '#F2D16B', headShade: '#5E2A43', text: '#FBF1EC', quiet: '#F6C4D6', link: '#F06BA0', glow: '#F2D16B',
+      hue: { life: ['#5E2A43', 0.7], honey: ['#F2D16B', 0.8], plum: ['#F06BA0', 1], avocado: ['#7E8A72', 0.9], gray: ['#7E8A72', 1] } },
+  },
 };
 
 // ---- Color math: sRGB, OKLab and WCAG contrast ----
@@ -188,6 +202,7 @@ const CARD_FONTS = {
   // The owner's printing has no accented letters: the second font fills those in.
   school: { display: ['my-print-bold', 'lexend-800'], sans: 'atkinson-400', bold: 'atkinson-700', web: ['"My Print Theme", "Lexend Theme"', 800, '"Atkinson Theme"', 400, 700] },
   term: { display: ['vt323-400'], sans: 'plex-mono-500', bold: 'plex-mono-700', web: ['"VT323 Theme"', 400, '"Plex Mono Theme"', 500, 700] },
+  azalea: { display: ['fraunces-600'], sans: 'nunito-600', bold: 'nunito-800', web: ['"Fraunces Card"', 600, '"Nunito Variable"', 600, 800] },
   cute: { display: ['fredoka-700'], sans: 'nunito-600', bold: 'nunito-800', web: ['"Fredoka Theme"', 700, '"Nunito Variable"', 600, 800] },
 };
 // Two heading fonts run small, so the app sets them a size up (themeTouches.css). The cards do the same.

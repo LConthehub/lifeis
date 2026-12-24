@@ -50,7 +50,8 @@ These work in the phone app, and on a Life Is you host too.
 | Scan the barcode of a film, album or game (a Life Is you host, never the phone app keeping things on the phone) | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
-| Turn on voice search and tap the mic in search (Android app only) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
+| Tap **Get the voice file** under the mic in search (Android app only, on a phone that needs it) | The place your phone gets its voice files from, usually Google | Your phone asks for the voice file for your language. Nothing you say is sent |
+| Turn on voice search and tap the mic in search (Android app only, on a phone that can't turn speech into words by itself) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
 | Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. A model built into the phone keeps everything on the phone |
 
 The assistant, the weather, barcode look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
@@ -135,7 +136,9 @@ The camera is used only when you choose to scan a barcode or take a photo.
 
 ## The microphone
 
-On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", only after you turn on Voice there. The sound is turned into words on the device. It is not sent anywhere and is not kept. On an Android phone, voice search is the one listed in the first table above.
+In the app, the mic in search listens after you tap it and stops when you stop talking. On an iPhone or iPad, and on an Android phone that can, the sound is turned into words on the device. It is not sent anywhere and is not kept. On an Android phone that can't, voice search is the one listed in the first table above, and it is off until you turn it on.
+
+On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", only after you turn on Voice there. That sound stays on the device too, and is not kept.
 
 ## Payments
 

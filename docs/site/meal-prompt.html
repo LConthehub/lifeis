@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Meal plan prompt builder</title>
-<meta name="claude:search" content="Meal plan prompt builder is a free page that writes a meal planning prompt for Claude with the Life Is connector. You tap the days, the meals, how many people each meal is for and how big it should be, whole house days, how much time you have to cook, what to cook from and any food needs, and the finished prompt appears with a Copy button. It is a warm brown and cream page of tap buttons and checkboxes. Everything runs in your browser and nothing is sent anywhere.">
+<meta name="claude:search" content="Meal plan prompt builder is a free page that writes a meal planning prompt for an AI app connected to Life Is. You tap the days, the meals, how many people each meal is for and how big it should be, whole house days, how much time you have to cook, what to cook from and any food needs, and the finished prompt appears with a Copy button. It is a warm brown and cream page of tap buttons and checkboxes. Everything runs in your browser and nothing is sent anywhere.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Tap the days, the meals, who is eating and how much time you have. Copy a meal planning prompt for Claude with Life Is connected.">
+<meta name="description" content="Tap the days, the meals, who is eating and how much time you have. Copy a meal planning prompt for your AI app, with Life Is connected.">
 <link rel="icon" href="icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Meal plan prompt builder">
-<meta property="og:description" content="Tap the days, the meals, who is eating and how much time you have. Copy a meal planning prompt for Claude with Life Is connected.">
+<meta property="og:description" content="Tap the days, the meals, who is eating and how much time you have. Copy a meal planning prompt for your AI app, with Life Is connected.">
 <meta property="og:url" content="https://lifeis.living/meal-prompt">
 <meta property="og:image" content="https://lifeis.living/img/share.png">
 <meta property="og:image:width" content="1200">
@@ -117,9 +117,9 @@ footer .small{font-size:.95rem;opacity:.92}
 <body>
 <header class="band">
   <div class="wrap">
-    <p class="home"><a href="./">Life Is</a> · <a href="docs/ai-app">Use Life Is from your AI app</a></p>
+    <p class="home"><a href="./">Life Is</a> · <a href="docs/ai-app">Use Life Is from your AI app</a> · <a href="things-to-ask">Things to ask</a></p>
     <h1>Meal plan prompt builder</h1>
-    <p>Tap what you need. Copy the prompt. Paste it into Claude with Life Is connected.</p>
+    <p>Tap what you need. Copy the prompt. Paste it into your AI app, with Life Is connected.</p>
   </div>
 </header>
 
@@ -299,7 +299,7 @@ footer .small{font-size:.95rem;opacity:.92}
 <footer class="band">
   <div class="wrap">
     <p class="big">Life Is keeps your recipes, pantry, meal plan and grocery list in one place, in your own home.</p>
-    <p><a href="./">lifeis.living</a> &nbsp; <a href="https://lifeis.living/demo/">Try the demo</a> &nbsp; <a href="docs/ai-app">Connect Claude</a> &nbsp; <a href="https://www.reddit.com/r/lifeisliving/">Life Is on Reddit</a></p>
+    <p><a href="./">lifeis.living</a> &nbsp; <a href="https://lifeis.living/demo/">Try the demo</a> &nbsp; <a href="docs/ai-app">Connect your AI app</a> &nbsp; <a href="https://www.reddit.com/r/lifeisliving/">Life Is on Reddit</a></p>
     <p class="small">Made by one person, a solo mom, for her own home first. No ads, no subscription.</p>
   </div>
   <div class="stripes"></div>
@@ -621,7 +621,7 @@ function copy(statusId) {
     sel.addRange(range);
   };
   try {
-    navigator.clipboard.writeText(box.textContent).then(() => { status.textContent = "Copied. Paste it into Claude."; }, fail);
+    navigator.clipboard.writeText(box.textContent).then(() => { status.textContent = "Copied. Paste it into your AI app."; }, fail);
   } catch (e) { fail(); }
 }
 $("copy-btn").addEventListener("click", () => copy("copy-status"));

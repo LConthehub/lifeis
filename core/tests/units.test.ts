@@ -20,6 +20,21 @@ describe('reading an ingredient line', () => {
   });
 });
 
+describe('a comma inside brackets', () => {
+  it.each([
+    ['Bragg nutritional yeast 4.5 oz (next trip, $5.29 on Dec 23)', null, null, 'Bragg nutritional yeast 4.5 oz', 'next trip, $5.29 on Dec 23'],
+    ['1 can (14 oz, full fat) coconut milk', 1, 'can', 'coconut milk', '14 oz, full fat'],
+    ['1 (14.5 oz, drained) can tomatoes', 1, 'can', 'tomatoes', '14.5 oz, drained'],
+    ['1 onion (large, diced), rinsed', 1, null, 'onion', 'rinsed, large, diced'],
+    ['1 cup nuts (walnuts (raw), pecans)', 1, 'cup', 'nuts', 'walnuts (raw), pecans'],
+    ['1 can beans (black), rinsed', 1, 'can', 'beans', 'rinsed'],
+    // A bracket that is never closed does not hide the comma.
+    ['milk (whole, 1 gal', null, null, 'milk (whole', '1 gal'],
+  ])('%s', (line, quantity, unit, name, note) => {
+    expect(parseLine(line)).toEqual({ quantity, unit, name, note });
+  });
+});
+
 describe('tablespoons, mixed numbers and thousands', () => {
   it.each([
     ['1 T butter', 1, 'tbsp', 'butter'],

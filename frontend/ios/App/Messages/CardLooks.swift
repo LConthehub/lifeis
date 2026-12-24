@@ -59,4 +59,9 @@ let cardThemes: [String: CardTheme] = [
         display: ["fredoka-700"], sans: "nunito-600", bold: "nunito-800",
         light: CardColors(page: 0xfff0f7, box: 0xffffff, line: 0xffd9eb, bar: 0x922b69, barText: 0xffffff, title: 0xa73178, shade: 0xfbb3d5, head: 0x542b5c, text: 0x3a1e40, button: 0x893064),
         dark: CardColors(page: 0x1b141e, box: 0x221a26, line: 0x3a2a3e, bar: 0x33182f, barText: 0xf2e7ee, title: 0xf08cc3, shade: 0x5a2140, head: 0xe67eb6, text: 0xf2e7ee, button: 0x8d5472)),
+    "azalea": CardTheme(
+        corner: 20, shadow: "offset", bigger: 1,
+        display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",
+        light: CardColors(page: 0xFBF1EC, box: 0xFBF1EC, line: 0x9AA38B, bar: 0x2F4A3A, barText: 0xFBF1EC, title: 0xD94F87, shade: 0xF6C4D6, head: 0x2F4A3A, text: 0x3B2A20, button: 0x3f5749),
+        dark: CardColors(page: 0x18231D, box: 0x27392e, line: 0x7E8A72, bar: 0x5E2A43, barText: 0xFBF1EC, title: 0xF06BA0, shade: 0x5E2A43, head: 0xF2D16B, text: 0xFBF1EC, button: 0x825a6b)),
 ]

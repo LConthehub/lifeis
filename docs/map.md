@@ -475,7 +475,9 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### Settings
 
-- Page: `frontend/src/pages/Settings.jsx` (one big page that holds many groups)
+- Page: `frontend/src/pages/Settings.jsx` (one big page that holds many groups). The list of groups and parts, with the
+  words that find each, is `frontend/src/settingsList.js`; what each part draws is `DRAWS` in `Settings.jsx`, by the same id.
+  A new part needs a line in both.
 - Routes: many, since Settings calls the address of whatever it shows (reminders, backups, the assistant, mail,
   the calendar link and more)
 - Groups, each at `/settings/<group>`: home, people (`/settings/people`: Your household and People in this Life Is),
@@ -660,10 +662,14 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 
 - Piece: `frontend/src/components/Search.jsx` (one answer shows as a big card with the full place path from `place` in
   the result; the mic shows only when the browser says its voice typing runs on the device, `SpeechRecognition.available`
-  with `processLocally`. No cloud service there. In the Android app the mic uses the phone's own voice typing through
+  with `processLocally`. No cloud service there. In the phone apps the mic uses the phone itself, and the sound stays on
+  it: `frontend/src/device/listenHere.js`, with `LifeIsListen.swift` on iPhone and `LifeIsListen.java` on Android 12 on.
+  An Android phone that can't do that is offered its usual voice typing through
   `frontend/src/device/phoneVoice.js` and the plugin `@capacitor-community/speech-recognition`; that may send the sound
   to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
   section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
+- Settings in the answers: `frontend/src/settingsList.js` (every part of Settings with the words that find it, English and
+  Spanish) and `frontend/src/findSetting.js` (the looking). It happens on the screen, not on the server.
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
 - Core: `core/src/search.ts` (the grocery list and the next trip are the kind `grocery`); how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
   "quotes") is `core/src/searchQuery.ts`, shared with the boxes that narrow one list (`listRecipes` in `kitchen.ts`,
@@ -765,6 +771,8 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
 | `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
 | `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |
+| `listenHere.js` | The mic in search, turned into words by the phone itself (iPhone, and Android 12 on where the phone can). |
+| `phoneVoice.js` | The Android phone's usual voice typing for the mic, offered only where `listenHere.js` can't. Off until turned on. |
 | `phoneContacts.js` | Choosing one person from the phone's contacts, for a "who to call" entry. |
 | `phoneModel.js` | The phone's built-in AI, for the assistant. |
 
@@ -780,7 +788,7 @@ Other files for the phone app:
 - Android settings, in `frontend/android/app/src/main`:
   - `AndroidManifest.xml`: what the app may do (camera, internet, notifications) and the links it opens.
   - `java/living/lifeis/app/MainActivity.java`: starts Capacitor. `LifeIsBilling.java` talks to Google Play for the
-    unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen.
+    unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen. `LifeIsListen.java` hears the mic in search, on the phone.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).

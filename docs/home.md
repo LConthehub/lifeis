@@ -73,7 +73,7 @@ intro: Life Is is built so that nobody else holds your household.
 - On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.
 - Nothing leaves unless you say | Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.
 - No ads, no tracking | No ads, ever. This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the [privacy policy](privacy): it's short.
-- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so Claude can work with the parts you pick.
+- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so an AI app that can use one can work with the parts you pick.
 
 ## price
 heading: One fair price
@@ -88,7 +88,7 @@ intro: The kitchen by hand is free for good, up to 25 recipes. Cooking mode, bel
   - Run it at home and open it from any browser, with every part included
   - Share it with the people you live with, each with their own sign-in, plus limited sign-ins for kids and helpers
   - A family screen for a shared tablet or computer: the week, the grocery list and where things are kept
-  - Works with Claude through a built-in MCP server: you pick what it may see and change
+  - A built-in MCP server, for AI apps that can use one: you pick what they may see and change
   - Works with Home Assistant: chores, the grocery list and low pantry foods on your dashboard
 
 ## get

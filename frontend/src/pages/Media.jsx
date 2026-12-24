@@ -24,6 +24,7 @@ import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { plural, t, said as sayIt } from '../lang.js';
 import { saidFormat, saidFormatGroup } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 export const TYPES = [['film', 'Films', 'film', 'Film'], ['show', 'Shows', 'show', 'Show'], ['music', 'Music', 'music', 'Music'], ['book', 'Books', 'book', 'Book'], ['game', 'Games', 'game', 'Game'], ['other', 'Other', 'other', 'Something else']];
 const typeOf = (type) => TYPES.find(([id]) => id === type) || TYPES[5];
@@ -809,7 +810,7 @@ export function MediaTitlePage() {
             )}
             {title.summary && <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{title.summary}</p>}
             {title.ids?.tmdb && title.ids?.tmdb_kind && <TmdbNotice ids={title.ids} />}
-            {title.note && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{title.note}</p>}
+            {title.note && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={title.note} /></p>}
           </div>
           {!kid && <button type="button" onClick={() => setModal({ edit: true })} className={quietButtonClass}>{t('Edit')}</button>}
         </div>
@@ -869,7 +870,7 @@ export function MediaTitlePage() {
                     <span className="block text-sm text-gray-800 dark:text-life-50">{entry.day}</span>
                     <span className="block whitespace-pre-wrap text-xs text-gray-500 dark:text-life-300">
                       {entry.project && rich(t('while working on {project}'), { project: <Link to={`/projects/${entry.project_id}`} className="underline">{entry.project}</Link> })}
-                      {entry.project && entry.note ? ' · ' : ''}{entry.note}
+                      {entry.project && entry.note ? ' · ' : ''}<NoteText of={entry.note} />
                     </span>
                   </span>
                   <button type="button" onClick={() => removeLog(entry)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove {day}', { day: entry.day })}>✕</button>
