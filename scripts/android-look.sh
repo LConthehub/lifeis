@@ -33,18 +33,22 @@ picture() { adb exec-out screencap -p > "$out/$1.png"; words > "$out/$1.xml"; }
 sees() { local end=$((SECONDS + $2)); until words | grep -qiE "$1"; do alive; [ "$SECONDS" -lt "$end" ] || return 1; sleep 2; done; }
 # The emulator itself stopping says nothing about the app, so it is told apart.
 alive() { adb get-state > /dev/null 2>&1 || { echo "::error title=Pretend phone::The emulator itself stopped. This says nothing about the app: run the check again"; tail -30 "$out/emulator.log"; exit 1; }; }
-# Taps the middle of the first thing with these words.
+# Taps the middle of the first thing with these words, moving down the page until it shows (off the screen it has no size).
 tap() {
-  local at
-  at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)=\"[^\"]*($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
-  [ -n "$at" ] || return 1
-  # shellcheck disable=SC2086
-  set -- $at
-  echo "tapping at $((($1 + $3) / 2)) $((($2 + $4) / 2)), bounds $*"
-  adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  local at i
+  for i in 1 2 3 4 5 6; do
+    at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)=\"[^\"]*($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
+    # shellcheck disable=SC2086
+    set -- "$1" ${at:-0 0 0 0}
+    if [ $(($5 - $3)) -gt 20 ]; then adb shell input tap $((($2 + $4) / 2)) $((($3 + $5) / 2)); return 0; fi
+    adb shell input swipe 240 700 240 400 300; sleep 1
+  done
+  return 1
 }
 
 bad=0
+# Words that only show once a home is kept on this phone.
+setup="What bugs you most at home.|You...re all set|Who lives here.|What do you want help with.|Start with the usual upkeep.|A sample to look at.|Choose everything myself|Set up Life Is"
 say() { echo "$1"; echo "::${2:-notice} title=Pretend phone::$1"; }
 fail() { say "FAIL $1" error; bad=1; }
 
@@ -54,13 +58,12 @@ adb shell am start -W -n "$app/.MainActivity"
 if sees "Start on this phone" 90; then say "PASS the first page shows"; else fail "the first page never showed"; fi
 picture 1-first
 tap "Start on this phone" || fail "nothing to tap"
-if sees "What do you want help with|Welcome|Next" 90; then say "PASS the encrypted database opens and setup shows"; else fail "nothing came after Start on this phone"; fi
+if sees "$setup" 90; then say "PASS the encrypted database opens and setup shows"; else fail "nothing came after Start on this phone"; fi
 picture 2-started
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.MainActivity"
-sleep 25
+if sees "$setup" 90; then say "PASS opened again with what was kept"; else fail "opening it again did not find what was kept"; fi
 picture 3-again
-if ! grep -q "package=\"$app\"" "$out/3-again.xml" || grep -qiE "Start on this phone|couldn.t open|won.t open|keeps stopping" "$out/3-again.xml"; then fail "opening it again did not find what was kept"; else say "PASS opened again with what was kept"; fi
 adb logcat -d > "$out/logcat.txt"
 # Only this app's own lines count: the pretend phone's own apps complain about missing pieces all day.
 adb logcat -b crash -d > "$out/crash.txt"
@@ -68,6 +71,6 @@ mine=$(grep -oE "Start proc [0-9]+:$app/" "$out/logcat.txt" | grep -oE "[0-9]+" 
 trouble=$( { grep -A12 "Process: $app" "$out/crash.txt"; grep -A3 -F ">>> $app <<<" "$out/crash.txt"
   if [ -n "$mine" ]; then grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | grep -E "ClassNotFoundException|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|UnsatisfiedLinkError|VerifyError|Unable to load plugin|not implemented on android"; fi; } | cut -c32- | awk '!seen[$0]++' | head -25 || true)
 if [ -n "$trouble" ]; then echo "$trouble"; fail "in the phone's log: $(echo "$trouble" | tr '\n' ' ' | cut -c1-900)"; else say "PASS no crash and no missing part in the phone's log"; fi
-if [ "$bad" = 1 ]; then for f in "$out"/*.xml; do echo "== $f"; grep -oE "(text|content-desc)=\"[^\"]+\"" "$f" | head -30; done
-  echo "== the app's own log"; [ -z "$mine" ] || grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | cut -c7-300 | tail -150; adb shell wm size; adb shell dumpsys window | grep -E "mCurrentFocus|isKeyguardShowing"; fi
+if [ "$bad" = 1 ]; then for f in "$out"/*.xml; do echo "== $f"; grep -oE "(text|content-desc)=\"[^\"]+\"" "$f" | head -30 || true; done
+  echo "== the app's own log"; [ -z "$mine" ] || grep -E "^[0-9-]+ [0-9:.]+ +($mine) " "$out/logcat.txt" | cut -c7-300 | tail -150 || true; adb shell wm size; adb shell dumpsys window | grep -E "mCurrentFocus|isKeyguardShowing" || true; fi
 exit "$bad"
