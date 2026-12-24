@@ -1,5 +1,5 @@
-// Staple meals, on a phone: a recipe carries a household star (filled, "Household") and a personal star (outline,
-// "Mine"), told apart by words as well as shape; the list can show only starred recipes; and the week suggests
+// Staple meals, on a phone: a recipe carries a household star (filled when on, "Household") and a personal star
+// (outline, "Mine"), told apart by words as well as shape; the list can show only starred recipes; and the week suggests
 // the household's go-tos first, only when asked.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
@@ -29,16 +29,23 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 const ids = {};
-for (const title of ['Apple crumble', 'Black bean chili', 'Cheese quesadillas']) ids[title] = (await send('POST', '/api/kitchen/recipes', { title })).json.id;
+for (const title of ['Apple crumble', 'Black bean chili', 'Cheese quesadillas']) ids[title] = (await send('POST', '/api/kitchen/recipes', { title, source_url: title === 'Black bean chili' ? 'https://www.example.com/?p=1005' : undefined })).json.id;
 
 // ---- the recipe page: two switches, with words ----
 await page.goto(base + `/recipes/${ids['Black bean chili']}`); await wait(900);
 const household = page.locator('[data-star-button=household]');
 const mine = page.locator('[data-star-button=mine]');
 say('the recipe page has a Household switch and a Mine switch, each with its words', /Household: off/.test(await household.innerText()) && /Mine: off/.test(await mine.innerText()));
-say('the household star is filled and the personal one is an outline', (await household.locator('svg').getAttribute('fill')) === 'currentColor' && (await mine.locator('svg').getAttribute('fill')) === 'none');
+say('both stars are outlines while off', (await household.locator('svg').getAttribute('fill')) === 'none' && (await mine.locator('svg').getAttribute('fill')) === 'none');
+const source = page.locator('[data-recipe-source]');
+say('the web address is a link that shows the site name', (await source.innerText()) === 'example.com' && (await source.getAttribute('href')) === 'https://www.example.com/?p=1005' && (await source.boundingBox()).height >= 43.5);
+const tops = [];
+for (const name of ['Add to the week', 'Edit', 'More']) tops.push(Math.round((await page.getByRole('button', { name }).first().boundingBox()).y));
+say('Add to the week, Edit and More share a row', new Set(tops).size === 1);
+await page.screenshot({ path: shots + '/staples-recipe-off-375.png' });
 await household.click(); await wait(700);
 say('Household turns on and says so', /Household: on/.test(await household.innerText()) && (await household.getAttribute('aria-pressed')) === 'true');
+say('the household star fills when on', (await household.locator('svg').getAttribute('fill')) === 'currentColor');
 await mine.click(); await wait(700);
 say('Mine turns on and says so', /Mine: on/.test(await mine.innerText()) && (await mine.getAttribute('aria-pressed')) === 'true');
 say('the page says who sees each', /Mine is only visible to you/.test(await page.locator('[data-star-buttons]').innerText()));

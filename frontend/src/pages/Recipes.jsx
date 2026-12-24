@@ -29,6 +29,7 @@ import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { FullNote, NeedUnlock, PaidInline, RecipesLeftLine, accessChanged, useFeatureGate, useRecipeRoom } from '../components/PaidGate';
 import NoteText from '../components/NoteText';
+import { noteParts } from '../noteLinks.js';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -36,6 +37,13 @@ const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURICom
 /** Stars as words: 4.5 is "4.5 of 5". No pictures of stars. */
 const STAR_CHOICES = [...Array(10)].map((_, i) => (i + 1) / 2);
 const ratingWords = (n) => t('{n} of 5', { n });
+
+/** Where a recipe is from. A web address becomes a link that shows just the site's name; other words stay as written. */
+function RecipeSource({ of }) {
+  return noteParts(of).map((part, i) => (part.href
+    ? <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" data-recipe-source className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">{new URL(part.href).hostname.replace(/^www\./, '')}</a>
+    : <span key={i}>{part.text}</span>));
+}
 
 /** The recipe box: search, tags, add, paste in, export. */
 export default function Recipes() {
@@ -482,14 +490,15 @@ export function RecipePage() {
         <div className="mr-auto">
           <Link to="/recipes" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('← Recipes')}</Link>
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{r.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-life-200">
-            {[r.prep_minutes != null && t('prep {time}', { time: minutesText(r.prep_minutes) }), r.cook_minutes != null && t('cook {time}', { time: minutesText(r.cook_minutes) }), r.source_url].filter(Boolean).join(' · ')}
+          <p className="text-sm text-gray-500 [overflow-wrap:anywhere] dark:text-life-200">
+            {[r.prep_minutes != null && t('prep {time}', { time: minutesText(r.prep_minutes) }), r.cook_minutes != null && t('cook {time}', { time: minutesText(r.cook_minutes) })].filter(Boolean).join(' · ')}
+            {r.source_url && <>{(r.prep_minutes != null || r.cook_minutes != null) && ' · '}<RecipeSource of={r.source_url} /></>}
           </p>
           {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>{t('Rated {rating}', { rating: ratingWords(r.rating) })}</p>}
           {adult ? <div className="mt-2"><StarButtons recipe={r} onChange={() => load()} /></div> : <StarBadges recipe={r} className="mt-1" />}
         </div>
-        <button type="button" onClick={() => setCooking(true)} className={buttonClass}>{t('Start cooking')}</button>
-        <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>{t('Add to the week')}</button>
+        <button type="button" onClick={() => setCooking(true)} className={`${buttonClass} w-full sm:w-auto`}>{t('Start cooking')}</button>
+        <button type="button" onClick={() => setModal('plan')} className={`${quietButtonClass} flex-1 sm:flex-none`}>{t('Add to the week')}</button>
         <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         <MoreTools startOpen={way !== null}>
           {!r.from_book && <SendCardButton card={{ kind: 'recipe', title: r.title, lines: r.ingredients.filter((l) => !l.is_heading).map((l) => l.text), steps: r.steps.filter((s) => !s.is_heading).map((s) => s.text) }} />}
