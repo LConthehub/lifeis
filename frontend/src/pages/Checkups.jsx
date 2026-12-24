@@ -4,6 +4,7 @@ import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, shortDay, HowThisWorks } from '../components/ui';
 import { dollarsField, dollarsText } from '../components/collectionTools';
 import { t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 /**
  * Checkups: a person's own list (the dentist, the eyes, bloodwork, the vet for a pet). A name, how often, and the day of
@@ -122,7 +123,7 @@ export default function CheckupsPage() {
                       <p className="text-xs text-gray-600 dark:text-life-200">{every(c)}{c.last_on ? ` · ${t('last: {day}', { day: shortDay(c.last_on) })}` : ''}</p>
                       <p className="text-sm text-gray-800 dark:text-life-50" data-next>{when(c)}</p>
                       {c.cost_cents !== null && <p className="text-xs text-gray-600 dark:text-life-200" data-cost>{t('Cost: {cost}', { cost: dollarsText(c.cost_cents) })}</p>}
-                      {c.note && <p className="mt-1 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200" data-note>{c.note}</p>}
+                      {c.note && <p className="mt-1 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200" data-note><NoteText of={c.note} /></p>}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">

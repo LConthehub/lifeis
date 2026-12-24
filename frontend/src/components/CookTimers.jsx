@@ -217,7 +217,7 @@ export function TimerStrip({ cook, titleOf = () => '', onGo = null, shape = 'tab
   return (
     <>
       {done.length > 0 && (
-        <div role="alert" className="fixed inset-x-0 top-0 z-[60] space-y-2 bg-honey-100 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-lg dark:bg-honey-700" data-timer-done>
+        <div role="alert" className="fixed inset-x-0 top-0 z-[60] space-y-2 bg-honey-100 p-3 pl-[calc(0.75rem+env(safe-area-inset-left))] pr-[calc(0.75rem+env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-lg dark:bg-honey-700" data-timer-done>
           {done.map((d) => {
             const dish = titleOf(d.recipeId);
             return (

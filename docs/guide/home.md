@@ -24,6 +24,17 @@ The ready-made **Hunting and shooting** set adds Firearms, Ammunition and Huntin
 
 Each thing has a page of its own with a photo, where it is, what it is for, its records, and its history.
 
+### List what's on a shelf, with your AI app
+
+This works in the phone app with no server, and on a Life Is you host. Your AI app must be able to look at photos. On **Things**, open **More** and choose **List what's on a shelf**. Life Is writes a request that holds nothing from your records.
+
+1. Choose **Share…** or **Copy**, and send the request to your AI app with your photo of the shelf.
+2. Copy the whole answer there.
+3. Back in Life Is, choose **I have the answer**, paste it, and choose **Look it over**.
+4. Pick what kind of things they are, and where they are if you like. Fix a line or uncheck it, then choose **Add**.
+
+It only adds. A thing whose name you already have starts unchecked, and **Undo** takes back what it added. The photo goes to the app you pick and the company that makes it. Life Is never gets it. Guns and ammunition can't be added this way.
+
 ### Your own fields
 
 Kinds give every thing of that kind the same fields. When one thing needs something no other has, choose **Change** on the thing and use **Add a field of your own**. Give it a name and a value, such as "Paint color: Sage". It shows on that thing's page, and search finds it.

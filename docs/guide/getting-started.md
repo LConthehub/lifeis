@@ -67,15 +67,21 @@ On a phone, the same words are in a bar along the bottom of the screen, each wit
 
 Under the top bar, each part has its own tabs, such as Week, Groceries and Recipes under **cooking**. When there are too many to fit, the tabs wrap onto a second line. Settings is at the top right.
 
+**Quick buttons.** Home has buttons at the top, beside **Life is home**, or just under it on a phone. **Shop** opens the grocery list ready for the store. **Cook** opens cooking mode, at the dish you have going or the next meal planned today. With neither, it opens your recipes. When a project is marked **Working on it**, such as a repair, it gets a button too. On every other page, the gold button at the top opens the same choices.
+
 Only the parts you chose in step 3 above show up. You can change that in Settings.
 
 **The moving line.** The top of Home can carry one calm, slowly moving line: your next planned meal, the next thing to get ready and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a moving line on Home**. **Pause** stops it, and **Play** starts it again. It also stops while you point at it or after you tap it. If your device asks for less motion, nothing moves: the lines show one at a time. Uncheck **Say what each thing is** and the line says only when and how many ("Dinner tonight: on the plan", "3 running low"), so no one nearby can read what. With nothing to say there is no line. It reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
 
 **Language.** Life Is opens in English or Spanish to match your phone or computer. The first screen also has **English** and **Español** buttons, and so does the sign-in page. To change it later, open **Settings › Look** and pick a **Language**. What you pick is kept and always wins over the phone. Spanish covers the whole app. Russian and Turkish cover the menus and Groceries, and you pick them yourself. Anything not translated yet shows in English. Dates follow the language you pick, not the phone's.
 
+**Links in notes.** A web address in a note, starting with `https://`, is a link. Tap it and it opens in your browser. It works in the notes on projects, things, recipes, plans, jottings and the rest.
+
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+
+**Settings are in there too.** Type "password", "dark mode" or "weather" and the setting is in the answers. Tap it to go straight to that part of Settings. **Settings** in the row of kinds shows only those.
 
 **Narrow a search.** Plain words work as always: every word has to be found, in any order. You can also say more, with words or symbols, and mix them:
 
@@ -86,7 +92,11 @@ Press `/` anywhere, or tap the magnifying glass, and type. One search covers rec
 
 AND, OR and NOT count only in capitals, so "salt and pepper" still looks for all three words. The same works in the boxes that narrow one list (recipes, the collection, things) and for AI apps connected to Life Is.
 
-**Voice search.** Where your browser has voice typing that runs on the device itself, a mic shows in the search box. The words are worked out on your device and the sound is not sent anywhere, and the screen says so. Some browsers send the sound to their maker (Chrome's usual voice typing sends it to Google). Life Is cannot always tell, so it shows the mic only where the browser says it stays on the device. If there is no mic, your browser does not offer that. In the Android app, the mic uses your phone's own voice typing. On most phones that is Google's, which may send the sound to Google, so the mic asks first and does nothing until you turn on voice search. You can turn it off again under the mic, or in Settings, Connections, Voice search. The switch is kept on that phone only.
+**Voice search.** Where your browser has voice typing that runs on the device itself, a mic shows in the search box. The words are worked out on your device and the sound is not sent anywhere, and the screen says so. Some browsers send the sound to their maker (Chrome's usual voice typing sends it to Google). Life Is cannot always tell, so it shows the mic only where the browser says it stays on the device. If there is no mic, your browser does not offer that.
+
+In the iPhone, iPad and Android apps, tap the mic, say what you are looking for, and stop talking. Your phone turns it into words by itself: the sound stays on the phone and is not kept. The first time, the phone asks you to allow the microphone. Some Android phones need to download a voice file first, and the mic offers that.
+
+If an iPhone or iPad can't do this for your language, there is no mic. If an Android phone can't, the mic offers the phone's usual voice typing. On most phones that is Google's, which may send the sound to Google, so the mic asks first and does nothing until you turn on voice search. You can turn it off again under the mic, or in Settings, Connections, Voice search. The switch is kept on that phone only.
 
 ## Printing a page
 

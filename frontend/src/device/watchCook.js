@@ -48,7 +48,7 @@ export const watchIsAndroid = () => (standIn() ? standIn().android === true : Ca
 
 export const WATCH = {
   name: 'Apple Watch',
-  sends: "Life Is copies to your Apple Watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
+  sends: "Life Is copies to your Apple Watch: your grocery list and stores, today's meals, the names of your pantry foods, your things and where they are (not guns or ammunition), your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off. Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Life Is keeps the copy only on your iPhone and your watch.",
 };
 export const LOCK = {
   name: 'Cooking on the Lock Screen',
@@ -134,7 +134,7 @@ const words = () => ({
   timer: t('Timer'),
   done: t('Timer done'),
   otherDish: t('Next dish'),
-  idle: watchIsAndroid() ? t('Start cooking a recipe on your phone. Its steps show here.') : t('Start cooking a recipe on your iPhone. Its steps show here.'),
+  idle: watchIsAndroid() ? t('Start cooking a recipe on your phone. Its steps show here.') : t('Nothing planned to cook tonight.'),
   open: watchIsAndroid() ? t('Open Life Is on your phone to start a timer.') : t('Open Life Is on your iPhone to start a timer.'),
   timers: t('Timers'),
   noTimers: t('No timers running.'),
@@ -157,6 +157,16 @@ const stepOfTimer = (tm, dishes) => {
 };
 const timersFor = (timers, dishes = []) => timers.map((tm) => ({ id: String(tm.id), label: cut(withoutNumber(String(tm.label ?? '')), 60), dish: tm.recipeId ?? null, p: stepOfTimer(tm, dishes), ends: tm.endsAt }));
 
+/** A recipe's steps as the watch shows them: `all` from /api/cooking/recipes/:id/steps, `recipe` from /api/kitchen/recipes/:id. */
+export const watchSteps = (all, recipe, timerWords) => all.filter((s) => !s.is_heading).map((s) => {
+  const minutes = recipe?.steps?.[s.position]?.timer_minutes ?? null;
+  return {
+    p: s.position, text: cut(withoutNumber(s.text), 700), head: headingBefore(all, s.position),
+    uses: (s.uses ?? []).slice(0, 12).map((u) => cut(u.text, 120)),
+    min: minutes, tl: minutes ? timerWords(minutes) : null,
+  };
+});
+
 /**
  * The picture of cooking mode for the watch. `dishes` and `timers` are the cooking view's own; `timerWords(minutes)`
  * gives a step's timer button its words ("Start 12 min timer"). Six dishes at most, and long steps are cut.
@@ -166,17 +176,9 @@ export function watchPicture(dishes, activeId, timers, timerWords) {
     at: Date.now(),
     active: activeId ?? null,
     dishes: dishes.slice(0, 6).map((d) => {
-      const all = d.data?.steps ?? [];
       return {
         id: Number(d.id), title: cut(d.title, 80), step: d.step, cs: d.cs ?? [], at: when(d.updatedAt),
-        steps: all.filter((s) => !s.is_heading).map((s) => {
-          const minutes = d.recipe?.steps?.[s.position]?.timer_minutes ?? null;
-          return {
-            p: s.position, text: cut(withoutNumber(s.text), 700), head: headingBefore(all, s.position),
-            uses: (s.uses ?? []).slice(0, 12).map((u) => cut(u.text, 120)),
-            min: minutes, tl: minutes ? timerWords(minutes) : null,
-          };
-        }),
+        steps: watchSteps(d.data?.steps ?? [], d.recipe, timerWords),
       };
     }),
     timers: timersFor(timers, dishes),

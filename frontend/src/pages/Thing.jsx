@@ -19,6 +19,7 @@ import { lastUsedText, todayHere } from '../ago';
 import { rich } from '../components/Rich';
 import { dateLocale, t } from '../lang.js';
 import { saidAmount, saidChoice, saidStarter } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -39,6 +40,8 @@ export function historyLine(h) {
   const what = [h.project && t('for {project}', { project: h.project }), h.activity && !h.project?.includes(h.activity) && `(${saidStarter(h.activity)})`].filter(Boolean).join(' ');
   return what ? t('Used {what}', { what }) : t('Used');
 }
+/** Where an unfinished project is at, in the same words as the Projects page. */
+const PROJECT_STATUS = { idea: t('An idea'), planned: t('Planned'), active: t('Working on it'), paused: t('Paused') };
 const HISTORY_ICONS = { added: 'plan', moved: 'moved', used: 'session' };
 
 export function HistoryList({ history }) {
@@ -52,7 +55,7 @@ export function HistoryList({ history }) {
             {h.what === 'used' && h.project_id ? <>{rich(t('Used for {project}'), { project: <Link to={`/projects/${h.project_id}`} className="underline">{h.project}</Link> })}</>
               : h.what === 'used' && h.job ? <>{rich(t('Used for {job}'), { job: h.job_id ? <Link to={`/things/upkeep/${h.job_id}`} className="underline">{h.job}</Link> : h.job })}</>
                 : historyLine(h)}
-            {h.note && <span className="block text-xs text-gray-500 dark:text-life-300">{h.note}</span>}
+            {h.note && <span className="block text-xs text-gray-500 dark:text-life-300"><NoteText of={h.note} /></span>}
           </span>
           <span className="whitespace-nowrap text-xs text-gray-500 dark:text-life-300">{dayText(h.day)}</span>
         </li>
@@ -75,6 +78,7 @@ export default function Thing() {
   const [modal, setModal] = useState(null);       // 'edit', 'use' or 'gone'
   const [jobs, setJobs] = useState([]);
   const [routines, setRoutines] = useState([]);
+  const [onProjects, setOnProjects] = useState([]);   // the unfinished projects it is on
   const [error, setError] = useState('');
   const [quick, setQuick] = useState(null);       // { rec, details }: the use the last tap recorded, while it can still be taken back
   const [offer, setOffer] = useState(0);          // goes up when the check of its pieces should be offered (a lent thing came back)
@@ -92,6 +96,7 @@ export default function Thing() {
     axios.get('/api/things/kinds').then(({ data }) => setKinds(data)).catch(() => {});
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {});
     axios.get(`/api/routines/for-thing/${id}`).then(({ data }) => setRoutines(data)).catch(() => setRoutines([]));
+    axios.get(`/api/things/items/${id}/projects`).then(({ data }) => setOnProjects(data)).catch(() => setOnProjects([]));
     loadJobs();
   }, [load, loadJobs, id]);
 
@@ -191,7 +196,7 @@ export default function Thing() {
           )}
           {waitingToDonate(item) && (
             <div className="space-y-2 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-700 dark:bg-life-700 dark:text-life-100" role="status" data-donate>
-              <p>{t('To donate: {place}', { place: item.donate.place })}{item.donate.note ? `. ${item.donate.note}` : ''}</p>
+              <p>{t('To donate: {place}', { place: item.donate.place })}{item.donate.note ? <>. <NoteText of={item.donate.note} /></> : ''}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <DropOff item={item} onDone={(saved) => { setItem(saved); load(); }} onError={setError} />
                 <button type="button" onClick={() => setModal('donate')} className={quietButtonClass}>{t('Change place')}</button>
@@ -228,7 +233,7 @@ export default function Thing() {
               ))}
             </dl>
           )}
-          {item.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100">{item.note}</p>}
+          {item.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100"><NoteText of={item.note} /></p>}
           {!item.gone && (
             <div className="flex flex-wrap gap-2">
               {!item.guard && !waitingToDonate(item) && <button type="button" onClick={() => setModal('donate')} className={`${quietButtonClass} min-h-[44px]`} data-donate-button>{t('Donate')}</button>}
@@ -264,6 +269,19 @@ export default function Thing() {
                   <span className="text-xs text-gray-500 dark:text-life-300"> · {j.item?.id === id ? t('for this') : t('needs this')}</span></Link>
                 <DueBadge job={j} />
               </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {onProjects.length > 0 && (
+        <section className={cardClass} aria-label={t('Projects')} data-section="on-projects">
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Projects')}</h2>
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {onProjects.map((p) => (
+              <li key={p.id}><Link to={`/projects/${p.id}`} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">
+                <span className="min-w-0 flex-1">{p.name}</span>
+                <span className="text-xs text-gray-500 dark:text-life-300">{PROJECT_STATUS[p.status]}</span></Link></li>
             ))}
           </ul>
         </section>

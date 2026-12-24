@@ -106,7 +106,7 @@ const WEEK_TEMPLATES = 'week_templates';
 const MAX_TEMPLATES = 50;
 
 
-type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo' | 'go_to' | 'starred'> & { tags: string | null; photo_added_at: string | null; go_to: number };
+type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo' | 'go_to' | 'starred' | 'from_book'> & { tags: string | null; photo_added_at: string | null; go_to: number };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
 type PantryRow = Omit<PantryItem, 'snap' | 'snap_fix' | 'needs_name' | 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number; needs_name: number; snap_fix: string | null };
 /** One part of a food as kept. `id` 0 is the one batch of a food that was never split (its days live on the pantry row). */
@@ -514,6 +514,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
       showing_servings: servings || row.servings,
       tags: tagged.map((t) => t.name),
       tag_list: tagged,
+      from_book: row.tags === BOOK_FLAG,
     };
   }
 
@@ -3077,7 +3078,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * A list pasted in (from Notes, a message, an email), read and checked against the list, and nothing
      * added. Each line says what it would become and whether it's already on the list (or earlier in the paste).
      */
-    async lookOverGroceries(pasted: string): Promise<{ lines: { text: string; label: string; amount: string | null; note: string | null; already: boolean }[] }> {
+    async lookOverGroceries(pasted: string): Promise<{ lines: { food_id: number | null; text: string; label: string; amount: string | null; note: string | null; already: boolean }[] }> {
       const onList = await openOnList(db);
       // Foods not known yet are told apart by name, so the same thing twice in one paste is caught too.
       const fresh = new Set<string>();
@@ -3089,7 +3090,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
         const already = id !== null ? onList.has(id) : key !== '' && fresh.has(key);
         if (id !== null) onList.add(id);
         else if (key) fresh.add(key);
-        lines.push({ text, label: cut(line.name, 200), amount: line.quantity !== null ? units.amount(line.quantity, line.unit) : null, note: line.note, already });
+        lines.push({ food_id: id, text, label: cut(line.name, 200), amount: line.quantity !== null ? units.amount(line.quantity, line.unit) : null, note: line.note, already });
       }
       return { lines };
     },

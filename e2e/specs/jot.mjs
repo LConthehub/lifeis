@@ -51,6 +51,8 @@ await page.reload(); await wait(1000);
 
 // ---------- the page ----------
 await page.locator('[data-card="jot"]').getByRole('link', { name: /All your jottings/ }).click(); await wait(1000);
+say('the header says Life is jotting', /jotting/.test(await page.locator('[data-life-sentence]').innerText()));
+say('Scan a note is a camera inside the box', await page.getByRole('button', { name: 'Scan a note' }).evaluate((b) => { const i = b.parentElement.querySelector('input').getBoundingClientRect(); const r = b.getBoundingClientRect(); return r.right <= i.right + 0.5 && r.left > i.left + i.width / 2 && r.height >= 43.5; }));
 say('the link opens the Jottings page', new URL(page.url()).pathname === '/jottings' && await page.getByRole('heading', { name: 'Jottings' }).isVisible());
 say('it says only you can see them, and makes no promise about the person in charge', /Only visible to you\./.test(await page.locator('[data-jottings-private]').innerText()) && !/person in charge/.test(await page.locator('[data-jottings-private]').innerText()));
 const rows = page.locator('li[data-jotting]:visible');
@@ -73,6 +75,9 @@ say('the page has 44px controls and nothing scrolls sideways' + (pageSmall.lengt
 await page.evaluate(() => { for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position; if ((p === 'fixed' || p === 'sticky') && !e.closest('main')) e.style.visibility = 'hidden'; } });
 await page.locator('main').screenshot({ path: `${shots}/jot-page-375.png` });
 await page.reload(); await wait(800);
+await page.setViewportSize({ width: 834, height: 1194 }); await wait(400);
+await page.screenshot({ path: `${shots}/jot-page-834.png` });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(400);
 await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Delete' }).click(); await wait(300);
 await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Yes, delete it' }).click(); await wait(800);
 say('a jotting is removed after a question', await rows.count() === 2 && !(await page.locator('main').innerText()).includes('blue pen'));

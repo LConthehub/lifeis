@@ -11,6 +11,7 @@ import CookLook from '../components/CookLook';
 import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
+import { COOKED } from '../components/QuickButtons';
 import TwoWeeks from '../components/TwoWeeks';
 import { useFeatureGate } from '../components/PaidGate';
 import { LeftoverAsk } from '../components/Leftovers';
@@ -19,7 +20,11 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
 import { LineFlags, RecipeFound, useFlaggedRecipes, useMealFlags } from '../components/Allergies';
+import { DinnerVote, cardsOffered } from '../components/SendCard';
 import AskReminder, { askReminder } from '../components/AskReminder';
+import AskMyApp from '../components/AskMyApp';
+import { useAi } from '../components/useAi';
+import NoteText from '../components/NoteText';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -40,9 +45,10 @@ export default function Week() {
   const flaggedRecipes = useFlaggedRecipes();
   const [adding, setAdding] = useState(null);
   const gate = useFeatureGate();
-  const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list', 'names' or 'plan'
+  const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list', 'names', 'plan' or 'app'
   // A kid looks at the week and does not change it, so the controls that change meal names and meals are not shown to them.
   const adult = useSignInKind() === 'adult';
+  const ai = useAi();
   const [names, setNames] = useState([]);                  // the four meals and the person's own meal names
   const [changing, setChanging] = useState(null);          // the planned meal being changed
   const [message, setMessage] = useState('');
@@ -63,7 +69,7 @@ export default function Week() {
     axios.get('/api/kitchen/grocery').then(({ data }) => setGroceries(data.filter((g) => !g.done))).catch(() => setGroceries([]));
     axios.get('/api/prep/coming', { params: { meals_from: startText, days: 7 } }).then(({ data }) => setPrepList(data)).catch(() => setPrepList([]));
   }, [startText]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); window.addEventListener(COOKED, load); return () => window.removeEventListener(COOKED, load); }, [load]);
   const loadNames = useCallback(() => axios.get('/api/kitchen/meal-names').then(({ data }) => setNames(data)).catch(() => {}), []);
   useEffect(() => { loadNames(); }, [loadNames]);
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };
@@ -155,6 +161,8 @@ export default function Week() {
           <button type="button" onClick={() => setTool('copy')} className={`${quietButtonClass} min-h-[44px]`}>{t('Copy this week to…')}</button>
           <button type="button" onClick={() => setTool('templates')} className={`${quietButtonClass} min-h-[44px]`}>{t('Templates')}</button>
           {adult && <button type="button" onClick={() => setTool('names')} className={`${quietButtonClass} min-h-[44px]`}>{t('Meal names')}</button>}
+          {cardsOffered() && <button type="button" onClick={() => setTool('vote')} className={`${quietButtonClass} min-h-[44px]`} data-dinner-vote-open>{t('Dinner vote')}</button>}
+          {adult && ai.canShow && <button type="button" onClick={() => setTool('app')} className={quietButtonClass} data-dinners-from-app>{t('Dinners from my AI app')}</button>}
           <PrintMenu inline ways={[['meals', t('Print meals and groceries')]]} onPrint={gate.run(t('Printing the week'), () => setTimeout(() => window.print(), 60))}>
             <p className="text-sm text-gray-600 dark:text-life-100">{t('One letter page: the week\'s meals with the grocery list beside them, a box to check on each grocery line. Too many lines show "and 4 more". Empty parts are blank lines to write on.')}</p>
           </PrintMenu>
@@ -213,7 +221,7 @@ export default function Week() {
                           {m.servings && <span className="text-xs text-gray-500 dark:text-life-300"> · {t('{n} servings', { n: m.servings })}</span>}
                           {m.leftover && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-leftover>· {t('Leftovers')}</span>}
                           {m.cooked_on && <span className="ml-1 text-xs text-life-600 dark:text-life-300">· {m.leftover_id ? t('eaten') : t('cooked')} ✓</span>}
-                          {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note>{m.note}</span>}
+                          {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note><NoteText of={m.note} /></span>}
                           {m.recipe_id && flaggedRecipes.ids.includes(m.recipe_id) && <RecipeFound found={flaggedRecipes.found?.[m.recipe_id]} />}
                           {!m.recipe_id && <LineFlags flags={mealFlags[m.id]} />}
                         </span>
@@ -261,6 +269,8 @@ export default function Week() {
       {tool === 'list' && <Modal title={t('Before the list')} onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
       {cooking && <Modal title={t('Cooked: {title}', { title: cooking.recipe_title })} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}
       {tool === 'plan' && adult && <Modal title={t('Plan 2 weeks')} wide onClose={() => { setTool(null); load(); }}><TwoWeeks onPut={(first) => { setStart(mondayOf(fromDateInput(first))); load(); }} onGroceries={listMade} /></Modal>}
+      {tool === 'vote' && <Modal title={t('Dinner vote')} onClose={() => setTool(null)}><DinnerVote planned={(meals || []).map((m) => m.recipe_title || m.title)} /></Modal>}
+      {tool === 'app' && adult && ai.canShow && <AskMyApp kind="dinners" onClose={() => setTool(null)} onAdded={(first) => { if (first) setStart(mondayOf(fromDateInput(first))); load(); }} />}
       {tool === 'copy' && <Modal title={t('Copy this week to…')} onClose={() => setTool(null)}><CopyWeek start={start} onDone={copied} /></Modal>}
       {tool === 'names' && <Modal title={t('Meal names')} onClose={() => { setTool(null); load(); }}><MealNames names={names} onChange={(list) => setNames(list)} /></Modal>}
       {tool === 'templates' && <Modal title={t('Week templates')} onClose={() => setTool(null)}><Templates start={start} onDone={copied} /></Modal>}

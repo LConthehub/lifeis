@@ -21,7 +21,7 @@ mkdirSync(shots, { recursive: true });
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 const asked = process.argv.slice(2);
-const THEMES = asked.length ? asked : ['plain', 'cyber', 'school', 'term', 'cute'];
+const THEMES = asked.length ? asked : ['plain', 'cyber', 'school', 'term', 'cute', 'azalea'];
 const PAGES = ['/', '/recipes', '/groceries', '/things', '/projects', '/media', '/calendar', '/money', '/settings/home'];
 const PICTURES = new Set(['/', '/groceries', '/things', '/settings/home']);
 
@@ -108,7 +108,7 @@ try {
   await page.goto(demo.base + '/settings/home'); await page.waitForTimeout(1300);
   const choices = page.locator('[data-theme-choices]');
   await choices.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/picker-classic-light.png` });
-  check('Settings > Look shows six themes', (await choices.getByRole('radio').count()) === 6);
+  check('Settings > Look shows seven themes', (await choices.getByRole('radio').count()) === 7);
   check('Classic is checked to begin with', await choices.getByRole('radio', { name: 'Classic' }).isChecked());
   await choices.getByRole('radio', { name: 'Cyberpunk' }).check(); await page.waitForTimeout(300);
   await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/picker-cyber-light.png` });

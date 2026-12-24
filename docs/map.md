@@ -55,6 +55,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   turns it on)
 - Tests: `core/tests/home.test.ts`, `dashboard.test.ts`, `dontForget.test.ts`; `server/tests/homeQueries.test.ts`
   (how many database queries the front page costs on the phone)
+- Quick buttons (Shop, Cook, the project being worked on): `frontend/src/components/QuickButtons.jsx`, in the top bar on
+  Home (beside "Life is home" from 768px up, a second line on a phone) and one gold button on every other page, adults only. `GET /api/home/quick` (`core/src/quick.ts`) says which
+  buttons a person gets and what they lead to; `frontend/src/quickCook.js` picks today's meal by the hour. Their gold
+  icon is `quick` in `components/Icon.jsx`, a stand-in until the owner draws one. Tests: `core/tests/quick.test.ts`,
+  walk-through `quick-buttons`
 - Walk-throughs: `home`, `dont-forget`, `home-order`
 
 ### Recipes and cooking
@@ -98,6 +103,10 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Core: `core/src/kitchen.ts` (the list itself), `core/src/shopping.ts` (prices, total, coupons), `core/src/trips.ts`
   (done shopping at a store: checkout puts what is in the buggy into the pantry once, through `kitchen.putAwayLines`, then it becomes spending, and the card after it with use-by days), `core/src/keepTimes.ts`
   (suggested use-by days), `core/src/receipt.ts` (reading a receipt)
+- The list ready for the store: `/groceries?shop=1` (the Shop button) is the same page with `shopping` on: the stores to
+  tap, the find box, big boxes to check (`storeRow`) and the way to finish. The find box (`data-find-box`) matches with
+  `frontend/src/findOnList.js`; `/groceries?find=milk` opens with it filled in, which is where the top search leads.
+  Test: `core/tests/quick.test.ts`, walk-through `quick-buttons`
 - Tests: `core/tests/shopping.test.ts`, `groceryText.test.ts`, `aisles.test.ts`, `receipt.test.ts`,
   `receipts.test.ts`, `budgetTrips.test.ts`, `atHomeAndTripCard.test.ts`, `tripUseBy.test.ts`, `checkout.test.ts`
 - In the store (price tag button, price per pound, the trip budget bar, treat money): `frontend/src/pages/Groceries.jsx`
@@ -163,6 +172,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 "Things" are what a person keeps (tools, fabric, anything). "Places" are where they are kept.
 
+- A thing's unfinished projects: `itemProjects` in `core/src/inventory.ts`, `GET /api/things/items/:id/projects`, the **Projects** box on
+  `frontend/src/pages/Thing.jsx` (`data-section="on-projects"`). Tests: `core/tests/thingProjects.test.ts`, walk-through `thing-projects`
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
@@ -464,7 +475,9 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### Settings
 
-- Page: `frontend/src/pages/Settings.jsx` (one big page that holds many groups)
+- Page: `frontend/src/pages/Settings.jsx` (one big page that holds many groups). The list of groups and parts, with the
+  words that find each, is `frontend/src/settingsList.js`; what each part draws is `DRAWS` in `Settings.jsx`, by the same id.
+  A new part needs a line in both.
 - Routes: many, since Settings calls the address of whatever it shows (reminders, backups, the assistant, mail,
   the calendar link and more)
 - Groups, each at `/settings/<group>`: home, people (`/settings/people`: Your household and People in this Life Is),
@@ -595,6 +608,13 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `POST /api/assistant/do` (`doTool`). With Claude it uses `/messages` tools; with an address model (LM Studio and
   other OpenAI-style servers) `toolChat` uses `/chat/completions` tools, and falls back to the one-shot answer when
   the server says it has no tools. Bring your own AI: nothing is included with the app.
+- Ask my AI app (no server and no key: a request goes out by Share or Copy, and the answer comes back by pasting): the sheet
+  `frontend/src/components/AskMyApp.jsx`, opened from More on `pages/Week.jsx` ("Dinners from my AI app") and `pages/Things.jsx`
+  ("List what's on a shelf"); the words of the request `frontend/src/askAppText.js`; reading, adding and Undo
+  `core/src/askApp.ts`; addresses `server/src/askAppRoutes.ts` (`/api/assistant/app/dinners`, `read`, `add`, `undo`, adults only).
+  The answer's labels (`DINNER:`, `GROCERY:`, `THING:`, `END`) are the same in every language and there is none that changes or
+  removes. Looking an answer over is free; adding is covered by the trial and the unlock (`access.ts`). Spanish
+  `lang/es/ask-app.js`. Tests `core/tests/askApp.test.ts`, `server/tests/askApp.test.ts`; walk-through `ask-app`.
 - Use Life Is from your AI app: `frontend/src/pages/Connect.jsx`, `components/Connector.jsx`,
   `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts`; tests
   `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`. Every tool is in the
@@ -611,6 +631,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `edit` or `remove` are checked in `refused()`. Every remove goes to the trash, and `noteRemoval` writes one
   `ai_removals` row (kept 90 days); `core/src/dontForget.ts` shows the person in charge an "AI removals" line on
   Home for 7 days. Test `core/tests/connectorChanges.test.ts`.
+  Projects can be set up whole: `add_project` takes `steps`, `uses` and `costs`, `add_to_project` adds more, `get_project`
+  reads one back with the ids, `change_project_step`, `change_project_use` and `change_project_cost` change one, and
+  `remove_from_project` removes some. The lists are checked in `partsOf` and put on in one go by `createProject` and
+  `addParts` in `core/src/projects.ts`, so a bad part adds nothing. A link to a thing, and where it is kept, needs Things
+  checked too. No tool marks a cost paid or touches a paid one. What an AI app is told on connecting, with how to set up
+  a repair, is `connectorInstructions`. Test `core/tests/connectorProjects.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
@@ -643,12 +669,16 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 
 - Piece: `frontend/src/components/Search.jsx` (one answer shows as a big card with the full place path from `place` in
   the result; the mic shows only when the browser says its voice typing runs on the device, `SpeechRecognition.available`
-  with `processLocally`. No cloud service there. In the Android app the mic uses the phone's own voice typing through
+  with `processLocally`. No cloud service there. In the phone apps the mic uses the phone itself, and the sound stays on
+  it: `frontend/src/device/listenHere.js`, with `LifeIsListen.swift` on iPhone and `LifeIsListen.java` on Android 12 on.
+  An Android phone that can't do that is offered its usual voice typing through
   `frontend/src/device/phoneVoice.js` and the plugin `@capacitor-community/speech-recognition`; that may send the sound
   to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
   section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
+- Settings in the answers: `frontend/src/settingsList.js` (every part of Settings with the words that find it, English and
+  Spanish) and `frontend/src/findSetting.js` (the looking). It happens on the screen, not on the server.
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
-- Core: `core/src/search.ts`; how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
+- Core: `core/src/search.ts` (the grocery list and the next trip are the kind `grocery`); how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
   "quotes") is `core/src/searchQuery.ts`, shared with the boxes that narrow one list (`listRecipes` in `kitchen.ts`,
   `list` in `media.ts`, `listItems` in `inventory.ts`), the family screen's find, the AI-app tools `find_recipes` and
   `find_things` in `connector.ts`, and the assistant's `get_media`. A plain search there still matches as it did.
@@ -745,9 +775,12 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
+| `askReview.js` | The store's own rating box, after cooking (`LifeIsReview.swift`, `LifeIsReview.java`). When and how often are two numbers at the top. `CookingView.jsx` sends `lifeis-cooked` when cooking ends; only `main.jsx` listens. Test `core/tests/askReview.test.ts`, walk-through `ask-rating-phone`. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
 | `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
 | `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |
+| `listenHere.js` | The mic in search, turned into words by the phone itself (iPhone, and Android 12 on where the phone can). |
+| `phoneVoice.js` | The Android phone's usual voice typing for the mic, offered only where `listenHere.js` can't. Off until turned on. |
 | `phoneContacts.js` | Choosing one person from the phone's contacts, for a "who to call" entry. |
 | `phoneModel.js` | The phone's built-in AI, for the assistant. |
 
@@ -770,7 +803,8 @@ Other files for the phone app:
 - Android settings, in `frontend/android/app/src/main`:
   - `AndroidManifest.xml`: what the app may do (camera, internet, notifications) and the links it opens.
   - `java/living/lifeis/app/MainActivity.java`: starts Capacitor. `LifeIsBilling.java` talks to Google Play for the
-    unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen.
+    unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen. `LifeIsListen.java` hears the mic in search, on the phone.
+    `LifeIsReview.java` asks Google Play for its rating box (Play In-App Review 2.0.2).
     `LifeIsWatch.java` hands an Android watch the grocery list and the step being cooked, and hears back what was done there.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one

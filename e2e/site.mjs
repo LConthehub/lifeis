@@ -102,6 +102,33 @@ check('the Compare page does not scroll sideways at 375px', await page.evaluate(
 await page.goto(at('get.html')); await page.waitForTimeout(150);
 check('the flyers\' page has the same cards and fits a phone', (await getCards()) === 3 && JSON.stringify(await storeButtons()) === JSON.stringify(homeButtons) && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
 await page.screenshot({ path: path.join(shots, 'site-get-375.png'), fullPage: true });
+// Things to ask: every request copies exactly what is shown, from a button a thumb can hit, on a phone and an iPad.
+for (const [name, width, height] of [['phone', 375, 800], ['ipad', 820, 1180]]) {
+  await page.setViewportSize({ width, height });
+  await page.goto(at('things-to-ask.html')); await page.waitForTimeout(200);
+  const cards = page.locator('.card[data-boxes]');
+  const wrong = [];
+  for (let i = 0; i < await cards.count(); i += 1) {
+    const card = cards.nth(i);
+    const button = card.locator('button');
+    await page.evaluate(() => { window.__copied = []; });
+    await button.click(); await page.waitForTimeout(30);
+    const copied = await page.evaluate(() => window.__copied);
+    const shown = await card.locator('.ask').innerText();
+    const box = await button.boundingBox();
+    if (copied.length !== 1 || copied[0] !== shown || (await button.innerText()) !== 'Copied' || box.height < 43.5 || (await card.locator('.boxes li').count()) < 1) wrong.push(await card.getAttribute('id'));
+  }
+  check(`Things to ask (${name}): each request copies exactly, says Copied, names its boxes, and its button is 44px tall`, (await cards.count()) >= 15 && wrong.length === 0, wrong.join(', '));
+  check(`Things to ask (${name}): nothing is wider than the screen`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+  await page.waitForTimeout(2300);
+  await page.screenshot({ path: path.join(shots, `site-things-to-ask-${width}.png`), fullPage: true });
+}
+await page.evaluate(() => { window.__refuse = true; });
+await page.locator('.card button').first().click(); await page.waitForTimeout(80);
+check('Things to ask: when the browser refuses to copy, the words are selected and the button says so', (await page.locator('.card button').first().innerText()) === 'Selected. Now copy it.'
+  && (await page.evaluate(() => window.getSelection().toString().trim())) === (await page.locator('.card .ask').first().innerText()));
+await page.evaluate(() => { window.__refuse = false; });
+await page.setViewportSize({ width: 375, height: 800 });
 await page.goto(at('index.html')); await page.waitForTimeout(150);
 await page.setViewportSize({ width: 1280, height: 900 });
 await page.goto(at('index.html')); await page.waitForTimeout(200);

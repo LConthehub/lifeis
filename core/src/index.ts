@@ -2,6 +2,7 @@ export * as units from './units.ts';
 export * as recipeText from './recipeText.ts';
 export { readRecipeFile, readGroceryList, recipeKey, minutesFrom, MAX_FILE_BYTES, MAX_FILE_RECIPES, MAX_PASTED_GROCERIES } from './recipeFiles.ts';
 export type { FileSource, FileRecipe, RecipeFile, Unread } from './recipeFiles.ts';
+export { askApp, readAppAnswer, ASK_KINDS, APP_MARK, type AskKind, type AppAnswer, type AnswerOver, type ToAdd, type Made } from './askApp.ts';
 export { readNote, noteLines, kindOfNote, looksLikeFood, looksLikeAChore, MAX_NOTE_LINES, type NoteKind } from './noteScan.ts';
 export { atomic, remembered } from './db.ts';
 export type { Db, Queries, Row, Tx, Value, Written } from './db.ts';
@@ -51,6 +52,8 @@ export { connections, connectionsDue, EVERY_CHOICES, SERVER_KINDS } from './conn
 export type { Answer, Connection as ServerConnection, ConnectionInput, Connections, Fetcher, Sealer, ServerKind, SyncResult } from './connections.ts';
 export { displayName, shown as shownName, MAX_NAME } from './displayName.ts';
 export { home, CARDS } from './home.ts';
+export { quick } from './quick.ts';
+export type { Quick, QuickDish } from './quick.ts';
 export { dontForget } from './dontForget.ts';
 export type { DontForget, Line as DontForgetLine } from './dontForget.ts';
 export type { CardKey, Home, HomeSummary } from './home.ts';
@@ -199,7 +202,7 @@ export { exportEverything, lookAtDownload, bringInDownload, bringInPictures, spl
 export type { Everything, KindReport, Pending, Brought, PictureIn, ZipFile, KindInfo } from './exportAll.ts';
 export { outdoorTrips, PARTS as TRIP_PARTS, AFTER_TRIP, GEAR_SOURCES, ammoOnHand } from './outdoorTrips.ts';
 export type { OutdoorTrips, TripSummary as OutdoorTripSummary, YearView as OutdoorYearView, TripInput as OutdoorTripInput, SharedTrip as OutdoorSharedTrip, Gear as OutdoorGear, Part as OutdoorPart, OutdoorView, PlanGear as OutdoorPlanGear } from './outdoorTrips.ts';
-export { CONNECTOR_SERVICE, CONNECTOR_SECTIONS, CONNECTOR_NEVER, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE, UNUSED_DAYS, MOST_CONNECTIONS, RESULT_LIMIT, HOUSEHOLD_KEY, householdOn, checkConnection, stillLive, connectionTools, callTool, connector } from './connector.ts';
+export { CONNECTOR_SERVICE, CONNECTOR_SECTIONS, CONNECTOR_NEVER, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE, UNUSED_DAYS, MOST_CONNECTIONS, RESULT_LIMIT, HOUSEHOLD_KEY, householdOn, checkConnection, stillLive, connectionTools, connectorInstructions, callTool, connector } from './connector.ts';
 export type { SectionId, ConnectionInfo, LogLine, ConnectorStatus, Live, ToolInfo } from './connector.ts';
 export { KEY_ACTIONS, isKeyAction, voice, splitGroceries, spokenList, spokenTime, spokenDay, readWhen, readPut } from './voice.ts';
 export type { KeyAction } from './voice.ts';

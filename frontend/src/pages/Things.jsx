@@ -14,6 +14,8 @@ import { BatteriesView } from '../components/Batteries';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { rich } from '../components/Rich';
+import AskMyApp from '../components/AskMyApp';
+import { useAi } from '../components/useAi';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount, saidChoice, saidChoices, saidFormat, saidGroup, saidStarter } from '../saidThings.js';
 // The headings kinds sit under come with each kind (its `group`), in the order of the shared list (GET /api/things/catalog).
@@ -71,6 +73,8 @@ export default function Things() {
   const navigate = useNavigate();
   const [shared, setShared] = useState([]);   // guns and ammunition other people chose to share with this person
   const [editing, setEditing] = useState(null);
+  const ai = useAi();
+  const [fromApp, setFromApp] = useState(false);   // listing what is on a shelf with the person's own AI app
   const load = useCallback(() => {
     axios.get('/api/things/shared').then(({ data }) => setShared(data)).catch(() => setShared([]));
     axios.get('/api/things/kinds').then(({ data }) => setKinds(data)).catch(() => setKinds([]));
@@ -81,6 +85,8 @@ export default function Things() {
   }, [tag, showGone]);
   useEffect(() => { load(); }, [load]);
   if (!kinds) return null;
+  const appButton = ai.canShow && <button type="button" onClick={() => setFromApp(true)} className={quietButtonClass} data-shelf-from-app>{t("List what's on a shelf")}</button>;
+  const appSheet = fromApp && ai.canShow && <AskMyApp kind="shelf" onClose={() => { setFromApp(false); load(); }} />;
 
   // Nothing kept yet: the first step, and why. The add button opens the form with the kind picker.
   if (kinds.every((k) => k.items === 0) && items.length === 0) {
@@ -94,7 +100,9 @@ export default function Things() {
         <SharedWithYou shared={shared} />
         <div className={cardClass}>
           <p className="text-sm text-gray-700 dark:text-life-100">{t('Add the first thing you keep. Then you can find it, and say where it is.')}</p>
+          {appButton && <div className="mt-3">{appButton}</div>}
         </div>
+        {appSheet}
         <p className="text-sm text-gray-600 dark:text-life-100">{rich(t('Have a list somewhere else? Bring it in under {link}.'), { link: <Link to="/settings/data#homebox-in" className="inline-flex min-h-11 items-center underline">{t('Settings, Your data')}</Link> })}</p>
         {editing && (
           <Modal title={t('Add a thing')} onClose={() => setEditing(null)}>
@@ -220,6 +228,7 @@ export default function Things() {
           <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>{t('Collection')} <span className="opacity-80">{collection.total.copies}</span></button>
         )}
         <MoreTools startOpen={showGone || view === 'donated' || view === 'batteries' || Boolean(tag) || sel.on}>
+          {appButton}
           {batteryCount === 0 && view !== 'batteries' && batteryChip}
           <button type="button" onClick={() => setView((v) => (v === 'donated' ? null : 'donated'))} aria-pressed={view === 'donated'} className={chip(view === 'donated')}>{t('Donated')}</button>
           <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>{t('No longer have')}</button>
@@ -293,6 +302,7 @@ export default function Things() {
           </ul>
         </section>
       )}
+      {appSheet}
       {editing && (
         <Modal title={editing.id ? editing.name : t('Add a thing')} onClose={() => setEditing(null)}>
           <ItemForm item={editing} kinds={kinds} places={places} onPlaces={setPlaces} onDone={(saved) => { setEditing(null); load(); if (saved?.guard === 'firearm' && !editing.id) navigate(`/things/${saved.id}`); }} />

@@ -33,7 +33,8 @@ android {
             if (signingFile) { signingConfig signingConfigs.release }
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt')
+            // As the phone app: the plain file tells R8 not to optimize.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
 }

@@ -5,6 +5,7 @@ import { Mark } from '../components/Icon';
 import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 import { t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
+import NoteText from '../components/NoteText';
 
 // At most 7 across, so every box stays big enough to tap on a phone; up to 12 down.
 const MAX_ACROSS = 7;
@@ -296,7 +297,7 @@ function SpotPanel({ contents, onClose }) {
                 <p className="font-medium text-gray-800 dark:text-life-50"><Link to="/manual" className="hover:underline">{n.title}</Link>
                   {n.private && <span className="ml-2 rounded bg-gray-100 px-1.5 text-[11px] font-normal text-gray-600">{t('private: not on the shared link')}</span>}</p>
                 {n.phone && <p>{n.phone}</p>}
-                {n.body && <p className="whitespace-pre-line text-gray-700 dark:text-life-100">{n.body}</p>}
+                {n.body && <p className="whitespace-pre-line text-gray-700 dark:text-life-100"><NoteText of={n.body} /></p>}
               </li>
             ))}
           </ul>

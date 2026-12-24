@@ -5,6 +5,7 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { money, readMoney } from '../components/Budget';
 import { dateLocale, said, t, tIn } from '../lang.js';
 import { rich } from '../components/Rich';
+import NoteText from '../components/NoteText';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
@@ -43,7 +44,7 @@ export default function Splits() {
         <span className="tabular-nums text-sm text-gray-600 dark:text-life-100">{money(s.total_cents, sign)}</span>
       </div>
       <p className="text-xs text-gray-500 dark:text-life-300">
-        {dayText(s.day)}. {s.shares.find((x) => x.paid)?.you ? t('You paid.') : t('{name} paid.', { name: s.paid_by })}{!s.mine && <> {t('Made by {name}.', { name: s.by })}</>}{s.note ? ` ${s.note}` : ''}
+        {dayText(s.day)}. {s.shares.find((x) => x.paid)?.you ? t('You paid.') : t('{name} paid.', { name: s.paid_by })}{!s.mine && <> {t('Made by {name}.', { name: s.by })}</>}{s.note ? <> <NoteText of={s.note} /></> : ''}
       </p>
       <ul className="mt-1 divide-y divide-life-100 text-sm dark:divide-life-800">
         {s.shares.map((x) => (

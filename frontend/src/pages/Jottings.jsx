@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import Modal, { buttonClass, cardClass, errorMessage, HowThisWorks, inputClass, quietButtonClass, shortDay } from '../components/ui';
 import ScanNote from '../components/ScanNote';
 import { t } from '../lang.js';
+import NoteText from '../components/NoteText';
 
 /**
  * Jottings: a person's own scratch list for stray thoughts, newest first, each with the day it was jotted. A jotting
@@ -48,7 +49,7 @@ function Line({ jotting, onChanged, onError }) {
               <input type="checkbox" checked={jotting.done} onChange={(e) => change({ done: e.target.checked })} aria-label={t('Check off: {text}', { text: jotting.text })} className="h-5 w-5 accent-life-600" />
             </label>
             <div className="min-w-0 flex-1 py-2">
-              <p className={`break-words text-sm ${jotting.done ? 'text-gray-500 line-through dark:text-life-300' : 'text-gray-800 dark:text-life-50'}`}>{jotting.text}</p>
+              <p className={`break-words text-sm ${jotting.done ? 'text-gray-500 line-through dark:text-life-300' : 'text-gray-800 dark:text-life-50'}`}><NoteText of={jotting.text} /></p>
               <p className="text-xs text-gray-500 dark:text-life-300">{shortDay(jotting.day)}</p>
             </div>
           </div>
@@ -90,10 +91,14 @@ export default function JottingsPage() {
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Jottings')}</h1>
       <p className="text-sm text-gray-600 dark:text-life-100" data-jottings-private>{t('Only visible to you.')}</p>
       <form onSubmit={add} className="flex flex-wrap gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t('A thought, then Enter')} aria-label={t('Jot it down')} className={`${control} min-w-0 flex-1`} />
+        {/* Scan a note is the camera at the right end of the box. */}
+        <div className="relative min-w-0 flex-1">
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t('A thought, then Enter')} aria-label={t('Jot it down')} className={`${control} pr-12`} />
+          <button type="button" onClick={() => setScanning(true)} aria-label={t('Scan a note')} title={t('Scan a note')} data-scan-note
+            className="absolute inset-y-0 right-0 flex min-h-[44px] w-11 items-center justify-center rounded-r-xl text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700"><Icon of="scan" size={20} /></button>
+        </div>
         <button type="submit" className={`${buttonClass} min-h-[44px]`}>{t('Add')}</button>
       </form>
-      <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>
       {said && <p className="text-sm text-life-700 dark:text-life-200" role="status" data-scan-said>{said}</p>}
       {scanning && (
         <Modal title={t('Scan a note')} onClose={() => setScanning(false)}>

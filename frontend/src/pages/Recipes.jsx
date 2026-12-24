@@ -24,9 +24,12 @@ import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
 import { t, said } from '../lang.js';
 import { rich } from '../components/Rich';
+import { SendCardButton } from '../components/SendCard';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { FullNote, NeedUnlock, PaidInline, RecipesLeftLine, accessChanged, useFeatureGate, useRecipeRoom } from '../components/PaidGate';
+import NoteText from '../components/NoteText';
+import { noteParts } from '../noteLinks.js';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -34,6 +37,13 @@ const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURICom
 /** Stars as words: 4.5 is "4.5 of 5". No pictures of stars. */
 const STAR_CHOICES = [...Array(10)].map((_, i) => (i + 1) / 2);
 const ratingWords = (n) => t('{n} of 5', { n });
+
+/** Where a recipe is from. A web address becomes a link that shows just the site's name; other words stay as written. */
+function RecipeSource({ of }) {
+  return noteParts(of).map((part, i) => (part.href
+    ? <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" data-recipe-source className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">{new URL(part.href).hostname.replace(/^www\./, '')}</a>
+    : <span key={i}>{part.text}</span>));
+}
 
 /** The recipe box: search, tags, add, paste in, export. */
 export default function Recipes() {
@@ -480,16 +490,18 @@ export function RecipePage() {
         <div className="mr-auto">
           <Link to="/recipes" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('← Recipes')}</Link>
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{r.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-life-200">
-            {[r.prep_minutes != null && t('prep {time}', { time: minutesText(r.prep_minutes) }), r.cook_minutes != null && t('cook {time}', { time: minutesText(r.cook_minutes) }), r.source_url].filter(Boolean).join(' · ')}
+          <p className="text-sm text-gray-500 [overflow-wrap:anywhere] dark:text-life-200">
+            {[r.prep_minutes != null && t('prep {time}', { time: minutesText(r.prep_minutes) }), r.cook_minutes != null && t('cook {time}', { time: minutesText(r.cook_minutes) })].filter(Boolean).join(' · ')}
+            {r.source_url && <>{(r.prep_minutes != null || r.cook_minutes != null) && ' · '}<RecipeSource of={r.source_url} /></>}
           </p>
           {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>{t('Rated {rating}', { rating: ratingWords(r.rating) })}</p>}
           {adult ? <div className="mt-2"><StarButtons recipe={r} onChange={() => load()} /></div> : <StarBadges recipe={r} className="mt-1" />}
         </div>
-        <button type="button" onClick={() => setCooking(true)} className={buttonClass}>{t('Start cooking')}</button>
-        <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>{t('Add to the week')}</button>
+        <button type="button" onClick={() => setCooking(true)} className={`${buttonClass} w-full sm:w-auto`}>{t('Start cooking')}</button>
+        <button type="button" onClick={() => setModal('plan')} className={`${quietButtonClass} flex-1 sm:flex-none`}>{t('Add to the week')}</button>
         <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         <MoreTools startOpen={way !== null}>
+          {!r.from_book && <SendCardButton card={{ kind: 'recipe', title: r.title, lines: r.ingredients.filter((l) => !l.is_heading).map((l) => l.text), steps: r.steps.filter((s) => !s.is_heading).map((s) => s.text) }} />}
           <PrintMenu inline ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={gate.run(t('Printing recipes'), (id) => printSoon(setWay, id))}>
             <p className="text-sm text-gray-600 dark:text-life-100">
               {rich(t('{page}: the title, the picture, the ingredients beside the steps, and the notes. {card}: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long. They are made here and go nowhere.'), { page: <b>{t('Recipe page')}</b>, card: <b>{t('Recipe card')}</b> })}
@@ -497,7 +509,7 @@ export function RecipePage() {
           </PrintMenu>
         </MoreTools>
       </div>
-      {r.description && <p className="whitespace-pre-wrap text-gray-700 dark:text-life-100">{r.description}</p>}
+      {r.description && <p className="whitespace-pre-wrap text-gray-700 dark:text-life-100"><NoteText of={r.description} /></p>}
       <div className="space-y-2" data-section="picture">
         {r.has_photo && <Picture src={photoAddress(r)} alt={r.title} loading="lazy" decoding="async" className="max-h-72 w-full rounded-xl bg-life-50 object-contain dark:bg-life-700 sm:max-w-md" />}
         <input ref={picker} type="file" accept="image/*" className="hidden" aria-label={t('Choose or take a picture of the recipe')} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; picture(file); }} />
@@ -541,7 +553,7 @@ export function RecipePage() {
                 {r.equipment.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-gray-800 dark:text-life-50">{e.quantity !== 1 ? `${e.quantity} × ` : ''}{e.label}</span>
-                    {e.note && <span className="text-xs text-gray-500 dark:text-life-300">{e.note}</span>}
+                    {e.note && <span className="text-xs text-gray-500 dark:text-life-300"><NoteText of={e.note} /></span>}
                     {e.place && <span className="text-xs text-gray-500 dark:text-life-300"><Icon of="place" /> {e.place}</span>}
                     {e.have === null ? <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">{t('not in your things')}</span>
                       : e.have < e.quantity && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('you have {n}', { n: e.have })}</span>}
@@ -567,7 +579,7 @@ export function RecipePage() {
       <RecipeCooked recipe={r} servings={servings === '' ? r.servings : Number(servings)} onChanged={load} />
       <RecipePrep recipeId={r.id} />
       {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Nutrition')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
-      {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.notes}</p></section>}
+      {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={r.notes} /></p></section>}
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">
         {r.original_text && <button type="button" onClick={() => setShowOriginal(!showOriginal)} className="underline">{showOriginal ? t('Hide the original as it came in') : t('Show the original as it came in')}</button>}
         <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">{t('Delete recipe')}</button>

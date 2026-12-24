@@ -149,7 +149,7 @@ it('looks over a book, saves the checked recipes as from the book, and adds noth
   const list = (await admin.get('/api/kitchen/recipes')).json;
   expect(list.map((r: { title: string }) => r.title)).toEqual(['Bean rice']);
   const one = (await admin.get(`/api/kitchen/recipes/${list[0].id}`)).json;
-  expect(one).toMatchObject({ source_url: 'Book: Weeknight Suppers', servings: 4, prep_minutes: 10, cook_minutes: 25 });
+  expect(one).toMatchObject({ source_url: 'Book: Weeknight Suppers', servings: 4, prep_minutes: 10, cook_minutes: 25, from_book: true });
   expect(one.ingredients).toHaveLength(4);
   // The household's kids read it like any recipe.
   expect((await hank.get(`/api/kitchen/recipes/${list[0].id}`)).status).toBe(200);

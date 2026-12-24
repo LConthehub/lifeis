@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -26,7 +26,7 @@ You choose one of two places the first time you open the app.
 
 On an iPhone or iPad, Apple's own backup works differently. If you have it on (iCloud Backup, or a backup to a computer), it can include the locked database and your weekly backup files. Depending on how the backup is made, it may also carry what is in the Keychain, under Apple's own protection. That copy is yours, kept with Apple or on your computer. We never receive it. You can turn it off for Life Is in the device's iCloud settings.
 
-Two iPhone features keep a small copy outside the locked database, still on your own devices. "Messages cards", off until you turn it on, keeps a plain copy of a few lists, meals, events and recipes on the iPhone, so the Messages app can show them. Turning it off deletes that copy. While it is on, Apple's own backup can include that copy too, and it is not locked with your Life Is key. A card goes to someone only when you send it, through Apple's Messages. "Apple Watch", also off until you turn it on, copies these from your iPhone to your own watch: your grocery list, today's meals, the names of your pantry foods, your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off, and Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. On the watch face, events, recipes and steps have no names unless your reminders say what each thing is. Turning it off, or signing out, empties the watch the next time it hears from your iPhone. "Cooking on the Lock Screen" is a switch of its own, so it also works with no watch. It is off until you turn it on or turn on Apple Watch. Apple also shows what is on the Lock Screen on an Apple Watch paired with your iPhone. Turning it off, or signing out, clears it.
+Two iPhone features keep a small copy outside the locked database, still on your own devices. "Messages cards", off until you turn it on, keeps a plain copy of a few lists, meals, events and recipes on the iPhone, so the Messages app can show them. Turning it off deletes that copy. While it is on, Apple's own backup can include that copy too, and it is not locked with your Life Is key. A card goes to someone only when you send it, through Apple's Messages. On Android, **Send a card** makes a picture on the phone and hands it, with its words, to the app you pick. The phone keeps that one picture in the app's temporary folder until you send another. "Apple Watch", also off until you turn it on, copies these from your iPhone to your own watch: your grocery list and stores, today's meals, the names of your pantry foods, your things and where they are (not guns or ammunition), your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off, and Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. The watch keeps what you have open there, and lines you added that your iPhone has not taken yet. On the watch face, events, recipes, steps, stores and projects have no names unless your reminders say what each thing is. Turning it off, or signing out, empties the watch the next time it hears from your iPhone. "Cooking on the Lock Screen" is a switch of its own, so it also works with no watch. It is off until you turn it on or turn on Apple Watch. Apple also shows what is on the Lock Screen on an Apple Watch paired with your iPhone. Turning it off, or signing out, clears it.
 
 One Android feature keeps a small copy outside the locked database too. "Android watch", off until you turn it on, copies these from your phone to your own Android watch: your grocery list, the recipe you are cooking with its steps and timers, and your theme's colors. It uses Google's link between a phone and its watch, and Life Is sends only while the two are connected directly, such as by Bluetooth. The watch keeps the copy in the watch app's own storage, and leaves it out of backups. The watch face can show your step number and timer, with no names. If you speak a grocery item, the watch's own voice typing may send the sound to Google. Turning it off, or signing out, empties the watch the next time the two connect with Life Is open.
 
@@ -52,8 +52,11 @@ These work in the phone app, and on a Life Is you host too.
 | Scan the barcode of a film, album or game (a Life Is you host, never the phone app keeping things on the phone) | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
-| Turn on voice search and tap the mic in search (Android app only) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
+| Tap **Get the voice file** under the mic in search (Android app only, on a phone that needs it) | The place your phone gets its voice files from, usually Google | Your phone asks for the voice file for your language. Nothing you say is sent |
+| Turn on voice search and tap the mic in search (Android app only, on a phone that can't turn speech into words by itself) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
 | Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. A model built into the phone keeps everything on the phone |
+
+One more way to use an AI sends nothing from Life Is itself. **Dinners from my AI app** and **List what's on a shelf** write a request on your device and let you read every word of it. A dinner request holds the days with no dinner. It holds your pantry and your recipe names only if you check them, and anything you type. A shelf request holds nothing from your Life Is. Nothing goes anywhere until you share or copy the request to an AI app yourself. Then it goes to the app you pick and the company that makes it, which may keep it, and that company's own privacy policy covers it. You paste the answer back, and it is read on your own Life Is.
 
 The assistant, the weather, barcode look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
 
@@ -101,7 +104,7 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 - **Kitchen:** your recipes, pantry, grocery list and planned meals.
 - **Calendar:** events and plans. Calendars you follow show only as busy. Meals, chores and project dates show there only when Kitchen, Things or Projects is checked too.
 - **Things:** what you own and where it is kept.
-- **Projects:** projects still going, what they use, their budgets, and the captions of their pictures. The pictures themselves are never sent.
+- **Projects:** your projects, with their steps, their notes, what they use, each cost, planned or paid, and the captions of their pictures. The pictures themselves are never sent. It can see how much more of something a project needs. How much you have, and where it is kept, show only when Things is checked too.
 - **Lists:** your lists of films, shows, music, books and games.
 - **Wishlist:** wishes for the people in your household.
 - **Money:** what you spent, a month at a time, and your budget for each category.
@@ -109,13 +112,13 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 
 **What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
 
-- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects, jottings and spending.
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
 - **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
 - **It may change pantry amounts:** set how much there is, or mark it used up.
 - **It may check off and remove grocery lines.**
 - **It may add to and change the wishlist:** add a wish, change one, or mark it got. It never takes one off.
-- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, and check off grocery lines. A change replaces what was there.
-- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings, spending, grocery lines and pantry items.
+- **It may change things:** events, reminders, planned meals, recipes, things you own, projects, jottings and spending. It can also check off a jotting, a project or a title on a list, change pantry amounts, check off grocery lines, and check off, change or move a project's steps, what it uses and its planned costs. A cost already paid is left alone. A change replaces what was there.
+- **It may remove things (to the trash):** events, reminders, planned meals, recipes, things you own, projects, parts of a project (its steps, what it uses and its planned costs), titles on a list, jottings, spending, grocery lines and pantry items.
 
 What it removes waits in your trash for 30 days, where you can bring it back. After that, Life Is deletes it for good. The AI app itself can't delete anything for good. A title taken off a list stays in your collection if it is kept there. Life Is marks each removal so your AI app can ask you first, but whether it asks is up to that app. The person in charge sees a line on Home saying which AI app removed how many, from which part, and for whom. It does not say what they were.
 
@@ -133,15 +136,23 @@ When you take or choose a photo of a recipe, a food label, a handwritten note or
 
 If you set up the assistant with an AI model that can look at pictures, you can choose to have that model read a handwritten recipe card, a handwritten note or a shelf of spines instead, and a photo you take with the camera in search goes to it only when you tap one of the two AI choices after your device can't tell what it is. Then the photo alone goes to that model, at the address you gave, and none of your records go with it. With a model on your own network, it doesn't leave home. Each screen says where the photo goes before you choose it.
 
+For **List what's on a shelf**, you add the photo in your own AI app. Life Is never gets that photo.
+
 The camera is used only when you choose to scan a barcode or take a photo.
 
 ## The microphone
 
-On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", only after you turn on Voice there. The sound is turned into words on the device. It is not sent anywhere and is not kept. On an Android phone, voice search is the one listed in the first table above.
+In the app, the mic in search listens after you tap it and stops when you stop talking. On an iPhone or iPad, and on an Android phone that can, the sound is turned into words on the device. It is not sent anywhere and is not kept. On an Android phone that can't, voice search is the one listed in the first table above, and it is off until you turn it on.
+
+On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", only after you turn on Voice there. That sound stays on the device too, and is not kept.
 
 ## Payments
 
 The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment. We do not receive your card details. A Life Is you host yourself is free.
+
+## Ratings
+
+Now and then, after you finish cooking, the phone app asks the store you got it from (Google Play, or Apple's App Store) to show its own rating box. You can close it. If you rate or write a review, it goes to that store, under its own terms, not to us. Life Is sends nothing about you, and the store does not tell the app what you did.
 
 ## Children
 

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { cardClass, errorMessage, fromDateInput, inputClass, quietButtonClass } from './ui';
 import { dateLocale, t } from '../lang.js';
 import { rich } from './Rich';
+import NoteText from './NoteText';
 
 const DRAFT_API = '/api/plans/holidays/from-date';
 
@@ -46,7 +47,7 @@ export default function DatePlan({ eventId, parts }) {
         <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{draft.name}</h1>
         <p className="text-sm text-gray-600 dark:text-life-200">{when}</p>
         <p className="text-sm text-gray-600 dark:text-life-200">{draft.years ? t('Yearly · turning {n}', { n: draft.years }) : t('Yearly')}</p>
-        {draft.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{draft.note}</p>}
+        {draft.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={draft.note} /></p>}
       </div>
       <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-gray-700 dark:bg-life-800 dark:text-life-100">
         {t('Nothing is saved yet. Pick a starting point, check a part or add something to do, and this date becomes a yearly plan.')}

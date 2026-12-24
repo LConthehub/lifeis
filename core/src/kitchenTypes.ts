@@ -140,6 +140,8 @@ export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   cooked: RecipeCooked[];
   ingredients_text: string;
   steps_text: string;
+  /** It came out of a book (epub), so it is never shared or sent out. */
+  from_book: boolean;
   showing_servings: number | null;
 };
 

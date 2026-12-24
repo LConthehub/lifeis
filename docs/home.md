@@ -73,21 +73,22 @@ intro: Life Is is built so that nobody else holds your household.
 - On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.
 - Nothing leaves unless you say | Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.
 - No ads, no tracking | No ads, ever. This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the [privacy policy](privacy): it's short.
-- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so Claude can work with the parts you pick.
+- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so an AI app that can use one can work with the parts you pick.
 
 ## price
 heading: One fair price
-intro: The kitchen by hand is free for good, up to 25 recipes. The rest is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
+intro: The kitchen by hand is free for good, up to 25 recipes. Cooking mode, belongings, upkeep, projects, calendar, money and more are free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Free to try
   - Your first 25 recipes, the week, groceries, the pantry, backups, and connecting to your own server: free for good
-  - The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks), more recipes, and everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
+  - Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money: free for 14 days
+  - Unlock Life Is, $14.99 once, through Google Play or the App Store, for that phone: keeps them and adds more recipes and color themes
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included
   - Share it with the people you live with, each with their own sign-in, plus limited sign-ins for kids and helpers
   - A family screen for a shared tablet or computer: the week, the grocery list and where things are kept
-  - Works with Claude through a built-in MCP server: you pick what it may see and change
+  - A built-in MCP server, for AI apps that can use one: you pick what they may see and change
   - Works with Home Assistant: chores, the grocery list and low pantry foods on your dashboard
 
 ## get
@@ -106,8 +107,8 @@ iphone: iPhone and iPad
 iphone soon: Coming to the App Store.
 iphone ready: Free to try on the App Store.
 iphone button: Get it on the App Store
-iphone address: none yet
-iphone open: no
+iphone address: https://apps.apple.com/us/app/life-is-home-family/id6847880093
+iphone open: yes
 own: Your own computer
 own ready: Free, with every part included. Run it at home and open it from any browser.
 own button: See how

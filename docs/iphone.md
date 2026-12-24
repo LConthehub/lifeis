@@ -13,11 +13,13 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   product more, `trial_14_day`: see "The free trial" below.
   `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
 - `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
+- `frontend/ios/App/App/LifeIsReview.swift`: asks Apple for its own rating box. Apple shows it at most 3 times in 365
+  days, and never in TestFlight. When to ask is in `frontend/src/device/askReview.js`.
 - `frontend/ios/App/App/MainViewController.swift`: registers the plugins (the iPhone's `MainActivity.java`).
 - `frontend/ios/App/App/LifeIsWatch.swift`: hands the watch what cooking mode shows and hears back what was done
   there. The pages use it through `frontend/src/device/watchCook.js`.
-- `frontend/ios/App/App/LifeIsListen.swift`: voice in cooking mode ("Next step", "Go back"), heard on the device
-  only. The pages use it through `frontend/src/device/cookVoice.js`.
+- `frontend/ios/App/App/LifeIsListen.swift`: voice in cooking mode ("Next step", "Go back") and the mic in search, heard
+  on the device only. The pages use it through `frontend/src/device/cookVoice.js` and `frontend/src/device/listenHere.js`.
 - `frontend/ios/App/Watch/`: the Apple Watch app, target `WatchApp` in the same Xcode project, bundle id
   `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
 - `frontend/ios/App/CookingNow/`: how cooking looks on the Lock Screen and in the watch's Smart Stack (a Live Activity),
@@ -25,7 +27,7 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `App/LifeIsCooking.swift` starts and ends it. See "Cooking that stays" below.
 - `frontend/ios/App/Shared/CookGlance.swift`: the few words about cooking that may show outside cooking mode. Built into
   the iPhone app, `CookingNow`, the watch app and `WatchFace`.
-- `frontend/ios/App/WatchFace/`: the watch face pieces "What's next", "Cooking" and "Groceries", target `WatchFace` (WidgetKit), bundle id
+- `frontend/ios/App/WatchFace/`: the one Life Is watch face piece, target `WatchFace` (WidgetKit), bundle id
   `living.lifeis.app.watchkitapp.face`, embedded in the watch app. See "What's next on the watch face" below.
 - `frontend/ios/App/LifeIs.storekit`: two pretend products (the unlock and the $0 trial), for trying the pay screen in the Simulator.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
@@ -35,9 +37,9 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   purchase" (Android ignores it), and `frontend/src/device/main.jsx` turns on the print plugin for iPhone too.
 - `Info.plist` has four usage lines. The camera (barcodes, QR codes, receipts, recipe cards) is used. Contacts
   was added Dec 15 because Apple rejects any upload whose plugins could ask for it (ITMS-90683): the contact
-  picker hands over one row without asking. The microphone and speech lines are shown when Voice is turned on in
-  cooking mode (Dec 18), and say the sound stays on the device. Voice search is still Android only. Each line
-  must stay true.
+  picker hands over one row without asking. The microphone and speech lines are shown the first time Voice is
+  turned on in cooking mode (Dec 18) or the mic in search is tapped (Dec 23), and say the sound stays on the device.
+  Each line must stay true.
 
 ## What has never been compiled or run
 
@@ -168,7 +170,8 @@ not an outside connection. The watch has no voice of its own: Apple gives watch 
 iPhone app; steps show and follow both ways; Double Tap presses Next step; a timer started on the watch starts on
 the phone and taps the wrist at the end; one tap or two; Voice asks for the microphone and speech once, hears the
 commands over kitchen noise, and does not cut off the timer beeps or music; the orange microphone dot goes out on
-Leave.
+Leave. The mic in search: it asks once, shows the words as they are said, stops after a short silence, works in airplane
+mode, and the orange dot goes out.
 
 **For the next TestFlight upload:** Apple needs the watch app's id (`living.lifeis.app.watchkitapp`). The upload
 job signs with the API key and should register it by itself; if it refuses, add the id by hand on
@@ -294,6 +297,32 @@ on the person's day. It is its own target, `WatchFace` (a WidgetKit extension fo
   loading on a watch, the App Group on a signed build, the timeline dropping a passed item, and how it looks on each
   face.
 
+### The new watch navigation (built Dec 23, 2026, on branch `watch-navigation`)
+
+This replaces what the sections above say about the watch's pages, where it opens, and the face pieces. Compiles in the
+cloud check; not tried on a real watch. The page side is checked by `watch-home.mjs` and `cooking-watch.mjs`.
+
+- **Pages.** Home, then one page at a time (`WatchRoot` in `HomeScreens.swift`). Home shows what was opened last (a store
+  trip, a dish, a project), or dinner, over four boxes. Nothing moves the person to another page by itself.
+- **Store trip.** Started on the watch. `{ kind: 'trip', store }` sets the same "shopping at" the Groceries page uses.
+  Each line carries its `store`. "Done shopping" closes the trip on the watch only; spending is written on the phone.
+- **The count.** A check or added line made on the watch is held until a picture says `heard` is at or past it, for a
+  day at most. It is on disk, so closing the watch app does not lose it.
+- **Dinner.** The picture carries tonight's recipe steps (`dinner`), so it can be started and followed with the phone
+  locked. The place goes back as any other; cooking mode follows when it is next open.
+- **Timers.** Ones started on the watch run on the watch, with its own notice. The phone does not show them.
+- **Find.** The picture carries your own things with their places (`things`, at most 300, no guns or ammunition). The
+  words are matched on the watch.
+- **Size.** `watchHome.js` keeps the picture under 40,000 bytes by cutting things, then pantry foods.
+- **Kept on the watch.** `face` and `glance` for the watch face, and `kept` (what is open, what the phone has not dealt
+  with yet, with the words of lines added there), all in the App Group. Another person signing in, or signing out,
+  clears `kept`.
+- **Face piece.** One, kind `LifeIsNext`. The "Cooking" and "Groceries" pieces are gone, so a face that had one shows
+  an empty spot there.
+- **To check on a real watch:** the four boxes fit on the smallest and largest watch; Back from each page; a trip in
+  airplane mode keeps its count after closing the app; a dinner started with the phone locked; a watch timer taps the
+  wrist; "Add or find" and Find by dictation; the face piece in each state and what a tap opens.
+
 ## Apple Watch (sized Dec 15, 2026; the cooking remote was built Dec 18, the rest is not)
 
 Free once the iPhone app works: its notifications (mornings, prep steps, routine times, cooking timers) show on the
@@ -362,9 +391,10 @@ TestFlight works.
   iPhone is seen by `query()` (the entitlement is gone), and by the update listener, which finishes the transaction and
   tells the pages to ask again (`purchaseCompleted`), as it does for a purchase approved later.
 - The camera line says nothing is sent anywhere. That matches how scanning works now (on the device).
-- Voice search is Android only in the code (`frontend/src/device/phoneVoice.js`). On iPhone the mic is not
-  offered. Turning it on later needs two `Info.plist` lines (microphone, speech) and new words on screen,
-  because Apple's speech service can send the sound to Apple.
+- Voice search on iPhone and iPad (added after 1.0.11) is heard by the device itself, through `hear` in
+  `LifeIsListen.swift` and `frontend/src/device/listenHere.js`. Every request sets `requiresOnDeviceRecognition`, and
+  a device that cannot do that for the app's language shows no mic. The two `Info.plist` lines (microphone, speech) say
+  so. Before the version with it goes to Apple, change the App Review notes, which say voice search is not on iPhone.
 - Version is still 1.0.3 (build 4). Android is at 1.0.9 (10). Raise it before the first TestFlight upload.
 
 ## Buttons on reminders (Dec 18)
@@ -387,8 +417,8 @@ An iMessage app inside the iPhone app (its own extension, `MessagesExt`, bundle 
 In a chat, the person opens the app drawer, picks "Life Is" and sends one of five cards:
 
 - **A list**: the grocery list (lines still to buy) or a list they made (the media lists). The card shows the name and
-  how many lines. Opened, it shows the lines, read only.
-- **A recipe**: the title; opened, the ingredients and steps, read only.
+  the first four lines. Opened, it shows them all, read only.
+- **A recipe**: the title, the first three ingredients and how many steps; opened, the ingredients and steps, read only.
 - **An event**: title, day and time. Opened, the same, read only. There is no "add to my calendar" button yet. Events
   have no place field in Life Is, so neither the picture nor the card has one.
 - **Dinner vote**: the sender picks 2 to 4 meals (this week's planned meals, then recent recipes, by title). The card
@@ -400,6 +430,28 @@ In a chat, the person opens the app drawer, picks "Life Is" and sends one of fiv
 - **Can you grab this?**: one grocery line. The other person opens it and taps "Got it", which puts it back marked as
   got. Tapping "Got it" changes nobody's grocery list. The person who then opens the "Got it" card and has that same
   line (same id and same text, still not done, in their own list) also sees "Check it off my list".
+
+### The look (Dec 23, 2026: "Paper", the owner's pick)
+
+The bubble is one picture of the whole card (`MSMessageTemplateLayout.image`, no caption lines under it): the theme's bar
+with "Life Is" and the kind of card, then the theme's paper, box, heading color, font and corner. VoiceOver reads the
+message's label instead of the picture. The extension's own screens (choosing a card, and an opened card) have the same
+look.
+
+- The card carries only the theme's id (`th`) and whether it was dark (`dk`). Every phone has every theme's colors, so
+  none travel, and an id this version does not know falls back to the classic look. A vote or a "Got it" keeps the look
+  the card was sent with. A card sent before this has neither, and opens in the reader's own look.
+- The sender's look comes in the share picture as `look: { theme, mode }`. `mode` "system" means as the iPhone is set, and
+  the extension decides that when the card is made. Picking another theme, or light or dark, writes it again at once.
+- `CardPicture.swift` draws it with UIKit. `CardLooks.swift` is made by `frontend/scripts/themes.mjs`, which also checks
+  that every pair of colors can be read. The fonts in `Messages/Fonts` are made by `frontend/scripts/make-card-fonts.py`.
+- Apple says Messages takes 6 points off the left and right of the picture and rounds its corners, so the paper runs to
+  every edge.
+- `.github/workflows/card-pictures.yml` draws every card in every theme in the Simulator (`App/CardPreview`, which is not
+  part of the app). What Messages itself does with the picture has not been seen on a real iPhone.
+
+Android has no such cards. There, **Send a card** makes the same card as a picture and hands it to the share sheet with
+its words (`frontend/src/cardPicture.js`, `frontend/src/components/SendCard.jsx`).
 
 ### The two buttons that change things
 
@@ -438,7 +490,7 @@ recipe id used only with a matching title, a line ticked, and a wrong stamp, an 
 note after the switch is off changing nothing and making no change request.
 
 The extension never sends by itself. It puts the card in the message box (`conversation.insert`) and the person
-presses send. People without Life Is see the bubble's two caption lines and nothing else. A household invite card is
+presses send. People without Life Is see the picture, and its buttons do nothing for them. A household invite card is
 not built (the feature does not exist yet).
 
 ### The privacy switch
@@ -462,10 +514,9 @@ A card opened from a message is outside data. `Card.from(url:)` refuses an addre
 ignores unknown kinds, and cuts everything: at most 150 lines, 100 steps, 4 choices and 50 votes, titles to 80
 characters, lines to 120; a vote counts only for a choice that exists, one per key (keys cut to 64). "Put the winner on
 tonight's plan" shows the exact title that will be added (cut to 40 in Swift) and the page refuses a title over 40. A card
-that this person did not send shows the plain system look, without the "Read only. Your own copy in Life Is is not
-changed." line.
+that this person did not send never shows the "Read only. Your own copy in Life Is is not changed." line.
 
-Left out of the copy: events marked "just me", and lists that belong to someone else. Everything is read through the
+Left out of the copy: events marked "just me", lists that belong to someone else, and recipes that came out of a book. Everything is read through the
 app's own addresses as the signed-in person: `GET /api/kitchen/grocery`, `/api/media/lists` and
 `/api/media/lists/:id`, `/api/kitchen/plan`, `/api/kitchen/recipes` and `/api/kitchen/recipes/:id`, `/api/calendar`
 and `/api/calendar/events/:id` (to read the "just me" flag). A list the person made but did not share with the
@@ -484,7 +535,7 @@ Page side: `frontend/src/device/shareCards.js` (builds the picture when the app 
 at most once a minute, and when the switch is turned on) and `frontend/src/components/ShareCards.jsx` (the Settings
 row). Plugin: `frontend/ios/App/App/LifeIsShare.swift` (`setPicture`, `clear`, `status`). Extension:
 `frontend/ios/App/Messages/` (`MessagesViewController.swift`, `ShareModel.swift`, `MessagesViews.swift`, `Info.plist`,
-`MessagesExt.entitlements`, `Assets.xcassets`). The extension links no package and no Capacitor. Icons come from the
+`CardPicture.swift`, `CardLooks.swift`, `Fonts`, `MessagesExt.entitlements`, `Assets.xcassets`). The extension links no package and no Capacitor. Icons come from the
 mushroom file by `frontend/scripts/make-messages-art.py` (same cream, no transparency). All the words the extension
 shows come in the picture, in the app's language; it has English for any that are missing.
 

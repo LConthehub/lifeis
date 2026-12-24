@@ -1,4 +1,5 @@
-// Builds src/themes.css, src/themeList.js and src/device/watchColors.js from the theme colors below, and checks that words stay readable.
+// Builds src/themes.css, src/themeList.js, src/device/watchColors.js and the message cards' looks (src/cardLooks.js and
+// ios/App/Messages/CardLooks.swift) from the theme colors below, and checks that words stay readable.
 //   node scripts/themes.mjs          write src/themes.css, then print the reading check
 //   node scripts/themes.mjs --check  only check (exits 1 if a pair is too faint)
 //
@@ -64,6 +65,20 @@ export const THEMES = {
       hue: { life: ['#a73178', 0.8], honey: ['#fc4c9c', 0.7], plum: ['#542b5c', 1], avocado: ['#4b86a6', 0.8], gray: ['#6b5670', 1] } },
     dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',
       hue: { life: ['#e67eb6', 0.6], honey: ['#fc4c9c', 0.7], plum: ['#e67eb6', 1], avocado: ['#4b86a6', 0.8], gray: ['#b9a7b8', 1] } },
+  },
+  // The owner's Southern swamp colors (Dec 16, 2026): magnolia, azalea, blush, Spanish moss, cypress and blackwater by
+  // day; swamp night, azalea, dusk, moss, cypress and firefly after dark. Colors only, in the classic fonts and shapes.
+  // Where each one goes is chosen for reading: white or blackwater on light azalea is under 4.5 to 1, so light buttons
+  // and the bar are cypress and azalea is for the big page heading; light moss is too faint for words, so it is for lines.
+  // Blush is too dark to hold the app's small gray words, green words and red error words (under 4.5 to 1), so light
+  // boxes are magnolia with a moss edge, and blush is the shadow under the headings and the spot you are on.
+  azalea: {
+    name: 'Azalea Swamp Princess', free: false,
+    fonts: { display: '"Fraunces Variable"', sans: '"Nunito Variable"' }, corner: 20, shadow: 'offset', edge: 'line',
+    light: { page: '#FBF1EC', box: '#FBF1EC', line: '#9AA38B', bar: '#2F4A3A', barText: '#FBF1EC', mark: '#F6C4D6', title: '#D94F87', titleShade: '#F6C4D6', head: '#2F4A3A', headShade: '#F6C4D6', text: '#3B2A20', quiet: '#2F4A3A', link: '#2F4A3A', glow: '#D94F87',
+      hue: { life: ['#2F4A3A', 0.9], honey: ['#D94F87', 0.8], plum: ['#D94F87', 1], avocado: ['#2F4A3A', 0.9], gray: ['#3B2A20', 1] } },
+    dark: { page: '#18231D', box: '#2A3D31', line: '#7E8A72', bar: '#5E2A43', barText: '#FBF1EC', mark: '#F2D16B', title: '#F06BA0', titleShade: '#5E2A43', head: '#F2D16B', headShade: '#5E2A43', text: '#FBF1EC', quiet: '#F6C4D6', link: '#F06BA0', glow: '#F2D16B',
+      hue: { life: ['#5E2A43', 0.7], honey: ['#F2D16B', 0.8], plum: ['#F06BA0', 1], avocado: ['#7E8A72', 0.9], gray: ['#7E8A72', 1] } },
   },
 };
 
@@ -176,6 +191,101 @@ export function watchColors(theme) {
   return { page: p.night, text: p['life-50'], soft: p['life-200'], button: p['life-500'], mark: p['honey-400'], row: p['life-800'] };
 }
 
+// ---- Message cards: the card a person sends in a chat (the owner's pick, "Paper", Dec 23, 2026) ----
+// The theme's bar on top, then its paper, box, heading color, font and corner. The iPhone's Messages app draws it in
+// Swift and the pages draw it on a canvas, both from what is written here, so the two match.
+// Fonts are the files in ios/App/Messages/Fonts (scripts/make-card-fonts.py) and the pages' own font names.
+const CARD_FONTS = {
+  classic: { display: ['fraunces-600'], sans: 'nunito-600', bold: 'nunito-800', web: ['"Fraunces Card"', 600, '"Nunito Variable"', 600, 800] },
+  plain: { display: ['inter-800'], sans: 'inter-500', bold: 'inter-800', web: ['"Inter Theme"', 800, '"Inter Theme"', 500, 800] },
+  cyber: { display: ['space-mono-700'], sans: 'space-grotesk-500', bold: 'space-grotesk-700', web: ['"Space Mono Theme"', 700, '"Space Grotesk Theme"', 500, 700] },
+  // The owner's printing has no accented letters: the second font fills those in.
+  school: { display: ['my-print-bold', 'lexend-800'], sans: 'atkinson-400', bold: 'atkinson-700', web: ['"My Print Theme", "Lexend Theme"', 800, '"Atkinson Theme"', 400, 700] },
+  term: { display: ['vt323-400'], sans: 'plex-mono-500', bold: 'plex-mono-700', web: ['"VT323 Theme"', 400, '"Plex Mono Theme"', 500, 700] },
+  azalea: { display: ['fraunces-600'], sans: 'nunito-600', bold: 'nunito-800', web: ['"Fraunces Card"', 600, '"Nunito Variable"', 600, 800] },
+  cute: { display: ['fredoka-700'], sans: 'nunito-600', bold: 'nunito-800', web: ['"Fredoka Theme"', 700, '"Nunito Variable"', 600, 800] },
+};
+// Two heading fonts run small, so the app sets them a size up (themeTouches.css). The cards do the same.
+const CARD_BIGGER = { school: 1.25, term: 1.2 };
+const CLASSIC_CARD = {
+  light: { page: CLASSIC.paper, box: CLASSIC.card, line: CLASSIC.life[200], bar: CLASSIC.bar, barText: '#ffffff', title: '#c2470f', shade: '#f9d27a', head: '#2f6b2a', text: CLASSIC.gray[800], button: CLASSIC.life[600] },
+  dark: { page: CLASSIC.night, box: '#4a301b', line: '#6b4a2b', bar: CLASSIC.bar, barText: '#ffffff', title: '#f9d27a', shade: '#c2470f', head: '#f9d27a', text: CLASSIC.life[50], button: CLASSIC.life[500] },
+};
+export function cardColors(id, mode) {
+  if (id === 'classic') return CLASSIC_CARD[mode];
+  const c = THEMES[id][mode], p = palette(id, mode);
+  // The small heading (a day, "and 2 more") takes the theme's accent, as on the picked design.
+  const head = id === 'plain' || id === 'term' ? c.link : id === 'school' && mode === 'dark' ? c.glow : c.head;
+  const button = id === 'plain' && mode === 'light' ? c.link : p[mode === 'dark' ? 'life-500' : 'life-600'];
+  return { page: c.page, box: mode === 'dark' ? check(id).box : c.box, line: c.line, bar: c.bar, barText: c.barText, title: c.title, shade: c.titleShade, head, text: c.text, button };
+}
+export const cardLooks = () => Object.fromEntries(['classic', ...Object.keys(THEMES)].map((id) => [id, {
+  corner: THEMES[id]?.corner ?? 14, shadow: THEMES[id]?.shadow ?? 'offset', bigger: CARD_BIGGER[id] ?? 1, fonts: CARD_FONTS[id] ?? CARD_FONTS.classic,   // a new theme has the classic fonts until it is named above
+  light: cardColors(id, 'light'), dark: cardColors(id, 'dark'),
+}]));
+export function checkCards() {
+  const bad = [];
+  let low = Infinity;
+  for (const [id, look] of Object.entries(cardLooks())) for (const mode of ['light', 'dark']) {
+    const c = look[mode];
+    for (const [what, fg, bg, min] of [['words', c.text, c.box, 4.5], ['words on the page', c.text, c.page, 4.5], ['small heading', c.head, c.box, 4.5], ['title', c.title, c.box, 3], ['bar words', c.barText, c.bar, 4.5], ['white on the button', '#ffffff', c.button, 4.5]]) {
+      const r = contrast(fg, bg);
+      low = Math.min(low, r / min * 4.5);
+      if (r < min) bad.push(`card ${id} ${mode}: ${what} ${fg} on ${bg} is ${r.toFixed(2)} (needs ${min})`);
+    }
+  }
+  return { bad, low };
+}
+function cardSwift() {
+  const text = (s) => JSON.stringify(s);
+  const colors = (c) => `CardColors(${Object.entries(c).map(([k, h]) => `${k}: 0x${h.slice(1)}`).join(', ')})`;
+  return `// Made by frontend/scripts/themes.mjs. Do not change by hand. How a message card looks in each theme, light and dark.
+// The pages draw the same card from frontend/src/cardLooks.js, made at the same time.
+
+struct CardColors {
+    let page: UInt32
+    let box: UInt32
+    let line: UInt32
+    let bar: UInt32
+    let barText: UInt32
+    let title: UInt32
+    let shade: UInt32
+    let head: UInt32
+    let text: UInt32
+    let button: UInt32
+}
+
+struct CardTheme {
+    let corner: Double
+    /// "offset" (a flat second color behind the title), "glow" or "none".
+    let shadow: String
+    /// How much larger this theme's headings are set.
+    let bigger: Double
+    /// Files in Fonts, without ".ttf". A second display font fills in letters the first lacks.
+    let display: [String]
+    let sans: String
+    let bold: String
+    let light: CardColors
+    let dark: CardColors
+}
+
+let cardThemes: [String: CardTheme] = [
+${Object.entries(cardLooks()).map(([id, x]) => `    ${text(id)}: CardTheme(
+        corner: ${x.corner}, shadow: ${text(x.shadow)}, bigger: ${x.bigger},
+        display: [${x.fonts.display.map(text).join(', ')}], sans: ${text(x.fonts.sans)}, bold: ${text(x.fonts.bold)},
+        light: ${colors(x.light)},
+        dark: ${colors(x.dark)}),`).join('\n')}
+]
+`;
+}
+function cardJs() {
+  const looks = Object.fromEntries(Object.entries(cardLooks()).map(([id, x]) => {
+    const [display, displayWeight, sans, weight, boldWeight] = x.fonts.web;
+    return [id, { ...x, fonts: { display, displayWeight, sans, weight, boldWeight } }];
+  }));
+  return `// Made by scripts/themes.mjs. Do not change by hand. How a message card looks in each theme, light and dark (cardPicture.js draws it).\nexport const CARD_LOOKS = ${JSON.stringify(looks, null, 1)};\n`;
+}
+
 // ---- Writing the CSS ----
 const SHADOW = {
   none: { title: '0 0 0', box: '0 0 0', shade: false },
@@ -215,6 +325,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!only) {
     const colors = { classic: watchColors(null), ...Object.fromEntries(Object.keys(THEMES).map((k) => [k, watchColors(k)])) };
     writeFileSync(new URL('../src/device/watchColors.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand. Each theme's dark colors for the Apple Watch and the Lock Screen.\nexport const WATCH_COLORS = ${JSON.stringify(colors, null, 1)};\n`);
+    writeFileSync(new URL('../src/cardLooks.js', import.meta.url), cardJs());
+    writeFileSync(new URL('../ios/App/Messages/CardLooks.swift', import.meta.url), cardSwift());
   }
   let bad = [];
   for (const k of Object.keys(THEMES)) {
@@ -222,6 +334,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const low = Math.min(...r.all.map((x) => x[2]));
     console.log(`${r.bad.length ? 'FAIL' : 'PASS'} ${k}: ${r.all.length} pairs, lowest ${low.toFixed(2)}`);
   }
+  const cards = checkCards();
+  bad = bad.concat(cards.bad);
+  console.log(`${cards.bad.length ? 'FAIL' : 'PASS'} message cards: every theme, light and dark, lowest ${cards.low.toFixed(2)}`);
   for (const b of bad) console.log('  ' + b);
   if (bad.length) process.exit(1);
 }

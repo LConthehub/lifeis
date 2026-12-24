@@ -1,0 +1,156 @@
+name: Android build check
+
+# What this does: builds the Android version of Life Is the way a release is built (R8 shrinking on), then opens it in a
+# pretend phone, because shrinking can break parts that a plain build check would not notice. It uses no key or secret:
+# the copy is signed with a throwaway key made on the spot, and it can never go to Google Play.
+#
+# It also reads Google Play's three numbers (shrinking, optimization, obfuscation) from r8.json inside the bundle. Play
+# wants at least 25% of each from February 2027.
+#
+# Cost: free on GitHub's standard computers while the repository is public.
+#
+# When it runs: by hand (Actions, "Android build check", "Run workflow"), and on a push that changes the Android project,
+# the frontend packages or this file.
+#
+# Not checked here: buying, the camera, the phone's built-in AI and voice. A pretend phone has none of them, so those are
+# tried on a real phone before a release.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "frontend/android/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "frontend/capacitor.config.json"
+      - "scripts/android-look.sh"
+      - "scripts/android-watch-look.sh"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            frontend/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          # Kept between runs: Maven Central turns away computers that ask for everything each time.
+          cache: gradle
+          cache-dependency-path: |
+            frontend/android/**/*.gradle
+            frontend/package-lock.json
+
+      - name: Core - install packages
+        working-directory: core
+        run: npm ci
+
+      - name: Frontend - install packages
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build the phone pages and copy them in
+        working-directory: frontend
+        run: npm run android
+
+      - name: Build the release bundle and app
+        working-directory: frontend/android
+        run: bash ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx5g bundleRelease assembleRelease
+
+      - name: The watch app's own tests
+        working-directory: frontend/android
+        run: bash ./gradlew --no-daemon :wear:testReleaseUnitTest
+
+      - name: Google Play's three numbers
+        run: |
+          aab=$(ls frontend/android/app/build/outputs/bundle/release/*.aab)
+          unzip -l "$aab" | grep BUNDLE-METADATA || true
+          unzip -p "$aab" BUNDLE-METADATA/com.android.tools/r8.json > r8.json || true
+          dex=$(unzip -l "$aab" | awk '/\.dex$/ {n += $1} END {print n}')
+          echo "Uncompressed code: $dex bytes"
+          jq . r8.json
+          echo "Keep rules, ours and the libraries', without comments:"
+          grep -vE '^\s*(#|$)' frontend/android/app/build/outputs/mapping/release/configuration.txt
+          # r8.json holds what is left out; Play counts the rest.
+          echo "::notice title=Google Play's numbers::$(jq -r '.stats | "shrinking \(100 - .noShrinkingPercentage | round)%, optimization \(100 - .noOptimizationPercentage | round)%, obfuscation \(100 - .noObfuscationPercentage | round)%"' r8.json). Code: $dex bytes (the 25% rule starts at 10 MB)."
+          jq -e '.stats | [.noShrinkingPercentage, .noOptimizationPercentage, .noObfuscationPercentage] | max <= 75' r8.json > /dev/null || { echo "::error::One of Google Play's numbers is under 25%"; exit 1; }
+
+      - name: Sign with a throwaway key
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          keytool -genkeypair -keystore throwaway.jks -storepass throwaway -keypass throwaway -alias t -keyalg RSA -dname CN=throwaway
+          "$tools/zipalign" -p 4 frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$tools/apksigner" sign --ks throwaway.jks --ks-pass pass:throwaway --out look.apk aligned.apk
+          "$tools/zipalign" -p 4 frontend/android/wear/build/outputs/apk/release/wear-release-unsigned.apk aligned-watch.apk
+          "$tools/apksigner" sign --ks throwaway.jks --ks-pass pass:throwaway --out watch.apk aligned-watch.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-build
+          retention-days: 7
+          path: |
+            look.apk
+            watch.apk
+            r8.json
+            frontend/android/app/build/outputs/mapping/release/configuration.txt
+            frontend/android/app/build/outputs/mapping/release/mapping.txt
+
+  # A job of its own, so it can be run again without building again.
+  pretend-phone:
+    needs: release-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+      - name: Open it in a pretend phone
+        run: bash scripts/android-look.sh look.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-look
+          retention-days: 7
+          if-no-files-found: ignore
+          path: android-look
+
+  # The watch app (frontend/android/wear) in a pretend round watch, with a made-up list. No phone is beside it.
+  pretend-watch:
+    needs: release-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+      - name: Open it in a pretend watch
+        run: bash scripts/android-watch-look.sh watch.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-watch-look
+          retention-days: 7
+          if-no-files-found: ignore
+          path: android-watch-look

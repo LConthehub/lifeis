@@ -13,7 +13,9 @@ import { dateLocale, t } from '../lang.js';
 import { entryDetail, entryTitle } from '../saidLines.js';
 import { rich } from '../components/Rich';
 import AskReminder, { askReminder } from '../components/AskReminder';
+import { SendCardButton } from '../components/SendCard';
 
+const longDay = (key) => { const [y, m, d] = String(key).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }); };
 
 function startOfWeek(d) {
   const day = new Date(d);
@@ -71,7 +73,7 @@ export default function Calendar() {
   const drag = useDragToDay((key, from, to) => { const e = (entries || []).find((x) => `${x.id}@${x.day}` === key); if (e) moveEntry(e, to); });
   const edit = async (entry) => {
     const { data } = await axios.get(`/api/calendar/events/${entry.id}`).catch(() => ({ data: null }));
-    if (data) setEditing(data);
+    if (data) setEditing({ ...data, shown_day: entry.day });   // the day tapped: a yearly date keeps the day it first happened
   };
   return (
     <div className="space-y-4">
@@ -234,6 +236,8 @@ function EventForm({ event, onDone }) {
         </div>
       )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {/* As it was saved. Not on one marked "Just me", like the iPhone's cards. */}
+      {event.id && !event.just_me && <SendCardButton card={{ kind: 'event', title: event.title, day: longDay(event.shown_day ?? event.day), time: event.time ? clockWords(event.time) || event.time : t('All day') }} />}
       <div className="flex items-center justify-between">
         {event.id ? <button type="button" disabled={removing} onClick={() => { setAsking(true); setError(''); }} className="min-h-[44px] px-2 text-sm text-red-600 hover:underline disabled:opacity-50">{t('Remove')}</button> : <span />}
         <button type="submit" disabled={removing} className={buttonClass}>{t('Save')}</button>

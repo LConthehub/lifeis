@@ -4,7 +4,7 @@ blurb: Recipes kept as you wrote them, the week's meals, groceries, the pantry a
 ---
 # The kitchen
 
-The **cooking** section is the week, the grocery list, recipes and the pantry. In the phone app, doing it by hand is free for good, with up to 25 recipes. Cooking mode, printing, scanning, prices, plan 2 weeks, leftovers and preserving, and more recipes, are part of the one-time unlock (free to try for 14 days first). Nothing you entered is ever hidden.
+The **cooking** section is the week, the grocery list, recipes and the pantry. In the phone app, doing it by hand is free for good, with up to 25 recipes. Cooking mode, printing, scanning, prices, plan 2 weeks, leftovers and preserving are part of the one-time unlock, and free to try for 14 days first. More recipes come with the unlock, not the trial. Nothing you entered is ever hidden.
 
 ## Recipes
 
@@ -31,6 +31,8 @@ Import a recipe these ways:
 **Prep reminders.** On a recipe, **Prep reminders** are things to do ahead, like thawing the chicken the night before. Each has **When**: **The night before**, **The morning of** or **Hours before**, counted back from when the meal is eaten. Each time the recipe is on the week, Life Is reminds you. Uncheck **Send a reminder** on a step to keep it as a note only. It stays on the recipe, marked "a note, no reminder", and nothing is sent.
 
 A recipe can say which pans and dishes it needs, from the things you keep. Planning a big meal, Life Is tells you if you are short of an 8x8 dish before the day.
+
+**Send a card.** On Android, choose **More**, then **Send a card** on a recipe or on Groceries. It makes a picture in your theme, with the same thing in words, and your phone's share sheet asks which chat it goes to. On Groceries you can send the whole list or one line as "Can you grab this?". On the Week, **More** has **Dinner vote**: pick 2 to 4 meals, and people reply with a number. Calendar events have **Send a card** too, except ones marked **Just me**. A recipe from a book is never sent. On an iPhone, turn on **Messages cards** in Settings instead: those cards can be tapped.
 
 **Printing a recipe.** On a recipe, choose **More**, then **Print**. **Recipe page** is a letter page with the title, the picture, the ingredients in a column beside the steps, and the notes. **Recipe card** makes 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when the recipe runs long. **Print style** is Life Is look (the stripe, the mushroom, chocolate and gold), Plain chocolate or Plain black. The plain styles have no art, no stripe and no card frame, and the page is laid out the same. Your pick is kept on this device. Nothing leaves it.
 
@@ -60,13 +62,21 @@ In the iPhone app, turn on **Cooking on the Lock Screen** in Settings. While you
 
 ### On an Apple Watch
 
-In the iPhone app, turn on **Apple Watch** in Settings. Then, while you cook, the watch opens on your step, with **Next step**, **Back** and the step's timer. Swipe up or down, or turn the Crown, for **Timers**, **Groceries** and the other pages. Timers still running stay on the watch after you leave the cooking view.
+In the iPhone app, turn on **Apple Watch** in Settings. The watch opens on Home. What you have open is on top: a store trip, the dish you are cooking or a project. With nothing open, it shows dinner. Under it are four boxes. **Find** and **More** are always two of them. The other two come from **Shop**, **Cook** and **Timers**.
 
-You can put **Cooking** and **Groceries** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. Cooking shows your step, or the timer that ends next. Groceries shows how many things are left to buy. A tap opens that page.
+- **Shop:** pick a store, check things off, and tap **Done shopping** at the end. **Add or find** takes what you say or scribble.
+- **Cook:** follow your step with **Next step** and **Back**, or start tonight's dinner right from the watch.
+- **Timers:** see what is running, or start one.
+- **Find:** say the name of one of your things to see where it is.
+- **More:** **Today**, **Out of it** and **Projects**.
 
-The watch app and the Lock Screen use the colors of the theme you picked in Settings, in its dark version. The pieces on your watch face keep the colors of the face.
+A page stays until you go Back or tap Done.
 
-Other people can see your watch face, so it shows no recipe names or steps unless your reminders say what each thing is.
+You can put **Life Is** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. It shows what you have open, or what is next, and a tap opens that page.
+
+The watch app and the Lock Screen use the colors of the theme you picked in Settings, in its dark version. The piece on your watch face keeps the colors of the face.
+
+Other people can see your watch face, so it shows no names of recipes, stores or projects unless your reminders say what each thing is.
 
 ### On an Android watch
 
@@ -105,6 +115,15 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 **Before a meal is marked cooked.** **Cooked** on a meal (under **More** when **Cook this meal** is the main button) shows what would come out of the pantry and what that leaves, under **Comes out of the pantry**, and what stays as it is, under **Left as it is**. Uncheck a food to leave it alone, then choose **Cooked**. The message afterward has **Undo**, which puts back what came out and does not mark the meal cooked.
 
 **Plan 2 weeks.** On the Week, an adult can choose **Plan 2 weeks** for dinners for 14 days from what is in the pantry. It lists saved recipes you can make with what you have, best first: ready ones, then ones that use food to use soon, then ones missing the fewest foods, then your stars. Tap a recipe to put it on a day. Days that already have a dinner are left alone. Nothing goes on the Week until you tap **Put on the Week**. It points out what is short, and the grocery list is made only if you tap that button and look it over first. If you set up the assistant, **Write a plan** asks your own AI model for a draft. The screen says exactly what is sent first: the days to fill, your pantry with amounts, the food to use soon and the names of your recipes.
+
+**Dinners from my AI app.** This works in the phone app with no server, and on a Life Is you host. On the Week, an adult opens **More** and chooses **Dinners from my AI app**. Life Is writes a request for the days that have no dinner, for 1 week or 2. Check **My pantry** or **My recipe names** if you want them to go along. Both start unchecked. **Show the whole request** opens every word of it before it goes anywhere.
+
+1. Choose **Share…** or **Copy**, and send the request to your AI app.
+2. Copy the whole answer there.
+3. Back in Life Is, choose **I have the answer**, paste it, and choose **Look it over**.
+4. Fix a line or uncheck it, then choose **Add**.
+
+It only adds. A day that already has a dinner is left alone, and so is a grocery already on your list. A food that is in your pantry starts unchecked and says how much you have. Days the answer left out are listed. **Undo** takes back what it added. Each dinner and grocery carries the note "Added from your AI app". If you use [allergy checks](#allergy-checks), watched words are flagged before you add, but Life Is can't see what goes into a dinner that isn't a saved recipe. The request goes to the app you pick and the company that makes it. After the free trial, adding is part of the unlock.
 
 ## Groceries
 
@@ -162,6 +181,10 @@ On the grocery list you can add:
 Coupons about to run out appear on the front page.
 
 ## In the store: price tags, a trip budget and treat money
+
+**Shop.** Tap **Shop** on Home, or under the gold button on any other page. The list opens ready for the store: tap the store's name to see only what you get there, then check things off as they go in. You can type a price beside each one. **Whole list** shows every store. **Done at** the store, at the bottom, writes the trip down. **Done** at the top goes back to the full list.
+
+**Find on this list.** Type part of a name and the list shows only what matches, whichever store it is for. It says when the item is already in the buggy or waiting for the next trip, and offers to add it when it is not there.
 
 The grey bar at the top of the list is **In the buggy**. It adds up what you have checked off as you shop.
 

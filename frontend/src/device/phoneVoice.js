@@ -8,6 +8,9 @@
  * do. It is kept per phone (in this app's own storage, not the database), since the speech service belongs to the phone.
  * Life Is gets back only the words, and keeps nothing of them beyond the search box.
  *
+ * It is offered only on a phone that cannot do it by itself: where listenHere.js says the phone turns speech into words
+ * on its own, that is used, and this one is put away (saveHeardHere).
+ *
  * A browser keeps its own mic in Search.jsx, shown only where the browser says the voice stays on the device.
  *
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
@@ -24,11 +27,21 @@ export const PHONE_VOICE = {
 };
 
 const KEY = 'lifeis.phoneVoice';
+const HERE = 'lifeis.voiceHere';
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryPhoneVoice : undefined);
 const onAndroid = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
-/** Whether this is the Android app, where voice search can be offered at all. */
-export const phoneVoiceOffered = () => inApp() && (onAndroid() || Boolean(standIn()));
+/**
+ * Kept by listenHere.js: whether this phone turns speech into words by itself. If it does, nothing needs to go through the
+ * phone's usual voice typing, so that one is turned off and no longer offered, here, in Settings or in What this app sends.
+ */
+export function saveHeardHere(can) {
+  try { if (can) { localStorage.setItem(HERE, 'yes'); localStorage.removeItem(KEY); } else localStorage.setItem(HERE, 'no'); } catch { /* storage closed: asked again next time */ }
+}
+const heardHere = () => { try { return localStorage.getItem(HERE) === 'yes'; } catch { return false; } };
+
+/** Whether this is the Android app, on a phone that needs its usual voice typing for voice search. */
+export const phoneVoiceOffered = () => inApp() && (onAndroid() || Boolean(standIn())) && !heardHere();
 
 /** Whether the person has turned voice search on, on this phone. */
 export function phoneVoiceOn() {

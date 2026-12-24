@@ -49,3 +49,34 @@ export function useKeyboardOpen() {
   }, []);
   return open;
 }
+
+/**
+ * For a pop-up whose surround has the class safe-over. While the keyboard is up, it gives the surround how much of the screen is out
+ * of sight above and below, so the pop-up's title and close button stay below the phone's clock and its end stays above the keyboard.
+ * An iPhone otherwise slides the whole pop-up up, under the clock. Undefined the rest of the time, and on a page someone has zoomed.
+ * `box` is the pop-up's own box, directly inside the surround: what is being typed in stays in view inside it.
+ */
+export function useAboveKeyboard(box) {
+  const [hidden, setHidden] = useState(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return undefined;
+    const look = () => {
+      const whole = box.current?.parentElement?.offsetHeight ?? 0;
+      const up = Math.abs((v.scale ?? 1) - 1) < 0.01 && takesTyping(document.activeElement) && whole - v.height > 150;
+      const top = Math.max(0, Math.round(v.offsetTop));
+      const next = up ? { top, bottom: Math.max(0, Math.round(whole - top - v.height)) } : null;
+      setHidden((was) => (was?.top === next?.top && was?.bottom === next?.bottom ? was : next));
+    };
+    look();
+    v.addEventListener('resize', look);
+    v.addEventListener('scroll', look);
+    return () => { v.removeEventListener('resize', look); v.removeEventListener('scroll', look); };
+  }, [box]);
+  const bottom = hidden?.bottom;
+  useEffect(() => {
+    const at = document.activeElement;
+    if (bottom && box.current?.contains(at)) at.scrollIntoView({ block: 'nearest' });
+  }, [box, bottom]);
+  return hidden ? { '--hidden-top': `${hidden.top}px`, '--hidden-bottom': `${hidden.bottom}px` } : undefined;
+}

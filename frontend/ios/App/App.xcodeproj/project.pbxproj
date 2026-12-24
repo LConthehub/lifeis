@@ -21,6 +21,7 @@
 		A11FE0010000000000000003 /* LifeIsPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000003 /* LifeIsPrint.swift */; };
 		A11FE0010000000000000005 /* LifeIsWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000005 /* LifeIsWatch.swift */; };
 		A11FE0010000000000000006 /* LifeIsListen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000006 /* LifeIsListen.swift */; };
+		A11FE0010000000000000007 /* LifeIsReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000007 /* LifeIsReview.swift */; };
 		B22FE00100000000000000B1 /* WatchMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B1 /* WatchMain.swift */; };
 		B22FE00100000000000000B2 /* CookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B2 /* CookStore.swift */; };
 		B22FE00100000000000000B3 /* CookScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B3 /* CookScreen.swift */; };
@@ -32,6 +33,9 @@
 		C33FE00100000000000000B1 /* MessagesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B1 /* MessagesViewController.swift */; };
 		C33FE00100000000000000B2 /* ShareModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B2 /* ShareModel.swift */; };
 		C33FE00100000000000000B3 /* MessagesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B3 /* MessagesViews.swift */; };
+		C33FE00100000000000000C1 /* CardPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000C1 /* CardPicture.swift */; };
+		C33FE00100000000000000C2 /* CardLooks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000C2 /* CardLooks.swift */; };
+		C33FE00100000000000000C3 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000C3 /* Fonts */; };
 		C33FE00100000000000000B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B4 /* Assets.xcassets */; };
 		C33FE00100000000000000B9 /* MessagesExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B0 /* MessagesExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D44FE00100000000000000B1 /* WatchFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44FE00200000000000000B1 /* WatchFace.swift */; };
@@ -50,7 +54,6 @@
 		F66FE00100000000000000C4 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000C1 /* Look.swift */; };
 		F66FE00100000000000000B2 /* LifeIsCooking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B2 /* LifeIsCooking.swift */; };
 		F66FE00100000000000000B3 /* CookingNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B3 /* CookingNow.swift */; };
-		F66FE00100000000000000B6 /* MoreFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B6 /* MoreFaces.swift */; };
 		F66FE00100000000000000B5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */; };
 		F66FE00100000000000000B0 /* CookingNow.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F66FE00200000000000000B0 /* CookingNow.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -139,6 +142,7 @@
 		A11FE0020000000000000003 /* LifeIsPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsPrint.swift; sourceTree = "<group>"; };
 		A11FE0020000000000000005 /* LifeIsWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsWatch.swift; sourceTree = "<group>"; };
 		A11FE0020000000000000006 /* LifeIsListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsListen.swift; sourceTree = "<group>"; };
+		A11FE0020000000000000007 /* LifeIsReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsReview.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B0 /* WatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B22FE00200000000000000B1 /* WatchMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMain.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B2 /* CookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStore.swift; sourceTree = "<group>"; };
@@ -154,6 +158,9 @@
 		C33FE00200000000000000B1 /* MessagesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesViewController.swift; sourceTree = "<group>"; };
 		C33FE00200000000000000B2 /* ShareModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareModel.swift; sourceTree = "<group>"; };
 		C33FE00200000000000000B3 /* MessagesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesViews.swift; sourceTree = "<group>"; };
+		C33FE00200000000000000C1 /* CardPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPicture.swift; sourceTree = "<group>"; };
+		C33FE00200000000000000C2 /* CardLooks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardLooks.swift; sourceTree = "<group>"; };
+		C33FE00200000000000000C3 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
 		C33FE00200000000000000B4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C33FE00200000000000000B5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C33FE00200000000000000B6 /* MessagesExt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MessagesExt.entitlements; sourceTree = "<group>"; };
@@ -173,7 +180,6 @@
 		F66FE00200000000000000B3 /* CookingNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingNow.swift; sourceTree = "<group>"; };
 		F66FE00200000000000000B4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		F66FE00200000000000000B6 /* MoreFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreFaces.swift; sourceTree = "<group>"; };
 		F66FE00200000000000000B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -256,6 +262,7 @@
 				A11FE0020000000000000005 /* LifeIsWatch.swift */,
 				F66FE00200000000000000B2 /* LifeIsCooking.swift */,
 				A11FE0020000000000000006 /* LifeIsListen.swift */,
+				A11FE0020000000000000007 /* LifeIsReview.swift */,
 				C33FE00200000000000000B8 /* LifeIsShare.swift */,
 				C33FE00200000000000000B7 /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -291,6 +298,9 @@
 				C33FE00200000000000000B1 /* MessagesViewController.swift */,
 				C33FE00200000000000000B2 /* ShareModel.swift */,
 				C33FE00200000000000000B3 /* MessagesViews.swift */,
+				C33FE00200000000000000C1 /* CardPicture.swift */,
+				C33FE00200000000000000C2 /* CardLooks.swift */,
+				C33FE00200000000000000C3 /* Fonts */,
 				C33FE00200000000000000B4 /* Assets.xcassets */,
 				C33FE00200000000000000B5 /* Info.plist */,
 				E55FE00200000000000000C1 /* PrivacyInfo.xcprivacy */,
@@ -303,7 +313,6 @@
 			isa = PBXGroup;
 			children = (
 				D44FE00200000000000000B1 /* WatchFace.swift */,
-				F66FE00200000000000000B6 /* MoreFaces.swift */,
 				D44FE00200000000000000B5 /* Info.plist */,
 				E55FE00200000000000000D1 /* PrivacyInfo.xcprivacy */,
 				D44FE00200000000000000B6 /* WatchFace.entitlements */,
@@ -514,6 +523,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C33FE00100000000000000B4 /* Assets.xcassets in Resources */,
+				C33FE00100000000000000C3 /* Fonts in Resources */,
 				E55FE00100000000000000C1 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -551,6 +561,7 @@
 				F66FE00100000000000000A1 /* CookGlance.swift in Sources */,
 				F66FE00100000000000000C1 /* Look.swift in Sources */,
 				A11FE0010000000000000006 /* LifeIsListen.swift in Sources */,
+				A11FE0010000000000000007 /* LifeIsReview.swift in Sources */,
 				C33FE00100000000000000B8 /* LifeIsShare.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -576,6 +587,8 @@
 				C33FE00100000000000000B1 /* MessagesViewController.swift in Sources */,
 				C33FE00100000000000000B2 /* ShareModel.swift in Sources */,
 				C33FE00100000000000000B3 /* MessagesViews.swift in Sources */,
+				C33FE00100000000000000C1 /* CardPicture.swift in Sources */,
+				C33FE00100000000000000C2 /* CardLooks.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -584,7 +597,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				D44FE00100000000000000B1 /* WatchFace.swift in Sources */,
-				F66FE00100000000000000B6 /* MoreFaces.swift in Sources */,
 				F66FE00100000000000000A3 /* CookGlance.swift in Sources */,
 				F66FE00100000000000000C3 /* Look.swift in Sources */,
 			);

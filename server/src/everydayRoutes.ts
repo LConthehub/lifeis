@@ -9,7 +9,7 @@
  * Life Is can't or shouldn't reach out.
  */
 import { addDays, todayOf } from '../../core/src/small.ts';
-import { Problem, remembered, search, type SearchKind } from '../../core/src/index.ts';
+import { Problem, quick, remembered, search, type SearchKind } from '../../core/src/index.ts';
 import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
@@ -24,6 +24,7 @@ import { mailRoutes, type MailTools } from './mailRoutes.ts';
 import { makingRoutes } from './makingRoutes.ts';
 import { moneyRoutes } from './moneyRoutes.ts';
 import { splitRoutes } from './splitRoutes.ts';
+import { askAppRoutes } from './askAppRoutes.ts';
 import { assistantRoutes } from './assistantRoutes.ts';
 import { twoWeekRoutes } from './twoWeekRoutes.ts';
 import { pausedRoutes } from './pausedRoutes.ts';
@@ -229,6 +230,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
 
     // The front page: what today holds, gathered from every section the person uses.
     ['GET', /^\/api\/home$/, async (c) => ({ json: await home(db, c.user.id, c.clock, outside, options.noWeather).summary() })],
+    // What the quick buttons open (Shop, Cook, and the project open now).
+    ['GET', /^\/api\/home\/quick$/, async (c) => ({ json: await quick(remembered(db), c.user.id, c.clock) })],
     ['GET', /^\/api\/home\/dont-forget$/, async (c) => ({ json: await dontForget(remembered(db), c.user.id, c.clock).lines(shownCards(c.query)) })],
     ['POST', /^\/api\/home\/dont-forget\/([a-z]{3,8}-\d{1,15})$/, async (c) => ({ json: await dontForget(db, c.user.id, c.clock).push(c.path.split('/').pop()!, read.text(c.body, 'action'), shownCards(c.query)) })],
     ['PUT', /^\/api\/home\/cards$/, async (c) => {
@@ -691,6 +694,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),
     ...assistantRoutes(db, options.assistant),
+    ...askAppRoutes(db),
     ...twoWeekRoutes(db),
     ...pausedRoutes(db),
     ...tickerRoutes(db),

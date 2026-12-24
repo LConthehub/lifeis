@@ -11,6 +11,7 @@ export default {
   'budgeted': 'bütçede',
   'entertaining': 'keyifli',
   'home': 'evde',
+  'jotting': 'not alıyor',
   'Home and sections': 'Ana sayfa ve bölümler',
   'Sections': 'Bölümler',
   'Choose a section': 'Bölüm seçin',
