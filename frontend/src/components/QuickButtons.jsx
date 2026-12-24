@@ -58,13 +58,14 @@ const OPEN = 'quick-open bg-avocado-100 text-avocado-800 hover:brightness-105';
 
 /** Home: the buttons in a row under the bar's first line, with words on each. A long project name is cut to fit. */
 function Row({ now, onCook }) {
-  const shape = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold sm:flex-none sm:px-5';
+  // Small to look at, 44px to tap: the clear top and bottom edges are part of the button but take no color.
+  const shape = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-y-[6px] border-transparent bg-clip-padding px-3 text-sm font-bold';
   return (
-    <nav aria-label={t('Quick buttons')} data-quick-row className="order-4 flex w-full min-w-0 gap-2 pb-1.5 pt-0.5">
-      {now.shop && <Link to="/groceries?shop=1" data-quick="shop" className={`${shape} ${GOLD} flex-auto shrink-0`}><Icon of="cart" />{t('Shop')}</Link>}
-      {now.cook && <button type="button" onClick={onCook} data-quick="cook" className={`${shape} ${GOLD} flex-auto shrink-0`}><Icon of="cookpot" />{t('Cook')}</button>}
+    <nav aria-label={t('Quick buttons')} data-quick-row className="order-4 flex w-full min-w-0 justify-start gap-2">
+      {now.shop && <Link to="/groceries?shop=1" data-quick="shop" className={`${shape} ${GOLD} flex-none`}><Icon of="cart" />{t('Shop')}</Link>}
+      {now.cook && <button type="button" onClick={onCook} data-quick="cook" className={`${shape} ${GOLD} flex-none`}><Icon of="cookpot" />{t('Cook')}</button>}
       {now.project && (
-        <Link to={`/projects/${now.project.id}`} data-quick="open" aria-label={t('Open {name}', { name: now.project.name })} className={`${shape} ${OPEN} min-w-0 flex-auto sm:max-w-xs`}>
+        <Link to={`/projects/${now.project.id}`} data-quick="open" aria-label={t('Open {name}', { name: now.project.name })} className={`${shape} ${OPEN} min-w-0 sm:max-w-xs`}>
           <Icon of={projectIcon(now.project)} /><span className="truncate" title={now.project.name}>{now.project.name}</span>
         </Link>
       )}

@@ -39,7 +39,7 @@
   html[data-theme] nav.bg-life-bar a[aria-current='page'] { color: var(--t-mark); }
   html[data-theme] nav.bg-life-bar a[aria-current='page'] > span:first-child { background: var(--t-mark); color: var(--t-bar); }
   /* The quick button for what is open now: the same mark as the spot you are on. */
-  html[data-theme] header .quick-open { background: var(--t-mark); color: var(--t-bar); }
+  html[data-theme] header .quick-open { background-color: var(--t-mark); color: var(--t-bar); }
   /* Box corners and edges. */
   html[data-theme] [data-look] .app-box { border-radius: var(--look-corner); }
   html[data-theme][data-edge='line'] [data-look] .app-box { box-shadow: 0 0 0 1px var(--t-line); }
