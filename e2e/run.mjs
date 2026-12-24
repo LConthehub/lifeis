@@ -145,6 +145,7 @@ const SUITE = [
   { specs: ['apikeys'], account: TRIAL },
   { specs: ['leftovers'], account: TRIAL },
   { specs: ['two-week-plan'], account: TRIAL },
+  { specs: ['ask-app'], account: TRIAL },
   { specs: ['shopping-store'], account: TRIAL },
   { specs: ['quick-buttons'], account: TRIAL },
   { specs: ['search-settings-voice'], account: TRIAL },

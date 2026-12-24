@@ -608,6 +608,13 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `POST /api/assistant/do` (`doTool`). With Claude it uses `/messages` tools; with an address model (LM Studio and
   other OpenAI-style servers) `toolChat` uses `/chat/completions` tools, and falls back to the one-shot answer when
   the server says it has no tools. Bring your own AI: nothing is included with the app.
+- Ask my AI app (no server and no key: a request goes out by Share or Copy, and the answer comes back by pasting): the sheet
+  `frontend/src/components/AskMyApp.jsx`, opened from More on `pages/Week.jsx` ("Dinners from my AI app") and `pages/Things.jsx`
+  ("List what's on a shelf"); the words of the request `frontend/src/askAppText.js`; reading, adding and Undo
+  `core/src/askApp.ts`; addresses `server/src/askAppRoutes.ts` (`/api/assistant/app/dinners`, `read`, `add`, `undo`, adults only).
+  The answer's labels (`DINNER:`, `GROCERY:`, `THING:`, `END`) are the same in every language and there is none that changes or
+  removes. Looking an answer over is free; adding is covered by the trial and the unlock (`access.ts`). Spanish
+  `lang/es/ask-app.js`. Tests `core/tests/askApp.test.ts`, `server/tests/askApp.test.ts`; walk-through `ask-app`.
 - Use Life Is from your AI app: `frontend/src/pages/Connect.jsx`, `components/Connector.jsx`,
   `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts`; tests
   `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`. Every tool is in the
