@@ -42,6 +42,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   days (a household setting), and the morning list mentions what is past due. **Who had it** and **Who had what before**
   keep who had each copy and when; a kid sign-in sees only their own turns. The download has `checkout-history.csv`.
   (Migration 141.)
+- Website: a **Things to ask** page with 20 requests to copy into a connected AI app, each with the boxes it needs.
+  Linked from the AI app guide, the Meal plan prompt builder and the README.
 - Staple meals: a recipe can have a Household star (a filled star, a go-to the whole household shares) and your own Mine
   star (an outline, only visible to you), each with its words. The recipe list can show only starred recipes. **Suggest a
   meal**, when you add a meal to the week, offers the household's go-tos first, only when you ask. Your AI app can read
