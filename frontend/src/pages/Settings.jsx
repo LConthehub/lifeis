@@ -7,12 +7,11 @@ import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
 import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { useAi } from '../components/useAi';
 import { hideNowOn, setHideNowOn } from '../screenGuard';
-import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
 import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
-import { inApp, linkedServer, oldData, onDevice, serverOrigin } from '../where';
+import { linkedServer, oldData, onDevice, serverOrigin } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService, HideAi } from '../components/Assistant';
@@ -36,133 +35,75 @@ import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
+import { visibleGroups } from '../settingsList.js';
+import { filterSettings } from '../findSetting.js';
 import { rich } from '../components/Rich';
 import { TickerSwitch } from '../components/Ticker';
 import ThemePicker from '../components/ThemePicker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
-import { phoneVoiceOffered } from '../device/phoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
 import { CookLockService, WatchService } from '../components/WatchSwitch';
-import { watchCould } from '../device/watchCook';
-import { shareCardsOffered } from '../device/shareCards';
 
 const IDLE_TEXT = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours'), 0: t('Stay signed in') };
 
 // ==================== LAYOUT ====================
 
-// Settings are split into groups, one shown at a time. Each section has an id, so a link
-// like /settings#unlock (or /settings/data#unlock) opens the right group and scrolls to it. `words` are extra
-// search terms for the filter box. `when` leaves a section out where it doesn't apply (the app, a server).
-const server = () => !onDevice();
-const GROUPS = [
-  {
-    id: 'home', label: t('Your home'), icon: 'home',
-    sections: [
-      { id: 'your-name', title: t('Your name'), words: 'name call display nickname greeting called', render: () => <YourName /> },
-      { id: 'life', title: t('What Life Is looks after'), words: 'sections areas sewing garden cookware clothing money spending show hide', render: ({ onLifeChanged }) => <Titled title={t('What Life Is looks after')} hint={t('Decides which sections and kinds show first. Nothing is removed by unchecking.')}><LifeAreasPicker onSaved={onLifeChanged} /></Titled> },
-      { id: 'parts', title: t('Parts of Life Is'), words: 'parts sections switch turn off on hide show tuck away inventory things places pantry meals calendar house manual household in charge', render: ({ onLifeChanged }) => <Titled title={t('Parts of Life Is')} hint={t('Turn off what you don’t use. Nothing is deleted, and turning it on brings it all back.')}><PartsSwitches onSaved={onLifeChanged} /></Titled> },
-      { id: 'tags', title: t('Tags'), words: 'tags labels organize nest merge rename categories', render: () => <TagsSetting /> },
-      { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
-      { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
-      { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
-      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language plain cyberpunk schoolroom terminal cutesy azalea swamp princess pink magnolia font ticker moving line scroll', render: () => <Look /> },
-    ],
-  },
-  {
-    id: 'people', label: t('People'), icon: 'care',
-    sections: [
-      { id: 'household', title: t('Your household'), words: 'children pets kids person in charge step down join same copies add rename remove adults', when: server, render: () => <HouseholdPeople /> },
-      { id: 'people', title: t('People in this Life Is'), words: 'user account add family person locked out two-step passkey', when: (user) => server() && user.is_admin, render: () => <div className="space-y-4"><AddPerson /><PeopleSignIn /></div> },
-    ],
-  },
-  {
-    id: 'reminders', label: t('Reminders'), icon: 'reminder',
-    sections: [
-      { id: 'reminders', title: t('Reminders that reach you'), words: 'notify notification notifications push ntfy email digest morning alert remind phone browser', render: () => <Titled title={t('Reminders that reach you')}><RemindersSettings /></Titled> },
-    ],
-  },
-  {
-    id: 'calendars', label: t('Calendars'), icon: 'date',
-    sections: [
-      { id: 'calendar-link', title: t('Your phone’s calendar'), words: 'apple google ical ics subscribe link feed outlook', when: server, render: () => <CalendarLink /> },
-      { id: 'busy-link', title: t('A link to your busy times'), words: 'busy free share link planning schedule availability times', when: server, render: () => <BusyLink /> },
-      { id: 'other-calendars', title: t('Other calendars'), words: 'follow ical ics busy google apple work', render: () => <Plain><OtherCalendarsService /></Plain> },
-    ],
-  },
-  {
-    id: 'connections', label: t('Connections'), icon: 'link', jump: false,
-    hint: t('Each one is off until you turn it on, and says what it sends.'),
-    how: [t('Life Is keeps what you write on this computer and works without any of these. Any of them can be turned off again.'), t("The one other time Life Is reaches out is when you paste a recipe's web address: it fetches that one page.")],
-    sections: [
-      { id: 'what-sends', title: t('What this app sends'), words: 'sends privacy outside connections network internet check what leaves list every sentence switch', render: () => <Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends>{t('See everything this app sends →')}</Link> },
-      // Open-Meteo's free service is for non-commercial use, so weather is offered only on a Life Is the person hosts (like TMDB below).
-      { id: 'weather', under: t('Everyday'), title: t('Weather'), words: 'forecast open-meteo town place', when: server, render: () => <Rowed><WeatherService /></Rowed> },
-      { id: 'mail', title: t('Email'), words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
-      // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
-      { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
-      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, render: () => <Rowed><WatchService /></Rowed> },
-      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: watchCould, render: () => <Rowed><CookLockService /></Rowed> },
-      // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
-      { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, render: () => <Rowed><ShareCardsService /></Rowed> },
-      { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
-      { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: onDevice() ? 'isbn book grocery scan open library food facts' : 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
-      { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
-      { id: 'media', title: t('Jellyfin or Emby'), words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
-      { id: 'bank', under: t('Money'), title: t('Bank accounts (SimpleFIN)'), words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
-    ],
-  },
-  // AI has a group of its own (owner, Dec 13, 2026), so it is easy to find and stays out of everything else. It was behind
-  // "More" in Connections (Nov 25): many people want a space free of AI, so every part here is still off until turned on.
-  {
-    id: 'ai', label: t('AI'), icon: 'assistant', jump: false,
-    hint: t('AI is optional. Life Is works fully without it. Each part is off until you turn it on, and says what it sends.'),
-    sections: [
-      { id: 'hide-ai', title: t('Hide AI'), words: 'hide ai optional off remove show hidden', render: () => <Rowed><div className="py-2"><HideAi /></div></Rowed> },
-      { id: 'assistant', title: t('AI assistant'), words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Rowed><AssistantService /></Rowed> },
-      { id: 'ai-apps', title: t('Use Life Is from your AI app'), when: server, words: 'ai claude chatgpt connector connect app assistant mcp', render: () => <Rowed><ConnectorService /></Rowed> },
-    ],
-  },
-  {
-    id: 'tools', label: t('Your own tools'), icon: 'chore', jump: false,
-    hint: t('For your own scripts and tools, like Home Assistant. Most homes never need these.'),
-    sections: [
-      { id: 'webhooks', title: t('Webhooks'), words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Rowed><WebhooksService /></Rowed> },
-      { id: 'api-keys', title: t('API keys'), words: 'api key keys token bearer script scripts program developer read change automation curl home assistant hacs', when: server, render: () => <Rowed><ApiKeys /></Rowed> },
-    ],
-  },
-  {
-    id: 'account', label: onDevice() ? t('This device') : t('Account & sign-in'), icon: 'lock',
-    sections: [
-      { id: 'kept-here', title: t('Kept on this device'), words: 'phone device server connect host', when: onDevice, render: () => <KeptHere /> },
-      { id: 'linked', title: t('Connected to your Life Is'), words: 'server disconnect host', when: () => Boolean(linkedServer()), render: () => <Linked /> },
-      { id: 'idle', title: t('Signing out by itself'), words: 'idle timeout log out automatic', when: server, render: () => <SignedOut /> },
-      { id: 'hide-now', title: t('Hide now'), words: 'hide cover screen blank panic privacy quick esc escape sign out', when: () => !isBrowserDemo, render: () => <HideNow /> },
-      { id: 'password', title: t('Password'), words: 'change password', when: server, render: () => <PasswordForm /> },
-      { id: 'security', title: t('Sign-in security'), words: 'two-step 2fa authenticator totp passkey recovery codes fingerprint face webauthn lock', when: server, render: () => <SignInSecurity /> },
-      { id: 'single-sign-on', title: t('Single sign-on'), words: 'sso openid connect oidc authentik authelia pocket id keycloak provider link unlink', when: () => server() && !linkedServer(), render: ({ user }) => <SingleSignOn user={user} /> },
-      { id: 'keys', title: t('Personal keys'), words: 'siri shortcuts voice key keys iphone api token bearer ask speak', render: () => <PersonalKeys /> },
-      { id: 'sign-out', title: t('Sign out'), words: 'log out leave', when: server, render: ({ user, onLogout }) => <Titled title={t('Sign out')} hint={t('Signed in as {name}.', { name: user.username })}><button type="button" onClick={onLogout} className={quietButtonClass}>{t('Sign out')}</button></Titled> },
-    ],
-  },
-  {
-    id: 'data', label: t('Your data'), icon: 'data',
-    sections: [
-      { id: 'unlock', title: t('Unlocking Life Is'), words: 'trial pay price purchase buy free', when: onDevice, render: () => <Unlock /> },
-      { id: 'trash', title: t('Trash'), words: 'trash deleted delete undo bring back restore recover removed bin bring back 30 days', render: () => <Trash /> },
-      { id: 'last-copy', title: t('Your copy'), words: 'last copy made backup download how long ago lost phone remind digest', render: () => <CopyNotice hasBackup={onDevice()} /> },
-      { id: 'backup', title: t('Backups'), words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
-      { id: 'backup-copy', title: t('A second backup copy'), words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
-      { id: 'restore-backup', title: t('Put a backup file back'), words: 'restore backup file lifeis replace nextcloud second copy lost computer died recover passphrase', when: (user) => server() && user.is_admin, render: () => <Plain><RestoreBackup /></Plain> },
-      { id: 'your-files', title: t('Import and export'), words: 'download everything export import bring in zip csv spreadsheet open files data stays with you portable pictures merge', render: () => <YourFiles hasBackup={onDevice()} /> },
-      // Offered only on a Life Is you host, never in the phone app keeping data on the phone: the server has no such address there.
-      { id: 'recipe-books', title: t('Recipes from your books'), words: 'epub book cookbook import ebook drm recipes bring in', when: server, render: () => <RecipeBooksSetting /> },
-      { id: 'recipe-web', title: t('Recipes from a website'), words: 'import url link page photo ocr', render: () => <RecipesFromWeb /> },
-      { id: 'homebox-in', title: t('Things from HomeBox'), words: 'homebox inventory csv import bring in things list other app', render: () => <Titled title={t('Things from HomeBox')} hint={t('Bring in a HomeBox export (a CSV file). You look it over first, and nothing is kept until you say so.')}><HomeboxIn onDone={() => {}} /></Titled> },
-      { id: 'recipes-out', title: t('Download recipes'), words: 'export nextcloud cookbook zip', when: () => !inApp(), render: () => <RecipesOut /> },
-    ],
-  },
-];
+// The groups, their parts and the words that find them are in settingsList.js, which the search at the top reads too.
+// Here is only what each part draws, by its id.
+const DRAWS = {
+  'your-name': () => <YourName />,
+  life: ({ onLifeChanged }) => <Titled title={t('What Life Is looks after')} hint={t('Decides which sections and kinds show first. Nothing is removed by unchecking.')}><LifeAreasPicker onSaved={onLifeChanged} /></Titled>,
+  parts: ({ onLifeChanged }) => <Titled title={t('Parts of Life Is')} hint={t('Turn off what you don’t use. Nothing is deleted, and turning it on brings it all back.')}><PartsSwitches onSaved={onLifeChanged} /></Titled>,
+  tags: () => <TagsSetting />,
+  snap: () => <SnapSetting />,
+  allergies: () => <section className={cardClass}><AllergySetup /></section>,
+  'mail-page': () => <MailSetting />,
+  look: () => <Look />,
+  household: () => <HouseholdPeople />,
+  people: () => <div className="space-y-4"><AddPerson /><PeopleSignIn /></div>,
+  reminders: () => <Titled title={t('Reminders that reach you')}><RemindersSettings /></Titled>,
+  'calendar-link': () => <CalendarLink />,
+  'busy-link': () => <BusyLink />,
+  'other-calendars': () => <Plain><OtherCalendarsService /></Plain>,
+  'what-sends': () => <Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends>{t('See everything this app sends →')}</Link>,
+  weather: () => <Rowed><WeatherService /></Rowed>,
+  mail: () => <Rowed><MailService /></Rowed>,
+  'voice-search': () => <Rowed><PhoneVoiceService /></Rowed>,
+  'apple-watch': () => <Rowed><WatchService /></Rowed>,
+  'cooking-lock-screen': () => <Rowed><CookLockService /></Rowed>,
+  'messages-cards': () => <Rowed><ShareCardsService /></Rowed>,
+  recalls: () => <Rowed><RecallAlertsService /></Rowed>,
+  lookups: () => <Rowed><BookLookupService /></Rowed>,
+  photos: () => <Rowed><PhotoLibraryService /></Rowed>,
+  media: () => <MediaServers />,
+  bank: () => <Rowed><BankReadingService /></Rowed>,
+  'hide-ai': () => <Rowed><div className="py-2"><HideAi /></div></Rowed>,
+  assistant: () => <Rowed><AssistantService /></Rowed>,
+  'ai-apps': () => <Rowed><ConnectorService /></Rowed>,
+  webhooks: () => <Rowed><WebhooksService /></Rowed>,
+  'api-keys': () => <Rowed><ApiKeys /></Rowed>,
+  'kept-here': () => <KeptHere />,
+  linked: () => <Linked />,
+  idle: () => <SignedOut />,
+  'hide-now': () => <HideNow />,
+  password: () => <PasswordForm />,
+  security: () => <SignInSecurity />,
+  'single-sign-on': ({ user }) => <SingleSignOn user={user} />,
+  keys: () => <PersonalKeys />,
+  'sign-out': ({ user, onLogout }) => <Titled title={t('Sign out')} hint={t('Signed in as {name}.', { name: user.username })}><button type="button" onClick={onLogout} className={quietButtonClass}>{t('Sign out')}</button></Titled>,
+  unlock: () => <Unlock />,
+  trash: () => <Trash />,
+  'last-copy': () => <CopyNotice hasBackup={onDevice()} />,
+  backup: () => <DeviceBackup />,
+  'backup-copy': () => <Plain><SecondCopy /></Plain>,
+  'restore-backup': () => <Plain><RestoreBackup /></Plain>,
+  'your-files': () => <YourFiles hasBackup={onDevice()} />,
+  'recipe-books': () => <RecipeBooksSetting />,
+  'recipe-web': () => <RecipesFromWeb />,
+  'homebox-in': () => <Titled title={t('Things from HomeBox')} hint={t('Bring in a HomeBox export (a CSV file). You look it over first, and nothing is kept until you say so.')}><HomeboxIn onDone={() => {}} /></Titled>,
+  'recipes-out': () => <RecipesOut />,
+};
 
 /** Parts that used to be in Connections, and the group each is in now, so an old link still lands on it. */
 const MOVED = { assistant: 'ai', 'ai-apps': 'ai', webhooks: 'tools', 'api-keys': 'tools' };
@@ -256,12 +197,6 @@ function PolicyLink({ small = false }) {
   );
 }
 
-// A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
-const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out', 'trash'];
-const visibleGroups = (user) => GROUPS
-  .map((g) => ({ ...g, sections: g.sections.filter((s) => (!s.when || s.when(user)) && (!user?.kind || user.kind === 'adult' || OWN_ONLY.includes(s.id))) }))
-  .filter((g) => g.sections.length);
-
 export default function Settings({ user, onLogout, onLifeChanged }) {
   const { group: groupId } = useParams();
   const navigate = useNavigate();
@@ -288,10 +223,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   if (owner && owner.id !== groupId) return <Navigate to={`/settings/${owner.id}#${hash}`} replace />;
   if (groupId && !group) return <Navigate to="/settings" replace />;
 
-  const q = query.trim().toLowerCase();
-  const matches = q
-    ? groups.flatMap((g) => g.sections.filter((s) => `${s.title} ${s.words || ''} ${g.label}`.toLowerCase().includes(q)).map((s) => ({ group: g, section: s })))
-    : null;
+  const matches = filterSettings(groups, query, { spanish: language === 'es' });
   const open = (g, s) => { setQuery(''); navigate(s ? `/settings/${g.id}#${s.id}` : `/settings/${g.id}`); };
   // On a phone, /settings is the list of groups and a group opens on its own page. On a wider screen the
   // menu is always there and /settings shows the first group.
@@ -396,7 +328,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           {shown.sections.map((s) => (
             <Fragment key={s.id}>
               {s.under && <h3 className="!mt-5 text-sm font-bold text-life-800 dark:text-life-300" data-settings-under>{t(s.under)}</h3>}
-              <div id={s.id} className="scroll-mt-24">{s.render({ user, onLogout, onLifeChanged })}</div>
+              <div id={s.id} className="scroll-mt-24">{DRAWS[s.id]({ user, onLogout, onLifeChanged })}</div>
             </Fragment>
           ))}
         </div>

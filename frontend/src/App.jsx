@@ -507,7 +507,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             <SectionMenu showing={showing} section={section} atHome={atHome} />
           </div>
           {quickInBar && <QuickButtons onHome={false} />}
-          <div className="shrink-0">{adult && <Search />}</div>
+          <div className="shrink-0">{adult && <Search user={user} />}</div>
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label={t('Hide now')} data-hide-now
