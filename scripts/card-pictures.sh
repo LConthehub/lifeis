@@ -19,9 +19,10 @@ for pair in "CFBundleIdentifier $id" "CFBundleExecutable CardPreview" "CFBundleN
 done
 plutil -insert UILaunchScreen -json '{}' "$app/Info.plist"
 
+# An ordinary iPhone with one screen: a folding one has two, and a screenshot there has to be told which.
 phone="$(xcrun simctl list devices available -j | python3 -c "
-import json, sys
-found = [d['udid'] for name, all in json.load(sys.stdin)['devices'].items() if 'iOS' in name for d in all if d['name'].startswith('iPhone')]
+import json, re, sys
+found = [d['udid'] for name, all in json.load(sys.stdin)['devices'].items() if 'iOS' in name for d in all if re.match(r'iPhone \d+( Pro)?$', d['name'])]
 print(found[-1])")"
 xcrun simctl boot "$phone" || true
 xcrun simctl bootstatus "$phone" -b >/dev/null
