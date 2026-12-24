@@ -27,6 +27,11 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   choose **Done at** the store. The rest of the page waits until you choose **Done**.
 - **Find on this list** on Groceries. It looks through every store, what is in the buggy and the next trip, and can add what
   is not there. The search at the top finds grocery lines too, and opens the list at that line.
+- The search at the top finds settings. Type "password", "dark mode" or "weather" and tap the answer to go straight to that
+  part of Settings. **Find a setting** on the Settings page now knows Spanish words for them too.
+- Voice search in the iPhone and iPad app, and on Android phones that can, with the sound turned into words by the phone
+  itself. It is not sent anywhere. An Android phone that can't is still offered its usual voice typing, which may send the
+  sound to Google and is off until you turn it on.
 - Your AI app can set up a whole repair, or any other project, in one go: the steps in order, the tools and parts it uses
   (linked to the things you own, with where each is kept) and what you still have to pay for. It is told to look at what
   you own before it says to buy something, and never to guess a size. It can check off, change, move and remove steps,

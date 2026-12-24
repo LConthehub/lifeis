@@ -12,6 +12,9 @@
     <!-- The camera reads barcodes and QR codes in the app (Scanner, Scan many). Not required: a phone with no camera still works by typing the number. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- The microphone is for the mic in search, only after a tap. Not required: a device with none still works by typing. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:allowBackup="true"

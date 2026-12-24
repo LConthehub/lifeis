@@ -16,8 +16,8 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
 - `frontend/ios/App/App/MainViewController.swift`: registers the plugins (the iPhone's `MainActivity.java`).
 - `frontend/ios/App/App/LifeIsWatch.swift`: hands the watch what cooking mode shows and hears back what was done
   there. The pages use it through `frontend/src/device/watchCook.js`.
-- `frontend/ios/App/App/LifeIsListen.swift`: voice in cooking mode ("Next step", "Go back"), heard on the device
-  only. The pages use it through `frontend/src/device/cookVoice.js`.
+- `frontend/ios/App/App/LifeIsListen.swift`: voice in cooking mode ("Next step", "Go back") and the mic in search, heard
+  on the device only. The pages use it through `frontend/src/device/cookVoice.js` and `frontend/src/device/listenHere.js`.
 - `frontend/ios/App/Watch/`: the Apple Watch app, target `WatchApp` in the same Xcode project, bundle id
   `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
 - `frontend/ios/App/CookingNow/`: how cooking looks on the Lock Screen and in the watch's Smart Stack (a Live Activity),
@@ -35,9 +35,9 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   purchase" (Android ignores it), and `frontend/src/device/main.jsx` turns on the print plugin for iPhone too.
 - `Info.plist` has four usage lines. The camera (barcodes, QR codes, receipts, recipe cards) is used. Contacts
   was added Dec 15 because Apple rejects any upload whose plugins could ask for it (ITMS-90683): the contact
-  picker hands over one row without asking. The microphone and speech lines are shown when Voice is turned on in
-  cooking mode (Dec 18), and say the sound stays on the device. Voice search is still Android only. Each line
-  must stay true.
+  picker hands over one row without asking. The microphone and speech lines are shown the first time Voice is
+  turned on in cooking mode (Dec 18) or the mic in search is tapped (Dec 23), and say the sound stays on the device.
+  Each line must stay true.
 
 ## What has never been compiled or run
 
@@ -168,7 +168,8 @@ not an outside connection. The watch has no voice of its own: Apple gives watch 
 iPhone app; steps show and follow both ways; Double Tap presses Next step; a timer started on the watch starts on
 the phone and taps the wrist at the end; one tap or two; Voice asks for the microphone and speech once, hears the
 commands over kitchen noise, and does not cut off the timer beeps or music; the orange microphone dot goes out on
-Leave.
+Leave. The mic in search: it asks once, shows the words as they are said, stops after a short silence, works in airplane
+mode, and the orange dot goes out.
 
 **For the next TestFlight upload:** Apple needs the watch app's id (`living.lifeis.app.watchkitapp`). The upload
 job signs with the API key and should register it by itself; if it refuses, add the id by hand on
@@ -362,9 +363,10 @@ TestFlight works.
   iPhone is seen by `query()` (the entitlement is gone), and by the update listener, which finishes the transaction and
   tells the pages to ask again (`purchaseCompleted`), as it does for a purchase approved later.
 - The camera line says nothing is sent anywhere. That matches how scanning works now (on the device).
-- Voice search is Android only in the code (`frontend/src/device/phoneVoice.js`). On iPhone the mic is not
-  offered. Turning it on later needs two `Info.plist` lines (microphone, speech) and new words on screen,
-  because Apple's speech service can send the sound to Apple.
+- Voice search on iPhone and iPad (added after 1.0.11) is heard by the device itself, through `hear` in
+  `LifeIsListen.swift` and `frontend/src/device/listenHere.js`. Every request sets `requiresOnDeviceRecognition`, and
+  a device that cannot do that for the app's language shows no mic. The two `Info.plist` lines (microphone, speech) say
+  so. Before the version with it goes to Apple, change the App Review notes, which say voice search is not on iPhone.
 - Version is still 1.0.3 (build 4). Android is at 1.0.9 (10). Raise it before the first TestFlight upload.
 
 ## Buttons on reminders (Dec 18)
