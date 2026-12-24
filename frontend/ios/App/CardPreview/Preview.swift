@@ -97,11 +97,11 @@ private func report() -> String {
 }
 
 private func pixel(_ image: UIImage, _ x: CGFloat, _ y: CGFloat) -> UInt32 {
-    var bytes = [UInt8](repeating: 0, count: 4)
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     // One point of the picture, moved to the only point there is. Core Graphics counts from the bottom.
     context.draw(image.cgImage!, in: CGRect(x: -x, y: y - image.size.height + 1, width: image.size.width, height: image.size.height))
+    let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
     return UInt32(bytes[0]) << 16 | UInt32(bytes[1]) << 8 | UInt32(bytes[2])
 }
 
