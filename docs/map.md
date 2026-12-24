@@ -55,8 +55,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   turns it on)
 - Tests: `core/tests/home.test.ts`, `dashboard.test.ts`, `dontForget.test.ts`; `server/tests/homeQueries.test.ts`
   (how many database queries the front page costs on the phone)
-- Quick buttons (Shop, Cook, the project being worked on): `frontend/src/components/QuickButtons.jsx`, a row in the bar on
-  Home and one gold button on every other page, adults only. `GET /api/home/quick` (`core/src/quick.ts`) says which
+- Quick buttons (Shop, Cook, the project being worked on): `frontend/src/components/QuickButtons.jsx`, in the top bar on
+  Home (beside "Life is home" from 768px up, a second line on a phone) and one gold button on every other page, adults only. `GET /api/home/quick` (`core/src/quick.ts`) says which
   buttons a person gets and what they lead to; `frontend/src/quickCook.js` picks today's meal by the hour. Their gold
   icon is `quick` in `components/Icon.jsx`, a stand-in until the owner draws one. Tests: `core/tests/quick.test.ts`,
   walk-through `quick-buttons`

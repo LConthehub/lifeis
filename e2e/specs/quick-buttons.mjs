@@ -1,4 +1,5 @@
-// The quick buttons and the find box. On Home, a row in the top bar: Shop, Cook, and the project being worked on. On every
+// The quick buttons and the find box. On Home, in the top bar (beside "Life is home" from 768px up, a second line on a phone):
+// Shop, Cook, and the project being worked on. On every
 // other page one gold button opens the same three. Shop opens the list ready for the store, Cook opens cooking mode at
 // today's meal, and the find box and the top search both find a line on the grocery list.
 // Pictures in e2e/shots: quick-*.png, at phone and tablet size, light and dark.
@@ -24,7 +25,7 @@ const menu = page.locator('[data-quick-menu]');
 /** The bar: everything in its first line sits on one line and inside the screen, and the page does not scroll sideways. */
 const bar = () => page.evaluate(() => {
   const line = document.querySelector('[data-bar-line]');
-  const parts = [...line.querySelectorAll('a, button')].filter((el) => el.offsetParent !== null && !el.closest('[data-quick-menu]')).map((el) => el.getBoundingClientRect());
+  const parts = [...line.querySelectorAll('a, button')].filter((el) => el.offsetParent !== null && !el.closest('[data-quick-menu]') && !(window.innerWidth < 768 && el.closest('[data-quick-row]'))).map((el) => el.getBoundingClientRect());
   const mid = parts.map((r) => (r.top + r.bottom) / 2);
   return { one: Math.max(...mid) - Math.min(...mid) < 8, inside: parts.every((r) => r.left >= 0 && r.right <= window.innerWidth + 0.5), wide: document.documentElement.scrollWidth <= window.innerWidth,
     apart: parts.every((r, i) => i === 0 || r.left >= parts[i - 1].right - 0.5) };
@@ -59,6 +60,10 @@ say('there is no gold button on Home', (await gold.count()) === 0);
 const small = await row.locator('a, button').evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().height < 43.5).length);
 say('the row is one line of 44px buttons', small === 0 && await row.evaluate((el) => new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().top))).size === 1));
 await barOk('Home at 375');
+const beside = () => page.evaluate(() => { const a = document.querySelector('[data-life-sentence]').getBoundingClientRect(); const b = document.querySelector('[data-quick-row]').getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 8 && b.left >= a.right - 0.5; });
+say('on a phone they are on a line of their own', !(await beside()));
+for (const [width, height] of [[768, 1024], [834, 1194], [1194, 834]]) { await size(width, height); say(`at ${width} they sit beside Life is home`, await beside()); await barOk(`Home at ${width}`); }
+await size(375, 812);
 await snap('home-phone-light'); await dark(true); await snap('home-phone-dark'); await dark(false);
 await size(820, 1180); await snap('home-ipad-light'); await dark(true); await snap('home-ipad-dark'); await dark(false);
 await size(320, 640); await barOk('Home at 320'); await size(375, 812);
@@ -82,6 +87,8 @@ await snap('page-phone-light');
 await gold.click(); await wait(500);
 say('it opens the same three: ' + flat(await menu.innerText()), flat(await menu.innerText()) === 'Shop Cook Dishwasher repair');
 say('the menu is inside the screen', await menu.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }));
+const under = () => page.evaluate(() => { const b = document.querySelector('[data-quick-gold] > button').getBoundingClientRect(); const m = document.querySelector('[data-quick-menu]').getBoundingClientRect(); return m.left >= 0 && m.right <= window.innerWidth && m.left <= b.left && m.right >= b.right - 0.5 && m.top >= b.bottom - 2 && m.top - b.bottom < 12; });
+say('and it is right under the button', await under());
 await snap('menu-phone-light'); await dark(true); await snap('menu-phone-dark'); await dark(false);
 await page.keyboard.press('Escape'); await wait(200);
 say('Escape closes it and goes back to the button', (await menu.count()) === 0 && await gold.evaluate((el) => el === document.activeElement));
@@ -89,7 +96,7 @@ await gold.click(); await wait(200); await page.locator('main').click({ position
 say('a tap elsewhere closes it', (await menu.count()) === 0);
 await size(820, 1180); await gold.click(); await wait(400); await barOk('The week at 820');
 await snap('menu-ipad-light'); await dark(true); await snap('menu-ipad-dark'); await dark(false); await page.keyboard.press('Escape');
-await size(1194, 834); await gold.click(); await wait(400); await barOk('The week at 1194'); await snap('menu-ipad-landscape-light'); await page.keyboard.press('Escape'); await size(375, 812);
+await size(1194, 834); await gold.click(); await wait(400); await barOk('The week at 1194'); say('at 1194 the menu is under the button', await under()); await snap('menu-ipad-landscape-light'); await page.keyboard.press('Escape'); await size(375, 812);
 // Every theme: the words on the gold and the green can be read (4.5 to 1).
 const contrast = (el) => el.evaluate((node) => {
   const nums = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);

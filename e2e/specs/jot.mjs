@@ -51,6 +51,8 @@ await page.reload(); await wait(1000);
 
 // ---------- the page ----------
 await page.locator('[data-card="jot"]').getByRole('link', { name: /All your jottings/ }).click(); await wait(1000);
+say('the header says Life is jotting', /jotting/.test(await page.locator('[data-life-sentence]').innerText()));
+say('Scan a note is a camera inside the box', await page.getByRole('button', { name: 'Scan a note' }).evaluate((b) => { const i = b.parentElement.querySelector('input').getBoundingClientRect(); const r = b.getBoundingClientRect(); return r.right <= i.right + 0.5 && r.left > i.left + i.width / 2 && r.height >= 43.5; }));
 say('the link opens the Jottings page', new URL(page.url()).pathname === '/jottings' && await page.getByRole('heading', { name: 'Jottings' }).isVisible());
 say('it says only you can see them, and makes no promise about the person in charge', /Only visible to you\./.test(await page.locator('[data-jottings-private]').innerText()) && !/person in charge/.test(await page.locator('[data-jottings-private]').innerText()));
 const rows = page.locator('li[data-jotting]:visible');

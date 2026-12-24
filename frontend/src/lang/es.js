@@ -10,6 +10,7 @@ export default {
   'budgeted': 'en presupuesto',
   'entertaining': 'con ocio',
   'home': 'en casa',
+  'jotting': 'anotando',
   'Home and sections': 'Inicio y secciones',
   'Sections': 'Secciones',
   'Choose a section': 'Elige una sección',
