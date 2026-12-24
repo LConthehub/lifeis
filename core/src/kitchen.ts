@@ -106,7 +106,7 @@ const WEEK_TEMPLATES = 'week_templates';
 const MAX_TEMPLATES = 50;
 
 
-type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo' | 'go_to' | 'starred'> & { tags: string | null; photo_added_at: string | null; go_to: number };
+type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo' | 'go_to' | 'starred' | 'from_book'> & { tags: string | null; photo_added_at: string | null; go_to: number };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
 type PantryRow = Omit<PantryItem, 'snap' | 'snap_fix' | 'needs_name' | 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number; needs_name: number; snap_fix: string | null };
 /** One part of a food as kept. `id` 0 is the one batch of a food that was never split (its days live on the pantry row). */
@@ -514,6 +514,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
       showing_servings: servings || row.servings,
       tags: tagged.map((t) => t.name),
       tag_list: tagged,
+      from_book: row.tags === BOOK_FLAG,
     };
   }
 

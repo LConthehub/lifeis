@@ -6,6 +6,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- Messages cards on the iPhone match your theme, light or dark, with its colors and fonts. So do the screens where you pick
+  and open one. A recipe that came out of a book is no longer offered there.
 - Pasting a grocery list copied from an AI app: when its things have list marks, the talk around them, bold headings and
   code marks are left out.
 - A new look, starting with Home: a rust, orange and gold stripe under the top bar, big headings with a soft gold
@@ -18,6 +20,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
+  goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
+  sends nothing itself.
 - The phone app now and then lets the store show its own rating box, after you finish cooking on three different days, and
   then not again for about four months. Nothing is asked first and nothing is offered for a rating.
 - Web addresses in notes are links. Tap one in a project, a thing, a recipe, a plan, a jotting or any other note you wrote,

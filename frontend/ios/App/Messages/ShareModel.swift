@@ -85,6 +85,21 @@ struct ShareWords {
     var checkOff: String { return get("checkOff", "Check it off my list") }
     var actionSaved: String { return get("actionSaved", "Saved. Life Is does it the next time it opens.") }
 
+    var tapToVote: String { return get("tapToVote", "Tap to vote") }
+    var back: String { return get("back", "Back") }
+
+    /// What a card is, on its bar.
+    func kind(_ k: String) -> String {
+        switch k {
+        case "list": return get("kindList", "List")
+        case "recipe": return get("kindRecipe", "Recipe")
+        case "event": return get("kindEvent", "Event")
+        case "vote": return vote
+        case "grab": return grab
+        default: return ""
+        }
+    }
+
     func winnerSoFar(_ title: String) -> String {
         return get("winnerSoFar", "Winner so far: {title}").replacingOccurrences(of: "{title}", with: title)
     }
@@ -94,6 +109,10 @@ struct ShareWords {
         return withCount("linesN", "{n} lines", n)
     }
     func andMore(_ n: Int) -> String { return withCount("andMore", "and {n} more", n) }
+    func stepCount(_ n: Int) -> String {
+        if n == 1 { return get("steps1", "1 step") }
+        return withCount("stepsN", "{n} steps", n)
+    }
     func votes(_ n: Int) -> String {
         if n == 1 { return get("vote1", "1 vote") }
         return withCount("voteN", "{n} votes", n)
@@ -121,6 +140,14 @@ struct PictureEvent: Decodable {
     var id: String?
     var title: String?
     var when: String?
+    /// The time alone, as it is written at the end of `when`. Missing on an all-day event.
+    var time: String?
+}
+
+/// The look chosen in Life Is: the theme's id, and "light", "dark" or "system" (as this iPhone is set).
+struct PictureLook: Decodable {
+    var theme: String?
+    var mode: String?
 }
 
 struct PictureMeal: Decodable {
@@ -136,6 +163,7 @@ struct SharePicture: Decodable {
     var recipes: [PictureRecipe]?
     var events: [PictureEvent]?
     var meals: [PictureMeal]?
+    var look: PictureLook?
 
     /// Older than 24 hours (or with no time at all): not to be used. Life Is makes a new one whenever it opens.
     var isStale: Bool {
@@ -181,9 +209,15 @@ struct Card: Codable, Equatable {
     var rid: [Int] = []
     /// A grab: the sender's grocery line id (0 when unknown). Only meaningful in the sender's Life Is.
     var gid: Int = 0
+    /// An event: the time alone, when `wh` ends with it.
+    var tm: String = ""
+    /// The sender's theme, by its id, and whether it was dark. Every phone has the colors of every theme, so none
+    /// travel. A card from before Dec 2026 has neither. A vote or a "Got it" keeps the look the card was sent with.
+    var th: String? = nil
+    var dk: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
-        case v, k, id, ti, ln, st, more, moreSteps, wh, opts, votes, got, rid, gid
+        case v, k, id, ti, ln, st, more, moreSteps, wh, opts, votes, got, rid, gid, tm, th, dk
     }
 
     init(kind: String, title: String) {
@@ -208,6 +242,9 @@ struct Card: Codable, Equatable {
         got = try c.decodeIfPresent(Bool.self, forKey: .got) ?? false
         rid = try c.decodeIfPresent([Int].self, forKey: .rid) ?? []
         gid = try c.decodeIfPresent(Int.self, forKey: .gid) ?? 0
+        tm = try c.decodeIfPresent(String.self, forKey: .tm) ?? ""
+        th = try c.decodeIfPresent(String.self, forKey: .th)
+        dk = try c.decodeIfPresent(Bool.self, forKey: .dk)
     }
 
     // The size and the address
@@ -278,6 +315,8 @@ struct Card: Codable, Equatable {
         c.votes = kept
         c.rid = Array(rid.prefix(c.opts.count)).map { max($0, 0) }
         c.gid = max(gid, 0)
+        c.tm = cutText(tm, 40)
+        if let name = th, cardThemes[name] == nil { c.th = nil }   // a theme this version does not have
         return c
     }
 

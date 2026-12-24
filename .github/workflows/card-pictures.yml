@@ -1,0 +1,70 @@
+name: Card pictures
+
+# What this does: draws every message card in every theme, on an iPhone Simulator and in Chrome (the Android picture), so a change to
+# them can be looked at without a phone. The pictures are under the run's Artifacts for 7 days. It also opens the
+# Messages screens. It signs nothing, uses no key or secret, and puts nothing live.
+#
+# When it runs: on a push that changes the cards. Cost: free on a public repository with the "xcode-27" label. Never
+# change it to "xcode-27-xlarge" (billed).
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "frontend/ios/App/Messages/**"
+      - "frontend/ios/App/CardPreview/**"
+      - "frontend/src/cardPicture.js"
+      - "frontend/src/cardLooks.js"
+      - "scripts/card-pictures.sh"
+      - "e2e/card-shots.mjs"
+      - ".github/workflows/card-pictures.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: card-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw the cards in the Simulator
+        run: bash scripts/card-pictures.sh pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-cards
+          path: pictures
+          retention-days: 7
+          if-no-files-found: ignore
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - name: Draw the cards in Chrome
+        run: node e2e/card-shots.mjs pictures
+        env:
+          E2E_CHANNEL: chrome
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-cards
+          path: pictures
+          retention-days: 7
+          if-no-files-found: ignore

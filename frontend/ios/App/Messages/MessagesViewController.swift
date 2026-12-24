@@ -63,11 +63,13 @@ class MessagesViewController: MSMessagesAppViewController {
             // Too old to use: nothing is offered, and the screen asks the person to open Life Is.
             model.picture = nil
             model.stale = true
+            model.staleLook = found.look
             model.staleWords = found.words
         } else {
             model.picture = loaded
             model.stale = false
             model.staleWords = nil
+            model.staleLook = nil
         }
         if let selected = conversation?.selectedMessage,
            let url = selected.url,
@@ -91,15 +93,28 @@ class MessagesViewController: MSMessagesAppViewController {
         }
     }
 
+    /// The look picked in Life Is, as this phone shows it now.
+    private func ownLook() -> CardLook {
+        return model.ownLook(dark: traitCollection.userInterfaceStyle == .dark)
+    }
+
     /// Puts the card into the message box. The person presses send themselves.
-    private func put(_ card: Card, session: MSSession?) {
+    private func put(_ given: Card, session: MSSession?) {
+        // A new card takes this person's look. One that comes back with a vote or "Got it" keeps the look it had.
+        var card = given
+        if card.th == nil || card.dk == nil {
+            let mine = ownLook()
+            card.th = mine.id
+            card.dk = mine.dark
+        }
         guard let conversation = activeConversation, let url = card.url() else { return }
         let words = model.words
         let message = MSMessage(session: session ?? MSSession())
         let layout = MSMessageTemplateLayout()
-        layout.caption = card.caption(words)
-        layout.subcaption = card.subcaption(words)
+        // The picture is the whole card, so there are no lines under it. VoiceOver reads the label instead.
+        layout.image = CardPicture.draw(card.face(words), CardLook(card.th, dark: card.dk ?? false))
         message.layout = layout
+        message.accessibilityLabel = "Life Is, " + card.summary(words)
         message.url = url
         message.summaryText = card.summary(words)
         conversation.insert(message) { _ in }
