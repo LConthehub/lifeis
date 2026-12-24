@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pr42-pictures
+  cancel-in-progress: true
+
 env:
   TZ: America/Los_Angeles
   E2E_CHANNEL: chrome
