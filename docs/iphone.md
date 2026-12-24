@@ -27,7 +27,7 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `App/LifeIsCooking.swift` starts and ends it. See "Cooking that stays" below.
 - `frontend/ios/App/Shared/CookGlance.swift`: the few words about cooking that may show outside cooking mode. Built into
   the iPhone app, `CookingNow`, the watch app and `WatchFace`.
-- `frontend/ios/App/WatchFace/`: the watch face pieces "What's next", "Cooking" and "Groceries", target `WatchFace` (WidgetKit), bundle id
+- `frontend/ios/App/WatchFace/`: the one Life Is watch face piece, target `WatchFace` (WidgetKit), bundle id
   `living.lifeis.app.watchkitapp.face`, embedded in the watch app. See "What's next on the watch face" below.
 - `frontend/ios/App/LifeIs.storekit`: two pretend products (the unlock and the $0 trial), for trying the pay screen in the Simulator.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
@@ -296,6 +296,32 @@ on the person's day. It is its own target, `WatchFace` (a WidgetKit extension fo
   rules, `faceWords`, no titles in counts mode, the empty picture). Not seen: the target compiling, the extension
   loading on a watch, the App Group on a signed build, the timeline dropping a passed item, and how it looks on each
   face.
+
+### The new watch navigation (built Dec 23, 2026, on branch `watch-navigation`)
+
+This replaces what the sections above say about the watch's pages, where it opens, and the face pieces. Compiles in the
+cloud check; not tried on a real watch. The page side is checked by `watch-home.mjs` and `cooking-watch.mjs`.
+
+- **Pages.** Home, then one page at a time (`WatchRoot` in `HomeScreens.swift`). Home shows what was opened last (a store
+  trip, a dish, a project), or dinner, over four boxes. Nothing moves the person to another page by itself.
+- **Store trip.** Started on the watch. `{ kind: 'trip', store }` sets the same "shopping at" the Groceries page uses.
+  Each line carries its `store`. "Done shopping" closes the trip on the watch only; spending is written on the phone.
+- **The count.** A check or added line made on the watch is held until a picture says `heard` is at or past it, for a
+  day at most. It is on disk, so closing the watch app does not lose it.
+- **Dinner.** The picture carries tonight's recipe steps (`dinner`), so it can be started and followed with the phone
+  locked. The place goes back as any other; cooking mode follows when it is next open.
+- **Timers.** Ones started on the watch run on the watch, with its own notice. The phone does not show them.
+- **Find.** The picture carries your own things with their places (`things`, at most 300, no guns or ammunition). The
+  words are matched on the watch.
+- **Size.** `watchHome.js` keeps the picture under 40,000 bytes by cutting things, then pantry foods.
+- **Kept on the watch.** `face` and `glance` for the watch face, and `kept` (what is open, what the phone has not dealt
+  with yet, with the words of lines added there), all in the App Group. Another person signing in, or signing out,
+  clears `kept`.
+- **Face piece.** One, kind `LifeIsNext`. The "Cooking" and "Groceries" pieces are gone, so a face that had one shows
+  an empty spot there.
+- **To check on a real watch:** the four boxes fit on the smallest and largest watch; Back from each page; a trip in
+  airplane mode keeps its count after closing the app; a dinner started with the phone locked; a watch timer taps the
+  wrist; "Add or find" and Find by dictation; the face piece in each state and what a tap opens.
 
 ## Apple Watch (sized Dec 15, 2026; the cooking remote was built Dec 18, the rest is not)
 

@@ -62,13 +62,21 @@ In the iPhone app, turn on **Cooking on the Lock Screen** in Settings. While you
 
 ### On an Apple Watch
 
-In the iPhone app, turn on **Apple Watch** in Settings. Then, while you cook, the watch opens on your step, with **Next step**, **Back** and the step's timer. Swipe up or down, or turn the Crown, for **Timers**, **Groceries** and the other pages. Timers still running stay on the watch after you leave the cooking view.
+In the iPhone app, turn on **Apple Watch** in Settings. The watch opens on Home. What you have open is on top: a store trip, the dish you are cooking or a project. With nothing open, it shows dinner. Under it are four boxes. **Find** and **More** are always two of them. The other two come from **Shop**, **Cook** and **Timers**.
 
-You can put **Cooking** and **Groceries** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. Cooking shows your step, or the timer that ends next. Groceries shows how many things are left to buy. A tap opens that page.
+- **Shop:** pick a store, check things off, and tap **Done shopping** at the end. **Add or find** takes what you say or scribble.
+- **Cook:** follow your step with **Next step** and **Back**, or start tonight's dinner right from the watch.
+- **Timers:** see what is running, or start one.
+- **Find:** say the name of one of your things to see where it is.
+- **More:** **Today**, **Out of it** and **Projects**.
 
-The watch app and the Lock Screen use the colors of the theme you picked in Settings, in its dark version. The pieces on your watch face keep the colors of the face.
+A page stays until you go Back or tap Done.
 
-Other people can see your watch face, so it shows no recipe names or steps unless your reminders say what each thing is.
+You can put **Life Is** on a watch face. Press and hold the face, then choose **Edit**, **Complications** and **Life Is**. It shows what you have open, or what is next, and a tap opens that page.
+
+The watch app and the Lock Screen use the colors of the theme you picked in Settings, in its dark version. The piece on your watch face keeps the colors of the face.
+
+Other people can see your watch face, so it shows no names of recipes, stores or projects unless your reminders say what each thing is.
 
 ### Timers
 

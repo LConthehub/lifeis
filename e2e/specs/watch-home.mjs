@@ -173,7 +173,7 @@ for (const text of ['Watch walk sand', 'Watch walk stain', 'Watch walk mount', '
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1500);
 pic = await last();
 const mine = (pic.projects ?? []).find((p) => p.id === project.id);
-check('the picture carries the project with its next 3 steps not done, in order (id and text only)', Boolean(mine) && mine.name === 'Watch walk shelf' && JSON.stringify(mine.steps.map((x) => x.id)) === JSON.stringify(stepIds.slice(0, 3)) && mine.steps.every((x) => Object.keys(x).sort().join() === 'id,text') && Object.keys(mine).sort().join() === 'id,name,steps', JSON.stringify(mine));
+check('the picture carries the project with its next steps not done (6 at most), in order, with how far along it is', Boolean(mine) && mine.name === 'Watch walk shelf' && JSON.stringify(mine.steps.map((x) => x.id)) === JSON.stringify(stepIds.slice(0, 6)) && mine.steps.every((x) => Object.keys(x).sort().join() === 'id,text') && Object.keys(mine).sort().join() === 'done,id,name,steps,total' && mine.done === 0 && mine.total === 4, JSON.stringify(mine));
 check('and at most 12 projects, with the watch\'s words for the page', pic.projects.length <= 12 && pic.words.projects === 'Projects' && Boolean(pic.words.noProjectSteps));
 const readsBefore = projectReads.length;
 await wait(2200);   // four passes at half a second, with nothing changed
@@ -200,6 +200,37 @@ shelf = await send('GET', `/api/projects/${project.id}`);
 check('a wrong stamp, an unknown step or project, and a replayed event change nothing and make no change request', posts.length === stepPosts && shelf.steps.filter((x) => x.done_on).length === 1, posts.slice(stepPosts).join('; '));
 check('a fresh picture still follows them', (await last()).projects.some((p) => p.id === project.id));
 await send('DELETE', `/api/projects/${project.id}`);
+
+// ---- Stores, things, tonight's dinner and the receipt the watch gets back ----
+const soap = (await listed()).find((g) => g.label === 'Watch walk oats');
+await send('PUT', '/api/shopping/settings', { store: 'Watch walk Market' });
+await send('PUT', `/api/shopping/move/${soap.id}`, { store: 'Watch walk Market' });
+await send('PUT', '/api/shopping/settings', { store: null });
+const shed = (await send('POST', '/api/things/places', { name: 'Watch walk closet' })).find((p) => p.name === 'Watch walk closet');
+await send('POST', '/api/things/catalog/make', { key: 'kitchen.cookware' });
+const kind = (await send('GET', '/api/things/kinds')).find((k) => k.name === 'Cookware');
+const drill = await send('POST', '/api/things/items', { kind_id: kind.id, name: 'Watch walk drill', place_id: shed.id });
+const recipe = await send('POST', '/api/kitchen/recipes', { title: 'Watch walk Soup', ingredients_text: '1 onion', steps_text: 'Chop the onion.\n\nSimmer for 20 minutes.' });
+const stew = await send('GET', '/api/kitchen/plan?start=' + today + '&days=1');
+for (const m of stew.filter((x) => x.meal === 'dinner')) await send('DELETE', `/api/kitchen/plan/${m.id}`);
+const supper = await send('POST', '/api/kitchen/plan', { day: today, meal: 'dinner', recipe_id: recipe.id });
+await wait(1800);
+pic = await last();
+check('the picture offers the stores, and a line says which store it is for', pic.stores.includes('Watch walk Market') && pic.groceries.find((g) => g.id === soap.id)?.store === 'Watch walk Market', JSON.stringify([pic.stores, pic.groceries.slice(0, 3)]));
+const found = pic.things.find((x) => x.id === drill.id);
+check('the picture carries your things with where they are (id, name and place only)', Boolean(found) && found.place.includes('Watch walk closet') && Object.keys(found).sort().join() === 'id,name,place', JSON.stringify(pic.things));
+check('tonight\'s dinner comes with its steps, so the watch can start it', pic.dinner?.id === recipe.id && pic.dinner.steps.length === 2 && pic.dinner.steps[1].min === 20, JSON.stringify(pic.dinner));
+const tapped = Date.now();
+await page.evaluate((at) => window.playWatch.send({ kind: 'trip', store: 'Watch walk Market', at }), tapped);
+await wait(1500);
+check('starting a store trip on the watch picks that store in Life Is', (await send('GET', '/api/shopping')).store === 'Watch walk Market');
+check('and the picture says it has dealt with it', (await last()).heard >= tapped, `${(await last()).heard} < ${tapped}`);
+await page.evaluate(() => window.playWatch.send({ kind: 'trip', store: 'Somewhere never listed', at: Date.now() })); await wait(1200);
+check('a store Life Is does not list changes nothing', (await send('GET', '/api/shopping')).store === 'Watch walk Market');
+await send('PUT', '/api/shopping/settings', { store: null });
+await send('DELETE', `/api/kitchen/plan/${supper.id}`);
+await send('DELETE', `/api/kitchen/recipes/${recipe.id}`);
+await send('DELETE', `/api/things/items/${drill.id}`);
 
 // ---- What's next on the watch face ----
 const clockOf = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
