@@ -73,7 +73,7 @@ export const THEMES = {
   // Blush is too dark to hold the app's small gray words, green words and red error words (under 4.5 to 1), so light
   // boxes are magnolia with a moss edge, and blush is the shadow under the headings and the spot you are on.
   azalea: {
-    name: 'Azalea Swamp Princess', free: false,
+    name: 'Azalea Swamp Princess', free: false, hidden: true, // held back (Dec 24, 2026): take `hidden` out and run this to offer it
     fonts: { display: '"Fraunces Variable"', sans: '"Nunito Variable"' }, corner: 20, shadow: 'offset', edge: 'line',
     light: { page: '#FBF1EC', box: '#FBF1EC', line: '#9AA38B', bar: '#2F4A3A', barText: '#FBF1EC', mark: '#F6C4D6', title: '#D94F87', titleShade: '#F6C4D6', head: '#2F4A3A', headShade: '#F6C4D6', text: '#3B2A20', quiet: '#2F4A3A', link: '#2F4A3A', glow: '#D94F87',
       hue: { life: ['#2F4A3A', 0.9], honey: ['#D94F87', 0.8], plum: ['#D94F87', 1], avocado: ['#2F4A3A', 0.9], gray: ['#3B2A20', 1] } },
@@ -317,7 +317,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!only) {
     writeFileSync(new URL('../src/themes.css', import.meta.url), css());
     // The list Settings shows: names, free or not, fonts, and a few flat colors for each sample.
-    const list = Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, free: t.free, display: t.fonts.display, sans: t.fonts.sans,
+    const list = Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, free: t.free, ...(t.hidden ? { hidden: true } : {}), display: t.fonts.display, sans: t.fonts.sans,
       light: { page: t.light.page, box: t.light.box, bar: t.light.bar, barText: t.light.barText, title: t.light.title, text: t.light.text },
       dark: { page: t.dark.page, box: check(id).box, bar: t.dark.bar, barText: t.dark.barText, title: t.dark.title, text: t.dark.text } }));
     writeFileSync(new URL('../src/themeList.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand.\nexport const THEME_LIST = ${JSON.stringify(list, null, 1)};\n`);

@@ -26,7 +26,7 @@ export const GROUPS = [
       { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', es: 'snap ebt cupones alimentos comida beneficios compras' },
       { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', es: 'alergia alergias alérgeno leche huevos cacahuates nueces trigo soya pescado mariscos ajonjolí sustituir' },
       { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', es: 'correo bandeja cartas mensajes leer' },
-      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language plain cyberpunk schoolroom terminal cutesy azalea swamp princess pink magnolia font ticker moving line scroll', es: 'tema temas modo oscuro claro noche día color colores apariencia letra idioma español inglés cinta' },
+      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language plain cyberpunk schoolroom terminal cutesy font ticker moving line scroll', es: 'tema temas modo oscuro claro noche día color colores apariencia letra idioma español inglés cinta' },
     ],
   },
   {

@@ -119,6 +119,7 @@ export const THEME_LIST = [
   "id": "azalea",
   "name": "Azalea Swamp Princess",
   "free": false,
+  "hidden": true,
   "display": "\"Fraunces Variable\"",
   "sans": "\"Nunito Variable\"",
   "light": {
