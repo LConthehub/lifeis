@@ -6,6 +6,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- On **The week**, every meal still to cook has **Cook this meal**, not only planned recipes. A meal with no recipe opens
+  cooking mode with its name and note, a timer and **Done cooking**. The button opens the dish you tapped first, and a
+  dinner no longer opens a dish planned for any time.
 - **What Life Is sends** in the phone apps also lists the store's rating box and, on Android, the voice file for search.
 - The store's rating box is only asked for on an adult's sign-in.
 - The picture made for **Send a card** on Android is cleared when you open Life Is again or sign out.

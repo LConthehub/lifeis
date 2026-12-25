@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
+import NoteText from './NoteText';
 import { StepTimer } from './CookTimers';
 import UnlockButtons from './UnlockButtons';
 import { useAboveKeyboard } from '../keyboard.js';
@@ -14,6 +15,7 @@ import { saidUse, withoutNumber } from '../cookShape';
  * the footer is Next step and one slim row, and the rest is behind More (`shape`, from cookShape.js). The words of the recipe do
  * nothing when touched here.
  * "All steps": every step beside the ingredients, with a large box to tick on each, as the cooking view always looked.
+ * A planned meal with no recipe has neither: MealAlone shows its name and note, a timer and Done cooking.
  *
  * `act` holds what the buttons do (the cooking screen owns the dish, keeps its place and the undo).
  */
@@ -188,6 +190,25 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady, shape }) {
             <button type="button" onClick={act.finish} className={smallClass}>{t('Done cooking')}</button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** A planned meal with no recipe. `onAdd` is the phone's Add a dish, which a tablet has at the top; a note is hidden once signed out. */
+export function MealAlone({ dish, cook, act, shape, signedOut, onAdd }) {
+  const phone = shape !== 'tablet';
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-meal-alone>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-step-area>
+        <h1 className={`break-words leading-snug text-gray-900 dark:text-life-50 ${phone ? 'text-3xl' : 'text-4xl'}`}>{dish.title}</h1>
+        {dish.note && !signedOut && <p className="mt-3 whitespace-pre-wrap break-words text-xl text-gray-900 dark:text-life-50" data-meal-alone-note><NoteText of={dish.note} /></p>}
+        <p className="mt-3 text-base text-gray-700 dark:text-life-100">{t('This meal has no recipe, so there are no steps.')}</p>
+        {onAdd && <button type="button" onClick={onAdd} className={`${quiet} mt-3 rounded-full px-5`}>{t('Add a dish')}</button>}
+      </div>
+      <div className="shrink-0 space-y-2 border-t border-life-200 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 dark:border-life-600" data-footer>
+        <StepTimer key={dish.id} step={{ timer_minutes: null }} name={dish.title} cook={cook} bare />
+        <button type="button" onClick={act.finish} className={`${nextClass} w-full ${shape === 'wide' ? 'min-h-[56px] text-xl' : 'min-h-[72px] text-2xl'}`}>{t('Done cooking')}</button>
       </div>
     </div>
   );

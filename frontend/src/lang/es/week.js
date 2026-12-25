@@ -40,7 +40,7 @@ export default {
   'When you eat it, and things to do ahead': 'Cuándo se come, y lo que hay que hacer antes',
   'Prep for {title}': 'Preparar {title}',
   'Cook this meal': 'Cocinar esta comida',
-  'Cook this meal: {meal} on {day}': 'Cocinar esta comida: {meal}, {day}',
+  'Cook this meal: {meal}, {title}, on {day}': 'Cocinar esta comida: {meal}, {title}, {day}',
   'Ate it': 'Comido',
   'Close it as eaten': 'Cerrarlo como comido',
   'Take what it used out of the pantry': 'Sacar de la despensa lo que usó',
