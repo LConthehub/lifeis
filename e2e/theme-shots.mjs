@@ -108,7 +108,7 @@ try {
   await page.goto(demo.base + '/settings/home'); await page.waitForTimeout(1300);
   const choices = page.locator('[data-theme-choices]');
   await choices.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/picker-classic-light.png` });
-  check('Settings > Look shows seven themes', (await choices.getByRole('radio').count()) === 7);
+  check('Settings > Look shows six themes, and not the one held back', (await choices.getByRole('radio').count()) === 6 && (await choices.getByRole('radio', { name: 'Azalea Swamp Princess' }).count()) === 0);
   check('Classic is checked to begin with', await choices.getByRole('radio', { name: 'Classic' }).isChecked());
   await choices.getByRole('radio', { name: 'Cyberpunk' }).check(); await page.waitForTimeout(300);
   await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/picker-cyber-light.png` });
