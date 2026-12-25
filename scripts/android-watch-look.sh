@@ -50,8 +50,9 @@ adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 
 open() { adb shell input keyevent KEYCODE_WAKEUP; adb shell am start -W -n "$app/$screens.GroceryActivity"; }
-open
-check "a new watch says what to turn on" "Android watch" 90
+# A watch that just started brings its own face up once more, over whatever was opened. So it is opened again if that happens.
+for _ in 1 2 3 4; do open; sleep 10; if sees "turn on Android watch" 10; then break; fi; done
+check "a new watch says what to turn on" "turn on Android watch" 5
 picture 1-new
 adb shell am force-stop "$app"
 
