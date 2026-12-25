@@ -11,6 +11,7 @@ import CookLook from '../components/CookLook';
 import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
+import { mealToCook } from '../weekCook';
 import { COOKED } from '../components/QuickButtons';
 import TwoWeeks from '../components/TwoWeeks';
 import { useFeatureGate } from '../components/PaidGate';
@@ -59,7 +60,7 @@ export default function Week() {
   // Prep still to come for these meals ("Thaw the chicken: tonight 8 pm"), and the meal whose prep is being changed.
   const [prepList, setPrepList] = useState([]);
   const [prepFor, setPrepFor] = useState(null);
-  // The meal being cooked: one dish for each recipe on it, each remembering the meal it came from.
+  // The meal being cooked: the one tapped, and the other recipes on it, each remembering the meal it came from.
   const [cookingMeal, setCookingMeal] = useState(null);
   const navigate = useNavigate();
   const startText = toDateInput(start);
@@ -238,15 +239,15 @@ export default function Week() {
                         const move = canMove(m) && <button key="move" type="button" onClick={() => setMoving(m)} data-move-meal aria-label={t('Move {title} to another day', { title: m.recipe_title || m.title })} className={small}>{t('Move')}</button>;
                         const change = adult && <button key="change" type="button" onClick={() => setChanging(m)} className={small} aria-label={t('Change {title}', { title: m.recipe_title || m.title })}>{t('Change')}</button>;
                         const prep = !m.cooked_on && <button key="prep" type="button" onClick={() => setPrepFor(m)} className={small} title={t('When you eat it, and things to do ahead')}>{t('Prep')}</button>;
-                        const cookMeal = cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m)
-                          && <button key="cook" type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={t('Cook this meal: {meal} on {day}', { meal: mealLabel(m), day: d.toLocaleDateString(dateLocale(), { weekday: 'long' }) })}
+                        // Every meal still to cook has it, with a recipe or without (owner, Dec 25, 2026).
+                        const cookMeal = !m.cooked_on
+                          && <button key="cook" type="button" onClick={() => setCookingMeal(mealToCook(todays, m))} aria-label={t('Cook this meal: {meal}, {title}, on {day}', { meal: mealLabel(m), title: m.recipe_title || m.title, day: d.toLocaleDateString(dateLocale(), { weekday: 'long' }) })}
                             className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm font-semibold text-life-700 hover:underline dark:text-life-100">{t('Cook this meal')}</button>;
                         const ateIt = m.leftover_id && !m.cooked_on && <button key="ate" type="button" onClick={() => ate(m)} className={small} title={t('Close it as eaten')}>{t('Ate it')}</button>;
                         const cookedIt = m.recipe_id && !m.cooked_on && <button key="cooked" type="button" onClick={() => cooked(m)} className={small} title={t('Take what it used out of the pantry')}>{t('Cooked')}</button>;
                         const removeIt = <button key="remove" type="button" onClick={() => remove(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-life-300" aria-label={t('Remove')}>{t('Remove')}</button>;
-                        // One main action for the meal's state; everything else is under More.
-                        const first = ateIt || cookMeal || cookedIt || null;
-                        return <MealActions title={m.recipe_title || m.title} main={first} more={[move, change, prep, cookMeal, ateIt, cookedIt, removeIt].filter((b) => b && b !== first)} />;
+                        // One main action for the meal's state, and a saved leftover also has Ate it; everything else is under More.
+                        return <MealActions title={m.recipe_title || m.title} main={[ateIt, cookMeal]} more={[move, change, prep, cookedIt, removeIt].filter(Boolean)} />;
                       })()}
                     </li>
                   ))}
@@ -294,7 +295,7 @@ export default function Week() {
   );
 }
 
-/** A meal row's actions: the one main button for the meal's state, and a More button that holds the rest. It closes on a tap outside and on Escape. */
+/** A meal row's actions: the main button for the meal's state, and a More button that holds the rest. It closes on a tap outside and on Escape. */
 function MealActions({ main, more, title }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -314,9 +315,6 @@ function MealActions({ main, more, title }) {
     </div>
   );
 }
-
-/** The recipes on one meal of one day that are still to cook, as what the cooking view opens. */
-const cookable = (day, m) => day.filter((x) => x.meal === m.meal && x.recipe_id && !x.cooked_on).map((x) => ({ recipeId: x.recipe_id, servings: x.servings ?? null, mealPlanId: x.id }));
 
 /** Which meal a planned meal sits under, as a choice in the list: a built-in meal, one of your own names, or any time. */
 const choiceOf = (m) => (!m ? 'b:dinner' : m.any_time ? 'any' : m.meal_name_id ? `n:${m.meal_name_id}` : `b:${m.meal}`);
