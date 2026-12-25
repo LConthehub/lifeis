@@ -110,7 +110,8 @@ const lis = await page.locator('main section ul li').evaluateAll((all) => all.ma
 say('its ingredients are exactly as written, one a line', JSON.stringify(lis.slice(0, 4)) === JSON.stringify(PANCAKES.ingredients.split('\n')), JSON.stringify(lis));
 const steps = await page.locator('main ol li span.whitespace-pre-wrap').evaluateAll((all) => all.map((n) => n.textContent));
 say('its directions are exactly as written', JSON.stringify(steps) === JSON.stringify(PANCAKES.directions.split('\n\n')), JSON.stringify(steps));
-say('its notes, description, times, servings and source are kept', /Grandma said: never overmix\./.test(main) && /Fluffy\.\s+Really\./.test(main) && /prep 10 min/.test(main) && /cook 1 h 15 min/.test(main) && /https:\/\/example\.com\/pancakes/.test(main), main);
+const source = await page.locator('main a[data-recipe-source]').getAttribute('href').catch(() => null); // the page shows the site's name; the link keeps the whole address
+say('its notes, description, times, servings and source are kept', /Grandma said: never overmix\./.test(main) && /Fluffy\.\s+Really\./.test(main) && /prep 10 min/.test(main) && /cook 1 h 15 min/.test(main) && /example\.com/.test(main) && source === 'https://example.com/pancakes', `${source} ${main}`);
 const kept = (await send('GET', '/api/kitchen/recipes')).find((r) => r.title === 'Buttermilk  Pancakes');
 say('its categories are tags and it serves 4', JSON.stringify(kept.tags) === JSON.stringify(['breakfast', 'kid friendly']) && kept.servings === 4);
 
