@@ -83,7 +83,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
   and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
   stay on screen after the idle sign-out are held in `frontend/src/App.jsx`. Which
-  layout fits (a phone upright, a phone sideways, a tablet) is decided in `frontend/src/cookShape.js`.
+  layout fits (a phone upright, a phone sideways, a tablet) is decided in `frontend/src/cookShape.js`. What "Cook this meal" on
+  the Week opens is `frontend/src/weekCook.js` (test `core/tests/weekCook.test.ts`); a meal with no recipe shows `MealAlone` in
+  `CookingDish.jsx`, and no place is kept for it.
 
 ### The week and prep reminders
 
