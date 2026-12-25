@@ -50,7 +50,7 @@ const fixPounds = (line: string) => line.replace(/(\d)\s*(?:1b|Ib|lB)s?\b/g, '$1
 /** The lines of a note: list marks, numbers and check boxes dropped, blank lines left out, "milk, eggs" split. */
 export function noteLines(text: string): string[] {
   if (typeof text !== 'string') return [];
-  return listPieces(text.slice(0, 20_000)).map((line) => fixPounds(line.replace(/\s+/g, ' ').trim())).filter(Boolean).slice(0, MAX_NOTE_LINES);
+  return listPieces(text.slice(0, 20_000), false).map((line) => fixPounds(line.replace(/\s+/g, ' ').trim())).filter(Boolean).slice(0, MAX_NOTE_LINES);
 }
 
 /** Which list a note belongs on: groceries when more lines are food than chores, otherwise to-do. */

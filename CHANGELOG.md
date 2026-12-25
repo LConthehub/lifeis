@@ -6,6 +6,11 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- **What Life Is sends** in the phone apps also lists the store's rating box and, on Android, the voice file for search.
+- The store's rating box is only asked for on an adult's sign-in.
+- The picture made for **Send a card** on Android is cleared when you open Life Is again or sign out.
+- Scan a note keeps every line you wrote, also a whole sentence among lines with list marks.
+- Dinners and things from your AI app are added all together or not at all.
 - Messages cards on the iPhone match your theme, light or dark, with its colors and fonts. So do the screens where you pick
   and open one. A recipe that came out of a book is no longer offered there.
 - Pasting a grocery list copied from an AI app: when its things have list marks, the talk around them, bold headings and

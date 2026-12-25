@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { onDevice } from '../where';
 import { useDialogFocus, errorMessage } from './ui';
+import { useSignInKind } from './signInKind';
 import { TimerNote, TimerStrip, minutesWords, shortName, useCookTimers } from './CookTimers';
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
@@ -409,13 +410,14 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     box.current?.focus();
   };
 
+  const adult = useSignInKind() === 'adult' && !signedOut; // signed out, nobody knows who is cooking
   const afterDone = (trouble) => {
     const was = finished;
     setFinished(null);
     if (!was) return;
     if (was.none) onDone(); else setActiveId(was.rest);
-    // Finished, with nothing else on the go: the phone app may ask for a rating now (device/askReview.js). Nothing else listens.
-    if (was.none && !trouble && cook.timers.length === 0) window.dispatchEvent(new Event('lifeis-cooked'));
+    // Finished, with nothing else on the go: the phone app may ask an adult for a rating now (device/askReview.js). Nothing else listens.
+    if (adult && was.none && !trouble && cook.timers.length === 0) window.dispatchEvent(new Event('lifeis-cooked'));
   };
 
   // ---------- fixing a step ----------

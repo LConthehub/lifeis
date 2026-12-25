@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
-import { linkedServer, onApple, onDevice, storeName, unlockTools } from '../where';
+import { inApp, linkedServer, onApple, onDevice, storeName, unlockTools } from '../where';
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { LOCK, WATCH, cookLockOn, watchCould, watchOn } from '../device/watchCook';
@@ -16,7 +16,7 @@ const get = (address) => axios.get(address).then(({ data }) => data).catch(() =>
 const SERVER_WORDS = t('Life Is only reads from the server: nothing on it is ever changed.');
 const PLAY_WORDS = t('One purchase, through {store}. No account needed, and nothing about you is sent by Life Is.', { store: t(storeName()) });
 
-/** Every connection Life Is can make. `state`: on, off, or ask (nothing to turn on: it happens only when you ask). `missing`: this copy of Life Is does not offer it. */
+/** Every connection Life Is can make. `state`: on, off, ask (nothing to turn on: it happens only when you ask) or sometimes (the app does it now and then). `missing`: this copy of Life Is does not offer it. */
 function connectionsFrom(d) {
   const rows = [];
   const add = (id, name, state, sends, to, extra = {}) => rows.push({ id, name, state, sends: said(sends), to, ...extra });
@@ -64,6 +64,10 @@ function connectionsFrom(d) {
   }
   // The Android app only, and kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn() ? 'on' : 'off', PHONE_VOICE.sends, '/settings/connections#voice-search');
+  // The Android app only: the voice file a phone may need before it can turn speech into words by itself (Search.jsx).
+  if (inApp() && !onApple()) add('voice-file', t('Voice file for search'), 'ask', t('If your phone needs a voice file, you can tap Get the voice file. Your phone then downloads it, usually from Google. What you say stays on the phone.'), null);
+  // The phone apps only (device/askReview.js).
+  if (inApp()) add('rating', t("The store's rating box"), 'sometimes', t('Now and then, after you finish cooking, the app asks {store} to show its rating box. Life Is sends nothing about you. If you leave a rating, it goes to the store.', { store: t(storeName()) }), null);
   // The iPhone app only: what Apple's own link copies to a watch, and what shows on the Lock Screen (device/watchCook.js).
   if (watchCould()) {
     add('apple-watch', t('Apple Watch'), watchOn() ? 'on' : 'off', WATCH.sends, '/settings/connections#apple-watch');
@@ -73,7 +77,7 @@ function connectionsFrom(d) {
   return rows;
 }
 
-const BADGE = { on: t('On'), off: t('Off'), ask: t('Only when you ask'), admin: t('Set by the person in charge'), missing: t('Not offered here') };
+const BADGE = { on: t('On'), off: t('Off'), ask: t('Only when you ask'), sometimes: t('Now and then'), admin: t('Set by the person in charge'), missing: t('Not offered here') };
 
 function Row({ c }) {
   const lit = c.state === 'on';
@@ -90,6 +94,7 @@ function Row({ c }) {
         {c.sends && c.state === 'admin' && <p data-sends><span className="font-medium">{t('What it would send:')}</span> {c.sends}</p>}
         {!c.sends && c.says && c.state !== 'missing' && <p data-says><span className="font-medium">{t('What its own screen says:')}</span> {c.says} {t('It has no sentence of its own yet.')}</p>}
         {c.state === 'ask' && c.sends && <p>{t('There is nothing to turn on. It happens only when you ask.')}</p>}
+        {c.state === 'sometimes' && <p>{t('There is nothing to turn on. You can close the box.')}</p>}
       </div>
       {c.to && c.state !== 'missing' && c.state !== 'admin' ? <Link to={c.to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{c.state === 'ask' ? t('See where it is used') : t('Change {name}', { name: c.name.toLowerCase() })}</Link> : null}
     </li>

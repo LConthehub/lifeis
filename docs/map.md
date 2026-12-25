@@ -775,7 +775,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
-| `askReview.js` | The store's own rating box, after cooking (`LifeIsReview.swift`, `LifeIsReview.java`). When and how often are two numbers at the top. `CookingView.jsx` sends `lifeis-cooked` when cooking ends; only `main.jsx` listens. Test `core/tests/askReview.test.ts`, walk-through `ask-rating-phone`. |
+| `askReview.js` | The store's own rating box, after cooking (`LifeIsReview.swift`, `LifeIsReview.java`). When and how often are two numbers at the top. `CookingView.jsx` sends `lifeis-cooked` when an adult finishes cooking; only `main.jsx` listens. Test `core/tests/askReview.test.ts`, walk-through `ask-rating-phone`. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
 | `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
 | `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |

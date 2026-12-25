@@ -113,6 +113,7 @@ import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } fr
 import CookingView from './components/CookingView';
 import QuickButtons from './components/QuickButtons';
 import { clearWatchHome, startWatchHome } from './device/watchHome';
+import { clearSentCard } from './sentCard';
 import { WATCH_CHANGED, clearOldCooking, watchOn } from './device/watchCook';
 import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
@@ -391,6 +392,8 @@ export default function App() {
   const signedOutScreen = auth.user === null;
   useEffect(() => { setShareCovered(Boolean(cover)); }, [cover]);
   useEffect(() => { if (signedOutScreen || cover) clearSharePicture(); }, [signedOutScreen, cover]);
+  // The last picture sent as a card (Android): when the app opens, and when someone signs in or out.
+  useEffect(() => { clearSentCard(); }, [signedOutScreen]);
   // The watch and the Lock Screen too, also a timer still running there: a session that ran out while the app was closed never got to
   // empty them, and on a phone that keeps its own data Hide now signs nobody out.
   useEffect(() => { if (signedOutScreen || cover) clearWatchHome(); }, [signedOutScreen, cover]);

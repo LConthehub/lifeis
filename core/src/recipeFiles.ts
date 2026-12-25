@@ -279,13 +279,14 @@ function ownShare(pasted: string): string {
   return kept.join('\n');
 }
 
-/** The lines of any pasted or read list, one thing each (what readGroceryList does, without the limits). Used for a scanned note too. */
-export function listPieces(pasted: string): string[] {
+/** The lines of any pasted or read list, one thing each (what readGroceryList does, without the limits). A scanned note uses it too, with `chat`
+ * false: nobody's chat app wrote it, so a whole sentence among the marked lines is something the person wrote down, and stays. */
+export function listPieces(pasted: string, chat = true): string[] {
   const things: string[] = [];
   const rows = ownShare(pasted.replace(/^﻿/, '')).split(/\r?\n/).map((r) => r.trim());
   // When the things have list marks, a chat app's answer often has talk around them ("Enjoy your week!") and bold aisle names.
   const marked = (row: string) => !/^\*\*\S/.test(row) && (MARK.test(row) || NUMBER_MARK.test(row));
-  const hasMarks = rows.some(marked);
+  const hasMarks = chat && rows.some(marked);
   for (const raw of rows) {
     if (/^(```|~~~)/.test(raw)) continue;
     if (hasMarks && !marked(raw) && (/^\*\*[^*]+\*\*$/.test(raw) || (/[.!?]$/.test(raw) && raw.split(/\s+/).length >= 4))) continue;

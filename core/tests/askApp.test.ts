@@ -137,6 +137,14 @@ describe('looking over, adding and taking back', () => {
     expect(await things()).toEqual([]);
   });
 
+  it('takes back what it added when a later line fails', async () => {
+    await db.run("CREATE TRIGGER trouble BEFORE INSERT ON items WHEN NEW.name = 'Level' BEGIN SELECT RAISE(ABORT, 'trouble'); END");
+    await expect(app().add({ groceries: ['rice'], things: ['Drill', 'Level'], kind_id: kind })).rejects.toThrow();
+    expect(await things()).toEqual([]);
+    expect(await db.all('SELECT id FROM grocery WHERE owner_id = ?', [owner])).toEqual([]);
+    await db.run('DROP TRIGGER trouble');
+  });
+
   it('adds nothing without a kind, with a place that is gone, or with nothing checked', async () => {
     await expect(app().add({ things: ['Drill'] })).rejects.toThrow('what kind');
     await expect(app().add({ things: ['Drill'], kind_id: kind, place_id: 9999 })).rejects.toThrow("isn't here anymore");
