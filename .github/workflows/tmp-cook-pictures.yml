@@ -1,0 +1,25 @@
+name: Temporary pictures
+on:
+  push:
+    branches: [tmp-cook-pictures]
+permissions:
+  contents: read
+env:
+  TZ: America/Los_Angeles
+  E2E_CHANNEL: chrome
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: for d in core server frontend e2e; do (cd $d && npm ci) & done; wait
+      - run: npm run build
+        working-directory: frontend
+      - run: node e2e/run.mjs cooking-mode
+      - if: always()
+        run: |
+          for f in $(find e2e/shots -name 'pic-*.jpg'); do echo "@@BEGIN $(basename $f)"; base64 -w 4000 $f; echo "@@END"; done
