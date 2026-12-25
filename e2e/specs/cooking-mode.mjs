@@ -331,9 +331,10 @@ const alone = view.locator('[data-meal-alone]');
 check('it shows the name and the note, and says there is no recipe', /Chicken wraps and chips/.test(await alone.innerText()) && /Use the open bag of chips/.test(await alone.innerText()) && /This meal has no recipe/.test(await alone.innerText()));
 check('it fits a phone, with buttons 44px or taller', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
 await shot('meal-alone');
-await view.getByRole('button', { name: /^Set a timer/ }).click(); await view.getByLabel('Minutes').fill('5'); await view.getByRole('button', { name: 'Start', exact: true }).click(); await wait(700);
-check('a timer runs, named for the meal', /Chicken wraps/.test(await view.locator('[data-timer]').innerText()));
-await view.locator('[data-timer]').getByRole('button', { name: /^Stop/ }).click(); await wait(400);
+await view.getByRole('button', { name: /^Set a timer/ }).click(); await view.getByLabel('Minutes', { exact: true }).fill('5'); await view.getByRole('button', { name: 'Start', exact: true }).click(); await wait(700);
+const mealTimer = view.locator('[data-timer]', { hasText: 'Chicken wraps' });   // another dish's timer may still be running
+check('a timer runs, named for the meal', (await mealTimer.count()) === 1);
+await mealTimer.getByRole('button', { name: /^Stop/ }).click(); await wait(400);
 check('no place is kept for it', (await send('GET', '/api/cooking/places')).length === 0);
 await page.setViewportSize({ width: 1180, height: 820 }); await wait(500);
 check('on a tablet it fits too, with one Add a dish', await overflow() && (await tall()).length === 0 && (await view.getByRole('button', { name: 'Add a dish' }).count()) === 1);
