@@ -1,7 +1,7 @@
 // The public website (docs/site), opened from the files themselves: the front page and guides fit a phone,
 // every link between them leads somewhere, and the setup builder writes a file that matches the choices.
 //   node docs/build-site.mjs && node e2e/site.mjs
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -102,6 +102,11 @@ check('the Compare page does not scroll sideways at 375px', await page.evaluate(
 await page.goto(at('get.html')); await page.waitForTimeout(150);
 check('the flyers\' page has the same cards and fits a phone', (await getCards()) === 3 && JSON.stringify(await storeButtons()) === JSON.stringify(homeButtons) && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
 await page.screenshot({ path: path.join(shots, 'site-get-375.png'), fullPage: true });
+// The skill people add to Claude: the guide links it, and it is a zip with one folder and its SKILL.md.
+await page.goto(at('docs/ai-app.html')); await page.waitForTimeout(150);
+const skillLink = await page.locator('a[href$="life-is-plan-the-week.zip"]').getAttribute('href');
+const skillZip = readFileSync(fileURLToPath(new URL(skillLink, at('docs/ai-app.html'))));
+check('the guide links the meal planner skill, a zip with its own folder', skillZip.subarray(0, 4).toString('latin1') === 'PK\x03\x04' && skillZip.subarray(30, 60).toString().startsWith('life-is-plan-the-week/SKILL.md'));
 // Things to ask: every request copies exactly what is shown, from a button a thumb can hit, on a phone and an iPad.
 for (const [name, width, height] of [['phone', 375, 800], ['ipad', 820, 1180]]) {
   await page.setViewportSize({ width, height });

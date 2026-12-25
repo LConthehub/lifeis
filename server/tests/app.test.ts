@@ -771,10 +771,30 @@ it('upkeep over the web: a job with its tools, done, on the calendar, and given 
   expect((await admin.delete(`/api/things/upkeep/${made.json.id}`)).status).toBe(204);
 });
 
+it('the cleaning set is added for the rooms picked, with the Daily tidy routine once, and a chore takes turns', async () => {
+  const admin = await owner();
+  const rooms = { kitchen: 1, bathroom: 2, bedroom: 0, living: 0, entry: 0, house: 0 };
+  const made = await admin.post('/api/things/upkeep/sets', { slug: 'cleaning', only: ['kitchen/Mop the floor', 'Clean the toilet'], rooms, tidy: true });
+  expect([made.status, made.json.added, made.json.tidy]).toEqual([201, 3, true]);
+  expect(made.json.added_names.sort()).toEqual(['Bathroom 1: clean the toilet', 'Bathroom 2: clean the toilet', 'Kitchen: mop the floor']);
+  expect((await admin.post('/api/things/upkeep/sets', { slug: 'cleaning', rooms: { kitchen: 1 }, only: ['kitchen/Mop the floor'], tidy: true })).json.tidy).toBe(false);
+  expect((await admin.post('/api/things/upkeep/sets', { slug: 'cleaning', rooms: { kitchen: 'two' } })).status).toBe(422);
+  const routinesNow = (await admin.get('/api/routines')).json;
+  expect(JSON.stringify(routinesNow).match(/Daily tidy/g)?.length).toBeGreaterThan(0);
+  const sam = (await admin.post('/api/things/upkeep/members', { name: 'Sam' })).json.find((m: { name: string }) => m.name === 'Sam').id;
+  const ava = (await admin.post('/api/things/upkeep/members', { name: 'Ava' })).json.find((m: { name: string }) => m.name === 'Ava').id;
+  const job = (await admin.get('/api/things/upkeep')).json.find((j: { name: string }) => j.name === 'Kitchen: mop the floor');
+  const turned = await admin.put(`/api/things/upkeep/${job.id}`, { name: job.name, kind: 'chore', activity: 'Cleaning', every_n: 1, every_unit: 'week', turns: [`m${sam}`, `m${ava}`] });
+  expect([turned.status, turned.json.member.name, turned.json.turns.map((x: { name: string }) => x.name)]).toEqual([200, 'Sam', ['Sam', 'Ava']]);
+  const done = await admin.post(`/api/things/upkeep/${job.id}/done`, {});
+  expect(done.json.job.member.name).toBe('Ava');
+  expect((await admin.put(`/api/things/upkeep/${job.id}`, { name: job.name, turns: 'Sam' })).status).toBe(422);
+});
+
 it('upkeep ready-made sets are listed, added with the jobs the person kept, and added only once', async () => {
   const admin = await owner();
   const sets = (await admin.get('/api/things/upkeep/sets')).json;
-  expect(sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'car', 'papers', 'health', 'yard']);
+  expect(sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'cleaning', 'car', 'papers', 'health', 'yard']);
   const taxes = sets.find((s: { slug: string }) => s.slug === 'papers').jobs.find((j: { name: string }) => j.name === 'File federal and state taxes');
   expect([taxes.kind, taxes.every_n, taxes.every_unit, /^\d{4}-04-15$/.test(taxes.first_due)]).toEqual(['renewal', 1, 'year', true]);
   const first = await admin.post('/api/things/upkeep/sets', { slug: 'yard', only: ['Clean the grill', 'Store the hoses'] });
@@ -858,7 +878,7 @@ it('the two-minute start is for a new household, saves each step, and clears onl
   // The first question: what bugs them most. A wrong answer is refused; Home opens on the card for the answer.
   expect((await admin.put('/api/start/problem', { problem: 'boredom' })).status).toBe(400);
   expect((await admin.put('/api/start/problem', { problem: 'meals' })).json.answers.problem).toBe('meals');
-  expect(first.options.sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'car', 'papers', 'health', 'yard']);
+  expect(first.options.sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'cleaning', 'car', 'papers', 'health', 'yard']);
 
   const people = (await admin.put('/api/start/people', { adults: ['Sam'], children: ['Mia', 'Leo'], pets: [{ kind: 'dog', name: 'Biscuit' }] })).json;
   expect(people.step).toBe(2);
@@ -1469,6 +1489,10 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('DROP TABLE house_wishes');
+  await database.db.run('DROP TABLE project_templates');
+  await database.db.run('ALTER TABLE projects DROP COLUMN job_id');
+  await database.db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await database.db.run('ALTER TABLE items DROP COLUMN battery_count');
   await database.db.run('ALTER TABLE items DROP COLUMN battery_size');
   await database.db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
@@ -1516,7 +1540,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await database.db.run('ALTER TABLE ai_connections DROP COLUMN may_remove');
   await database.db.run('ALTER TABLE ai_connections DROP COLUMN may_edit');
   await database.db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
-  for (const table of ['ai_removals', 'helper_gives', 'item_donations', 'donate_places', 'recipe_stars', 'aisle_ticks', 'wishlist_items', 'trip_items', 'next_trip_items', 'leftovers', 'webhook_reminders', 'api_keys', 'webhook_deliveries', 'webhooks', 'trash', 'recipe_cooked', 'thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
+  for (const table of ['recipe_nutrition_skips', 'food_nutrition', 'ai_removals', 'helper_gives', 'item_donations', 'donate_places', 'recipe_stars', 'aisle_ticks', 'wishlist_items', 'trip_items', 'next_trip_items', 'leftovers', 'webhook_reminders', 'api_keys', 'webhook_deliveries', 'webhooks', 'trash', 'recipe_cooked', 'thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.

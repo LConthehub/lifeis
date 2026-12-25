@@ -31,6 +31,14 @@ When you mark a job done:
 - supplies come out of what you have, and anything now running low goes on the grocery list
 - the cost can go into the month's spending
 
+## Planning a job ahead
+
+A bigger job, like an oil change, can be planned as a project. Give it numbered steps, each with a **spec** where one matters, like "25 ft-lb" or "5 qt 0W-20". An AI app you connect can fill in the steps for you to check before the job.
+
+On the project, pick the job under **Upkeep job**. When you are done, press **Finish the job** and type the car's miles. Life Is logs it on the job and works out when it is next due, by date or by miles, whichever comes first.
+
+**Save as template** keeps the steps and what the job uses. Next time, pick it under **Start from a template** in a new project.
+
 ## Bills and renewals
 
 A bill stays on its date. Rent paid four days late is still due on the 1st next month.
@@ -50,6 +58,18 @@ A chore is worth points to whoever does it. **Chores this week** counts them for
 People without a sign-in of their own can be added by name alone, under **Chores**. Give them chores, and choose who did one when you mark it done. Set what a point is worth and the board shows what each has earned.
 
 For the fridge, choose **Print a chore chart**. It makes a sheet for this week or next, with each person's chores and a box to check for each day one is due. You pick whose chores go on it, and whether everyone shares a page or each child gets one. Points and what they are worth are on it for you to add up. Routines given to a household member show on it too. See [Routines and the chore chart](routines.html).
+
+### Taking turns
+
+On a chore, check two or more people under **Take turns**, in the order they go. The chore shows whose turn it is ("Sam's turn"). It moves to the next person only when it is done, so a chore someone skipped stays theirs. Undo gives the turn back.
+
+## Cleaning
+
+Under **Add a ready-made set**, open **Cleaning**. Pick your rooms, with how many bathrooms and bedrooms, then uncheck any job you don't want. Each job is a chore named for its room ("Kitchen: mop the floor") and carries the room as a tag, so choosing **More**, then the room in **All tags**, shows one room's jobs.
+
+These are the weekly and monthly jobs. Their first days are spread over the week, so they don't all come due at once. For the everyday dishes and pickup, leave **Also add the Daily tidy routine** checked: it adds one checklist for the whole household under Routines.
+
+Home shows only the cleaning due today, and only yours or anyone's. A late one says "Was due Nov 17", like any chore.
 
 ## A job the landlord has to do
 

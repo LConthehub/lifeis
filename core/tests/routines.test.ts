@@ -373,7 +373,7 @@ it('can be tagged, filtered by tag, found by search, and its links go when it is
 });
 
 it('offers ready-made routines, once each by name', async () => {
-  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'skincare', 'laundry', 'dog-daily', 'cat-daily', 'skin-cycle']);
+  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'daily-tidy', 'skincare', 'laundry', 'dog-daily', 'cat-daily', 'skin-cycle']);
   const wash = await mine().addStarter('laundry');
   expect([wash.who_kind, wash.times[0]!.name]).toEqual(['me', 'Laundry']);
   expect(wash.times[0]!.steps.map((s) => [s.words, s.days, s.wait_seconds])).toEqual([
@@ -526,9 +526,17 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE house_wishes');
+  await db.run('DROP TABLE project_templates');
+  await db.run('ALTER TABLE projects DROP COLUMN job_id');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 
   await db.run('ALTER TABLE items DROP COLUMN battery_size');
+  await db.run('DROP TABLE recipe_nutrition_skips');
+
+  await db.run('DROP TABLE food_nutrition');
+
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
   await db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
@@ -772,9 +780,17 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE house_wishes');
+  await db.run('DROP TABLE project_templates');
+  await db.run('ALTER TABLE projects DROP COLUMN job_id');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 
   await db.run('ALTER TABLE items DROP COLUMN battery_size');
+  await db.run('DROP TABLE recipe_nutrition_skips');
+
+  await db.run('DROP TABLE food_nutrition');
+
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
   await db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');

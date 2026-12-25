@@ -94,6 +94,87 @@ const firstText = (job) => {
   return job.first_due ? t('first due {day}', { day: dayText(job.first_due) }) : t('goes by its reading');
 };
 
+/**
+ * The cleaning set: pick the rooms (how many bathrooms and bedrooms), then the jobs in each. The Daily tidy routine can
+ * come with it, one checklist for the whole household. A job already kept (by name) is not added twice.
+ */
+function CleaningSet({ set, onAdded }) {
+  const [counts, setCounts] = useState(() => Object.fromEntries(set.rooms.map((r) => [r.key, 1])));
+  const [off, setOff] = useState([]);              // room/job keys unchecked
+  const [tidy, setTidy] = useState(true);
+  const [said, setSaid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const keyOf = (j) => `${j.room}/${j.base}`;
+  const jobsOf = (room) => set.jobs.filter((j) => j.room === room.key);
+  const total = set.rooms.reduce((n, r) => n + counts[r.key] * jobsOf(r).filter((j) => !off.includes(keyOf(j))).length, 0);
+  const setCount = (room, n) => setCounts({ ...counts, [room.key]: Math.max(0, Math.min(room.many ? 8 : 1, n)) });
+  const add = async () => {
+    setBusy(true);
+    try {
+      const only = set.jobs.filter((j) => counts[j.room] > 0 && !off.includes(keyOf(j))).map(keyOf);
+      const { data } = await axios.post('/api/things/upkeep/sets', { slug: set.slug, only, rooms: counts, tidy });
+      const jobsSaid = data.added === 0 ? plural(data.already, 'Nothing new was added: {n} job already there.', 'Nothing new was added: {n} jobs already there.') : `${plural(data.added, 'Added {n} job.', 'Added {n} jobs.')}${data.already ? ` ${data.already === 1 ? t('1 was already there.') : t('{n} were already there.', { n: data.already })}` : ''}`;
+      setSaid(data.tidy ? `${jobsSaid} ${t('Daily tidy is in Routines, for everyone.')}` : jobsSaid);
+      onAdded();
+    } catch (err) { setSaid(errorMessage(err, t("Those weren't added. Try again."))); }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-3 border-t border-life-50 px-3 py-2 dark:border-life-700" data-cleaning>
+      <fieldset>
+        <legend className="text-sm font-medium text-life-800 dark:text-life-50">{t('Your rooms')}</legend>
+        <ul className="divide-y divide-life-50 dark:divide-life-700">
+          {set.rooms.map((room) => (
+            <li key={room.key} className="flex min-h-[44px] items-center gap-2 py-1">
+              {room.many ? (
+                <>
+                  <span className="min-w-0 flex-1 text-sm text-gray-800 dark:text-life-50">{room.key === 'bathroom' ? t('Bathrooms') : t('Bedrooms')}</span>
+                  <button type="button" onClick={() => setCount(room, counts[room.key] - 1)} disabled={counts[room.key] === 0} aria-label={t('One fewer')} className={`${quietButtonClass} min-h-[44px] min-w-[44px]`}>−</button>
+                  <span className="w-6 text-center text-sm tabular-nums" aria-live="polite" data-count={room.key}>{counts[room.key]}</span>
+                  <button type="button" onClick={() => setCount(room, counts[room.key] + 1)} disabled={counts[room.key] === 8} aria-label={t('One more')} className={`${quietButtonClass} min-h-[44px] min-w-[44px]`}>+</button>
+                </>
+              ) : (
+                <label className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-3">
+                  <input type="checkbox" checked={counts[room.key] > 0} onChange={(e) => setCount(room, e.target.checked ? 1 : 0)} className="h-5 w-5 shrink-0 accent-life-600" />
+                  <span className="text-sm text-gray-800 dark:text-life-50">{sayIt(room.name)}</span>
+                </label>
+              )}
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      {set.rooms.filter((room) => counts[room.key] > 0).map((room) => (
+        <div key={room.key}>
+          <h4 className="text-sm font-medium text-life-800 dark:text-life-50">{sayIt(room.name)}{counts[room.key] > 1 ? ` × ${counts[room.key]}` : ''}</h4>
+          <ul className="divide-y divide-life-50 dark:divide-life-700" aria-label={t('Jobs in {name}', { name: sayIt(room.name) })}>
+            {jobsOf(room).map((j) => (
+              <li key={keyOf(j)}>
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2">
+                  <input type="checkbox" checked={!off.includes(keyOf(j))} onChange={() => setOff(off.includes(keyOf(j)) ? off.filter((k) => k !== keyOf(j)) : [...off, keyOf(j)])} className="mt-0.5 h-5 w-5 shrink-0 accent-life-600" />
+                  <span className="min-w-0 flex-1 break-words">
+                    <span className="block text-sm text-gray-800 dark:text-life-50">{sayIt(j.base)}</span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300">{scheduleText({ every: { n: j.every_n, unit: j.every_unit }, every_reading: null, reading_unit: null })}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
+        <input type="checkbox" checked={tidy} onChange={(e) => setTidy(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-life-600" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm text-gray-800 dark:text-life-50">{t('Also add the Daily tidy routine')}</span>
+          <span className="block text-xs text-gray-500 dark:text-life-300">{t('Dishes, counters and a quick pickup. One checklist for everyone.')}</span>
+        </span>
+      </label>
+      <p className="text-xs text-gray-500 dark:text-life-300">{t('First due days are spread over the week, so they are not all due at once.')}</p>
+      <button type="button" onClick={add} disabled={busy || total === 0} className={`${buttonClass} min-h-[44px]`}>{plural(total, 'Add these {n} job', 'Add these {n} jobs')}</button>
+      {said && <p className="text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
+    </div>
+  );
+}
+
 /** The ready-made sets: pick one, see its jobs, uncheck any, add. A job already kept (by name) is not added twice. */
 function ReadySets({ sets, jobs, onAdded }) {
   const [open, setOpen] = useState('');            // the slug of the set being looked at
@@ -128,7 +209,8 @@ function ReadySets({ sets, jobs, onAdded }) {
               <span className="shrink-0 text-xs text-gray-500 dark:text-life-300">{plural(set.jobs.length, '{n} jobs', '{n} jobs')}{kept > 0 ? ` · ${t('{n} yours', { n: kept })}` : ''}</span>
               <span aria-hidden="true" className="shrink-0 text-life-600">{here ? '▾' : '▸'}</span>
             </button>
-            {here && (
+            {here && set.rooms && <CleaningSet set={set} onAdded={onAdded} />}
+            {here && !set.rooms && (
               <div className="space-y-2 border-t border-life-50 px-3 py-2 dark:border-life-700">
                 <ul className="divide-y divide-life-50 dark:divide-life-700" aria-label={t('Jobs in {name}', { name: sayIt(set.name) })}>
                   {set.jobs.map((j) => (
@@ -282,7 +364,7 @@ export default function UpkeepPage() {
                   <Link to={`/things/upkeep/${j.id}`} className="block min-h-11 min-w-0 sm:flex-1">
                     <span className="block text-sm text-gray-800 hover:underline dark:text-life-50">{j.kind !== 'job' && <><Icon of={KINDS[j.kind][1]} /> </>}{j.name}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
-                      {[j.asked_days != null && askedText(j.asked_days), j.amount_cents != null && money(j.amount_cents), j.autopay && t('pays itself'), j.points != null && plural(j.points, '{n} point', '{n} points'), j.item?.name, saidStarter(j.activity), (j.member ?? j.assigned_to) && t('{name} does it', { name: (j.member ?? j.assigned_to).name }), !j.mine && t("{owner}'s", { owner: j.owner })].filter(Boolean).join(' · ') || scheduleText(j)}
+                      {[j.asked_days != null && askedText(j.asked_days), j.amount_cents != null && money(j.amount_cents), j.autopay && t('pays itself'), j.points != null && plural(j.points, '{n} point', '{n} points'), j.item?.name, saidStarter(j.activity), (j.member ?? j.assigned_to) && (j.turns ? t("{name}'s turn", { name: (j.member ?? j.assigned_to).name }) : t('{name} does it', { name: (j.member ?? j.assigned_to).name })), !j.mine && t("{owner}'s", { owner: j.owner })].filter(Boolean).join(' · ') || scheduleText(j)}
                     </span>
                     {quick(j) && !didToday[j.id]?.rec && <span className="block text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(j.last_done?.day, todayHere())}</span>}
                   </Link>
@@ -369,7 +451,7 @@ export function JobPage() {
               {scheduleText(job)}{job.amount_cents != null && <> · {t('{amount} each time', { amount: money(job.amount_cents) })}</>}{job.autopay && ` · ${t('pays itself')}`}{job.points != null && <> · {plural(job.points, '{n} point', '{n} points')}</>}
             </p>
             <p className="text-xs text-gray-500 dark:text-life-300">
-              {[saidStarter(job.activity), job.assigned_to ? t('{name} usually does it', { name: job.assigned_to.name }) : null, !job.mine && t("{owner}'s job", { owner: job.owner }),
+              {[saidStarter(job.activity), job.turns ? t("{name}'s turn, then {next}", { name: (job.member ?? job.assigned_to)?.name ?? '', next: job.turns[(job.turns.findIndex((x) => x.key === (job.member ? `m${job.member.id}` : `u${job.assigned_to?.id}`)) + 1) % job.turns.length].name }) : job.assigned_to ? t('{name} usually does it', { name: job.assigned_to.name }) : null, !job.mine && t("{owner}'s job", { owner: job.owner }),
                 job.last_done && (job.last_done.reading !== null ? t('last done {day} at {reading}', { day: dayText(job.last_done.day), reading: `${number(job.last_done.reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}` }) : t('last done {day}', { day: dayText(job.last_done.day) })),
                 job.due.latest_reading !== null && t('now {reading}', { reading: `${number(job.due.latest_reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}` })].filter(Boolean).join(' · ')}
             </p>
@@ -479,6 +561,7 @@ function JobForm({ job, onDone }) {
     every_n: job.every?.n ?? '', every_unit: job.every?.unit ?? 'month', by_time: job.id ? Boolean(job.every) : true,
     every_reading: job.every_reading ?? '', reading_unit: job.reading_unit || '', by_reading: Boolean(job.every_reading),
     assigned_to: job.member ? `m:${job.member.id}` : (job.assigned_to?.id ?? ''), steps: job.steps || '', note: job.note || '',
+    turns: (job.turns || []).map((x) => x.key),
     tools: (job.tools || []).map((t) => t.id), supplies: (job.supplies || []).map((s) => ({ item_id: s.item_id, quantity: s.quantity ?? '', unit: s.unit || '' })),
     last_day: '', last_reading: '',
   });
@@ -506,6 +589,7 @@ function JobForm({ job, onDone }) {
       every_reading: form.by_reading && form.every_reading !== '' ? Number(form.every_reading) : null, reading_unit: form.by_reading ? form.reading_unit || null : null,
       assigned_to: form.assigned_to === '' || String(form.assigned_to).startsWith('m:') ? null : Number(form.assigned_to),
       assigned_member: String(form.assigned_to).startsWith('m:') ? Number(String(form.assigned_to).slice(2)) : null, steps: form.steps || null, note: form.note || null,
+      ...(form.kind === 'chore' ? { turns: form.turns.length >= 2 ? form.turns : null } : job.turns ? { turns: null } : {}),
       tools: form.tools, supplies: form.supplies.map((s) => ({ item_id: s.item_id, quantity: s.quantity === '' ? null : Number(s.quantity), unit: s.unit || null })),
       ...(making && !dated && form.last_day ? { last_done: { day: form.last_day, reading: form.last_reading === '' ? null : Number(form.last_reading) } } : {}),
     };
@@ -544,6 +628,20 @@ function JobForm({ job, onDone }) {
           </select>
         </Field>
       </div>
+      {form.kind === 'chore' && people.length + members.length >= 2 && (
+        <fieldset className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-turns>
+          <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Take turns')}</legend>
+          <p className="text-xs text-gray-500 dark:text-life-300">{t("Check two or more, in order. It goes to the next person only when it's done.")}</p>
+          <div className="flex flex-wrap gap-x-4">
+            {[...people.map((p) => ({ key: `u${p.id}`, name: p.name })), ...members.map((p) => ({ key: `m${p.id}`, name: p.name }))].map((p) => (
+              <label key={p.key} className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+                <input type="checkbox" checked={form.turns.includes(p.key)} onChange={(e) => setForm({ ...form, turns: e.target.checked ? [...form.turns, p.key] : form.turns.filter((k) => k !== p.key) })} className="h-5 w-5 accent-life-600" /> {p.name}
+              </label>
+            ))}
+          </div>
+          {form.turns.length >= 2 && <p className="text-xs text-gray-600 dark:text-life-200" role="status">{t('Order: {names}.', { names: form.turns.map((k) => [...people.map((p) => [`u${p.id}`, p.name]), ...members.map((p) => [`m${p.id}`, p.name])].find(([key]) => key === k)?.[1]).filter(Boolean).join(', ') })}</p>}
+        </fieldset>
+      )}
 
       <fieldset className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
         <legend className="sr-only">{t('How often')}</legend>

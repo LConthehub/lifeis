@@ -277,3 +277,17 @@ it('tells an AI app how to set up a repair, naming only the tools this connectio
   const has = connectionTools({ sections: ['things', 'projects'], may_add: true, may_edit: true }).map((t) => t.name);
   for (const named of full.match(/\b(get|add|change|remove|find)_[a-z_]+/g)!) expect(has).toContain(named);
 });
+
+it('a step can carry a spec, which is read back, changed and cleared', async () => {
+  const live = await connection(ana, { add: true, edit: true });
+  const id = idIn(await call(live, 'add_project', { name: 'Oil change', steps: [{ text: 'Tighten the drain plug', spec: '25 ft-lb' }, { text: 'Wipe up' }, 'Check for leaks'] }));
+  const read = async () => (await projects(db, ana, clock).getProject(id)).steps.map((s) => [s.text, s.spec]);
+  expect(await read()).toEqual([['Tighten the drain plug', '25 ft-lb'], ['Wipe up', null], ['Check for leaks', null]]);
+  expect((await call(live, 'get_project', { id }))).toContain('25 ft-lb');
+  const step = (await projects(db, ana, clock).getProject(id)).steps[0]!.id;
+  await call(live, 'change_project_step', { id: step, spec: '18 ft-lb' });
+  expect((await read())[0]).toEqual(['Tighten the drain plug', '18 ft-lb']);
+  await call(live, 'change_project_step', { id: step, spec: null });
+  expect((await read())[0]).toEqual(['Tighten the drain plug', null]);
+  await expect(call(live, 'add_to_project', { id, steps: [{ text: 'x', spec: 'y'.repeat(121) }] })).rejects.toEqual(problem(400, /120 characters at most/));
+});

@@ -37,6 +37,7 @@ export const TRASHED: Record<string, Trashed> = {
   'kitchen/leftovers/:id': { area: 'Pantry', table: 'leftovers', label: 'label' },
   'things/places/:id': { area: 'Places', table: 'places', label: 'name' },
   'things/items/:id': { area: 'Things', table: 'items', label: 'name' },
+  'house-wishlist/:id': { area: 'Things', table: 'house_wishes', label: 'label' },
 
   // Kitchen
   'kitchen/foods/names/:id': { area: 'Kitchen', table: 'ingredient_names', label: 'name' },
@@ -68,6 +69,7 @@ export const TRASHED: Record<string, Trashed> = {
   'projects/:id': { area: 'Projects', table: 'projects', label: 'name' },
   'projects/lines/:id': { area: 'Projects', table: 'project_items', label: 'label' },
   'projects/steps/:id': { area: 'Projects', table: 'project_steps', label: 'text' },
+  'projects/templates/:id': { area: 'Projects', table: 'project_templates', label: 'name' },
   'projects/costs/:id': { area: 'Projects', table: 'project_costs', label: 'label' },
   'projects/sessions/:id': { area: 'Projects', table: 'project_sessions', label: named("SELECT p.name || ' on ' || s.day AS l FROM project_sessions s JOIN projects p ON p.id = s.project_id WHERE s.id = ?") },
 
@@ -143,6 +145,7 @@ export const NOT_TRASHED: Record<string, string> = {
   'webhooks/:id': 'a connection turned off for good, like a key',
   'wishlist/:id': 'a gift wish; taking it off keeps nothing, so a hidden gift is never in a trash a person can see',
   'kitchen/next-trip/:id': 'a note to buy something next trip; taking it off keeps nothing, and it can be typed again',
+  'kitchen/nutrition/matches/:id': 'unmatches a food from its nutrition numbers; the food stays, and it can be matched again',
 
   // Settings and connections turned off
   'weather': 'turns the weather off; nothing kept',

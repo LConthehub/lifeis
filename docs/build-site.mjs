@@ -4,6 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { ART } from '../frontend/src/art.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +37,25 @@ copyFileSync(path.join(here, 'site-src', 'lucide-ISC.txt'), path.join(out, 'luci
 copyFileSync(path.join(here, 'site-src', 'meal-prompt.html'), path.join(out, 'meal-prompt.html'));
 // lifeis.living/things-to-ask: requests to copy into an AI app connected to Life Is, each with the boxes it needs.
 copyFileSync(path.join(here, 'site-src', 'things-to-ask.html'), path.join(out, 'things-to-ask.html'));
+// lifeis.living/skills/<name>.zip: each skill in docs/skills, for people who add it to Claude (owner, Dec 23, 2026). Claude wants a
+// zip holding one folder, named like the skill, with SKILL.md in it. Written here plainly (nothing squeezed, a fixed date), so the
+// same words always make the same file.
+const zipOf = (name, data) => {
+  const file = Buffer.from(name), crc = crc32(data), DAY = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  const about = Buffer.alloc(26); // the part both headers share: version, flags, method, time, day, check sum, sizes, name length, extra
+  about.writeUInt16LE(20, 0); about.writeUInt16LE(DAY, 8); about.writeUInt32LE(crc, 10);
+  about.writeUInt32LE(data.length, 14); about.writeUInt32LE(data.length, 18); about.writeUInt16LE(file.length, 22);
+  const local = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), about, file, data]);
+  const central = Buffer.concat([Buffer.from('PK\x01\x02\x14\x00', 'latin1'), about, Buffer.alloc(14), file]);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1'); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(central.length, 12); end.writeUInt32LE(local.length, 16);
+  return Buffer.concat([local, central, end]);
+};
+mkdirSync(path.join(out, 'skills'), { recursive: true });
+for (const name of readdirSync(path.join(here, 'skills'))) {
+  const words = readFileSync(path.join(here, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  writeFileSync(path.join(out, 'skills', `${name}.zip`), zipOf(`${name}/SKILL.md`, Buffer.from(words)));
+}
 
 const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // What a link to a page shows when someone shares it (in a text, on Reddit, in a chat): the page's title, one line

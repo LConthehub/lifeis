@@ -216,6 +216,186 @@ export const CARD_LOOKS = {
    "button": "#8d5472"
   }
  },
+ "cape": {
+  "corner": 16,
+  "shadow": "none",
+  "bigger": 1,
+  "fonts": {
+   "display": "\"Fraunces Card\"",
+   "displayWeight": 600,
+   "sans": "\"Nunito Variable\"",
+   "weight": 600,
+   "boldWeight": 800
+  },
+  "light": {
+   "page": "#dcebf6",
+   "box": "#fcf3e0",
+   "line": "#e0d2b4",
+   "bar": "#e9dcc0",
+   "barText": "#4a2463",
+   "title": "#4a2463",
+   "shade": "#fbf1dc",
+   "head": "#4a2463",
+   "text": "#1c1430",
+   "button": "#634579"
+  },
+  "dark": {
+   "page": "#1c1430",
+   "box": "#2e1f40",
+   "line": "#5b3f63",
+   "bar": "#5b3f63",
+   "barText": "#f7eee6",
+   "title": "#ffcb7a",
+   "shade": "#5b3f63",
+   "head": "#ffcb7a",
+   "text": "#f7eee6",
+   "button": "#4e6881"
+  }
+ },
+ "ship": {
+  "corner": 5,
+  "shadow": "none",
+  "bigger": 1,
+  "fonts": {
+   "display": "\"Fraunces Card\"",
+   "displayWeight": 600,
+   "sans": "\"Nunito Variable\"",
+   "weight": 600,
+   "boldWeight": 800
+  },
+  "light": {
+   "page": "#e9e6de",
+   "box": "#efece4",
+   "line": "#b3ab9d",
+   "bar": "#8a1c12",
+   "barText": "#fff3e4",
+   "title": "#8a1c12",
+   "shade": "#c9b9a8",
+   "head": "#3b3835",
+   "text": "#231f1d",
+   "button": "#8e3425"
+  },
+  "dark": {
+   "page": "#151110",
+   "box": "#231c1a",
+   "line": "#4a3a35",
+   "bar": "#5e110b",
+   "barText": "#ffe9d6",
+   "title": "#ff6a4d",
+   "shade": "#5e110b",
+   "head": "#f2b632",
+   "text": "#f3e8df",
+   "button": "#8b584e"
+  }
+ },
+ "motel": {
+  "corner": 16,
+  "shadow": "glow",
+  "bigger": 1,
+  "fonts": {
+   "display": "\"Fraunces Card\"",
+   "displayWeight": 600,
+   "sans": "\"Nunito Variable\"",
+   "weight": 600,
+   "boldWeight": 800
+  },
+  "light": {
+   "page": "#fbf1dc",
+   "box": "#fffaf0",
+   "line": "#ead9b6",
+   "bar": "#1d2f74",
+   "barText": "#fbf1dc",
+   "title": "#1d2f74",
+   "shade": "#ffcb7a",
+   "head": "#2b1838",
+   "text": "#2b1838",
+   "button": "#624677"
+  },
+  "dark": {
+   "page": "#1c1430",
+   "box": "#261a3d",
+   "line": "#3e2e5c",
+   "bar": "#17286b",
+   "barText": "#fbf1dc",
+   "title": "#ffe1ad",
+   "shade": "#8a4a52",
+   "head": "#ffcb7a",
+   "text": "#fbf1dc",
+   "button": "#735b8a"
+  }
+ },
+ "frog": {
+  "corner": 20,
+  "shadow": "none",
+  "bigger": 1,
+  "fonts": {
+   "display": "\"Fraunces Card\"",
+   "displayWeight": 600,
+   "sans": "\"Nunito Variable\"",
+   "weight": 600,
+   "boldWeight": 800
+  },
+  "light": {
+   "page": "#e3f1cf",
+   "box": "#fbfff3",
+   "line": "#c4dca6",
+   "bar": "#23602b",
+   "barText": "#f4ffe6",
+   "title": "#23602b",
+   "shade": "#bfe08f",
+   "head": "#1d5f78",
+   "text": "#1c2b1a",
+   "button": "#2e5c32"
+  },
+  "dark": {
+   "page": "#0c1f1a",
+   "box": "#14302a",
+   "line": "#2a5145",
+   "bar": "#07140f",
+   "barText": "#dff7c8",
+   "title": "#9be84f",
+   "shade": "#1f5a2a",
+   "head": "#7fd3e6",
+   "text": "#eaf6e0",
+   "button": "#3e7143"
+  }
+ },
+ "island": {
+  "corner": 0,
+  "shadow": "none",
+  "bigger": 1,
+  "fonts": {
+   "display": "\"Fraunces Card\"",
+   "displayWeight": 600,
+   "sans": "\"Nunito Variable\"",
+   "weight": 600,
+   "boldWeight": 800
+  },
+  "light": {
+   "page": "#f6e7b8",
+   "box": "#fffbe9",
+   "line": "#dccb94",
+   "bar": "#1b6480",
+   "barText": "#fffbe9",
+   "title": "#2a6336",
+   "shade": "#f2d07e",
+   "head": "#1b5a74",
+   "text": "#2b2a1c",
+   "button": "#2d566a"
+  },
+  "dark": {
+   "page": "#0f380f",
+   "box": "#0f380f",
+   "line": "#306230",
+   "bar": "#8bac0f",
+   "barText": "#0f380f",
+   "title": "#9bbc0f",
+   "shade": "#306230",
+   "head": "#9bbc0f",
+   "text": "#9bbc0f",
+   "button": "#497032"
+  }
+ },
  "azalea": {
   "corner": 20,
   "shadow": "offset",

@@ -4,7 +4,7 @@ blurb: Places, things, records for your insurer, filling a shelf by scanning, pe
 ---
 # Your home
 
-The **in order** section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your [licenses](licenses.html) and a House Manual for a sitter. Jobs that come round again are in [Upkeep](upkeep.html). Its tabs are House Manual, Upkeep, Pets, Places and Things, and Garden if you look after one (see [The garden](garden.html)). Home lab is a chip at the top of the House Manual. Licenses and Renting are chips on Things.
+The **in order** section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your [licenses](licenses.html) and a House Manual for a sitter. Jobs that come round again are in [Upkeep](upkeep.html). Its tabs are House Manual, Upkeep, Pets, Places and Things, and Garden if you look after one (see [The garden](garden.html)). Home lab is a chip at the top of the House Manual. House wishlist, Licenses and Renting are chips on Things.
 
 ## Places
 
@@ -89,6 +89,16 @@ Your films, records, printed books and cartridges live in your [Collection](coll
 ### Bringing in from HomeBox
 
 If you keep your things in HomeBox, export its inventory as a CSV file. Go to **Settings**, then **Your data**, choose **Bring in from HomeBox**, and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
+
+## House wishlist
+
+**House wishlist** is a button at the top of **Things**. It holds what you want for the house, like a lamp or a rug, in one list everyone at home shares. Tap **+ Add** and type what it is. The price, store, link and note are optional.
+
+Tap **Bought** when you get it. Then **Add to Things** saves it with your things, where you can say what place it is in. To take something off, tap **Change**, then **Remove**. It stays in the trash for 30 days.
+
+Kids see the list too. They can add to it, and change or remove what they added until it is bought. They don't see prices, and only an adult marks something bought.
+
+Gifts for a person go on their own wishlist instead. See [The kitchen](kitchen.html).
 
 ## Renting
 

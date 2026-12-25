@@ -3241,6 +3241,100 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
     ],
   },
+  {
+    number: 145,
+    name: 'nutrition from ingredients: which USDA food, label or recipe each of your foods is, and foods left out of a recipe',
+    statements: [
+      // The person's own match for one of their foods, used by every recipe: a food in the USDA table that ships with
+      // Life Is (nutrition.ts); numbers typed from its label (label, JSON: one serving and its numbers); one of the
+      // household's recipes (recipe_id, with how much the whole recipe makes); or none (all empty: "none of these",
+      // the food is not counted). Foods with no row use a recipe of the same name, the checked list or a guess.
+      // One row per food.
+      `CREATE TABLE food_nutrition (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL UNIQUE REFERENCES ingredients(id) ON DELETE CASCADE,
+        usda_id INTEGER,
+        recipe_id INTEGER REFERENCES recipes(id) ON DELETE CASCADE,
+        label TEXT,
+        makes_quantity REAL,
+        makes_unit TEXT,
+        updated_at TEXT NOT NULL
+      )`,
+      // A food left out of one recipe's numbers: frying oil, a brine, a marinade that mostly stays in the bowl.
+      `CREATE TABLE recipe_nutrition_skips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        UNIQUE (recipe_id, ingredient_id)
+      )`,
+    ],
+  },
+  {
+    number: 146,
+    name: 'chores that take turns',
+    statements: [
+      // The people a chore goes round, in order, as JSON: ["m3", "u5"] (m = a household member, u = a sign-in). Null: no turns.
+      // Whose turn it is now is the job's own assigned_member or assigned_to; it moves to the next one only when the chore is done.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turns TEXT`,
+    ],
+  },
+  {
+    number: 147,
+    name: 'job planner: a spec on a project step, the upkeep job a project is done for, and saved job templates',
+    statements: [
+      // A step's spec, kept beside its words: "25 ft-lb", "5 qt 0W-20", "1/4 in gap". Null: none.
+      `ALTER TABLE project_steps ADD COLUMN spec TEXT`,
+      // The upkeep job this project does (an oil change on the car). Finishing the job logs it there and sets when it is
+      // due again. Null: a project for its own sake. A plain number, not a foreign key, so the upgrade tests can take the
+      // column off again; a job that is gone simply reads as none (projects.ts joins it with the owner's own jobs).
+      `ALTER TABLE projects ADD COLUMN job_id INTEGER`,
+      // A job saved to do again: its steps (JSON: [{ "text", "spec" }]) and what it uses (JSON: [{ "label", "quantity",
+      // "unit", "note" }]), by name only, so a template never points at a thing that may be gone.
+      `CREATE TABLE project_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        activity TEXT,
+        steps TEXT NOT NULL,
+        uses TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_project_templates_owner ON project_templates(owner_id)`,
+    ],
+  },
+  {
+    number: 148,
+    name: 'the house wishlist: what the household wants for the house',
+    statements: [
+      // Its own table, apart from gift wishes (wishlist_items), so a hidden gift can never show here. `added_by` is who put it
+      // on (a kid's go in as the adult's who made their sign-in, `owner_id`). `item_id` is the thing it became once bought.
+      // Both are plain numbers: one that is gone simply reads as none.
+      `CREATE TABLE house_wishes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        added_by INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        cents INTEGER,
+        store TEXT,
+        link TEXT,
+        note TEXT,
+        bought_on TEXT,
+        item_id INTEGER,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_house_wishes_owner ON house_wishes(owner_id)`,
+    ],
+  },
+  {
+    number: 149,
+    name: "what's new: everyone already here has not seen the first note",
+    statements: [
+      // No new table: one of the person's settings (whatsNew.ts). A sign-in made after this has none, and so counts as new.
+      `INSERT OR IGNORE INTO user_settings (user_id, key, value) SELECT id, 'whats_new', 'before' FROM users`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

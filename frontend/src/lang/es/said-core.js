@@ -205,5 +205,13 @@ export default {
   'What you checked off in the steps|field': 'Lo que marcaste en los pasos',
   'How many one dose uses|field': 'Cuántos usa una dosis',
 
+  // ---- The job planner on a project (projects.ts) ----
+  "That upkeep job isn't here anymore. It may have been deleted.": 'Ese trabajo de mantenimiento ya no está aquí. Puede que se haya borrado.',
+  'Pick the upkeep job this project is for first': 'Primero elige el trabajo de mantenimiento al que corresponde este proyecto',
+  'This job is already finished': 'Este trabajo ya está terminado',
+  'The reading is a number, 0 or more': 'La lectura es un número, 0 o más',
+  'Add a step or something it uses before saving it as a template': 'Agrega un paso o algo que use antes de guardarlo como plantilla',
+  'You can keep {1} templates at most': 'Puedes guardar {1} plantillas como máximo',
+
   // ---- end ----
 };
