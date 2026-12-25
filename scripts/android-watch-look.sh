@@ -71,6 +71,9 @@ plant "$out/groceries.json"
 open
 check "the grocery list shows" "Bananas"
 picture 2-groceries
+# 48dp is 96 of this watch's pixels: a row any shorter is easy to miss with a finger.
+tall=$(tr '>' '\n' < "$out/2-groceries.xml" | grep 'text="Spinach"' | sed -E 's/.*bounds="\[[0-9]+,([0-9]+)\]\[[0-9]+,([0-9]+)\]".*/\2 \1/' | awk '{print $1 - $2}')
+if [ "${tall:-0}" -ge 96 ]; then say "PASS a grocery row is tall enough to tap"; else fail "a grocery row is only ${tall:-0} pixels tall, not 96"; fi
 tap "Bananas \(6\)"
 adb shell input swipe 192 300 192 60 300; sleep 1
 picture 3-checked

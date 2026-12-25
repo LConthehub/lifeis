@@ -93,8 +93,8 @@ public class GroceryActivity extends Screen {
         box.setTextColor(line.done ? soft() : text());
         box.setMaxLines(3);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setMinHeight(dp(48));
         box.setButtonDrawable(circle());
+        box.setMinHeight(dp(48));   // after the circle: setting that makes the row only as tall as the circle
         box.setBackground(rounded(row()));
         box.setPadding(dp(10), dp(6), dp(12), dp(6));
         if (line.done) box.setPaintFlags(box.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
