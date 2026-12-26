@@ -16,7 +16,7 @@ import type { FamilyGrocery, FamilyLine } from './familyScreen.ts';
 
 /** What the TV screen setting says is sent, after "What is sent:". */
 export const TV_SCREEN_SENDS =
-  "This week's events, plans, meals, chores and grocery list (titles and times only, nothing marked just for you), and the colors of your look, locked with a key only this phone and the TV have, to the TV you paired on your home Wi-Fi. Nothing goes to the internet.";
+  "This week's events, plans, meals, chores and grocery list (titles and times only, nothing marked just for you), the colors of your look and, only if you choose it, smaller copies of pictures from the Immich albums you pick, locked with a key only this phone and the TV have, to the TV you paired on your home Wi-Fi. Nothing goes to the internet.";
 
 export type TvSnapshot = { today: string; sent_at: string; lines: FamilyLine[]; groceries: FamilyGrocery[] };
 

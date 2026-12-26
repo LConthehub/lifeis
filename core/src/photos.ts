@@ -28,9 +28,11 @@ export const PHOTO_SERVICE = {
 };
 
 export type LibraryPhoto = { id: string; name: string; /** When it was taken, where it was taken: 2046-03-05T14:30. */ taken: string };
+export type LibraryAlbum = { id: string; name: string; count: number };
 export type PhotoLibrary = { available: boolean; connected: boolean; url: string | null };
 
 const SETTING = 'photo_library';
+const TV_ALBUMS = 'tv_albums';
 const ASSET_ID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const MAX_PICTURE = 20_000_000;
 
@@ -59,7 +61,7 @@ export function photoLibrary(db: Db, owner: number, _clock: Clock = () => new Da
     return { url: saved.url, key };
   }
 
-  async function ask(url: string, key: string, send?: { method: 'POST'; body: string }): Promise<Answer> {
+  async function ask(url: string, key: string, send?: { method: 'POST'; body: string }, needs = 'asset.read and asset.view'): Promise<Answer> {
     let answer: Answer;
     try {
       answer = await need().fetcher(url, { 'x-api-key': key, Accept: send ? 'application/json' : '*/*', ...(send ? { 'Content-Type': 'application/json' } : {}) }, send);
@@ -67,7 +69,7 @@ export function photoLibrary(db: Db, owner: number, _clock: Clock = () => new Da
       throw new Problem(400, "Couldn't reach Immich at that address. If it's on the same computer as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.");
     }
     if (answer.status === 401) throw new Problem(400, "Immich didn't accept that key");
-    if (answer.status === 403) throw new Problem(400, 'That key isn\'t allowed to do this. It needs the permissions asset.read and asset.view.');
+    if (answer.status === 403) throw new Problem(400, 'That key isn\'t allowed to do this. It needs the permissions ' + needs + '.');
     if (answer.status === 404) throw new Problem(404, "Immich doesn't have that any more");
     if (answer.status !== 200) throw new Problem(400, "Immich couldn't answer just now. Try again in a moment.");
     return answer;
@@ -126,6 +128,41 @@ export function photoLibrary(db: Db, owner: number, _clock: Clock = () => new Da
       if (dayNumber(end) < dayNumber(start) || dayNumber(end) - dayNumber(start) > 62) throw new Problem(400, 'Up to 62 days at a time');
       const { url, key } = await library();
       return search(url, key, start, end, 300);
+    },
+
+
+    /** The albums in the library, for choosing which the TV may show. Needs one more key permission: album.read. */
+    async albums(): Promise<LibraryAlbum[]> {
+      const { url, key } = await library();
+      const data = await (await ask(`${url}/api/albums`, key, undefined, 'asset.read, asset.view and album.read')).json() as unknown;
+      if (!Array.isArray(data)) throw new Problem(400, 'That address answered, but not like Immich does');
+      return data.flatMap((a: Record<string, unknown>): LibraryAlbum[] => typeof a.id === 'string' && ASSET_ID.test(a.id)
+        ? [{ id: a.id, name: clean(typeof a.albumName === 'string' ? a.albumName : '', 200) ?? 'Album', count: typeof a.assetCount === 'number' ? a.assetCount : 0 }] : []);
+    },
+
+    /** The albums chosen to show on the TV (ids). Nothing is shown unless a person picks it. */
+    async tvAlbums(): Promise<string[]> {
+      const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, TV_ALBUMS]);
+      try { const ids = row?.value ? JSON.parse(row.value) as unknown : []; return Array.isArray(ids) ? ids.filter((i): i is string => typeof i === 'string' && ASSET_ID.test(i)) : []; } catch { return []; }
+    },
+    async chooseTvAlbums(ids: string[]): Promise<string[]> {
+      const clean2 = [...new Set(ids.filter((i) => ASSET_ID.test(i)))].slice(0, 20);
+      await db.run(`INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`, [owner, TV_ALBUMS, JSON.stringify(clean2)]);
+      return clean2;
+    },
+
+    /** Up to `limit` pictures (not videos) mixed from the chosen albums, by id. Empty when no album is chosen. */
+    async tvPhotos(limit: number): Promise<string[]> {
+      const chosen = await this.tvAlbums();
+      if (!chosen.length) return [];
+      const { url, key } = await library();
+      const all: string[] = [];
+      for (const id of chosen) {
+        const data = await (await ask(`${url}/api/albums/${id}`, key, undefined, 'asset.read, asset.view and album.read')).json() as { assets?: unknown };
+        if (Array.isArray(data.assets)) for (const a of data.assets as Record<string, unknown>[]) if (typeof a.id === 'string' && ASSET_ID.test(a.id) && a.type === 'IMAGE') all.push(a.id);
+      }
+      for (let i = all.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); const keep = all[i]!; all[i] = all[j]!; all[j] = keep; }
+      return all.slice(0, limit);
     },
 
     /** One photo's picture, small (for choosing) or larger (for showing). Fetched now, kept nowhere. */

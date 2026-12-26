@@ -23,10 +23,11 @@ main{display:grid;grid-template-columns:2fr 1fr;gap:2.4rem;padding:1.6rem 5.5rem
 .card h2{margin:0;padding:.6rem 2rem;font-size:2.2rem;color:#fbf3e0;font-family:'Fraunces TV',Georgia,serif;font-weight:800}
 #weekCard h2{background:#8c3a14}
 #grocCard h2{background:#e7602b}
+#mealCard h2{background:#8c3a14}
 .body{padding:.8rem 2rem;flex:1;min-height:0;overflow:hidden}
 .day{margin-bottom:.7rem}
 .dayname{font-family:'Fraunces TV',Georgia,serif;font-weight:800;font-size:2rem;color:var(--title);margin-bottom:.1rem}
-.day.today .dayname{color:#8c3a14}
+.day.today .dayname{color:#e7602b}
 .line{display:flex;gap:1rem;align-items:baseline;font-size:2.1rem;line-height:1.25;white-space:nowrap;font-weight:700}
 .dot{flex:none;width:1rem;height:1rem;border-radius:50%;background:#e7602b;position:relative;top:-.15rem}
 .dot.meal{background:#3a742f}.dot.plan{background:#60304f}.dot.chore,.dot.job{background:#eead3e}.dot.use_by{background:#8c3a14}
@@ -49,11 +50,24 @@ footer .old{color:#8c3a14;opacity:1}
 #pair .big{font-size:4.6rem;letter-spacing:.3rem;margin:.1rem 0;color:var(--title)}
 #pair .small{font-size:1.7rem;opacity:.8;font-weight:600}
 #pairQr{width:14rem;height:14rem;margin:.3rem 0;border-radius:1rem}
+#mealCard,#photoCard{display:none}
+.v-meals main{grid-template-columns:1fr}.v-meals #weekCard,.v-meals #grocCard{display:none}.v-meals #mealCard{display:flex}
+.v-photos main{grid-template-columns:1fr}.v-photos #weekCard,.v-photos #grocCard{display:none}.v-photos #photoCard{display:flex}
+.v-both main{grid-template-columns:1fr 2fr}.v-both #weekCard,.v-both #grocCard{display:none}.v-both #mealCard,.v-both #photoCard{display:flex}
+#meals .line{font-size:2.4rem}#meals .dayname{font-size:2.2rem}
+.v-both #meals .line{font-size:1.9rem;white-space:normal}.v-both #meals .dayname{font-size:1.7rem}.v-both #meals .day{margin-bottom:.4rem}
+.card.photo{background:transparent;border:.15rem dashed var(--edge)}
+.card.photo .body{position:relative;padding:0}
+#photoBox img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s}
+#photoBox img.on{opacity:1}
+#photoEmpty{position:absolute;left:0;right:0;top:45%;text-align:center;padding:0 2rem}
 </style></head>
 <body>
 <div id="app">
   <header><div class="who"><img src="logo.png" alt=""><div><div id="clock" class="disp"></div><div id="date" class="disp"></div></div></div><div id="kitchen">Life Is</div></header>
   <main>
+    <section class="card" id="mealCard"><h2>Meals this week</h2><div class="body" id="meals"></div></section>
+    <section class="card photo" id="photoCard"><div class="body" id="photoBox"><img id="ph1" alt=""><img id="ph2" alt=""><div class="empty" id="photoEmpty"></div></div></section>
     <section class="card" id="weekCard"><h2>This week</h2><div class="body" id="week"><div id="days"></div></div></section>
     <section class="card" id="grocCard"><h2>Groceries</h2><div class="body"><ul id="groceries"></ul><div class="more" id="more"></div></div></section>
   </main>
@@ -95,6 +109,14 @@ footer .old{color:#8c3a14;opacity:1}
   }
   function text(tag, cls, words) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = words; return e; }
 
+  var photos = [], shown = -1, front = 1;
+  function slide() {
+    if (!photos.length) return;
+    shown = (shown + 1) % photos.length;
+    var a = $('ph' + front), b = $('ph' + (front === 1 ? 2 : 1));
+    b.src = photos[shown]; b.className = 'on'; a.className = ''; front = front === 1 ? 2 : 1;
+  }
+  setInterval(function () { if (/v-(photos|both)/.test($('app').className)) slide(); }, 20000);
   var qrDrawn = '';
   function drawQr(words) {
     if (qrDrawn === words || !window.QRCode || !state.address) return;
@@ -157,6 +179,23 @@ footer .old{color:#8c3a14;opacity:1}
       }
       if (g.length > max) $('more').textContent = '+ ' + (g.length - max) + ' more';
     }
+    var screen = (copy && copy.screen) || 'week';
+    $('app').className = 'v-' + screen;
+    var ml = $('meals'); ml.innerHTML = '';
+    if (copy) {
+      var mealDays = {}, mealOrder = [];
+      for (var q = 0; q < copy.lines.length; q++) { var z = copy.lines[q]; if (z.kind !== 'meal' || z.day < today) continue; if (!mealDays[z.day]) { mealDays[z.day] = []; mealOrder.push(z.day); } mealDays[z.day].push(z); }
+      if (!mealOrder.length) ml.appendChild(text('div', 'empty', 'No meals planned this week.'));
+      for (var m = 0; m < mealOrder.length; m++) {
+        var mb = document.createElement('div'); mb.className = 'day' + (mealOrder[m] === today ? ' today' : '');
+        mb.appendChild(text('div', 'dayname', dayWords(mealOrder[m], today, tomorrow)));
+        for (var n = 0; n < mealDays[mealOrder[m]].length; n++) { var ln = document.createElement('div'); ln.className = 'line'; ln.appendChild(text('span', 'dot meal', '')); var tt = text('span', 'title', mealDays[mealOrder[m]][n].title); if (mealDays[mealOrder[m]][n].detail) tt.appendChild(text('span', 'detail', mealDays[mealOrder[m]][n].detail)); ln.appendChild(tt); mb.appendChild(ln); }
+        ml.appendChild(mb);
+      }
+    }
+    photos = (copy && copy.photos) || [];
+    if (photos.length && (shown < 0 || shown >= photos.length)) { shown = -1; slide(); }
+    $('photoEmpty').textContent = photos.length ? '' : (screen === 'photos' || screen === 'both' ? 'No photos yet. Pick albums to show in Life Is, under Settings, TV screen.' : '');
     var age = $('age');
     if (!state.receivedAt) { age.textContent = 'Waiting for your phone'; age.className = ''; }
     else { var ms = now.getTime() - state.receivedAt; age.textContent = 'Updated ' + ageWords(ms); age.className = ms > 86400000 ? 'old' : ''; }

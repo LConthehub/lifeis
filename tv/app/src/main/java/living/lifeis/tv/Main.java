@@ -138,6 +138,15 @@ public class Main extends Activity implements Hub.Owner {
   @Override public String name() { return Build.MANUFACTURER + " " + Build.MODEL; }
   @Override public long lastSeq() { return prefs.getLong("seq", 0); }
   @Override public void got(String words, long seq) {
+    // A copy without photos keeps the photos the TV already has: the phone sends them only now and then.
+    try {
+      JSONObject now = new JSONObject(words);
+      String old = prefs.getString("words", null);
+      if (old != null && !now.getJSONObject("data").has("photos")) {
+        JSONObject was = new JSONObject(old).getJSONObject("data");
+        if (was.has("photos")) { now.getJSONObject("data").put("photos", was.get("photos")); words = now.toString(); }
+      }
+    } catch (Exception e) { /* keep what came */ }
     prefs.edit().putString("words", words).putLong("seq", seq).putLong("at", System.currentTimeMillis()).apply();
     push();
   }

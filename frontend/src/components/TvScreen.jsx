@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import ServiceRow from './ServiceRow';
 import { buttonClass, Field, inputClass, quietButtonClass } from './ui';
 import Scanner from './Scanner';
-import { forgetTv, findTv, pairWithTv, parseTvQr, scanForTvs, sendToTv, setTvConfig, tvConfig, TV_SENDS } from '../tvScreen.js';
+import { SCREENS, forgetTv, findTv, pairWithTv, parseTvQr, scanForTvs, sendToTv, setTvConfig, tvConfig, TV_SENDS } from '../tvScreen.js';
 import { t, dateLocale } from '../lang.js';
 
 /**
@@ -23,6 +24,19 @@ export function TvScreenService() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const stop = useRef({ now: false });
+  const [albums, setAlbums] = useState(null); // null: not loaded; { albums, chosen }
+  const [albumError, setAlbumError] = useState('');
+  async function loadAlbums() {
+    setAlbumError('');
+    try { setAlbums((await axios.get('/api/photos/albums')).data); } catch (err) { setAlbumError(err?.response?.data?.error ?? err.message); }
+  }
+  async function chooseAlbum(id, on) {
+    const chosen = on ? [...albums.chosen, id] : albums.chosen.filter((x) => x !== id);
+    setAlbums({ ...albums, chosen });
+    await axios.put('/api/photos/tv-albums', { ids: chosen });
+    setTvConfig({ photosAt: 0 });
+  }
+  const SCREEN_WORDS = { week: t('Week and groceries'), meals: t('Meals'), photos: t('Photos'), both: t('Meals and photos') };
   useEffect(() => {
     const again = () => setConfig(tvConfig());
     window.addEventListener('lifeis:tv', again);
@@ -76,6 +90,28 @@ export function TvScreenService() {
             {t('Paired with {name}.', { name: config.name || config.address.replace('http://', '') })}{sentWords ? ` ${t('Last sent at {time}.', { time: sentWords })}` : ''}
           </p>
           <p className="text-xs text-gray-600 dark:text-life-200">{t('It sends while Life Is is open at home, about every 5 minutes. The TV shows how old its copy is.')}</p>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">{t('What the TV shows')}</legend>
+            {SCREENS.map((id) => (
+              <label key={id} className="flex min-h-[44px] items-center gap-2 text-sm">
+                <input type="radio" name="tv-screen-view" checked={config.screen === id} onChange={() => { setTvConfig({ screen: id, photosAt: 0 }); now(); }} /> {SCREEN_WORDS[id]}
+              </label>
+            ))}
+          </fieldset>
+          {(config.screen === 'photos' || config.screen === 'both') && (
+            <div className="space-y-2" data-tv-albums>
+              <p className="text-sm text-gray-700 dark:text-life-100">{t('Only albums you pick here are shown. They come from your own Immich. The key stays in Life Is and never goes to the TV.')}</p>
+              {!albums && <button type="button" onClick={loadAlbums} className={`${quietButtonClass} min-h-[44px]`}>{t('Choose albums')}</button>}
+              {albumError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{albumError}</p>}
+              {config.photoError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{config.photoError}</p>}
+              {albums && !albums.albums.length && <p className="text-sm">{t('No albums in Immich yet.')}</p>}
+              {albums?.albums.map((a) => (
+                <label key={a.id} className="flex min-h-[44px] items-center gap-2 text-sm">
+                  <input type="checkbox" checked={albums.chosen.includes(a.id)} onChange={(e) => chooseAlbum(a.id, e.target.checked)} /> {a.name} <span className="opacity-70">({a.count})</span>
+                </label>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={now} disabled={busy} className={`${buttonClass} min-h-[44px]`}>{t('Send now')}</button>
             <button type="button" onClick={() => { forgetTv(); setTvs(null); setChosen(null); setCode(''); setError(''); }} className={`${quietButtonClass} min-h-[44px]`}>{t('Forget this TV')}</button>

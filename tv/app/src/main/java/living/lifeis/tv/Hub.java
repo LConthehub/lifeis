@@ -37,7 +37,7 @@ final class Hub {
     String name();
   }
 
-  static final int MAX_BODY = 262144;
+  static final int MAX_BODY = 6 * 1024 * 1024;
   private static final Pattern IV = Pattern.compile("\"iv\"\\s*:\\s*\"([A-Za-z0-9+/=]+)\"");
   private static final Pattern CT = Pattern.compile("\"ct\"\\s*:\\s*\"([A-Za-z0-9+/=]+)\"");
   private static final Pattern SEQ = Pattern.compile("\"seq\"\\s*:\\s*(\\d+)");

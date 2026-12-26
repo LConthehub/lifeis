@@ -23,9 +23,11 @@ export { lock, unlock, parseTvQr } from './tvLock.js';
 export const HOME_ROWS = ['192.168.0', '192.168.1', '192.168.2', '10.0.0', '10.0.1', '192.168.86', '192.168.50', '192.168.4', '192.168.8', '10.1.1', '172.16.0'];
 export const SENDS_EVERY_MS = 5 * 60_000;
 
-export const TV_SENDS = "This week's events, plans, meals, chores and grocery list (titles and times only, nothing marked just for you), and the colors of your look, locked with a key only this phone and the TV have, to the TV you paired on your home Wi-Fi. Nothing goes to the internet.";
+export const TV_SENDS = "This week's events, plans, meals, chores and grocery list (titles and times only, nothing marked just for you), the colors of your look and, only if you choose it, smaller copies of pictures from the Immich albums you pick, locked with a key only this phone and the TV have, to the TV you paired on your home Wi-Fi. Nothing goes to the internet.";
 
-const blank = { address: '', key: '', name: '', on: false, sentAt: 0, error: '' };
+export const SCREENS = ['week', 'meals', 'photos', 'both'];
+const PHOTO_EVERY_MS = 6 * 3600_000;
+const blank = { address: '', key: '', name: '', on: false, sentAt: 0, error: '', screen: 'week', photosAt: 0, photoError: '' };
 export function tvConfig() {
   try { return { ...blank, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...blank }; }
 }
@@ -133,6 +135,32 @@ export function currentLook() {
   return { page, box, bar, barText, title, text };
 }
 
+/** A picture from the library, made smaller (1280 wide at most, JPEG) so a few fit in one copy for the TV. */
+async function small(id) {
+  const { data } = await axios.get(`/api/photos/preview?id=${id}`, { responseType: 'arraybuffer', headers: { 'X-Background': '1' } });
+  const bitmap = await createImageBitmap(new Blob([data]));
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.72);
+}
+/** Photos from the albums the person marked for the TV, small. Only now and then, and only when the screen shows photos. */
+async function photosForTv(config) {
+  if (config.screen !== 'photos' && config.screen !== 'both') return undefined;
+  if (config.photosAt && Date.now() - config.photosAt < PHOTO_EVERY_MS) return undefined;
+  try {
+    const { data } = await axios.get('/api/tv-screen/photos', { headers: { 'X-Background': '1' } });
+    const out = [];
+    for (const id of data.ids) { try { out.push(await small(id)); } catch { /* skip one that will not load */ } }
+    setTvConfig({ photosAt: Date.now(), photoError: '' });
+    return out;
+  } catch (err) {
+    setTvConfig({ photoError: err?.response?.data?.error ?? err?.message ?? String(err) });
+    return undefined;
+  }
+}
+
 let sending = null;
 /** Makes the copy, locks it and sends it. Records when, or what went wrong. Resolves true when the TV took it. */
 export function sendToTv() {
@@ -144,7 +172,8 @@ export function sendToTv() {
       if (!config.key) throw new Error(t('Pair with the TV first.'));
       const { data } = await axios.get('/api/tv-screen/snapshot', { headers: { 'X-Background': '1' } });
       const { sends, ...copy } = data;
-      const body = JSON.stringify(await lock(config.key, { ...copy, look: currentLook() }));
+      const photos = await photosForTv(config);
+      const body = JSON.stringify(await lock(config.key, { ...copy, look: currentLook(), screen: config.screen, ...(photos ? { photos } : {}) }));
       let got;
       try { got = await ask(address, 'POST', '/update', body); } catch { throw new Error(t('Could not reach the TV. Is the Life Is TV app open, and is this phone on the same Wi-Fi?')); }
       if (got.status === 403) throw new Error(t('The TV no longer knows this phone. Pair again.'));
