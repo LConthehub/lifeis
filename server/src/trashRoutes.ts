@@ -62,6 +62,8 @@ export const TRASHED: Record<string, Trashed> = {
   'things/pets/:id': { area: 'Pets', table: 'pets', label: 'name' },
   'things/pets/weights/:id': { area: 'Pets', table: 'pet_weights', label: named("SELECT p.name || ' weight on ' || w.day AS l FROM pet_weights w JOIN pets p ON p.id = w.pet_id WHERE w.id = ?") },
   'home-services/:id': { area: 'Home', table: 'home_services', label: 'name' },
+  'meters/:id': { area: 'Meters', table: 'meters', label: 'name' },
+  'meters/readings/:id': { area: 'Meters', table: 'meter_readings', label: named("SELECT m.name || ' on ' || r.day AS l FROM meter_readings r JOIN meters m ON m.id = r.meter_id WHERE r.id = ?") },
   'manual/entries/:id': { area: 'Manual', table: 'manual_entries', label: 'title' },
   'routines/:id': { area: 'Routines', table: 'routines', label: 'name' },
 

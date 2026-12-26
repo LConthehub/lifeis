@@ -438,13 +438,21 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### House manual
 
-- Pages: `frontend/src/pages/Manual.jsx`, `HomeServices.jsx`. Printing: `frontend/src/print/ManualSheets.jsx`,
+- Pages: `frontend/src/pages/Manual.jsx`, `HomeServices.jsx`, `Meters.jsx`. Printing: `frontend/src/print/ManualSheets.jsx`,
   `manualParts.js`
 - Routes: `server/src/everydayRoutes.ts` (`/api/manual`, `/api/home-services`). The shared link that needs no
   sign-in is served from `server/src/app.ts`.
 - Core: `core/src/manual.ts`, `core/src/homeServices.ts`
 - Tests: `core/tests/manual.test.ts`, `homeServices.test.ts`
-- Walk-throughs: `manual`, `home-services`, `printouts`
+- Walk-throughs: `manual`, `home-services`, `printouts`, `meters`
+- Meters (Dec 25, 2026, migration 152: `meters`, `meter_readings`, `meter_seen`): the home's power, water and gas readings, at
+  `/manual/meters`. All of it is `core/src/meters.ts`: use between two readings, a dial that rolled over or was replaced, and the
+  whole rule for a jump in one commented place (`lookAtUse`). Routes: `server/src/meterRoutes.ts` (`/api/meters`). A reading that
+  doesn't follow on is not saved: the answer is `{ saved: false, question }`, and the page sends it again with what happened. The chart
+  is `frontend/src/components/MeterChart.jsx`. A jump is a `meter-<id>` line in `core/src/dontForget.ts`; Done or Not now there
+  is the same as **Seen it**, for that person. Adults only (`server/src/kinds.ts`); no API key, webhook, AI app or search reaches it. In
+  Download everything as `meters.csv`, and importable. Not the same as `readings`, which is a car's or a job's own in `upkeep.ts`.
+  Tests: `core/tests/meters.test.ts`, `server/tests/meters.test.ts`
 
 ### Projects
 
