@@ -87,6 +87,8 @@ export type { NextTripView, NextTripItem, NextSale } from './nextTrip.ts';
 export { wishlist } from './wishlist.ts';
 export { houseWishlist } from './houseWishlist.ts';
 export { whatsNew } from './whatsNew.ts';
+export { meters, METER_UNITS } from './meters.ts';
+export type { Meter, MeterPage } from './meters.ts';
 export type { HouseWish, HouseWishlistView } from './houseWishlist.ts';
 export type { WishlistView, WishPerson, WishItem, WishChange } from './wishlist.ts';
 export { coldOfAisle, COLD_LAST } from './coldLast.ts';

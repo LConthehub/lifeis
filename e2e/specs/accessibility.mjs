@@ -320,7 +320,7 @@ function lib() {
 // ---------- the pages ----------
 const STATIC = ['/', '/recipes', '/week', '/groceries', '/pantry', '/prices', '/things', '/things/kinds', '/things/places', '/things/places/stickers', '/things/activities',
   '/routines', '/garden', '/measures', '/jottings', '/medicines', '/care', '/checkups', '/check-in', '/incident-log', '/incident-log/print', '/things/upkeep', '/things/upkeep/chart',
-  '/things/stickers', '/things/report', '/things/guns/print', '/things/packing', '/manual', '/privacy-check', '/what-this-app-sends', '/manual/services', '/things/wishlist', '/things/licenses',
+  '/things/stickers', '/things/report', '/things/guns/print', '/things/packing', '/manual', '/privacy-check', '/what-this-app-sends', '/manual/services', '/manual/meters', '/things/wishlist', '/things/licenses',
   '/things/renting', '/things/renting/print', '/things/pets', '/projects', '/calendar', '/mail', '/plans', '/plans/holidays', '/plans/trips', '/media', '/media/books', '/media/ebooks',
   '/media/audiobooks', '/media/print', '/media/out', '/media/out/stack', '/media/out/before', '/media/lists', '/media/connections', '/tags', '/money', '/money/year', '/money/goals', '/money/income', '/money/splits', '/connect',
   '/do/add-to-groceries?item=eggs', '/settings', '/settings/home', '/settings/reminders', '/settings/calendars', '/settings/connections', '/settings/ai', '/settings/tools', '/settings/account', '/settings/data'];

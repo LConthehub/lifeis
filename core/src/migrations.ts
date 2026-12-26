@@ -3335,6 +3335,41 @@ export const MIGRATIONS: Migration[] = [
       `INSERT OR IGNORE INTO user_settings (user_id, key, value) SELECT id, 'whats_new', 'before' FROM users`,
     ],
   },
+  {
+    number: 152,
+    name: 'meters: what the power, water and gas meters at home say',
+    statements: [
+      // Apart from Upkeep's `readings`, which belong to a car or a job. `unit` is a short key ("kwh", "gal"; meters.ts has the list).
+      `CREATE TABLE meters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_meters_owner ON meters(owner_id)`,
+      // Why a reading is lower than the one before: `restart` is "rolled" (the dial went past its highest number; `top` is one past that
+      // number) or "replaced" (a new meter). Null for every other reading. Use is worked out, never kept.
+      `CREATE TABLE meter_readings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        meter_id INTEGER NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        value REAL NOT NULL,
+        restart TEXT,
+        top REAL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_meter_readings_meter ON meter_readings(meter_id, day)`,
+      // The jump in use a person has said they've seen: the day of the newest reading when they said it.
+      `CREATE TABLE meter_seen (
+        meter_id INTEGER NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        seen_to TEXT NOT NULL,
+        PRIMARY KEY (meter_id, user_id)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

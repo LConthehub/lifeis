@@ -159,6 +159,8 @@ export const RULES: Record<string, Rule> = {
   'mail': adults,
   'measures': adults,
   'medicines': adults,
+  // The home's power, water and gas meters: every adult's, like the bills they belong with.
+  'meters': adults,
   'money': adults,
   'paused': adults,
   'photos': adults,

@@ -49,6 +49,7 @@ import { nextTripRoutes } from './nextTripRoutes.ts';
 import { wishlistRoutes } from './wishlistRoutes.ts';
 import { houseWishlistRoutes } from './houseWishlistRoutes.ts';
 import { whatsNewRoutes } from './whatsNewRoutes.ts';
+import { meterRoutes } from './meterRoutes.ts';
 import { recallRoutes } from './recallRoutes.ts';
 import { startRoutes } from './startRoutes.ts';
 import { licenseRoutes } from './licenseRoutes.ts';
@@ -695,6 +696,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...wishlistRoutes(db),
     ...houseWishlistRoutes(db),
     ...whatsNewRoutes(db),
+    ...meterRoutes(db),
     ...makingRoutes(db, options.photos),
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),
