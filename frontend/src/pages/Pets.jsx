@@ -40,6 +40,7 @@ const careName = (job, pet) => (job.name.startsWith(`${pet.name}: `) ? job.name.
  * has been past due by its day. An older Life Is does not send the day, so there are plain words for that too.
  */
 const nextWords = (next) => {
+  if (next.state === 'overdue' && next.never_done) return t('Not done yet');
   if (next.state === 'overdue') return next.next_day ? (next.kind === 'bill' || next.kind === 'renewal' ? t('Past due since {day}', { day: shortDay(next.next_day) }) : t('Was due {day}', { day: shortDay(next.next_day) })) : t('Due now');
   if (next.days_left === null) return t('Set the date');
   return next.days_left === 0 ? t('Due today') : next.days_left === 1 ? t('Due tomorrow') : next.days_left <= 30 || !next.next_day ? t('Due in {n} days', { n: next.days_left }) : t('Due {day}', { day: shortDay(next.next_day) });

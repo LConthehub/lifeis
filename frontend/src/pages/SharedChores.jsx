@@ -4,9 +4,10 @@ import { cardClass, errorMessage, quietButtonClass, shortDay } from '../componen
 import { todayHere } from '../ago';
 import { t } from '../lang.js';
 
-const whenWords = (due) => {
+const whenWords = (due, never = false) => {
   if (due.days_left === null) return '';
   // A late chore says the day it was due, with no count of days, as Home and Upkeep do.
+  if (due.days_left < 0 && never) return t('Not done yet');
   if (due.days_left < 0) return t('Was due {day}', { day: shortDay(due.next_day) });
   if (due.days_left === 0) return t('Due today');
   return due.days_left === 1 ? t('Due tomorrow') : t('Due in {n} days', { n: due.days_left });
@@ -38,7 +39,7 @@ export default function SharedChores({ user }) {
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-medium text-gray-800 dark:text-life-50">{job.name}</p>
               <p className="text-xs text-gray-600 dark:text-life-200">
-                {[job.member ? t('For {name}', { name: job.member.name }) : null, whenWords(job.due), job.last_done ? t('Last done {when}', { when: shortDay(job.last_done.day) }) : null].filter(Boolean).join('. ')}
+                {[job.member ? t('For {name}', { name: job.member.name }) : null, whenWords(job.due, !job.last_done && !job.first_due && job.due.next_reading == null), job.last_done ? t('Last done {when}', { when: shortDay(job.last_done.day) }) : null].filter(Boolean).join('. ')}
               </p>
             </div>
             {job.last_done?.day === todayHere()

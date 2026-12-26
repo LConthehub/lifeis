@@ -152,6 +152,11 @@ export function shortDay(day: string, today: string): string {
   return `${MONTHS[Number(month) - 1]!.slice(0, 3)} ${Number(date)}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
 }
 
+/** An everyday job (not a bill or renewal) that was never done and has no date of its own: its "due" day is only the day it was added. */
+export function neverDone(job: { kind: string; last_done?: unknown; first_due?: string | null; due: { next_reading: number | null } }): boolean {
+  return job.kind !== 'bill' && job.kind !== 'renewal' && 'last_done' in job && !job.last_done && !job.first_due && job.due.next_reading === null;
+}
+
 /**
  * A late job in words, by the day it was due and never a count of days: "Was due Nov 17", "Past due since Nov 17" for a bill or a
  * renewal, or the reading it passed. The year is there only when it is not this one. Null when it is not late.
@@ -160,8 +165,7 @@ export function lateWords(job: { kind: string; reading_unit: string | null; last
   const d = job.due;
   if (d.state !== 'overdue') return null;
   // An everyday job never done (and with no date of its own) says so, not a day it was "due" (owner, Dec 26, 2026).
-  const hard = job.kind === 'bill' || job.kind === 'renewal';
-  if (!hard && 'last_done' in job && !job.last_done && !job.first_due && d.next_reading === null) return 'Not done yet';
+  if (neverDone(job)) return 'Not done yet';
   if (d.days_left !== null && d.days_left < 0 && d.next_day) {
     return `${job.kind === 'bill' || job.kind === 'renewal' ? 'Past due since' : 'Was due'} ${shortDay(d.next_day, today)}`;
   }

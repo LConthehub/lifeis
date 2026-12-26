@@ -291,3 +291,12 @@ it('a bill made before due_day existed, sitting on the 31st, keeps its day when 
   expect((await jobs.done(water.id, {})).job.due.next_day).toBe('2046-03-28');
   expect((await db.get<{ due_day: number | null }>('SELECT due_day FROM upkeep_jobs WHERE id = ?', [water.id]))!.due_day).toBeNull();
 });
+
+it('the Home and pet summaries flag a job never done', async () => {
+  const { neverDone } = await import('../src/upkeep.ts');
+  const never = await jobs.create({ name: 'Wash the windows', every_n: 3, every_unit: 'month' });
+  expect(neverDone(never)).toBe(true);
+  const done = await jobs.create({ name: 'Mop', every_n: 3, every_unit: 'month', last_done: { day: '2046-01-01' } });
+  expect(neverDone(done)).toBe(false);
+  expect(neverDone(await jobs.create({ name: 'Rent', kind: 'bill', every_n: 1, every_unit: 'month' }))).toBe(false);
+});
