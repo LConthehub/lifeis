@@ -282,7 +282,8 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .bar a { color: #fff; text-decoration: none; font-size: .95rem; opacity: .9; }
   .pill, .button { display: inline-block; border-radius: 999px; text-decoration: none; font-weight: 600; }
   .pill { background: rgba(255,255,255,.2); padding: .3rem .9rem; }
-  /* The first screen: the small tagline, then the dinner line as the big one (owner's words, Dec 23, 2026). */
+  /* The first screen: the small tagline, then the dinner line as the big one (owner's words, Dec 23, 2026).
+     Both break into even lines, and the name "Life Is" in the headline never splits over two lines. */
   .hero .tag { ${DISPLAY} font-size: 1.05rem; font-style: italic; color: #f2ce47; opacity: 1; margin: 2.6rem 0 0; max-width: none; text-wrap: balance; }
   .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: .5rem 0 1rem; max-width: 24ch; text-wrap: balance; }
   .hero p { font-size: 1.15rem; max-width: 46ch; margin: 0 0 1.6rem; opacity: .95; }
@@ -347,7 +348,7 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   </div>
   <div class="wrap" style="padding:0">
     <p class="tag">${words(say('hero', 'tagline'))}</p>
-    <h1>${words(say('hero', 'heading'))}</h1>
+    <h1>${words(say('hero', 'heading')).replace(/Life Is/g, 'Life&nbsp;Is')}</h1>
     <p>${words(say('hero', 'text'))}</p>
     <div class="act">
 ${HERO_STORES.map((st) => `      <a class="button store-${st.key}" href="${st.address}">${safe(st.button)}</a>`).join('\n')}
