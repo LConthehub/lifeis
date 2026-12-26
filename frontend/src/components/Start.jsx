@@ -148,6 +148,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       await axios.put('/api/start/examples', { on: sample });
       const { data } = await axios.post('/api/start/finish', {});
       setFinished(data);
+      // The front page behind this box drops its "Finish setting up" card now, not only when the box closes.
+      window.dispatchEvent(new Event(START_CHANGED));
     }
     touched.current = true;
   });
