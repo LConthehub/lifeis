@@ -6,7 +6,7 @@ is sent anywhere by itself.
 
 Last matched to the app: 2026-12-26, main at `3c9f3e7` (store name and One fair price checked against the code and the
 live Play page; the AI line and Run your own were checked 2026-12-14, the rest 2026-12-04). The code on main is
-1.0.11 (versionCode 12). Google Play has 1.0.9.
+1.0.12 (versionCode 13). Google Play has 1.0.9.
 
 **This text is for the next Android update, not for 1.0.9.** From 1.0.10 the app keeps 25 recipes free and puts store
 prices in the unlock. The description on Play today was written for 1.0.9 and says recipes and prices are free for
@@ -254,7 +254,7 @@ Very difficult].
 Notes for the day:
 - "We" is fine in Google's private form; the voice rules are for the app and the store page.
 - The update lines above are true only once those fixes are in the build testers have. The week starting today, the
-  trial and price on the first screen, and the color themes are in 1.0.11 (12) and later. Take out any that did not ship.
+  trial and price on the first screen, and the color themes are in 1.0.12 (13) and later. Take out any that did not ship.
 - Google says a common reason for "keep testing" is fewer than 12 testers or little use. Check the count first.
 
 ## Before applying for the full store

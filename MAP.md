@@ -143,9 +143,14 @@ flyers' QR codes, shows the same cards. `docs/social/README.md` has the steps.
 
 ### The public Docker image (for other people's servers)
 
-Push a version tag such as `v0.3.0`. GitHub's "Release image" job (`.github/workflows/release.yml`) builds the image
-for Intel and ARM and publishes it as `ghcr.io/lconthehub/lifeis`. The newest tag is `v0.2.0`, so people pulling
-`latest` get that version until a new tag is pushed.
+Push a version tag such as `v0.4.0`. GitHub's "Release image" job (`.github/workflows/release.yml`) builds the image
+for Intel and ARM and publishes it as `ghcr.io/lconthehub/lifeis`. People pulling `latest` get the newest tag's
+version until another tag is pushed. The tag's number is the `version` in the three `package.json` files, `VERSION` in
+`server/src/connectorRoutes.ts` and the top heading in `CHANGELOG.md`; raise them together before tagging.
+
+The same tag is what the Home Assistant store (HACS) offers: it reads the repository's GitHub releases, so make a
+release from the tag (Releases, "Draft a new release") and keep `version` in `custom_components/lifeis/manifest.json`
+the same number.
 
 ### The Android app
 
@@ -175,9 +180,10 @@ owner's PC, and the cloud has no Android tools to try them*):
    the file, add a release name and notes, then Next, then Save and publish. The warnings about a missing
    "deobfuscation file" and "debug symbols" are only warnings.
 
-**GitHub is behind Play.** `main` still says 1.0.3 (build 4). Play already has 1.0.4 (5) and 1.0.5 (6), built from
-branches on the PC that were never pushed (1.0.5 came from `closed-test-dec7`, commit `39b728a`). So the next build
-must be build 7 or higher. Check Play Console for the last number before you build.
+**Version numbers (Dec 26, 2026).** `main` says 1.0.12 (build 13). Google Play's live version is 1.0.9 (10), and
+builds 11 and 12 were named for versions that did not go out to everyone. Play refuses a build number it has seen, so
+check Play Console for the last number before you build. The iPhone app takes its version from the same line (see
+"Building the iPhone app"); the App Store's live version is 1.0.11.
 
 **The signing key** never goes in the repo. The build looks for a file named `keystore.properties`, first next to the
 Android project (`frontend/android/keystore.properties`, which git ignores), then in `<home>/lifeis-signing/`. On the

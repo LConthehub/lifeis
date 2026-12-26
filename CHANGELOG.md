@@ -4,6 +4,10 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+The phone apps with these changes are version 1.0.12. The Home Assistant integration is version 0.4.0 too.
+
 ### Changed
 
 - The demo's kitchen is stocked: over 30 foods in the fridge, the freezer and on a pantry shelf, so the week, the pantry
@@ -30,6 +34,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Home Assistant: your calendar's events and reminders show as a Home Assistant calendar, read only, with a **Today on
+  the calendar** sensor (version 0.4.0 of the integration). Events marked Only me are left out. The API key needs
+  **Calendar** set to **Read**. Guide: `docs/guide/home-assistant.md`.
 - **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
   goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
   sends nothing itself.

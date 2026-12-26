@@ -395,7 +395,8 @@ TestFlight works.
   `LifeIsListen.swift` and `frontend/src/device/listenHere.js`. Every request sets `requiresOnDeviceRecognition`, and
   a device that cannot do that for the app's language shows no mic. The two `Info.plist` lines (microphone, speech) say
   so. Before the version with it goes to Apple, change the App Review notes, which say voice search is not on iPhone.
-- Version is still 1.0.3 (build 4). Android is at 1.0.9 (10). Raise it before the first TestFlight upload.
+- The version comes from `versionName` in `frontend/android/app/build.gradle` (1.0.12 as of Dec 26, 2026). The App
+  Store's live version is 1.0.11 (8), so an upload has to carry a higher version.
 
 ## Buttons on reminders (Dec 18)
 
