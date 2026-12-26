@@ -58,7 +58,7 @@ await signUp(page, 'ana', true);
 const dlg = page.getByRole('dialog');
 check('a brand-new household is asked the short start, a dialog with a name', await dlg.isVisible() && (await dlg.getAttribute('aria-label')) === 'A two-minute start');
 let t = flat(await dlg.innerText());
-check('the first question is what bugs you most, with six plain choices, and no server needed', /What bugs you most at home\?/.test(t) && (await dlg.getByRole('radio').count()) === 6 && /Most people need no server/.test(t), t.slice(0, 160));
+check('the first question is what bugs you most, with six plain choices, and no phone-app line on a server', /What bugs you most at home\?/.test(t) && (await dlg.getByRole('radio').count()) === 6 && !/Most people need no server/.test(t), t.slice(0, 160));
 check('and it can be skipped from there', await dlg.getByRole('button', { name: 'Skip, show me everything' }).isVisible());
 await fits(page, 'the first question');
 await dlg.getByLabel(/^Meals: what to cook/).check();
@@ -81,45 +81,14 @@ await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 await dlg.getByText('What do you want help with?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
 check('step 2 asks what they want help with', /Step 2 of 4/.test(t) && /What do you want help with\?/.test(t), t.slice(0, 100));
-check('the parts come in this order: meals, projects, things, media, house, money, calendar',
-  (await dlg.getByRole('group', { name: 'What to set up first' }).evaluate((el) => [...el.querySelectorAll(':scope > div > label .font-medium')].map((s) => s.innerText))).join('|')
-  === 'Food|Projects|Our things|Media|House and car|Money|Calendar');
-check('meals, things and house start checked, and the rest are not', await dlg.getByLabel(/^Food/).isChecked() && await dlg.getByLabel(/^Our things/).isChecked()
-  && await dlg.getByLabel(/^House and car/).isChecked() && !(await dlg.getByLabel(/^Projects/).isChecked()) && !(await dlg.getByLabel(/^Money/).isChecked()) && !(await dlg.getByLabel(/^Media/).isChecked()));
+check('step 2 is one list, with no second "What to set up first" list and no hobby question', (await dlg.getByRole('group', { name: 'What to set up first' }).count()) === 0 && !/What do you make or do\?/.test(t));
+check('the one list shows the parts to keep, all ticked', (await dlg.locator('[data-start-parts] input:checked').count()) > 3 && (await dlg.locator('[data-start-parts] input:not(:checked)').count()) === 0);
 check('the old long checklist is one tap away', await dlg.getByRole('button', { name: 'Choose everything myself' }).isVisible());
-await dlg.getByLabel(/^Projects/).check(); await wait(page, 300);
-const hobbyBox = dlg.getByRole('group', { name: 'What do you make or do?' });
-check('choosing projects lists the hobbies beneath', await hobbyBox.isVisible());
-const lines = await lineRows(hobbyBox);
-check('five hobby lines, in order, with Arts and crafts and Outdoors closed', lines.join('|') === 'Arts and crafts|Garden|Outdoors|Music|Writing and study' && (await choiceRows(hobbyBox)).length === 0, lines.join('|'));
-check('nothing about the house, car or electronics is there', !/Around the house|Car|Electronics/.test(await hobbyBox.innerText()));
-t = flat(await hobbyBox.innerText());
-check('and below them: Don\u2019t see yours? Add it later in Projects and Things.', /Don.t see yours\? Add it later in Projects and Things\./.test(t) && !/em dash|—/.test(t), t.slice(-100));
 await fits(page, 'step 2');
-await hobbyBox.locator('legend').first().evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(page, 200);
-await page.screenshot({ path: shots + '/hobbies-setup-375.png' });
-// Opening a line shows its choices and adds nothing; clearing the line clears what was checked inside.
-await hobbyBox.getByLabel(/^Arts and crafts/).check(); await wait(page, 200);
-check('opening Arts and crafts shows Sewing, Yarn, Art and Woodworking, none checked', (await choiceRows(hobbyBox)).join('|') === 'Sewing|Yarn|Art|Woodworking' && (await hobbyBox.locator('fieldset input:checked').count()) === 0);
-await hobbyBox.getByLabel('Sewing', { exact: true }).check();
-await hobbyBox.getByLabel(/^Arts and crafts/).uncheck(); await wait(page, 200);
-check('clearing Arts and crafts closes it and clears Sewing', (await choiceRows(hobbyBox)).length === 0);
-await hobbyBox.getByLabel(/^Arts and crafts/).check(); await wait(page, 200);
-check('opening Arts and crafts again shows nothing still checked', (await hobbyBox.locator('fieldset input:checked').count()) === 0);
-await hobbyBox.getByLabel('Sewing', { exact: true }).check();
-await hobbyBox.getByLabel(/^Outdoors/).check(); await wait(page, 200);
-check('opening Outdoors shows Camping, Fishing, Hunting and shooting, Sports and bikes', (await choiceRows(hobbyBox)).slice(4).join('|') === 'Camping|Fishing|Hunting and shooting|Sports and bikes', (await choiceRows(hobbyBox)).join('|'));
-await hobbyBox.getByLabel('Camping', { exact: true }).check();
-check('both are open, and the lines say so for a screen reader', await hobbyBox.getByLabel(/^Arts and crafts/).isChecked() && (await hobbyBox.getByLabel(/^Outdoors/).getAttribute('aria-controls')) !== null);
-await fits(page, 'step 2 with Arts and crafts and Outdoors open');
-await hobbyBox.locator('legend').first().evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(page, 200);
-await page.screenshot({ path: shots + '/hobbies-setup-open-375.png' });
-await hobbyBox.getByLabel(/^Outdoors/).uncheck(); await hobbyBox.getByLabel(/^Arts and crafts/).uncheck(); await wait(page, 200);
 await page.screenshot({ path: shots + '/start-phone.png' });
 await page.setViewportSize({ width: 1000, height: 900 }); await wait(page, 300);
 await page.screenshot({ path: shots + '/start-step2.png' });
 await page.setViewportSize({ width: 375, height: 812 }); await wait(page, 300);
-await dlg.getByLabel(/^Projects/).uncheck();
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 
 await dlg.getByText('Start with the usual upkeep?').waitFor({ timeout: 15000 }).catch(() => {});
@@ -284,7 +253,7 @@ check('it does not come back on its own', (await d3.count()) === 0);
 const finish = third.getByRole('region', { name: 'Finish setting up' });
 check('the front page offers to finish setting up, and what they did is kept', await finish.isVisible() && (await api(third, 'GET', '/api/things/upkeep/members')).json.map((m) => m.name).includes('Zed'));  // children are shared by the household, so the first family's children show too
 await finish.getByRole('button', { name: 'Pick up where you left off' }).click(); await wait(third, 1000);
-check('it reopens at the step they left', /Step 2 of 4/.test(flat(await d3.innerText())) && await d3.getByLabel(/^Food/).isVisible());
+check('it reopens at the step they left', /Step 2 of 4/.test(flat(await d3.innerText())) && await d3.getByLabel(/^Meals/).isVisible());
 await d3.getByRole('button', { name: 'Back' }).click(); await wait(third, 400);
 check('and Back shows what they put in', (await d3.getByLabel('Children').inputValue()) === 'Zed');
 await d3.getByRole('button', { name: 'Skip, show me everything' }).click(); await wait(third, 1800);
