@@ -96,6 +96,10 @@ for (const [name, userAgent, width, wanted, more] of [
     hosts.push(new URL(await links.nth(i).getAttribute('href')).host);
   }
   check(`${name}: the right store buttons come first, tall enough and on the first screen`, JSON.stringify(hosts.slice(0, -1).sort()) === JSON.stringify([...wanted].sort()) && low.length === 0, `${hosts.join(', ')} ${low.join(', ')}`);
+  // The first screen's words (owner, Dec 25, 2026): the small tagline, then the dinner line as the one headline.
+  const tag = await p.locator('.hero .tag').boundingBox();
+  const head = await p.locator('.hero h1').boundingBox();
+  check(`${name}: the tagline sits above the headline, both on the first screen`, !!tag && !!head && tag.y + tag.height <= head.y && head.y + head.height < 700);
   const bar = await p.locator('.bar').boundingBox();
   const ends = await p.locator('.bar a:visible').last().boundingBox();
   check(`${name}: the menu is one row and fits the screen`, bar.height < 60 && ends.x + ends.width <= width, `menu ${bar.height}px`);
