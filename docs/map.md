@@ -261,6 +261,18 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Walk-throughs: `routines`, `pet-routines`, `workouts`, `measures`
 - Android: Measures is held back there (see "The phone app"). Workouts stay.
 
+### Day counts
+
+- Page: `frontend/src/pages/DayCounts.jsx` at `/day-counts`, a chip on Routines. The card on Home is in `Home.jsx` (card key
+  `counters`, offered only once there is one to show). The words around the number: `frontend/src/dayCounts.js`
+- Routes: `server/src/dayCounterRoutes.ts` (`/api/day-counters`; `POST` and `DELETE /api/day-counters/:id/again` are Again today and its undo)
+- Core: `core/src/dayCounters.ts`. `howFar` works out the count and its unit from calendar days in the person's own time zone. `just_me` starts on; a shared
+  one is changed by any adult and looked at by a kid. No reminders, and no API key, webhook or AI app reaches it
+- Tables: `day_counters` (migration 151). In the download as `day-counts.csv`, brought back in by name. Deletes go to the trash
+- Part of the unlock, except Again today and its undo (`core/src/access.ts`)
+- Tests: `core/tests/dayCounters.test.ts`, `server/tests/dayCounters.test.ts`
+- Walk-throughs: `day-counts`
+
 ### Just the first step
 
 - Piece: `frontend/src/components/FirstStep.jsx` (one small step of a chore, project or routine, shown alone)

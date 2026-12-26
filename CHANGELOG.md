@@ -28,6 +28,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- **Day counts**, a chip on Routines: how long since a day ("Haircut, 6 weeks ago") or until one ("12 days until Beach trip").
+  **Again today** sets one to today, with undo. Just for you unless you share it. A small card shows on Home once you have
+  one. (Migration 151.)
 - **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
   Kids add and change their own. A thing you bought can go straight into Things.
 - **What's new**: after an update, a short note over Home says what is new, once for each adult. Someone new to Life Is
