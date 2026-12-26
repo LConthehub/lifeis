@@ -247,9 +247,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Routes: `server/src/makingRoutes.ts` (`/api/things/upkeep`)
 - Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done; the ready-made sets,
   among them Cleaning, made room by room by `cleaningJobs`; chores that take turns, kept as `upkeep_jobs.turns`,
-  migration 145, and passed on in `done`). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
-- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`
-- Walk-throughs: `upkeep`, `household`, `family`
+  migrations 146 and 150, with the rule in `core/src/turnKeys.ts`: passed on in `done`, given back in `undo`, set by hand in `setTurn`). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
+- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`, `choreTurns.test.ts`
+- Walk-throughs: `upkeep`, `cleaning`, `chore-turns`, `household`, `family`
 
 ### Routines and measures
 
@@ -917,6 +917,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The week's meals or the week's grocery list is off | `frontend/src/pages/Week.jsx`, `core/src/kitchen.ts`, `core/src/prep.ts` |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | A chore or upkeep job shows the wrong due date | `core/src/upkeep.ts`, `frontend/src/pages/Upkeep.jsx` |
+| A chore that takes turns is on the wrong person | `core/src/turnKeys.ts` (the rule), `turnFinished` and `takeBackTurn` in `core/src/upkeep.ts` |
 | The phone app will not open, or opens to the wrong screen | `frontend/src/device/main.jsx`, `Welcome.jsx`, `kept.js`, `frontend/android/app/src/main/AndroidManifest.xml` |
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |
