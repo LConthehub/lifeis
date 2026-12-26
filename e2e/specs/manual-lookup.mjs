@@ -85,7 +85,7 @@ await box.getByRole('button', { name: 'Search' }).click(); await wait(900);
 t = flat(await box.innerText());
 say('results say they may not be the exact model', /These may not be your exact model/.test(t));
 say('three manuals to choose from, the unsafe one left out', (await box.getByRole('list', { name: 'Manuals found' }).getByRole('listitem').count()) === 3 && !/not safe to link/.test(t));
-say('details to tell them apart', /Whirlpool · 2014 · English · 40 scanned pages/.test(t) && /Whirlpool Corporation · 2013/.test(t));
+say('details to tell them apart', /Whirlpool · 2014 · English · 40 scanned pages/.test(t) && /Whirlpool Corporation · 2013 · English/.test(t));
 say('it says there are more', /The first 3 of 31/.test(t));
 const links = await box.getByRole('link', { name: /Look at it on archive.org/ }).evaluateAll((els) => els.map((e) => [e.href, e.target, e.rel]));
 say('every link opens the Archive\'s own site in a new tab', links.length === 3 && links.every(([h, w, r]) => h.startsWith('https://archive.org/details/') && w === '_blank' && r === 'noopener noreferrer'));

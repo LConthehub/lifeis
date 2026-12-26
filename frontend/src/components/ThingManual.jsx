@@ -4,10 +4,19 @@ import axios from 'axios';
 import Icon from './Icon';
 import { rich } from './Rich';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
-import { plural, said, t } from '../lang.js';
+import { language, plural, said, t } from '../lang.js';
 
 const SWITCH = '/settings/connections#manual-lookup';
 const linkClass = 'inline-flex min-h-11 items-center break-words text-life-700 underline dark:text-life-100';
+
+/** The Archive says a language as a name or as a short code ("eng"). A code is said as its name; one nobody can read is left out. */
+const languageName = (given) => {
+  if (!/^[a-z]{2,3}$/i.test(given ?? '')) return given;
+  try {
+    const name = new Intl.DisplayNames([language], { type: 'language', fallback: 'none' }).of(given.toLowerCase());
+    return ['und', 'zxx'].includes(given.toLowerCase()) ? null : name;
+  } catch { return null; }
+};
 
 /**
  * A thing's owner's manual, found at the Internet Archive from its make and model. Not the House Manual, and not one of
@@ -90,7 +99,7 @@ export default function ThingManual({ item }) {
                 {found.matches.map((one) => (
                   <li key={one.id} className="space-y-1 rounded-xl p-3 text-sm ring-1 ring-life-100 dark:ring-life-700">
                     <p className="break-words font-medium text-gray-800 dark:text-life-50">{one.title}</p>
-                    <p className="break-words text-xs text-gray-600 dark:text-life-200">{[one.creator, one.year, one.language, one.pages && plural(one.pages, '{n} scanned page', '{n} scanned pages')].filter(Boolean).join(' · ')}</p>
+                    <p className="break-words text-xs text-gray-600 dark:text-life-200">{[one.creator, one.year, languageName(one.language), one.pages && plural(one.pages, '{n} scanned page', '{n} scanned pages')].filter(Boolean).join(' · ')}</p>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <a href={one.url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t('Look at it on archive.org')}<span className="sr-only">: {one.title}</span></a>
                       <button type="button" disabled={busy} onClick={() => keep(one)} className={quietButtonClass}>{t('Keep this one')}<span className="sr-only">: {one.title}</span></button>
