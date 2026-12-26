@@ -1,0 +1,83 @@
+name: Linux app (Flatpak)
+
+# What this does: builds the Linux desktop app (desktop/, see desktop/README.md) on one of GitHub's Linux computers
+# and keeps the finished lifeis.flatpak as a download on the run's page for 14 days. Nothing is published anywhere.
+#
+# It starts only:
+#   - by hand: Actions, "Linux app (Flatpak)", "Run workflow" (GitHub shows that button once this file is on main), or
+#   - when the branch linux-app is pushed with a change to the desktop app or this file. Pushes to main never start it.
+#
+# It reads no secrets. Cost: GitHub's standard Linux runner ("ubuntu-24.04"), free on a public repository and taken
+# from the free monthly minutes on a private one. Never change it to a larger, billed runner.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - linux-app
+    paths:
+      - "desktop/**"
+      - ".github/workflows/linux-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Flatpak and the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          # Ubuntu 24.04 stops sandboxes like flatpak-builder's unless this is relaxed, for this run only.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Add the Flatpak base pieces
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.electronjs.Electron2.BaseApp//26.08
+
+      - name: Build the pages
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      # On a failure, the last lines of what the step printed go into the run's error note too, which anyone can read
+      # on the run's page without signing in.
+      - name: Build the app folder
+        working-directory: desktop
+        run: |
+          {
+            npm ci --no-audit --no-fund && npm run pack
+          } > ../step.log 2>&1 || {
+            echo "::error title=Build the app folder::$(tail -n 60 ../step.log | tr -d '\r' | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')"
+            exit 1
+          }
+          tail -n 20 ../step.log
+
+      - name: Build the Flatpak and make one file of it
+        working-directory: desktop
+        run: |
+          {
+            flatpak-builder --user --repo=repo --force-clean build-flatpak flatpak/living.lifeis.app.yml &&
+            flatpak build-bundle repo lifeis.flatpak living.lifeis.app
+          } > ../step.log 2>&1 || {
+            echo "::error title=Build the Flatpak::$(tail -n 60 ../step.log | tr -d '\r' | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')"
+            exit 1
+          }
+          tail -n 20 ../step.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifeis-flatpak
+          path: desktop/lifeis.flatpak
+          retention-days: 14
