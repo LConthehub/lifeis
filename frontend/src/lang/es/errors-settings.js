@@ -169,6 +169,16 @@ export default {
   "Open Food Facts couldn't be reached just now": 'No se pudo conectar con Open Food Facts en este momento',
   "Open Food Facts couldn't answer just now. Try again in a moment.": 'Open Food Facts no pudo responder en este momento. Inténtalo de nuevo en un momento.',
   "Open Food Facts' answer couldn't be read": 'No se pudo leer la respuesta de Open Food Facts',
+  "Looking for owner's manuals is turned off. Turn it on in Settings, under \"Connections\".": 'La búsqueda de manuales del fabricante está desactivada. Actívala en Ajustes, en "Conexiones".',
+  "Type the make and model to look for": 'Escribe la marca y el modelo que quieres buscar',
+  "The Internet Archive couldn't be reached just now. Try again in a little while.": 'No se pudo conectar con Internet Archive en este momento. Inténtalo de nuevo en un rato.',
+  "The Internet Archive asked Life Is to slow down. Try again in a few minutes.": 'Internet Archive le pidió a Life Is que vaya más despacio. Inténtalo de nuevo en unos minutos.',
+  "The Internet Archive couldn't answer just now. Try again in a little while.": 'Internet Archive no pudo responder en este momento. Inténtalo de nuevo en un rato.',
+  "The Internet Archive's answer couldn't be read. Try again in a little while.": 'No se pudo leer la respuesta de Internet Archive. Inténtalo de nuevo en un rato.',
+  // core/src/thingManual.ts
+  "Life Is never looks up guns or ammunition.": 'Life Is nunca busca armas ni municiones.',
+  "That isn't a manual from the list. Search again and pick one.": 'Ese no es un manual de la lista. Busca de nuevo y elige uno.',
+  // core/src/lookups.ts
   "That isn't a book's barcode": 'Ese no es el código de barras de un libro',
   "Looking books up is turned off. Turn it on in Settings, under \"Connections\".": 'La búsqueda de libros está desactivada. Actívala en Ajustes, en "Conexiones".',
   "Open Library couldn't be reached just now": 'No se pudo conectar con Open Library en este momento',

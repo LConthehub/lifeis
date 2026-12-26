@@ -66,6 +66,7 @@ export const GROUPS = [
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, es: 'mensajes tarjetas compartir enviar lista receta evento cena votar' },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', es: 'carro auto vehículo retiro seguridad marca modelo año' },
+      { id: 'manual-lookup', title: t("Owner's manual lookups"), words: 'owners manual instructions guide pdf make model appliance internet archive archive.org find', es: 'manual del fabricante instrucciones guía marca modelo aparato buscar' },
       { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: onDevice() ? 'isbn book grocery scan open library food facts' : 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', es: 'código de barras libro escanear comida película música juego disco' },
       { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', es: 'fotos imágenes recuerdos immich' },
       { id: 'media', title: t('Jellyfin or Emby'), words: 'media server films shows music jellyfin emby', es: 'servidor películas series música jellyfin emby' },
