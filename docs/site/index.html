@@ -44,7 +44,9 @@ b, strong { font-weight: 850; }
   .bar a { color: #fff; text-decoration: none; font-size: .95rem; opacity: .9; }
   .pill, .button { display: inline-block; border-radius: 999px; text-decoration: none; font-weight: 600; }
   .pill { background: rgba(255,255,255,.2); padding: .3rem .9rem; }
-  .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: 3rem 0 1rem; max-width: 22ch; }
+  /* The first screen: the small tagline, then the dinner line as the big one (owner's words, Dec 23, 2026). */
+  .hero .tag { font-family: "Fraunces Variable", Georgia, Cambria, serif; font-variation-settings: "SOFT" 100; font-size: 1.05rem; font-style: italic; color: #f2ce47; opacity: 1; margin: 2.6rem 0 0; max-width: none; }
+  .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: .5rem 0 1rem; max-width: 24ch; }
   .hero p { font-size: 1.15rem; max-width: 46ch; margin: 0 0 1.6rem; opacity: .95; }
   .button { background: #f6ead0; color: #422a17; padding: .7rem 1.4rem; margin: 0 .5rem .5rem 0; }
   .button.quiet { background: rgba(255,255,255,.18); color: #fff; }
@@ -83,7 +85,8 @@ b, strong { font-weight: 850; }
     .bar { flex-wrap: nowrap; gap: 1.1rem; } .bar strong { white-space: nowrap; }
     .bar a { display: inline-flex; align-items: center; min-height: 44px; }
     .bar .wide-only { display: none; }
-    .hero h1 { margin: 1.6rem 0 .8rem; font-size: 2.1rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
+    .hero .tag { margin: 1.3rem 0 0; font-size: 1rem; }
+    .hero h1 { margin: .4rem 0 .8rem; font-size: 1.9rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
     .hero .act { flex-direction: column; } .hero .act .button { text-align: center; }
     .shot.phone { width: min(80%, 20rem); border-radius: 1.6rem; }
   }
@@ -107,8 +110,9 @@ b, strong { font-weight: 850; }
     <a class="pill wide-only" href="https://lifeis.living/demo/">Try the demo</a>
   </div>
   <div class="wrap" style="padding:0">
-    <h1>Your whole home, in one place that is yours.</h1>
-    <p>Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.</p>
+    <p class="tag">Life is for living. Not for looking for your stuff.</p>
+    <h1>Plan dinner, and Life Is knows what's in the pantry and what to buy.</h1>
+    <p>Your things, upkeep, pets and plans are in there too, all kept on your own device. No ads, no subscription.</p>
     <div class="act">
       <a class="button store-android" href="https://play.google.com/store/apps/details?id=living.lifeis.app">Get it on Google Play</a>
       <a class="button store-iphone" href="https://apps.apple.com/us/app/life-is-home-family/id6847880093">Get it on the App Store</a>

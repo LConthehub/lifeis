@@ -26,8 +26,11 @@ get: Get it
 demo: Try the demo
 
 ## hero
-heading: Your whole home, in one place that is yours.
-text: Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.
+<!-- The first screen. "heading" is the big line a new visitor reads first (the owner's own way of explaining the app,
+     Dec 23, 2026). "tagline" is the small line above it. -->
+tagline: Life is for living. Not for looking for your stuff.
+heading: Plan dinner, and Life Is knows what's in the pantry and what to buy.
+text: Your things, upkeep, pets and plans are in there too, all kept on your own device. No ads, no subscription.
 button: Try the demo
 
 ## what

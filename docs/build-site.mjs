@@ -282,7 +282,9 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .bar a { color: #fff; text-decoration: none; font-size: .95rem; opacity: .9; }
   .pill, .button { display: inline-block; border-radius: 999px; text-decoration: none; font-weight: 600; }
   .pill { background: rgba(255,255,255,.2); padding: .3rem .9rem; }
-  .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: 3rem 0 1rem; max-width: 22ch; }
+  /* The first screen: the small tagline, then the dinner line as the big one (owner's words, Dec 23, 2026). */
+  .hero .tag { ${DISPLAY} font-size: 1.05rem; font-style: italic; color: #f2ce47; opacity: 1; margin: 2.6rem 0 0; max-width: none; }
+  .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: .5rem 0 1rem; max-width: 24ch; }
   .hero p { font-size: 1.15rem; max-width: 46ch; margin: 0 0 1.6rem; opacity: .95; }
   .button { background: #f6ead0; color: #422a17; padding: .7rem 1.4rem; margin: 0 .5rem .5rem 0; }
   .button.quiet { background: rgba(255,255,255,.18); color: #fff; }
@@ -319,7 +321,8 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
     .bar { flex-wrap: nowrap; gap: 1.1rem; } .bar strong { white-space: nowrap; }
     .bar a { display: inline-flex; align-items: center; min-height: 44px; }
     .bar .wide-only { display: none; }
-    .hero h1 { margin: 1.6rem 0 .8rem; font-size: 2.1rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
+    .hero .tag { margin: 1.3rem 0 0; font-size: 1rem; }
+    .hero h1 { margin: .4rem 0 .8rem; font-size: 1.9rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
     .hero .act { flex-direction: column; } .hero .act .button { text-align: center; }
     .shot.phone { width: min(80%, 20rem); border-radius: 1.6rem; }
   }
@@ -343,6 +346,7 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
     <a class="pill wide-only" href="${DEMO}">${words(say('menu', 'demo'))}</a>
   </div>
   <div class="wrap" style="padding:0">
+    <p class="tag">${words(say('hero', 'tagline'))}</p>
     <h1>${words(say('hero', 'heading'))}</h1>
     <p>${words(say('hero', 'text'))}</p>
     <div class="act">
