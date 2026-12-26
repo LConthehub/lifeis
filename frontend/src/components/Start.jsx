@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { actionClass, cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
-import HobbyLines from './HobbyLines';
 import { onDevice } from '../where';
 import { useAboveKeyboard } from '../keyboard.js';
 import AiBadge from './AiBadge';
@@ -218,7 +217,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
             </label>
           ))}
         </div>
-        <p className="mt-3 text-xs text-gray-500 dark:text-life-300">{t('Most people need no server. Start on this phone or computer, and move to a server later with a backup file.')}</p>
+        {onDevice() && <p className="mt-3 text-xs text-gray-500 dark:text-life-300">{t('Most people need no server. Start on this phone or computer, and move to a server later with a backup file.')}</p>}
         {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 space-y-2 border-t border-life-100 bg-card px-4 pb-4 pt-3 dark:border-life-700 dark:bg-life-800 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
           <div className="flex justify-end gap-2">
@@ -313,25 +312,6 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
               ))}
             </div>
           )}
-          <p className="pt-1 text-sm font-medium text-gray-700 dark:text-life-100">{t('What to set up first')}</p>
-          <div role="group" aria-label={t('What to set up first')} className="space-y-2">
-            {s.options.wants.map((w) => (
-              <div key={w.key} className="space-y-2">
-                <label className={picked(wants.includes(w.key))}>
-                  <input type="checkbox" checked={wants.includes(w.key)} onChange={() => toggle(wants, setWants, w.key)} className={tick} />
-                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(w.label)}</span><span className="block text-xs text-gray-500 dark:text-life-300">{said(w.about)}</span></span>
-                </label>
-                {w.key === 'projects' && wants.includes('projects') && (
-                  <fieldset className="ml-3 space-y-1 border-l-2 border-life-100 pl-3 dark:border-life-700">
-                    <legend className="text-xs font-medium text-gray-600 dark:text-life-200">{t('What do you make or do?')}</legend>
-                    <HobbyLines lines={s.options.hobby_lines ?? s.options.hobbies.map((h) => ({ ...h, area: h.key }))} chosen={hobbies} setChosen={setHobbies} rowClass={picked} tickClass={tick} name="setup" />
-                    <p className="text-xs text-gray-500 dark:text-life-300">{t('Don’t see yours? Add it later in Projects and Things.')}</p>
-                  </fieldset>
-                )}
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-gray-500 dark:text-life-300">{t('Choose nothing and everything shows.')}</p>
           <button type="button" onClick={() => setEverything(true)} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('Choose everything myself')}</button>
         </div>
       )}
