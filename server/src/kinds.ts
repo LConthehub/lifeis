@@ -55,6 +55,8 @@ export const RULES: Record<string, Rule> = {
   'life': { kid: true, kidOwn: true, helper: 'open' },
   // Which sections are on or off. A kid or helper reads them with their life profile; changing them is for adults (and then only a person in charge).
   'features': adults,
+  // "What's new" after an update tells of the adults' pages.
+  'whats-new': adults,
   'health': { kid: true, kidOwn: true, helper: 'open' },
   // The ticker's own switch and its lines; the lines hold only what that sign-in already reaches (tickerRoutes.ts).
   'ticker': { kid: true, kidOwn: true, helper: 'any' },
@@ -69,6 +71,8 @@ export const RULES: Record<string, Rule> = {
   'plans/holidays': adults,
   // Gift wishlists: a wish for someone is hidden from them, so a kid or helper reaches none (core/src/wishlist.ts).
   'wishlist': adults,
+  // The house wishlist: a kid sees it and adds; core (houseWishlist.ts) lets them change and remove only what they added, and never mark it bought.
+  'house-wishlist': kidOwn,
   'plans/trips': adults,
   'cooking': kidOwn,
   // A kid reads a recipe's steps with their amounts (GET only) and keeps their own place (cooking/places, under cooking). Fixing a step and adding a note change the recipe for everyone, so a kid cannot.

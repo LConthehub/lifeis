@@ -26,7 +26,7 @@ import { ACTION_LIST } from './actions.ts';
 export const TRIAL_DAYS = 14;
 export const PRICE = '$14.99';
 /** The first part of an address (/api/<this>/…) for each part the unlock covers. */
-export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots', 'family-screen'] as const;
+export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots', 'family-screen', 'house-wishlist'] as const;
 
 /**
  * The kitchen's time and money savers, by address: what adds or changes something with them. Finishing with what is already there
@@ -41,6 +41,7 @@ const PAID_KITCHEN: readonly RegExp[] = [
   /^\/api\/kitchen\/pantry\/scan$/,                                             // scan to add
   /^\/api\/kitchen\/pantry\/preserving(\/[0-9]+(\/(seal|next-year))?|\/supplies)?$/, // canning and preserving
   /^\/api\/prep\//,                                                             // prep and thaw reminders
+  /^\/api\/kitchen\/nutrition\//,                                               // nutrition from ingredients
 ];
 const ID = '[0-9]{1,15}';
 const at = (tail: string) => new RegExp(`^/api/${tail.replace(/:id/g, ID)}$`);
@@ -71,6 +72,8 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   { method: 'POST', path: at('projects/costs/:id/unpay') },
   // A project's step checked off, and unchecked.
   { method: 'PUT', path: at('projects/steps/:id'), only: ['done'] },
+  // A job done for its upkeep job (the job planner): logged there, and the project finished.
+  { method: 'POST', path: at('projects/:id/finish-job') },
   // A book, film or game put back on the shelf, and that taken back.
   { method: 'POST', path: at('media/copies/:id/check-in') },
   { method: 'POST', path: at('media/turns/:id/undo') },

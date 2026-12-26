@@ -56,6 +56,7 @@ const WalkThrough = lazyPage(() => import('./pages/WalkThrough'));
 const PetsPage = lazyPage(() => import('./pages/Pets'));
 const PetPage = lazyPage(() => import('./pages/Pets').then((m) => ({ default: m.PetPage })));
 const LicensesPage = lazyPage(() => import('./pages/Licenses'));
+const HouseWishlistPage = lazyPage(() => import('./pages/HouseWishlist'));
 const RentingPage = lazyPage(() => import('./pages/Renting'));
 const RentingPrint = lazyPage(() => import('./pages/RentingPrint'));
 const ManualPage = lazyPage(() => import('./pages/Manual'));
@@ -96,6 +97,7 @@ import AccessNote from './components/AccessNote';
 import TrialEndedDialog from './components/TrialEndedDialog';
 import TrialStartDialog from './components/TrialStartDialog';
 import UnlockedDialog from './components/UnlockedDialog';
+import WhatsNewDialog from './components/WhatsNewDialog';
 import { coversPath } from './trialParts';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
@@ -149,7 +151,7 @@ const SECTIONS = [
     tabs: [['/week', 'Week'], ['/groceries', 'Groceries'], ['/recipes', 'Recipes'], ['/pantry', 'Pantry'], ['/prices', 'Prices']] },
   // Home services sit inside the House Manual, and Licenses inside Things.
   { word: 'keeping', shown: 'in order', icon: 'thing', home: '/manual', owns: (path) => (path.startsWith('/things') && !path.startsWith('/things/activities')) || path.startsWith('/manual') || path.startsWith('/garden'),
-    tabs: [['/manual', 'House Manual', ['/manual/services']], ['/things/upkeep', 'Upkeep'], ['/things/pets', 'Pets'], ['/things/places', 'Places'], ['/things', 'Things', ['/things/licenses', '/things/renting']], ['/garden', 'Garden']] },
+    tabs: [['/manual', 'House Manual', ['/manual/services']], ['/things/upkeep', 'Upkeep'], ['/things/pets', 'Pets'], ['/things/places', 'Places'], ['/things', 'Things', ['/things/wishlist', '/things/licenses', '/things/renting']], ['/garden', 'Garden']] },
   { word: 'spending', shown: 'budgeted', icon: 'bill', home: '/money', owns: (path) => path.startsWith('/money'), tabs: [['/money', 'This month'], ['/money/income', 'Income and bills'], ['/money/goals', 'Goals'], ['/money/splits', 'Splits'], ['/money/year', 'Year']] },
   { word: 'enjoying', shown: 'entertaining', icon: 'media', home: '/media', owns: (path) => path.startsWith('/media'),
     // The third place in a tab is the older addresses that still open it (the book shelves are now chips in the Collection).
@@ -163,7 +165,7 @@ const TAB_FEATURE = { '/things': 'things', '/things/places': 'things', '/pantry'
 // A kid or a helper sees only some pages (the server holds the line, see server/src/kinds.ts; this only keeps the menu and the
 // address bar honest). Anywhere else shows "This part is for adults" without asking the server for anything.
 // A kid: the family's everyday parts. A helper: only what an adult shared with them (user.shares, each with the page it opens).
-const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media', 'Collection'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/manual', 'House manual']];
+const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media', 'Collection'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/things/wishlist', 'House wishlist'], ['/manual', 'House manual']];
 const HELPER_PAGES = { grocery: ['/groceries', 'Groceries'], chores: ['/things/upkeep', 'Chores'], routines: ['/routines', 'Routines'], manual: ['/manual', 'House manual'], pets: ['/things/pets', 'Pets'] };
 const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart', '/media/print'];
 /** The pages a kid or a helper opens, as [address, name]. */
@@ -486,7 +488,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
     .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)))
     .map((s) => ({ ...s, home: homeOf(s) }));
   // The Garden tab shows once gardening is checked in "What Life Is looks after" (or while a garden page is open).
-  const tabs = section ? section.tabs.filter(([to]) => tabShown(to)).filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
+  // A kid does not open Things, where an adult finds the house wishlist, so for them it is a tab of its own.
+  const ownTabs = user.kind === 'kid' && section?.word === 'keeping' ? [...section.tabs, ['/things/wishlist', 'House wishlist']] : section?.tabs;
+  const tabs = section ? ownTabs.filter(([to]) => tabShown(to)).filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
   const exact = (to) => ['/recipes', '/things', '/projects', '/media', '/calendar', '/money'].includes(to);
   // The page an AI app sends a person to stands alone, without the menu bar.
   if (pathname === '/connect') return <main className="safe-sides mx-auto max-w-5xl px-3 py-4"><Suspense fallback={<PageLoading />}><Connect /></Suspense></main>;
@@ -595,6 +599,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/privacy-check" element={<PrivacyCheck />} />
           <Route path="/what-this-app-sends" element={<WhatSends />} />
           <Route path="/manual/services" element={<HomeServicesPage />} />
+          <Route path="/things/wishlist" element={<HouseWishlistPage />} />
           <Route path="/things/licenses" element={<LicensesPage />} />
           <Route path="/things/renting" element={<RentingPage />} />
           <Route path="/things/renting/print" element={<RentingPrint />} />
@@ -659,6 +664,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         </div>
       </nav>
       <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
+      {/* Not in the demo: it starts over each night, so it would show again and again. */}
+      {adult && !demo && pathname === '/' && <WhatsNewDialog ready={!!life && life.areas !== null} />}
     </div>
     </SignInKindContext.Provider>
   );

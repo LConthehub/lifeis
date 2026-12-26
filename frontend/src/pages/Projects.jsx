@@ -81,9 +81,43 @@ export default function Projects() {
       })}
       {adding && (
         <Modal title={t('A new project')} onClose={() => setAdding(false)}>
+          <FromTemplate onDone={(p) => navigate(`/projects/${p.id}`)} />
           <ProjectForm project={{}} activities={activities} onDone={(p) => navigate(`/projects/${p.id}`)} />
         </Modal>
       )}
+    </div>
+  );
+}
+
+/** Start a new project from a saved template (the job planner): its steps, specs and what it uses. Shows nothing when there are none. */
+function FromTemplate({ onDone }) {
+  const [templates, setTemplates] = useState([]);
+  const [chosen, setChosen] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { axios.get('/api/projects/templates').then(({ data }) => { setTemplates(data); setChosen(data[0] ? String(data[0].id) : ''); }).catch(() => {}); }, []);
+  if (templates.length === 0) return null;
+  const one = templates.find((x) => String(x.id) === chosen);
+  const start = async () => {
+    setError('');
+    try { onDone((await axios.post(`/api/projects/templates/${chosen}/use`, {})).data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
+  };
+  const drop = async () => {
+    if (!one || !window.confirm(t('Delete the template {name}? Projects made from it stay.', { name: one.name }))) return;
+    try { const { data } = await axios.delete(`/api/projects/templates/${one.id}`); setTemplates(data); setChosen(data[0] ? String(data[0].id) : ''); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
+  };
+  return (
+    <div className="mb-4 space-y-2 border-b border-life-100 pb-4 dark:border-life-700" data-from-template>
+      <Field label={t('Start from a template')}>
+        <select value={chosen} onChange={(e) => setChosen(e.target.value)} className={inputClass}>
+          {templates.map((x) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
+        </select>
+      </Field>
+      {one && <p className="text-xs text-gray-500 dark:text-life-300">{t('Steps: {steps} · Uses: {uses}', { steps: one.steps.length, uses: one.uses.length })}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={drop} className={quietButtonClass}>{t('Delete template')}</button>
+        <button type="button" onClick={start} className={buttonClass}>{t('Start')}</button>
+      </div>
     </div>
   );
 }
@@ -156,6 +190,12 @@ export function ProjectPage() {
       if (!data.taken) setMessage(t("{label} is marked as used, but couldn't be taken out of your things. Change its amount there by hand.", { label: line.label }));
     } catch (err) { setMessage(errorMessage(err, t("Couldn't save"))); }
   };
+  const keepTemplate = async () => {
+    try {
+      await axios.post(`/api/projects/${id}/template`, {});
+      setMessage(t('Saved as a template. Start a new project from it with + New project.'));
+    } catch (err) { setMessage(errorMessage(err, t("Couldn't save"))); }
+  };
   const removeLine = async (line) => { saved((await axios.delete(`/api/projects/lines/${line.id}`)).data); };
   const removeSession = async (s) => { await axios.delete(`/api/projects/sessions/${s.id}`).catch(() => {}); load(); };
   const remove = async () => {
@@ -175,6 +215,7 @@ export function ProjectPage() {
           </select>
           {open && <FirstStep key={`${project.next_step?.id ?? 0}-${project.steps_done}`} kind="project" id={project.id} onChanged={load} />}
           <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
+          {(project.steps.length > 0 || project.lines.length > 0) && <button type="button" onClick={keepTemplate} className={quietButtonClass} data-save-template>{t('Save as template')}</button>}
         </div>
         <p className="text-sm text-gray-500 dark:text-life-300">
           {[saidStarter(project.activity), project.due_on && t('wanted by {day}', { day: shortDay(project.due_on) }), project.started_on && t('started {day}', { day: shortDay(project.started_on) }), project.finished_on && t('finished {day}', { day: shortDay(project.finished_on) }),
@@ -186,6 +227,7 @@ export function ProjectPage() {
       {message && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{message}</p>}
 
       <Steps project={project} onChanged={setProject} />
+      <UpkeepJob project={project} onChanged={saved} onSaid={setMessage} />
 
       <div className="grid gap-3 md:grid-cols-2">
         <section className={cardClass}>
@@ -279,11 +321,85 @@ export function ProjectPage() {
   );
 }
 
+/**
+ * The job planner: the upkeep job this project does (an oil change on the car). Finishing the job logs it there, with
+ * the day and a reading such as the mileage, which sets when it is next due. A project can be saved as a template.
+ */
+function UpkeepJob({ project, onChanged, onSaid }) {
+  const [jobs, setJobs] = useState(null);
+  const [finishing, setFinishing] = useState(false);
+  const [day, setDay] = useState(toDateInput(new Date()));
+  const [reading, setReading] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { axios.get('/api/things/upkeep').then(({ data }) => setJobs(data.filter((j) => j.mine && j.kind === 'job'))).catch(() => setJobs([])); }, []);
+  const open = !['done', 'dropped'].includes(project.status);
+  const job = project.job;
+  if (!job && (!open || !jobs || jobs.length === 0)) return null;
+  const pick = async (e) => {
+    setError('');
+    try { onChanged((await axios.put(`/api/projects/${project.id}/job`, { job_id: e.target.value ? Number(e.target.value) : null })).data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
+  };
+  const finish = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    setError('');
+    // "45,210" is how people write miles.
+    const typed = reading.replace(/[,\s]/g, '');
+    if (typed !== '' && !/^\d+(\.\d+)?$/.test(typed)) { setError(t('Type the reading as a number, like 45210.')); return; }
+    setSaving(true);
+    try {
+      const { data } = await axios.post(`/api/projects/${project.id}/finish-job`, { day: day || null, reading: typed === '' ? null : Number(typed) });
+      setFinishing(false);
+      onChanged(data);
+      if (!data.check_by_hand?.length) onSaid([t('Logged on {job}. It knows when it is next due.', { job: job.name }), data.to_buy?.length > 0 && t('Added to the grocery list: {names}.', { names: data.to_buy.join(', ') })].filter(Boolean).join(' '));
+    } catch (err) { setError(errorMessage(err, t("Couldn't save"))); } finally { setSaving(false); }
+  };
+  return (
+    <section className={cardClass} aria-label={t('Upkeep job')} data-upkeep-job>
+      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Upkeep job')}</h2>
+      {open ? (
+        <>
+          <p className="text-sm text-gray-500 dark:text-life-200">{t('Pick the upkeep job this is for. Finishing it logs it there.')}</p>
+          <Field label={t('Done for')}>
+            <select value={job ? String(job.id) : ''} onChange={pick} className={inputClass} data-job-pick>
+              <option value="">{t('None')}</option>
+              {job && !(jobs || []).some((j) => j.id === job.id) && <option value={String(job.id)}>{job.name}</option>}
+              {(jobs || []).map((j) => <option key={j.id} value={String(j.id)}>{j.item ? `${j.name} · ${j.item.name}` : j.name}</option>)}
+            </select>
+          </Field>
+          {job && <div className="mt-2 text-right"><button type="button" onClick={() => setFinishing(true)} className={buttonClass} data-finish-job>{t('Finish the job')}</button></div>}
+        </>
+      ) : (
+        <p className="text-sm text-gray-700 dark:text-life-100">{t('Done for {job}.', { job: job.thing ? `${job.name} · ${job.thing}` : job.name })}</p>
+      )}
+      {error && !finishing && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {finishing && (
+        <Modal title={t('Finish the job')} onClose={() => setFinishing(false)}>
+          <form onSubmit={finish} className="space-y-3">
+            <p className="text-sm text-gray-600 dark:text-life-200">{t('This logs it on {job} and sets when it is next due.', { job: job.name })}</p>
+            <Field label={t('Day it was done')}><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={inputClass} /></Field>
+            {job.reading_unit && (
+              <Field label={t('Reading now ({unit})', { unit: job.reading_unit })}>
+                <input inputMode="decimal" value={reading} onChange={(e) => setReading(e.target.value)} placeholder={t('e.g. {example}', { example: '45210' })} className={inputClass} data-job-reading />
+              </Field>
+            )}
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <div className="text-right"><button type="submit" disabled={saving} className={buttonClass}>{t('Log it and finish')}</button></div>
+          </form>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
 /** What there is to do, in order: a checklist, how far along it is, and what is next. */
 function Steps({ project, onChanged }) {
   const [text, setText] = useState('');
+  const [spec, setSpec] = useState('');
   const [editing, setEditing] = useState(null);
   const [words, setWords] = useState('');
+  const [wordsSpec, setWordsSpec] = useState('');
   const [error, setError] = useState('');
   const steps = project.steps || [];
   const done = steps.filter((x) => x.done_on).length;
@@ -297,12 +413,12 @@ function Steps({ project, onChanged }) {
   const add = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
-    if (await act(() => axios.post(`/api/projects/${project.id}/steps`, { text }))) setText('');
+    if (await act(() => axios.post(`/api/projects/${project.id}/steps`, { text, spec: spec.trim() || null }))) { setText(''); setSpec(''); }
   };
   const rename = async (e) => {
     e.preventDefault();
     if (!words.trim()) return;
-    if (await act(() => axios.put(`/api/projects/steps/${editing}`, { text: words }))) setEditing(null);
+    if (await act(() => axios.put(`/api/projects/steps/${editing}`, { text: words, spec: wordsSpec.trim() || null }))) setEditing(null);
   };
   return (
     <section className={cardClass} aria-label={t('Steps')} data-steps>
@@ -322,13 +438,16 @@ function Steps({ project, onChanged }) {
                 <input type="checkbox" checked={Boolean(step.done_on)} onChange={(e) => act(() => axios.put(`/api/projects/steps/${step.id}`, { done: e.target.checked }))}
                   aria-label={t('Done: {step}', { step: step.text })} className="h-6 w-6 flex-none accent-life-600" style={{ margin: '10px' }} />
                 {editing === step.id ? (
-                  <form onSubmit={rename} className="flex min-w-0 flex-1 items-center gap-2">
-                    <input autoFocus value={words} onChange={(e) => setWords(e.target.value)} aria-label={t('The step')} className={inputClass} />
+                  <form onSubmit={rename} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <input autoFocus value={words} onChange={(e) => setWords(e.target.value)} aria-label={t('The step')} className={`${inputClass} min-w-[10rem] flex-1`} />
+                    <input value={wordsSpec} onChange={(e) => setWordsSpec(e.target.value)} maxLength={120} aria-label={t('Spec')} placeholder={t('Spec')} className={`${inputClass} !w-28`} />
                     <button type="submit" className={quietButtonClass}>{t('Save')}</button>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => { setEditing(step.id); setWords(step.text); }} title={t('Change this step')}
-                    className={`min-h-11 min-w-0 flex-1 text-left text-sm [overflow-wrap:anywhere] ${step.done_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>{step.text}</button>
+                  <button type="button" onClick={() => { setEditing(step.id); setWords(step.text); setWordsSpec(step.spec || ''); }} title={t('Change this step')}
+                    className={`min-h-11 min-w-0 flex-1 text-left text-sm [overflow-wrap:anywhere] ${step.done_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>
+                    {step.text}{step.spec && <span className="ml-2 whitespace-nowrap rounded bg-life-50 px-1.5 text-xs font-medium text-life-700 dark:bg-life-700 dark:text-life-100" data-step-spec>{step.spec}</span>}
+                  </button>
                 )}
                 <button type="button" disabled={n === 0} onClick={() => act(() => axios.post(`/api/projects/steps/${step.id}/move`, { direction: 'up' }))} aria-label={t('Move {step} up', { step: step.text })} className={`${quietButtonClass} min-w-11 px-0`}>↑</button>
                 <button type="button" disabled={n === steps.length - 1} onClick={() => act(() => axios.post(`/api/projects/steps/${step.id}/move`, { direction: 'down' }))} aria-label={t('Move {step} down', { step: step.text })} className={`${quietButtonClass} min-w-11 px-0`}>↓</button>
@@ -338,8 +457,9 @@ function Steps({ project, onChanged }) {
           </ul>
         </>
       )}
-      <form onSubmit={add} className="mt-2 flex items-center gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} aria-label={t('A new step')} placeholder={t('A new step')} className={inputClass} />
+      <form onSubmit={add} className="mt-2 flex flex-wrap items-center gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} aria-label={t('A new step')} placeholder={t('A new step')} className={`${inputClass} min-w-[10rem] flex-1`} />
+        <input value={spec} onChange={(e) => setSpec(e.target.value)} maxLength={120} aria-label={t('Spec, if it has one')} placeholder={t('Spec')} className={`${inputClass} !w-28`} />
         <button type="submit" className={buttonClass}>{t('Add')}</button>
       </form>
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}

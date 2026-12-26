@@ -47,6 +47,8 @@ import { shoppingRoutes } from './shoppingRoutes.ts';
 import { allergyRoutes } from './allergyRoutes.ts';
 import { nextTripRoutes } from './nextTripRoutes.ts';
 import { wishlistRoutes } from './wishlistRoutes.ts';
+import { houseWishlistRoutes } from './houseWishlistRoutes.ts';
+import { whatsNewRoutes } from './whatsNewRoutes.ts';
 import { recallRoutes } from './recallRoutes.ts';
 import { startRoutes } from './startRoutes.ts';
 import { licenseRoutes } from './licenseRoutes.ts';
@@ -54,6 +56,7 @@ import { renterRoutes } from './renterRoutes.ts';
 import { exportRoutes } from './exportRoutes.ts';
 import { tagRoutes } from './tagRoutes.ts';
 import { cookingModeRoutes } from './cookingModeRoutes.ts';
+import { nutritionRoutes } from './nutritionRoutes.ts';
 import { trashRoutes, withTrash } from './trashRoutes.ts';
 import { webhookRoutes, withHooks } from './webhookRoutes.ts';
 
@@ -690,6 +693,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
 
     ...nextTripRoutes(db),
     ...wishlistRoutes(db),
+    ...houseWishlistRoutes(db),
+    ...whatsNewRoutes(db),
     ...makingRoutes(db, options.photos),
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),
@@ -716,6 +721,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...exportRoutes(db),
     ...tagRoutes(db),
     ...cookingModeRoutes(db),
+    ...nutritionRoutes(db),
     ...routineRoutes(db),
     ...medicineRoutes(db),
     ...careRoutes(db),

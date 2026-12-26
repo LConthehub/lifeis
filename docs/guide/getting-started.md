@@ -195,3 +195,5 @@ Run these two in the folder with your setup file. Your records stay.
 `docker compose up -d`
 
 Life Is saves a copy of its database by itself before each upgrade.
+
+After an update with something new in it, Home says what's new, once for each adult. Tap **Got it** to close it.

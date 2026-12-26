@@ -37,6 +37,19 @@ The phone apps with these changes are version 1.0.12. The Home Assistant integra
 - Home Assistant: your calendar's events and reminders show as a Home Assistant calendar, read only, with a **Today on
   the calendar** sensor (version 0.4.0 of the integration). Events marked Only me are left out. The API key needs
   **Calendar** set to **Read**. Guide: `docs/guide/home-assistant.md`.
+- **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
+  Kids add and change their own. A thing you bought can go straight into Things.
+- **What's new**: after an update, a short note over Home says what is new, once for each adult. Someone new to Life Is
+  never sees it. (Migration 149.)
+- Five more themes in Settings, Look, Theme: Cape Fine, Rust bucket, Motel dusk, Frog pond and Dream island. They come
+  with the unlock on a phone.
+- **Cleaning** in the ready-made upkeep sets: pick your rooms and jobs, and let people take turns.
+- **Nutrition** on a recipe: calories and more for a serving, worked out from its ingredients on your device with the
+  USDA's food table, or typed from a label. The week shows calories and protein. (Migration 145.)
+- Upkeep jobs as projects: a project can do an upkeep job, its steps can carry a spec, **Finish the job** logs it with the
+  reading, and a project can be saved as a template. (Migration 147.)
+- Cooking on an Android phone's Lock Screen, off until you turn it on in Settings.
+- A skill people can add to Claude, which plans the week's meals through the AI app connection. Guide: `docs/guide/ai-app.md`.
 - **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
   goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
   sends nothing itself.
