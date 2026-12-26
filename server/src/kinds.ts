@@ -73,6 +73,8 @@ export const RULES: Record<string, Rule> = {
   'wishlist': adults,
   // The house wishlist: a kid sees it and adds; core (houseWishlist.ts) lets them change and remove only what they added, and never mark it bought.
   'house-wishlist': kidOwn,
+  // Day counts: a kid looks at the ones an adult shared (core/src/dayCounters.ts keeps the just-me ones to their maker).
+  'day-counters': kidOnly,
   'plans/trips': adults,
   'cooking': kidOwn,
   // A kid reads a recipe's steps with their amounts (GET only) and keeps their own place (cooking/places, under cooking). Fixing a step and adding a note change the recipe for everyone, so a kid cannot.

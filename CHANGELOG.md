@@ -37,6 +37,9 @@ The phone apps with these changes are version 1.0.12. The Home Assistant integra
 - Home Assistant: your calendar's events and reminders show as a Home Assistant calendar, read only, with a **Today on
   the calendar** sensor (version 0.4.0 of the integration). Events marked Only me are left out. The API key needs
   **Calendar** set to **Read**. Guide: `docs/guide/home-assistant.md`.
+- **Day counts**, a chip on Routines: how long since a day ("Haircut, 6 weeks ago") or until one ("12 days until Beach trip").
+  **Again today** sets one to today, with undo. Just for you unless you share it. A small card shows on Home once you have
+  one. (Migration 151.)
 - **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
   Kids add and change their own. A thing you bought can go straight into Things.
 - **What's new**: after an update, a short note over Home says what is new, once for each adult. Someone new to Life Is
