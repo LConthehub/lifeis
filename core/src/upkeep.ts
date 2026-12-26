@@ -152,13 +152,20 @@ export function shortDay(day: string, today: string): string {
   return `${MONTHS[Number(month) - 1]!.slice(0, 3)} ${Number(date)}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
 }
 
+/** An everyday job (not a bill or renewal) that was never done and has no date of its own: its "due" day is only the day it was added. */
+export function neverDone(job: { kind: string; last_done?: unknown; first_due?: string | null; due: { next_reading: number | null } }): boolean {
+  return job.kind !== 'bill' && job.kind !== 'renewal' && 'last_done' in job && !job.last_done && !job.first_due && job.due.next_reading === null;
+}
+
 /**
  * A late job in words, by the day it was due and never a count of days: "Was due Nov 17", "Past due since Nov 17" for a bill or a
  * renewal, or the reading it passed. The year is there only when it is not this one. Null when it is not late.
  */
-export function lateWords(job: { kind: string; reading_unit: string | null; due: { state: DueState; days_left: number | null; next_day: string | null; next_reading: number | null } }, today: string): string | null {
+export function lateWords(job: { kind: string; reading_unit: string | null; last_done?: unknown; first_due?: string | null; due: { state: DueState; days_left: number | null; next_day: string | null; next_reading: number | null } }, today: string): string | null {
   const d = job.due;
   if (d.state !== 'overdue') return null;
+  // An everyday job never done (and with no date of its own) says so, not a day it was "due" (owner, Dec 26, 2026).
+  if (neverDone(job)) return 'Not done yet';
   if (d.days_left !== null && d.days_left < 0 && d.next_day) {
     return `${job.kind === 'bill' || job.kind === 'renewal' ? 'Past due since' : 'Was due'} ${shortDay(d.next_day, today)}`;
   }
@@ -202,7 +209,8 @@ export function dueOf(job: Pick<JobRow, 'every_n' | 'every_unit' | 'every_readin
   const states: DueState[] = [];
   // A bill or renewal with no date and never paid: its date is the person's to set. It is not late, and it is
   // not quietly due a year off either; it says so, until they give it a date.
-  if (anchored(job.kind ?? 'job') && !job.first_due && !last) { out.needs_date = true; return out; }
+  // A renewal with no round to it, once renewed, asks for its next date too: a renewal comes round again, so it is not "no schedule".
+  if (anchored(job.kind ?? 'job') && !job.first_due && (!last || (job.kind === 'renewal' && !job.every_n))) { out.needs_date = true; return out; }
   if (job.every_n && job.every_unit) {
     // A bill or renewal is due on its own date; anything else, so long after it was last done.
     // A job with no dates at all is counted from the day it was added, so it ages ("Was due Dec 18") rather than staying "Due today".

@@ -387,6 +387,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const [madeNow, setMadeNow] = useState([]);
   const all = [...kinds, ...madeNow.filter((m) => !kinds.some((k) => k.id === m.id))];
   const kind = all.find((k) => k.id === Number(form.kind_id)) || null;
+  const picked = kind;
   // "Safe for": what the thing came with, and which uses were changed here. Only those are sent.
   const [safe, setSafe] = useState(() => startSafe(item));
   const [changed, setChanged] = useState([]);
@@ -425,11 +426,24 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       return { ...all_, [use]: next };
     });
   };
+  const otherKind = async () => {
+    const same = (k) => String(k.name).trim().toLowerCase() === 'other';
+    const have = all.find(same);
+    if (have) return have;
+    const { data } = await axios.post('/api/things/kinds', { name: 'Other' });
+    const made = data.filter(same).sort((x, y) => y.id - x.id)[0];
+    if (!made) throw new Error('missing');
+    return made;
+  };
   const askedAbout = kind?.safe_for && error ? useInMessage(error, safe, changed) : null;
   const submit = async (e) => {
     e.preventDefault();
-    if (!kind) { setError(t('Choose a kind of thing first.')); return; }
     if (spotTyped) { setError(t('"{name}" is not a spot yet. Add it under "Where it is", or choose a spot. Nothing was saved yet.', { name: spotTyped })); return; }
+    // A name alone saves: with no kind chosen, it goes under "Other" (made the first time it is needed).
+    let kind = picked;
+    if (!kind) {
+      try { kind = await otherKind(); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); return; }
+    }
     const badTemp = kind.safe_for ? unreadableTemp(safe, changed) : null;
     if (badTemp) { setError(t('Type only the number for the {temp}, like 450. Nothing was saved yet.', { temp: badTemp })); return; }
     const values = {};

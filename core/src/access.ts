@@ -54,6 +54,8 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   // Upkeep jobs, chores, bills and pet care: Done, and taking it back; an allowance marked paid, and taken back.
   { method: 'POST', path: at('things/upkeep/:id/done') },
   { method: 'DELETE', path: at('things/upkeep/done/:id') },
+  // A reading noted without doing the job (the car's miles, a machine's hours): free, as it is only keeping a count (owner, Dec 26, 2026).
+  { method: 'POST', path: at('things/upkeep/:id/reading') },
   { method: 'POST', path: at('things/upkeep/allowance/paid') },
   { method: 'DELETE', path: at('things/upkeep/allowance/paid/:id') },
   // A landlord's repair marked fixed.

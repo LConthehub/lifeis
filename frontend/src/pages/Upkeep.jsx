@@ -55,7 +55,8 @@ export function dueText(job, voice = false) {
   if (d.needs_date) return { text: cap(t('set the date')), tone: 'bg-honey-100 text-honey-700' };
   const unit = job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : '';
   const hard = job.kind === 'bill' || job.kind === 'renewal';
-  const lateDays = voice && d.next_day ? (hard ? t('Past due since {day}', { day: shortDay(d.next_day) }) : t('Was due {day}', { day: shortDay(d.next_day) })) : plural(-d.days_left, 'late by {n} day', 'late by {n} days');
+  const neverDone = voice && !hard && 'last_done' in job && !job.last_done && !job.first_due && d.next_reading == null;
+  const lateDays = neverDone ? t('Not done yet') : voice && d.next_day ? (hard ? t('Past due since {day}', { day: shortDay(d.next_day) }) : t('Was due {day}', { day: shortDay(d.next_day) })) : plural(-d.days_left, 'late by {n} day', 'late by {n} days');
   const byDays = d.days_left === null ? null
     : d.days_left < 0 ? lateDays
       : d.days_left === 0 ? t('due today') : d.days_left === 1 ? t('due tomorrow') : d.days_left <= 30 ? plural(d.days_left, 'due in {n} day', 'due in {n} days') : t('due {day}', { day: dayText(d.next_day) });
@@ -259,7 +260,7 @@ export default function UpkeepPage() {
           <p>{t("Add a job, chore, bill or renewal. Say how often to see when it's due.")}</p>
           <HowThisWorks>
             <p>{t('Every time you mark one done is kept, with the reading, the minutes and the cost if you add them.')}</p>
-            <p>{t('A late job or chore says "Was due" with its day. A late bill or renewal says "Past due since" its day.')}</p>
+            <p>{t('A late job or chore says "Was due" with its day, or "Not done yet" if it was never done. A late bill or renewal says "Past due since" its day.')}</p>
             <p>{t("A bill or renewal with no date waits under Set the date, and isn't counted as past due.")}</p>
             <p>{t('A chore can earn points. Points can be worth money for the children you list.')}</p>
           </HowThisWorks>

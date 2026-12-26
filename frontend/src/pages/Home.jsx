@@ -110,6 +110,7 @@ const upkeepWords = (j) => {
   const hard = j.kind === 'bill' || j.kind === 'renewal';
   const unit = j.reading_unit ? ` ${saidUnit(j.reading_unit)}` : '';
   if (j.state === 'overdue') {
+    if (j.never_done && j.days_left !== null && j.days_left < 0) return t('Not done yet');
     if (j.days_left !== null && j.days_left < 0) return j.next_day ? (hard ? t('Past due since {day}', { day: shortDay(j.next_day) }) : t('Was due {day}', { day: shortDay(j.next_day) })) : t('Due now');
     return j.next_reading != null ? t('Past its {amount}', { amount: `${j.next_reading.toLocaleString(dateLocale())}${unit}` }) : t('Due now');
   }

@@ -5,7 +5,7 @@
  * projects, your collection) and links back there. A person can put any card out of sight; that choice is
  * the only thing this saves.
  */
-import { upkeep, type DueState } from './upkeep.ts';
+import { neverDone, upkeep, type DueState } from './upkeep.ts';
 import { calendar, type Entry } from './calendar.ts';
 import { planList, PLAN_SOON_DAYS, type PlanLine } from './planList.ts';
 import type { Fetcher } from './connections.ts';
@@ -87,7 +87,7 @@ export type HomeSummary = {
   /** Ammunition running low: only on the person's own Home page, and only when they keep ammunition. Never in anything shared. */
   ammo: { id: number; name: string; amount: string; caliber: string | null }[];
   /** Upkeep late, due or coming up soon, most pressing first. */
-  upkeep: { id: number; name: string; kind: string; state: DueState; days_left: number | null; next_day: string | null; reading_left: number | null; next_reading: number | null; reading_unit: string | null; who: string | null }[];
+  upkeep: { id: number; name: string; kind: string; state: DueState; days_left: number | null; next_day: string | null; reading_left: number | null; next_reading: number | null; reading_unit: string | null; never_done?: boolean; who: string | null }[];
   collection: {
     total: number;
     wanted: number;
@@ -295,7 +295,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       if (shows('upkeep')) {
         summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state) && !inDays.has(j.id)).slice(0, 8)
           .map((j) => ({ id: j.id, name: j.name, kind: j.kind, state: j.due.state, days_left: j.due.days_left, next_day: j.due.next_day,
-            reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit,
+            reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit, never_done: neverDone(j),
             who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));
       }
       if (shows('collection')) {
