@@ -30,6 +30,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 - **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
   Kids add and change their own. A thing you bought can go straight into Things.
+- **Meters**, on House Manual: log what the power, water and gas meters say, see how much you use a day, and get a quiet
+  line when use jumps. A number lower than the last one gets a plain question, and use never shows below zero.
+  (Migration 152.)
 - **What's new**: after an update, a short note over Home says what is new, once for each adult. Someone new to Life Is
   never sees it. (Migration 149.)
 - Five more themes in Settings, Look, Theme: Cape Fine, Rust bucket, Motel dusk, Frog pond and Dream island. They come

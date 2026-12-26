@@ -6,7 +6,7 @@ import { dateLocale, t } from '../lang.js';
 export const roundUse = (n) => n.toLocaleString(dateLocale(), { maximumFractionDigits: n >= 100 ? 0 : n >= 1 ? 1 : n >= 0.1 ? 2 : 3 });
 
 const at = (day) => Date.parse(`${day}T00:00:00Z`);
-const H = 190, LEFT = 44, RIGHT = 8, TOP = 22, BOTTOM = 24;
+const H = 198, LEFT = 38, RIGHT = 8, TOP = 30, BOTTOM = 24;
 
 /**
  * Use per day over time, one meter: a flat step as wide as the days it covers and as high as the use on each of them, so a long
@@ -51,7 +51,6 @@ export default function MeterChart({ bars, usual, unit, name }) {
   };
   const shown = on === null ? null : steps[on];
   const small = 'fill-gray-600 text-[11px] dark:fill-life-200';
-  const halo = { paintOrder: 'stroke', strokeWidth: 4, strokeLinejoin: 'round' };
   const end = steps[last];
 
   return (
@@ -76,10 +75,12 @@ export default function MeterChart({ bars, usual, unit, name }) {
           {usual !== null && (
             <g>
               <line x1={LEFT} x2={width - RIGHT} y1={y(usual)} y2={y(usual)} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-gray-600 dark:stroke-life-100" />
-              <text x={LEFT + 4} y={y(usual) - 6} style={halo} className={`${small} stroke-card dark:stroke-life-800`}>{t('usual {n}', { n: roundUse(usual) })}</text>
+              {/* What the dashes are, above the chart, where it never covers a step. */}
+              <line x1={LEFT} x2={LEFT + 22} y1={9} y2={9} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-gray-600 dark:stroke-life-100" />
+              <text x={LEFT + 28} y={13} className={small}>{t('usual {n}', { n: roundUse(usual) })}</text>
             </g>
           )}
-          <text x={width - RIGHT} y={Math.max(y(end.per_day) - 7, 11)} textAnchor="end" style={halo} className="fill-gray-800 stroke-card text-[12px] font-semibold dark:fill-life-50 dark:stroke-life-800">{roundUse(end.per_day)}</text>
+          <text x={width - RIGHT} y={Math.max(y(end.per_day) - 7, 11)} textAnchor="end" className="fill-gray-800 text-[12px] font-semibold dark:fill-life-50">{roundUse(end.per_day)}</text>
           <text x={LEFT} y={H - 7} className={small}>{shortDay(bars[0].from)}</text>
           <text x={width - RIGHT} y={H - 7} textAnchor="end" className={small}>{shortDay(end.to)}</text>
         </svg>

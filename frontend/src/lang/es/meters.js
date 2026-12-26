@@ -48,7 +48,7 @@ export default {
 
   // Use over time
   'Use a day': 'Uso al día',
-  '{unit} a day': '{unit} al día',
+  'Use a day, in {unit}': 'Uso al día, en {unit}',
   '{n} {unit} a day': '{n} {unit} al día',
   '{use} in {days}, {per} a day': '{use} en {days}, {per} al día',
   '{use} more the same day': '{use} más el mismo día',

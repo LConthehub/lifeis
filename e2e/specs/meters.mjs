@@ -166,6 +166,19 @@ await boss.screenshot({ path: `${shots}/meters-wide.png` });
 await boss.setViewportSize({ width: 375, height: 812 }); await wait(500);
 check('it redraws when the screen narrows', (await sideways(boss)) <= 0, String(await sideways(boss)));
 
+// ---- in Spanish ----
+await api(boss, 'POST', `/api/meters/${power}/readings`, { value: kwh, day: ago(0) });
+await boss.evaluate(() => window.localStorage.setItem('lifeis.language', 'es'));
+await boss.goto(`${base}/`); await wait(2000);
+text = (await boss.locator(`[data-line="meter-${power}"]`).innerText().catch(() => '')).replace(/\s+/g, ' ');
+check('the line on Home is in Spanish', /unos 43 kWh al día desde el .*, normalmente 2\d/.test(text), text);
+await boss.goto(`${base}/manual/meters/${water}`); await wait(1500);
+text = await words(boss);
+check('so is the meter page, with its unit', text.includes('galones') && text.includes('Última lectura') && !/gallons|a day/.test(text), text.slice(0, 400));
+await boss.screenshot({ path: `${shots}/meters-spanish.png`, fullPage: true });
+await boss.evaluate(() => window.localStorage.setItem('lifeis.language', 'en'));
+await boss.goto(`${base}/manual/meters/${power}`); await wait(1500);
+
 // ---- removed, and brought back from the trash ----
 await boss.getByRole('button', { name: 'Change Power' }).click(); await wait();
 await boss.getByRole('dialog').getByRole('button', { name: 'Delete' }).click(); await wait(1200);
