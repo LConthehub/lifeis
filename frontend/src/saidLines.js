@@ -11,7 +11,7 @@ const APP_PART = {
   care: /^(Ride|Appointment|.+ is driving)$/,
   outside: /^until \d\d:\d\d$/,
   media: /^while working on /,
-  upkeep: /^(Was due |Past due since |Past its |for )/,
+  upkeep: /^(Was due |Past due since |Past its |for |Not done yet$)/,
   meal: /^(breakfast|lunch|dinner|snack)$/,
   event: /^\d+ years?$/,
 };

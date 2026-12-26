@@ -130,6 +130,17 @@ it('late words give the day it was due, never a count of days', async () => {
   expect(words('job', { state: 'due', days_left: 0, next_day: '2046-03-05' })).toBeNull();
 });
 
+it('an everyday job never done says "Not done yet"; one done before, or a bill, keeps its day', async () => {
+  const { lateWords } = await import('../src/upkeep.ts');
+  const due = { state: 'overdue' as const, days_left: -3, next_day: '2046-03-02', next_reading: null };
+  const words = (kind: string, more: object) => lateWords({ kind, reading_unit: null, last_done: null, first_due: null, due, ...more }, '2046-03-05');
+  expect(words('job', {})).toBe('Not done yet');
+  expect(words('chore', {})).toBe('Not done yet');
+  expect(words('job', { last_done: { day: '2046-01-01' } })).toBe('Was due Mar 2');
+  expect(words('job', { first_due: '2046-03-02' })).toBe('Was due Mar 2');
+  expect(words('bill', {})).toBe('Past due since Mar 2');
+});
+
 it('the calendar shows a job on the day it comes round, and anything late on today', async () => {
   await jobs.create({ name: 'Test the alarms', every_n: 1, every_unit: 'month', last_done: { day: '2046-02-08' } });
   await jobs.create({ name: 'Flush the water heater', every_n: 1, every_unit: 'year', last_done: { day: '2045-01-10' } });

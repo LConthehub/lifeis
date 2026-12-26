@@ -437,7 +437,7 @@ export default {
   '{n} points': { one: '{n} punto', other: '{n} puntos' },
   "Add a job, chore, bill or renewal. Say how often to see when it's due.": 'Agrega una tarea de mantenimiento, una tarea del hogar, una factura o una renovación. Indica cada cuánto para ver cuándo toca.',
   'Every time you mark one done is kept, with the reading, the minutes and the cost if you add them.': 'Cada vez que marcas uno como listo se guarda, con la lectura, los minutos y el costo si los agregas.',
-  'A late job or chore says "Was due" with its day. A late bill or renewal says "Past due since" its day.': 'Una tarea atrasada dice "Era para el" con su día. Una factura o renovación atrasada dice "Vencido desde el" con su día.',
+  'A late job or chore says "Was due" with its day, or "Not done yet" if it was never done. A late bill or renewal says "Past due since" its day.': 'Una tarea atrasada dice "Era para el" con su día, o "Aún sin hacer" si nunca se hizo. Una factura o renovación atrasada dice "Vencido desde el" con su día.',
   "A bill or renewal with no date waits under Set the date, and isn't counted as past due.": 'Una factura o renovación sin fecha espera en Pon la fecha, y no cuenta como vencida.',
   'A chore can earn points. Points can be worth money for the children you list.': 'Una tarea puede ganar puntos. Los puntos pueden valer dinero para los niños que agregues.',
   "Open one, choose Change and add a date. Until then it isn't counted as late.": 'Ábrelo, elige Cambiar y agrega una fecha. Hasta entonces no cuenta como atrasado.',
