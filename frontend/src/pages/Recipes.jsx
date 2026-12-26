@@ -101,7 +101,7 @@ export default function Recipes() {
       <BulkBar sel={sel} kind="recipe" list={(rows || []).map((r) => r.id)} noun="recipes" onDone={load} />
       {rows && rows.length === 0 ? (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          {starred && !q && !tag ? t('No starred recipes yet. Open a recipe and use Household or Mine to star it.') : q || tag || starred ? t('Nothing matches.') : t('No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.')}
+          {starred && !q && !tag ? t('No starred recipes yet. Open a recipe and use Go-to for the household or Star for me to star it.') : q || tag || starred ? t('Nothing matches.') : t('No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.')}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

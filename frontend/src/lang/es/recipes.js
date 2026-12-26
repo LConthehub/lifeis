@@ -13,7 +13,7 @@ export default {
   'Import one': 'Importar una',
   'Hide ones with a watched word found: on': 'Ocultar las que tienen una palabra vigilada: sí',
   'Hide ones with a watched word found: off': 'Ocultar las que tienen una palabra vigilada: no',
-  'No starred recipes yet. Open a recipe and use Household or Mine to star it.': 'Todavía no hay recetas con estrella. Abre una receta y usa Hogar o Mío para marcarla.',
+  'No starred recipes yet. Open a recipe and use Go-to for the household or Star for me to star it.': 'Todavía no hay recetas con estrella. Abre una receta y usa Favorita del hogar o Estrella para mí para marcarla.',
   'Nothing matches.': 'No hay coincidencias.',
   'No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.': 'Todavía no hay recetas. Agrega una, o pega una de donde sea: se guarda tal como está escrita.',
   'serves {n}': 'porciones: {n}',
@@ -147,11 +147,11 @@ export default {
   // Stars.
   'Mine': 'Mío',
   "Couldn't change the star": 'No se pudo cambiar la estrella',
-  'Household: on': 'Hogar: sí',
-  'Household: off': 'Hogar: no',
-  'Mine: on': 'Mío: sí',
-  'Mine: off': 'Mío: no',
-  'Household is a go-to everyone here sees. Mine is only visible to you.': 'Hogar es un favorito que ven todos aquí. Mío solo lo ves tú.',
+  'Go-to for the household: on': 'Favorita del hogar: sí',
+  'Go-to for the household: off': 'Favorita del hogar: no',
+  'Star for me: on': 'Estrella para mí: sí',
+  'Star for me: off': 'Estrella para mí: no',
+  'Go-to for the household is a go-to everyone here sees. Star for me is only visible to you.': 'Favorita del hogar es un favorito que ven todos aquí. Estrella para mí solo la ves tú.',
 
   // Cooked.
   "Couldn't remove it": 'No se pudo quitar',
