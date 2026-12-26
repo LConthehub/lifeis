@@ -618,8 +618,8 @@ function AddToWeek({ recipe, servings, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="grid grid-cols-3 gap-3">
-        <Field label={t('Day')}><input type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className={inputClass} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2"><Field label={t('Day')}><input type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className={inputClass} /></Field></div>
         <Field label={t('Meal')}>
           <select value={form.meal} onChange={(e) => setForm({ ...form, meal: e.target.value })} className={inputClass}>
             {['breakfast', 'lunch', 'dinner', 'snack'].map((m) => <option key={m} value={m}>{t(m[0].toUpperCase() + m.slice(1))}</option>)}
