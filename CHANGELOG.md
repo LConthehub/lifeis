@@ -6,6 +6,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- The demo's kitchen is stocked: over 30 foods in the fridge, the freezer and on a pantry shelf, so the week, the pantry
+  and the grocery list show how they connect. The website's search example is now one the demo finds ("holiday lights").
 - On **The week**, every meal still to cook has **Cook this meal**, not only planned recipes. A meal with no recipe opens
   cooking mode with its name and note, a timer and **Done cooking**. The button opens the dish you tapped first, and a
   dinner no longer opens a dish planned for any time.

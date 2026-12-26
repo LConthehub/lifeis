@@ -33,6 +33,7 @@ export default {
   'This household is made up. It runs in your own browser, and what you type stays on this device and goes nowhere.': 'Este hogar es inventado. Funciona en tu propio navegador, y lo que escribes se queda en este dispositivo y no va a ninguna parte.',
   "It lasts until you press Start over or clear your browser's data. Nothing here reaches outside.": 'Dura hasta que toques Empezar de nuevo o borres los datos de tu navegador. Nada de aquí sale a otro lado.',
   'Put the sample data back? What you added is erased.': '¿Volver a poner los datos de ejemplo? Lo que agregaste se borra.',
+  'Get the app': 'Obtener la app',
   'Starting over…': 'Empezando de nuevo…',
   'Yes, start over': 'Sí, empezar de nuevo',
   'No, keep it': 'No, dejarlo así',

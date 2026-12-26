@@ -69,33 +69,39 @@ check('the front page says where to get Life Is', (await getCards()) === 3 && ho
 const followLinks = await page.locator('#follow ~ .list a').evaluateAll((l) => l.map((a) => a.getAttribute('href')));
 check('every place to follow has a real address', followLinks.length >= 1 && followLinks.every((h) => /^https:\/\//.test(h)), followLinks.join(', '));
 await page.screenshot({ path: path.join(shots, 'site-home-375.png'), fullPage: true });
-// The ticker under the header: it moves, stops under a pointer or after a tap, stays still when less motion is asked
-// for, is read once by a screen reader, and never makes the page wider than the phone.
-const ticker = page.locator('.ticker');
-const shift = () => page.locator('.ticker .track').evaluate((t) => new DOMMatrix(getComputedStyle(t).transform).m41);
-const moved = async () => { const a = await shift(); await page.waitForTimeout(700); return Math.abs((await shift()) - a) > 1; };
-check('the ticker moves, and while it moves the page is no wider than the phone', await moved()
-  && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
-const stop = page.locator('.ticker .stop');
-const stopBox = await stop.boundingBox();
-await stop.click(); await page.mouse.move(5, 700);
-const pausedNow = !(await moved()) && (await stop.innerText()) === 'Play';
-await stop.click(); await page.mouse.move(5, 700); await page.locator('body').click({ position: { x: 5, y: 700 } });
-check('the Pause button stops it until pressed again, and is 44px tall', pausedNow && (await moved()) && (await stop.innerText()) === 'Pause' && stopBox.height >= 43.5, JSON.stringify(stopBox));
-await ticker.hover();
-check('the ticker stops while a pointer is on it', !(await moved()));
-await page.mouse.move(5, 700);
-await ticker.focus();
-check('the ticker stops after a tap (it takes focus)', !(await moved()));
-await page.locator('body').click({ position: { x: 5, y: 700 } });
-const lines = await page.locator('.ticker ul').first().locator('li').count();
-check('the ticker lines are read once by a screen reader', lines >= 3 && (await page.locator('.ticker ul[aria-hidden="true"] li').count()) === lines
-  && (await ticker.getAttribute('aria-label')) !== null);
-await page.emulateMedia({ reducedMotion: 'reduce' });
-await page.reload(); await page.waitForTimeout(200);
-check('with less motion asked for, the ticker stays still and the page is no wider than the phone', !(await moved())
-  && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
-await page.emulateMedia({ reducedMotion: 'no-preference' });
+// The top of the front page: no ticker (owner, Dec 25, 2026), a one-row menu on a phone, and the store button that fits
+// the device: the App Store on an iPhone or iPad, Google Play on Android, both anywhere else or with scripts off.
+check('the front page has no ticker', (await page.locator('.ticker').count()) === 0);
+const APPLE = 'apps.apple.com'; const GOOGLE = 'play.google.com';
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15';
+for (const [name, userAgent, width, wanted, more] of [
+  ['iPhone', IPHONE, 390, [APPLE]],
+  ['small iPhone', IPHONE, 320, [APPLE]],
+  ['iPad', MAC, 820, [APPLE], { platform: 'MacIntel', touch: 5 }],
+  ['Mac', MAC, 1280, [APPLE, GOOGLE], { platform: 'MacIntel', touch: 0 }],
+  ['Android', 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36', 375, [GOOGLE]],
+  ['scripts off', undefined, 375, [APPLE, GOOGLE], { off: true }],
+]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, ...(userAgent ? { userAgent } : {}), javaScriptEnabled: !more?.off });
+  if (more?.platform) await ctx.addInitScript((m) => { Object.defineProperty(navigator, 'platform', { get: () => m.platform }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => m.touch }); }, more);
+  const p = await ctx.newPage();
+  await p.goto(at('index.html')); await p.waitForTimeout(200);
+  const links = p.locator('.hero .act a.button:visible');
+  const hosts = [];
+  const low = [];
+  for (let i = 0; i < await links.count(); i += 1) {
+    const box = await links.nth(i).boundingBox();
+    if (box.height < 43.5 || box.y + box.height > 700) low.push(await links.nth(i).innerText());
+    hosts.push(new URL(await links.nth(i).getAttribute('href')).host);
+  }
+  check(`${name}: the right store buttons come first, tall enough and on the first screen`, JSON.stringify(hosts.slice(0, -1).sort()) === JSON.stringify([...wanted].sort()) && low.length === 0, `${hosts.join(', ')} ${low.join(', ')}`);
+  const bar = await p.locator('.bar').boundingBox();
+  const ends = await p.locator('.bar a:visible').last().boundingBox();
+  check(`${name}: the menu is one row and fits the screen`, bar.height < 60 && ends.x + ends.width <= width, `menu ${bar.height}px`);
+  await p.screenshot({ path: path.join(shots, `site-top-${name.toLowerCase().replace(/ /g, '-')}.png`) });
+  await ctx.close();
+}
 // The Compare page has long web addresses in its "Checked" lines: at 375px wide nothing may scroll sideways.
 await page.goto(at('compare.html')); await page.waitForTimeout(200);
 check('the Compare page does not scroll sideways at 375px', await page.evaluate(() => document.documentElement.scrollWidth <= 375));
