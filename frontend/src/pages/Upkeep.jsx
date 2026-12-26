@@ -466,7 +466,7 @@ export function JobPage() {
             </>
           ) : <button type="button" onClick={() => setModal('done')} className={buttonClass}><Icon of="done" /> {doneWord(job)}</button>}
           {job.every_reading && <button type="button" onClick={() => setModal('reading')} className={quietButtonClass}>{t('Note the {what}', { what: saidUnit(job.reading_unit) || t('reading') })}</button>}
-          <FirstStep kind="chore" id={id} onChanged={load} />
+          {job.kind !== 'bill' && <FirstStep kind="chore" id={id} onChanged={load} />}
           {job.mine && <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Change')}</button>}
           {job.kind === 'bill' && <Link to={`/money/splits?bill=${job.id}`} className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>{t('Split')}</Link>}
         </div>
@@ -477,7 +477,8 @@ export function JobPage() {
       {job.landlord && <LandlordNotes job={job} refresh={load} />}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className={cardClass} aria-label={t('What it needs')}>
+        {/* A bill with no tools or supplies listed has no use for this card. */}
+        {!(job.kind === 'bill' && job.tools.length === 0 && job.supplies.length === 0) && <section className={cardClass} aria-label={t('What it needs')}>
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('What it needs')}</h2>
           {job.tools.length === 0 && job.supplies.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">{t('Nothing listed.')} {job.mine && <button type="button" onClick={() => setModal('edit')} className="underline">{t('Add tools and supplies')}</button>}</p> : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -500,7 +501,7 @@ export function JobPage() {
               ))}
             </ul>
           )}
-        </section>
+        </section>}
         {steps.length > 0 && (
           <section className={cardClass} aria-label={t('Steps')}>
             <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Steps')}</h2>
@@ -510,8 +511,8 @@ export function JobPage() {
       </div>
       {job.note && <p className={`${cardClass} whitespace-pre-line text-sm text-gray-700 dark:text-life-100`}><NoteText of={job.note} /></p>}
 
-      <section className={cardClass} aria-label={t('Each time it was done')}>
-        <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Each time it was done')}</h2>
+      <section className={cardClass} aria-label={job.kind === 'bill' ? t('Each time it was paid') : t('Each time it was done')}>
+        <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{job.kind === 'bill' ? t('Each time it was paid') : t('Each time it was done')}</h2>
         {job.done.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">{t('Not yet.')}</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {job.done.map((d) => (
@@ -613,20 +614,20 @@ function JobForm({ job, onDone }) {
             <input type="checkbox" checked={landlord} onChange={(e) => setLandlord(e.target.checked)} className="accent-life-600" /> {t('The landlord fixes this. The button says "Ask the landlord" in place of Done.')}
           </label>
         )}
-        <Field label={t('Activity')}><input value={form.activity} onChange={set('activity')} placeholder={t('Home maintenance, Car, Garden')} className={inputClass} /></Field>
+        {form.kind !== 'bill' && <Field label={t('Activity')}><input value={form.activity} onChange={set('activity')} placeholder={t('Home maintenance, Car, Garden')} className={inputClass} /></Field>}
         <Field label={t('For')}>
           <select value={form.item_id} onChange={set('item_id')} className={inputClass}>
             <option value="">{t('Nothing in particular')}</option>
             {things.map((t) => <option key={t.id} value={t.id}>{t.name}{t.place ? ` (${t.place})` : ''}</option>)}
           </select>
         </Field>
-        <Field label={t('Usually done by')}>
+        {form.kind !== 'bill' && <Field label={t('Usually done by')}>
           <select value={form.assigned_to} onChange={set('assigned_to')} className={inputClass}>
             <option value="">{t('Anyone')}</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             {members.map((p) => <option key={`m${p.id}`} value={`m:${p.id}`}>{p.name}</option>)}
           </select>
-        </Field>
+        </Field>}
       </div>
       {form.kind === 'chore' && people.length + members.length >= 2 && (
         <fieldset className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-turns>
