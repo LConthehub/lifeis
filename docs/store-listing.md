@@ -5,7 +5,7 @@ are written once and looked over before anything goes live. The account holder p
 is sent anywhere by itself.
 
 Last matched to the app: 2026-12-26, main at `3c9f3e7` (store name and One fair price checked against the code and the
-live Play page; the AI line and Run your own were checked 2026-12-14, the rest 2026-12-04). The code on main is
+live Play page; the privacy lines and Data safety were checked against main at `e04ee8d` the same day; the AI line and Run your own were checked 2026-12-14, the rest 2026-12-04). The code on main is
 1.0.11 (versionCode 12). Google Play has 1.0.9.
 
 **This text is for the next Android update, not for 1.0.9.** From 1.0.10 the app keeps 25 recipes free and puts store
@@ -31,6 +31,10 @@ good, so it changes in Play Console on the day the update goes out, and not befo
   own data has none. The target audience answer below is 18 and over.
 - **Data safety, one judgment call** (see that section): whether the outside look-ups a person switches on
   count as "collected". The draft answers "No", with the reasons written out.
+- **Data safety and Google's own code** (found 2026-12-23, written up 2026-12-26; see "Google's own code in the
+  app" in that section). The form on Play says "No data collected". Google's ML Kit code in the app sends Google
+  an identifier and diagnostics, and Google's rules count what a library sends. The account holder decides
+  whether to change the form; nothing in Play Console was changed by this draft.
 
 ## Title (30 characters at most)
 
@@ -66,11 +70,12 @@ good, so it changes in Play Console on the day the update goes out, and not befo
 
     YOURS, AND ONLY YOURS
 
-    • Open it and start. No advertising. No tracking.
+    • Open it and start. No accounts. No advertising. Life Is has no tracking or analytics of its own.
     • Everything is stored on your phone, encrypted with a key that never leaves it.
     • Backups are files you make and keep wherever you like, locked with a passphrase only you know.
     • Life Is has no servers of its own. Nobody else can read what you keep.
     • A few look-ups are there if you want them, such as a barcode. Each one is off until you turn it on, and the screen says exactly what is sent and to whom.
+    • The app includes Google's own code for the purchase, as apps sold on Google Play do, and for the phone's built-in AI. That code tells Google how it is running. Your records are not part of what it sends. The privacy policy says what is.
 
     BRING YOUR OWN AI (BYOAI)
 
@@ -137,8 +142,9 @@ service's own data does not count if the app never reads it. A wrong form can br
 
 ### Why "No" is honest, and where it is a judgment call
 
-The developer receives nothing. The app has no analytics, no crash reporting, no ad code and no server of its
-own. The database is on the phone, encrypted, with a key the phone's keystore holds.
+The developer receives nothing from the app. Life Is has no analytics, no crash reporting, no ad code and no server
+of its own. The database is on the phone, encrypted, with a key the phone's keystore holds. Google's own code in
+the app is a separate matter: see "Google's own code in the app" below, which may change the first answer.
 
 What can leave the phone, and only after the person turns that one thing on, having read what is sent:
 
@@ -172,6 +178,34 @@ The judgment call (only for a Life Is the person hosts; the phone app keeping it
    Everything else stays undeclared. This is the cautious answer if Google ever asks.
 
 Weather is left out of the phone app keeping its own data, so for the app on its own the question goes away.
+
+### Google's own code in the app (added 2026-12-26)
+
+What is in the Android app, from `frontend/android/app/build.gradle` and the build file of `@capgo/capacitor-llm` 8.2.4:
+
+| Google's code | Why it is there | What Google says it sends |
+| --- | --- | --- |
+| Play Billing 8.3.0 | The unlock (`LifeIsBilling.java`) | The purchase itself goes through Google Play. Since version 6 the library also logs "API usage (such as success and failure) and service connection issues" (Play Billing release notes). Google gives no Data safety guidance for it (Play SDK Index, read 2026-12-26) |
+| ML Kit GenAI Prompt 1.0.0-beta2 | Gemini Nano for the assistant (`frontend/src/device/phoneModel.js`) | Device information, package name and app version, a "user, device or other" identifier, performance metrics, API settings, input and output size, event type and error codes, for "diagnostics and usage analytics". Input and output stay on the device (ML Kit's Android data disclosure page and terms, read 2026-12-26) |
+| Play review 2.0.2 | The store's rating box (`LifeIsReview.java`) | Not looked up |
+| MediaPipe tasks-genai 0.10.24, LiteRT-LM 0.10.0 | Come with the AI plugin; Life Is never starts them | Not looked up |
+
+Seen once, on 2026-12-23: in GitHub's pretend phone the app sent a request to Google's logging address
+(`firebaselogging.googleapis.com`) soon after opening, with nothing turned on.
+
+What Google's Data safety help says (page 10787469, read 2026-12-26): what a library in the app sends off the device
+must be declared, whoever receives it. What Google Play's billing collects for a payment need not be, if the app
+never reads it.
+
+So the likely honest answers, for the account holder to weigh:
+
+- "Does your app collect or share any of the required user data types?" **Yes.**
+- **Device or other IDs:** collected, not shared, not optional, for Analytics.
+- **App info and performance > Diagnostics:** collected, not shared, not optional, for Analytics.
+- Encrypted in transit: Yes (ML Kit's page says HTTPS). Deletion: the developer holds nothing to delete.
+
+The other way to settle it is to take ML Kit out of the Android app (the assistant would lose the phone's built-in
+model there), and then check again what Play Billing alone sends.
 
 ## Health apps declaration
 
@@ -237,7 +271,7 @@ Very difficult].
 
 **How does your app provide value to users?**
 
-    Life Is puts recipes, the week's meals, groceries, the pantry, belongings, upkeep, routines, projects, plans and a simple budget in one app, and links them: a planned meal becomes a grocery list, a project knows which tools and materials it uses, an upkeep job knows which thing it belongs to. Everything is stored encrypted on the person's own phone. There are no ads, no tracking and no subscription. The kitchen and backups are free for good, and the rest is one payment. When a trial ends, nothing the person entered is hidden or deleted.
+    Life Is puts recipes, the week's meals, groceries, the pantry, belongings, upkeep, routines, projects, plans and a simple budget in one app, and links them: a planned meal becomes a grocery list, a project knows which tools and materials it uses, an upkeep job knows which thing it belongs to. Everything is stored encrypted on the person's own phone. There are no ads and no subscription, and Life Is has no tracking or analytics of its own. The kitchen and backups are free for good, and the rest is one payment. When a trial ends, nothing the person entered is hidden or deleted.
 
 **Estimated installs in the first year:** [pick a range; a small, honest one is fine, such as 1,000 to 10,000].
 

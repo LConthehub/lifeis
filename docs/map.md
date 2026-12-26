@@ -490,7 +490,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Also: `frontend/src/pages/PrivacyCheck.jsx` (the privacy check-up: what other people who sign in could see, from
   `server/src/privacyRoutes.ts`, `/api/privacy/people`, and `core/src/privacyCheck.ts`; test
   `core/tests/privacyCheck.test.ts`; walk-through `privacy-check`) and `frontend/src/pages/WhatSends.jsx` (every
-  outside connection, on or off, and what it sends). `core/src/paused.ts` and `server/src/pausedRoutes.ts`
+  outside connection, on or off, and what it sends). In the Android app both pages also show one line with no switch,
+  from `frontend/src/device/googleCode.js`: Google's own purchase and built-in AI code reports to Google by itself
+  (the long account is in `docs/privacy.md`; where each fact comes from is in `docs/store-listing.md`, under Data
+  safety). When a Google or Apple package is added to or taken out of a phone app, check those three. `core/src/paused.ts` and `server/src/pausedRoutes.ts`
   (`/api/paused`) switch a connection off and keep its setup; test `core/tests/paused.test.ts`.
 - Also: `core/src/displayName.ts` (the name shown for a person), `core/src/life.ts` (what a person wants Life Is to
   look after, which decides which sections show)

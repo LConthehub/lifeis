@@ -6,6 +6,7 @@ import { inApp, linkedServer, onApple, onDevice, storeName, unlockTools } from '
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { LOCK, WATCH, cookLockOn, watchCould, watchOn } from '../device/watchCook';
+import { googleCode, googleCodeHere } from '../device/googleCode';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
 // yourself. It only reads what Life Is already knows (the same answers Settings and the privacy check-up use).
@@ -16,7 +17,7 @@ const get = (address) => axios.get(address).then(({ data }) => data).catch(() =>
 const SERVER_WORDS = t('Life Is only reads from the server: nothing on it is ever changed.');
 const PLAY_WORDS = t('One purchase, through {store}. No account needed, and nothing about you is sent by Life Is.', { store: t(storeName()) });
 
-/** Every connection Life Is can make. `state`: on, off, ask (nothing to turn on: it happens only when you ask) or sometimes (the app does it now and then). `missing`: this copy of Life Is does not offer it. */
+/** Every connection Life Is can make. `state`: on, off, ask (nothing to turn on: it happens only when you ask), sometimes (the app does it now and then) or always (Google's own code in the Android app: no switch, listed with what is on). `missing`: this copy of Life Is does not offer it. */
 function connectionsFrom(d) {
   const rows = [];
   const add = (id, name, state, sends, to, extra = {}) => rows.push({ id, name, state, sends: said(sends), to, ...extra });
@@ -66,6 +67,8 @@ function connectionsFrom(d) {
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn() ? 'on' : 'off', PHONE_VOICE.sends, '/settings/connections#voice-search');
   // The Android app only: the voice file a phone may need before it can turn speech into words by itself (Search.jsx).
   if (inApp() && !onApple()) add('voice-file', t('Voice file for search'), 'ask', t('If your phone needs a voice file, you can tap Get the voice file. Your phone then downloads it, usually from Google. What you say stays on the phone.'), null);
+  // The Android app only: Google's purchase and built-in AI code reports to Google by itself (device/googleCode.js).
+  if (googleCodeHere()) { const g = googleCode(); add('google-code', g.name, 'always', g.sends, null, { note: g.noSwitch }); }
   // The phone apps only (device/askReview.js).
   if (inApp()) add('rating', t("The store's rating box"), 'sometimes', t('Now and then, after you finish cooking, the app asks {store} to show its rating box. Life Is sends nothing about you. If you leave a rating, it goes to the store.', { store: t(storeName()) }), null);
   // The iPhone app only: what Apple's own link copies to a watch, and what shows on the Lock Screen (device/watchCook.js).
@@ -77,10 +80,13 @@ function connectionsFrom(d) {
   return rows;
 }
 
-const BADGE = { on: t('On'), off: t('Off'), ask: t('Only when you ask'), sometimes: t('Now and then'), admin: t('Set by the person in charge'), missing: t('Not offered here') };
+const BADGE = { on: t('On'), off: t('Off'), ask: t('Only when you ask'), sometimes: t('Now and then'), always: t('By itself'), admin: t('Set by the person in charge'), missing: t('Not offered here') };
+
+/** On, or running by itself with no switch. */
+const isOn = (c) => c.state === 'on' || c.state === 'always';
 
 function Row({ c }) {
-  const lit = c.state === 'on';
+  const lit = isOn(c);
   return (
     <li className="space-y-1 py-3" data-connection={c.id} data-state={c.state}>
       <div className="flex items-baseline gap-2">
@@ -95,6 +101,7 @@ function Row({ c }) {
         {!c.sends && c.says && c.state !== 'missing' && <p data-says><span className="font-medium">{t('What its own screen says:')}</span> {c.says} {t('It has no sentence of its own yet.')}</p>}
         {c.state === 'ask' && c.sends && <p>{t('There is nothing to turn on. It happens only when you ask.')}</p>}
         {c.state === 'sometimes' && <p>{t('There is nothing to turn on. You can close the box.')}</p>}
+        {c.state === 'always' && c.note && <p>{c.note}</p>}
       </div>
       {c.to && c.state !== 'missing' && c.state !== 'admin' ? <Link to={c.to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{c.state === 'ask' ? t('See where it is used') : t('Change {name}', { name: c.name.toLowerCase() })}</Link> : null}
     </li>
@@ -110,7 +117,8 @@ function CheckForYourself() {
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t("You do not have to take this page's word for it.")}</p>
       {device ? (
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-gray-700 dark:text-life-100" data-check="device">
-          <li>{t('This phone keeps what you write on the phone. Nothing is sent unless a connection above says On.')}</li>
+          <li>{t('This phone keeps what you write on the phone. Life Is sends nothing unless a connection above says On.')}</li>
+          {googleCodeHere() && <li>{t("Google's own code in this app contacts Google by itself, so your phone's settings will show a little data use even with every connection off.")}</li>}
           <li>{t("Your phone's own settings show what an app uses the network for. On Android, open Settings, then Apps, then Life Is, and look at its mobile and Wi-Fi data. The exact words differ by phone maker. Use Life Is for a while with every connection off, then look again.")}</li>
           <li>{t('Turn on airplane mode and open Life Is. What you wrote on this phone is still there. Only a connection that is on needs the internet.')}</li>
         </ol>
@@ -143,10 +151,10 @@ export default function WhatSends() {
 
   if (!data) return <p className="text-sm text-gray-600 dark:text-life-200" role="status">{t('Checking…')}</p>;
   const all = connectionsFrom(data);
-  const on = all.filter((c) => c.state === 'on');
+  const on = all.filter(isOn);
   // The AI parts stay out of sight here until they are on. They are still here, behind "More". (Settings has an AI group of its own.)
-  const quietAi = all.filter((c) => c.ai && c.state !== 'on');
-  const rest = all.filter((c) => c.state !== 'on' && !(c.ai && c.state !== 'on'));
+  const quietAi = all.filter((c) => c.ai && !isOn(c));
+  const rest = all.filter((c) => !isOn(c) && !c.ai);
   return (
     <div className="space-y-4" data-what-sends>
       <div>
