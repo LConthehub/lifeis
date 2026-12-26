@@ -103,6 +103,14 @@ jobs:
             echo "::error title=Walk-through::$line"
           done
           echo "::notice title=Part ${{ matrix.part }}::$(grep -E 'checks passed' walk.log | tail -1)"
+      # The browser demo's pictures are kept from every run, so a change to the demo can be looked at before it goes live.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-pictures-${{ matrix.part }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: e2e/shots/browser-demo-*.png
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
