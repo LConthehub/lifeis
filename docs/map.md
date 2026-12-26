@@ -639,6 +639,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `addParts` in `core/src/projects.ts`, so a bad part adds nothing. A link to a thing, and where it is kept, needs Things
   checked too. No tool marks a cost paid or touches a paid one. What an AI app is told on connecting, with how to set up
   a repair, is `connectorInstructions`. Test `core/tests/connectorProjects.test.ts`.
+  Places: `add_place` (Things and "It may add things") makes a room or a spot inside one through `addPlacePath` in
+  `core/src/inventory.ts`, which uses a place that is already there, whatever its capitals, and makes all of a path or
+  none. `find_things` lists every place under `places`. `add_thing` and `change_thing` never make a place (`placeOf`):
+  their refusal names `add_place`. No tool renames, moves or removes a place. Test `core/tests/connectorPlaces.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
