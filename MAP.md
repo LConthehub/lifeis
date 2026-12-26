@@ -41,6 +41,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
+| `scripts/release/`, `release.json`, `docs/releases/` | Sending a version out: the programs behind the release jobs on GitHub, the owner's two choices, and the words each store shows. [docs/release.md](docs/release.md) has the whole path, from a test copy to live. | JavaScript, JSON, Markdown |
 | `docs/guide/` | The how-to guides people read. One text file per part. | Markdown |
 | `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. `docs/site-src/meal-prompt.html` is the Meal plan prompt builder page, copied as it is to lifeis.living/meal-prompt. `docs/site-src/things-to-ask.html` is the Things to ask page (requests to copy into a connected AI app, each with the boxes it needs), copied the same way to lifeis.living/things-to-ask. When the AI app connection changes, `core/tests/thingsToAsk.test.ts` checks that page still tells the truth. | JavaScript, HTML |
 | `docs/social/`, `e2e/social-graphics.mjs` | Pictures for social posts, the Google Play feature graphic, the Reddit banner and the link-preview card, made from the owner's mushroom, the demo pictures and words. `docs/social/README.md` says where each goes. | PNG, JavaScript (Playwright) |
@@ -88,6 +89,14 @@ order. Never edit an old one; add a new one at the end. CLAUDE.md has the full r
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.
 
 ## How to run and ship each version
+
+### Every version at once (a release)
+
+[docs/release.md](docs/release.md) says how. In short: a tag named `test-<version>` sends the test copies, the job "Ship to the
+stores" (`.github/workflows/ship.yml`) sends the builds you tried to Apple and Google, and "Go live"
+(`.github/workflows/go-live.yml`) puts them out together with the Docker image once both have approved. Both jobs stop and wait
+for the owner's approval on GitHub. `android-test.yml` sends the Android test copy, if the signing key is in GitHub. The
+parts below still work one at a time.
 
 ### Try it on your own computer (from the code)
 
@@ -220,6 +229,7 @@ No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
 |---|---|
 | Life Is won't start, or says the database can't be opened | `server/src/database.ts`, `server/src/keys.ts`. Is the keys volume attached? Then `docs/handbook.md` section 3. |
 | An update failed and the old version came back | The output of `scripts/deploy.sh` and the newest log in `private/logs/` |
+| A release job on GitHub stops, or says something is not ready | The run's own page lists every reason in plain words. The program is `scripts/release/run.mjs`, with `apple.mjs`, `google.mjs` and `github.mjs` beside it; test `scripts/release/release.test.mjs`. Set-up steps are in `docs/release.md`. |
 | Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
 | A helper sees too many or too few chores or routines | `core/src/signins.ts` (what is given), `core/src/upkeep.ts` and `core/src/routines.ts` (what is shown). Given in Settings > People, under the helper. |
 | "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |

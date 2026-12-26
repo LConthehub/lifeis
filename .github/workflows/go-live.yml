@@ -1,0 +1,154 @@
+name: Go live
+
+# What this does: once the stores have approved a version, puts every part of it out together: the Docker image and the
+# GitHub release, then the iPhone app. Android goes out with "Publish changes" in Play Console, which only a person can
+# press. docs/release.md has the whole path.
+#
+# It never runs by itself: Actions, "Go live", "Run workflow", on main. "Check only" is what it does unless you pick
+# "Release". It stops if any part you left checked is not approved yet, then waits for the owner's OK on the run's page (the
+# "app-stores" environment). To go ahead without one part, uncheck it.
+#
+# The Docker image is built from the same code as the phone apps. It goes first, because it is the one part that can still
+# fail without anyone seeing half a release.
+#
+# Settings it reads: the same as ship.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Phone version, such as 1.0.13"
+        required: true
+      what:
+        description: "What to do"
+        type: choice
+        options:
+          - "Check only"
+          - "Release"
+        default: "Check only"
+      iphone:
+        description: "iPhone, iPad and Apple Watch"
+        type: boolean
+        default: true
+      android:
+        description: "Android (checked here, published in Play Console)"
+        type: boolean
+        default: true
+      docker:
+        description: "Docker image and GitHub release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stores
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  IPHONE: ${{ inputs.iphone }}
+  ANDROID: ${{ inputs.android }}
+  DOCKER: ${{ inputs.docker }}
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: test-builds
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+      server: ${{ steps.check.outputs.server }}
+      image: ${{ steps.check.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sign in to Google
+        id: google
+        if: inputs.android && vars.GOOGLE_WORKLOAD_PROVIDER != '' && vars.GOOGLE_SERVICE_ACCOUNT != ''
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+      - name: Is every part approved?
+        id: check
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/run.mjs check-live
+
+  # The one stop where the owner says yes. Everything after it belongs to that yes.
+  owner-ok:
+    needs: check
+    if: inputs.what == 'Release'
+    runs-on: ubuntu-latest
+    environment: app-stores
+    steps:
+      - run: echo "Approved by the owner on this run's page."
+
+  image:
+    needs: [check, owner-ok]
+    if: needs.check.outputs.image == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/release.yml
+    with:
+      commit: ${{ needs.check.outputs.commit }}
+      version: ${{ needs.check.outputs.server }}
+
+  iphone:
+    needs: [check, owner-ok, image]
+    # "image" is skipped when it was made before, and that is fine. A failed one stops here.
+    if: ${{ !cancelled() && inputs.iphone && needs.owner-ok.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.image.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: test-builds
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Release the iPhone app
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/release/run.mjs live-iphone
+
+  # The tag comes last. A tag made with this job's own token does not start release.yml again.
+  github-release:
+    needs: [check, owner-ok, image]
+    if: needs.image.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Tag the code and write the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          SERVER: ${{ needs.check.outputs.server }}
+        run: |
+          node scripts/release/run.mjs live-notes
+          gh release create "v$SERVER" --target "$COMMIT" --title "Life Is $SERVER" --notes-file release-notes.md
