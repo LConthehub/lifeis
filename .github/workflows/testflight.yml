@@ -2,10 +2,12 @@ name: iPhone to TestFlight
 
 # What this does: builds the real iPhone app on one of GitHub's Macs, signs it with your Apple account, and uploads it
 # to App Store Connect. A few minutes after a good run, Apple processes it and it shows up in TestFlight, ready to
-# install on your own iPhone and iPad. Nothing goes to the App Store: that is a separate step in App Store Connect.
+# install on your own iPhone and iPad. Nothing goes to the App Store: that is ship.yml, a separate step (docs/release.md).
 #
 # It never runs by itself. It starts only:
-#   - when a tag named testflight-<anything> is pushed (for example testflight-1), or
+#   - when a tag named test-<anything> is pushed (for example test-1.0.13). That one also runs "Android to the internal
+#     test" (android-test.yml), so both phones get a copy to try from the same code, or
+#   - when a tag named testflight-<anything> is pushed (for example testflight-1), for the iPhone alone, or
 #   - by hand, from Actions, "iPhone to TestFlight", "Run workflow". GitHub shows that button only once this file
 #     is on main.
 #
@@ -27,6 +29,7 @@ on:
   push:
     tags:
       - "testflight-*"
+      - "test-*"
 
 permissions:
   contents: read
@@ -39,6 +42,8 @@ concurrency:
 jobs:
   upload:
     runs-on: xcode-27
+    # The place on GitHub that may hold the keys below. Until it holds them, the repository's own secrets are used.
+    environment: test-builds
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
