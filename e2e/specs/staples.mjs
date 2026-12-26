@@ -35,7 +35,7 @@ for (const title of ['Apple crumble', 'Black bean chili', 'Cheese quesadillas'])
 await page.goto(base + `/recipes/${ids['Black bean chili']}`); await wait(900);
 const household = page.locator('[data-star-button=household]');
 const mine = page.locator('[data-star-button=mine]');
-say('the recipe page has a Household switch and a Mine switch, each with its words', /Household: off/.test(await household.innerText()) && /Mine: off/.test(await mine.innerText()));
+say('the recipe page has a Household switch and a Mine switch, each with its words', /Go-to for the household: off/.test(await household.innerText()) && /Star for me: off/.test(await mine.innerText()));
 say('both stars are outlines while off', (await household.locator('svg').getAttribute('fill')) === 'none' && (await mine.locator('svg').getAttribute('fill')) === 'none');
 const source = page.locator('[data-recipe-source]');
 say('the web address is a link that shows the site name', (await source.innerText()) === 'example.com' && (await source.getAttribute('href')) === 'https://www.example.com/?p=1005' && (await source.boundingBox()).height >= 43.5);
@@ -44,11 +44,11 @@ for (const name of ['Add to the week', 'Edit', 'More']) tops.push(Math.round((aw
 say('Add to the week, Edit and More share a row', new Set(tops).size === 1);
 await page.screenshot({ path: shots + '/staples-recipe-off-375.png' });
 await household.click(); await wait(700);
-say('Household turns on and says so', /Household: on/.test(await household.innerText()) && (await household.getAttribute('aria-pressed')) === 'true');
+say('Household turns on and says so', /Go-to for the household: on/.test(await household.innerText()) && (await household.getAttribute('aria-pressed')) === 'true');
 say('the household star fills when on', (await household.locator('svg').getAttribute('fill')) === 'currentColor');
 await mine.click(); await wait(700);
-say('Mine turns on and says so', /Mine: on/.test(await mine.innerText()) && (await mine.getAttribute('aria-pressed')) === 'true');
-say('the page says who sees each', /Mine is only visible to you/.test(await page.locator('[data-star-buttons]').innerText()));
+say('Mine turns on and says so', /Star for me: on/.test(await mine.innerText()) && (await mine.getAttribute('aria-pressed')) === 'true');
+say('the page says who sees each', /Star for me is only visible to you/.test(await page.locator('[data-star-buttons]').innerText()));
 say('the recipe page fits 375px and its controls are 44px tall', await sideways() && (await tooSmall(page.locator('[data-star-buttons]'))).length === 0);
 await page.screenshot({ path: shots + '/staples-recipe-375.png' });
 

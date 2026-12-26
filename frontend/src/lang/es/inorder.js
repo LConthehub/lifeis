@@ -921,6 +921,7 @@ export default {
   'No batteries yet. Add the batteries a thing takes on its page.': 'Aún no hay pilas. Agrega las pilas que usa una cosa en su página.',
   // Typed words that are kept: a typed place, a thing you already have, a kind changed.
   'More than one spot fits "{name}". Choose the one you mean from the list.': 'Más de un lugar encaja con "{name}". Elige el que quieres de la lista.',
+  '"{name}" is added as a new spot when you save. Or choose a spot from the list.': '"{name}" se agrega como lugar nuevo al guardar. O elige un lugar de la lista.',
   '"{name}" is not a spot yet. Add it, or choose a spot from the list.': '"{name}" todavía no es un lugar. Agrégalo o elige un lugar de la lista.',
   '"{name}" is not a spot yet. Add it under "Where it is", or choose a spot. Nothing was saved yet.': '"{name}" todavía no es un lugar. Agrégalo en "Dónde está" o elige un lugar. Todavía no se guardó nada.',
   '{kind} does not have: {names}. They are kept under "Your own fields on this one".': '{kind} no tiene: {names}. Se guardan en "Tus propios campos en esta".',

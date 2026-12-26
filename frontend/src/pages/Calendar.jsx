@@ -112,7 +112,7 @@ export default function Calendar() {
             <section key={key} data-day={key} className={`${cardClass} ${drag.over === key && drag.from !== key ? 'ring-4 ring-life-600 bg-life-50 dark:bg-life-700' : key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-1 flex items-center gap-2">
                 <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
-                <button type="button" onClick={() => setEditing({ day: key })} className="text-sm text-life-600 hover:underline dark:text-life-200" aria-label={t('Add to {day}', { day: key })}>{t('+ Add')}</button>
+                <button type="button" onClick={() => setEditing({ day: key })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200" aria-label={t('Add to {day}', { day: key })}>{t('+ Add')}</button>
               </div>
               {here.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">{t('Nothing planned.')}</p> : (
                 <ul className="space-y-1.5">

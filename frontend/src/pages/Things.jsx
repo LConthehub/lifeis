@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
@@ -6,6 +6,7 @@ import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, 
 import { Long, ScanSticker } from './Places';
 import { countWords, placeCounts } from '../placeCounts';
 import PlacePicker from '../components/PlacePicker';
+import { matchPlace } from '../placeMatch.js';
 import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
 import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unreadableTemp, useInMessage } from '../components/SafeFor';
@@ -428,10 +429,32 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
     });
   };
   const askedAbout = kind?.safe_for && error ? useInMessage(error, safe, changed) : null;
+  // The message sits under the whole form: bring it into view so a newcomer who taps Save sees why nothing happened.
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [error]);
   const submit = async (e) => {
     e.preventDefault();
     if (!kind) { setError(t('Choose a kind of thing first.')); return; }
-    if (spotTyped) { setError(t('"{name}" is not a spot yet. Add it under "Where it is", or choose a spot. Nothing was saved yet.', { name: spotTyped })); return; }
+    // A new place typed under "Where it is" is made now, so Save works in one tap. Only words that fit more than one spot still need a choice.
+    let placeId = form.place_id;
+    if (spotTyped) {
+      const found = matchPlace(places, spotTyped);
+      if (found.several) { setError(t('More than one spot fits "{name}". Choose the one you mean from the list.', { name: spotTyped })); return; }
+      try {
+        if (found.spot) placeId = found.spot.id;
+        else {
+          let list = places; let at = null;
+          for (const name of spotTyped.split(/\s*(?:›|>|\/)\s*/).map((n) => n.trim()).filter(Boolean)) {
+            const same = (p) => p.parent_id === at && p.name.toLowerCase() === name.toLowerCase();
+            let spot = list.find(same);
+            if (!spot) { list = (await axios.post('/api/things/places', { name, parent_id: at })).data; spot = list.filter(same).sort((a, b) => b.id - a.id)[0]; }
+            at = spot.id;
+          }
+          onPlaces(list);
+          placeId = at;
+        }
+      } catch (err) { setError(errorMessage(err, t("Couldn't make that place"))); return; }
+    }
     const badTemp = kind.safe_for ? unreadableTemp(safe, changed) : null;
     if (badTemp) { setError(t('Type only the number for the {temp}, like 450. Nothing was saved yet.', { temp: badTemp })); return; }
     const values = {};
@@ -441,7 +464,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       if (v !== undefined && v !== '' && v !== null) values[f.id] = f.type === 'number' ? Number(v) : v;
     }
     const body = { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
-      place_id: form.place_id === '' ? null : Number(form.place_id), low_at: form.low_at === '' ? null : Number(form.low_at), note: form.note || null, values,
+      place_id: placeId === '' ? null : Number(placeId), low_at: form.low_at === '' ? null : Number(form.low_at), note: form.note || null, values,
       activities: commaList(form.activities), barcode: form.barcode || null,
       insured: form.insured, own_fields: form.own.filter((f) => f.name.trim() || f.value.trim()) };
     if (kind.safe_for && changed.length > 0) body.safe_for = safeToSend(safe, changed);
@@ -484,7 +507,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       <datalist id="thing-units">{['yd', 'm', 'cm', 'in', 'ft', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'skein', 'spool', 'packet', 'box', 'piece'].map((u) => <option key={u} value={u} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('Where it is')}>
-          <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onPending={setSpotTyped} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
+          <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onPending={setSpotTyped} saveAdds onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
         </Field>
         <Field label={t('Running low at')}><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
@@ -529,7 +552,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       </fieldset>
       <TagPicker value={tags} onChange={setTags} />
       {item.set_aside > 0 && <p className="text-xs text-life-600 dark:text-life-200">{t('{n} {unit} is set aside for projects, leaving {free} free.', { n: item.set_aside, unit: item.unit || '', free: item.free })}</p>}
-      {error && !askedAbout && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && !askedAbout && <p ref={errorRef} className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {item.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">{t('Remove')}</button>
           : <Link to="/things/kinds" className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">{t("Change this kind's fields")}</Link>}

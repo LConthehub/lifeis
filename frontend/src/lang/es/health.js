@@ -478,6 +478,7 @@ export default {
   'have {n}, low': 'tienes {n}, queda poco',
   'have {n}': 'tienes {n}',
   'Each time it was done': 'Cada vez que se hizo',
+  'Each time it was paid': 'Cada vez que se pagó',
   'Not yet.': 'Todavía no.',
   'Undo {day}': 'Deshacer el {day}',
   'Remove this': 'Quitar esto',

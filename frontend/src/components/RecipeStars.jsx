@@ -43,13 +43,13 @@ export function StarButtons({ recipe, onChange }) {
     <div className="space-y-1" data-star-buttons>
       <div className="flex flex-wrap gap-2">
         <button type="button" aria-pressed={recipe.go_to} onClick={() => flip('household', !recipe.go_to)} className={button(recipe.go_to)} data-star-button="household">
-          <StarMark filled={recipe.go_to} size={18} /> {recipe.go_to ? t('Household: on') : t('Household: off')}
+          <StarMark filled={recipe.go_to} size={18} /> {recipe.go_to ? t('Go-to for the household: on') : t('Go-to for the household: off')}
         </button>
         <button type="button" aria-pressed={recipe.starred} onClick={() => flip('mine', !recipe.starred)} className={button(recipe.starred)} data-star-button="mine">
-          <StarMark filled={false} size={18} /> {recipe.starred ? t('Mine: on') : t('Mine: off')}
+          <StarMark filled={false} size={18} /> {recipe.starred ? t('Star for me: on') : t('Star for me: off')}
         </button>
       </div>
-      <p className="text-xs text-gray-600 dark:text-life-200">{t('Household is a go-to everyone here sees. Mine is only visible to you.')}</p>
+      <p className="text-xs text-gray-600 dark:text-life-200">{t('Go-to for the household is a go-to everyone here sees. Star for me is only visible to you.')}</p>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );
