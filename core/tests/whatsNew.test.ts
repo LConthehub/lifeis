@@ -10,8 +10,11 @@ it('marks everyone who was here before the update, and nobody who comes after', 
   const db = memoryDb();
   await migrate(db);
   const old = (await db.run(add, ['ana'])).lastId;
-  // The update that brought the notes, once more, on its own: the ones after it have made their tables already.
-  for (const statement of MIGRATIONS.find((m) => m.number === 149)!.statements) await db.run(statement);
+  // Back to the version before the notes, then the update again.
+  expect(MIGRATIONS.some((m) => m.number === 149)).toBe(true);
+  for (const table of ['meter_seen', 'meter_readings', 'meters']) await db.run(`DROP TABLE ${table}`);
+  await db.run('PRAGMA user_version = 148');
+  await migrate(db);
   const fresh = (await db.run(add, ['bob'])).lastId;
   expect(await whatsNew(db, old).view()).toEqual({ last: 'before' });
   expect(await whatsNew(db, fresh).view()).toEqual({ last: null });
