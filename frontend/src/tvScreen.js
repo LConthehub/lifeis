@@ -3,8 +3,8 @@
  * the person paired, on the home network. The TV (tv/ in this repo) keeps the last copy and shows how old it is.
  *
  * Off to begin with. What is sent, and to whom, is the sentence in TvScreenService (Settings). Nothing goes to the
- * internet: the address is on the person's own network. The code never leaves the phone: only text locked with a key made
- * from it does (AES-GCM; the key is made with PBKDF2 from the code, so the same code makes the same key on the TV).
+ * internet: the address is on the person's own network. The pairing code never leaves the phone: it only locks a hello to the TV, and the TV answers with a long key,
+ * locked with the code. Copies are locked with that long key (AES-GCM).
  *
  * On a phone the request is made by the phone itself (CapacitorHttp), so it reaches http://192.168... In a browser it
  * works only from a page that is allowed to use Web Crypto (https, or http://localhost) and to call the TV.
@@ -12,18 +12,20 @@
 import axios from 'axios';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { t } from './lang.js';
-import { lock } from './tvLock.js';
+import { lock, pairBody, readPairAnswer } from './tvLock.js';
+import { THEME_LIST } from './themeList.js';
 
 const KEY = 'lifeis.tv.screen';
 const PORT = 8765;
 /** No 0, O, 1, I or L: nothing that is read wrongly off a TV. */
 export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export { lock, unlock } from './tvLock.js';
+export { lock, unlock, parseTvQr } from './tvLock.js';
+export const HOME_ROWS = ['192.168.0', '192.168.1', '192.168.2', '10.0.0', '10.0.1', '192.168.86', '192.168.50', '192.168.4', '192.168.8', '10.1.1', '172.16.0'];
 export const SENDS_EVERY_MS = 5 * 60_000;
 
-export const TV_SENDS = "This week's events, plans, meals, chores and grocery list (titles and times only, nothing marked just for you), locked with the TV's code, to the TV you paired on your home Wi-Fi. Nothing goes to the internet.";
+export const TV_SENDS = "This week's events, plans, meals, chores and grocery list (titles and times only, nothing marked just for you), and the colors of your look, locked with a key only this phone and the TV have, to the TV you paired on your home Wi-Fi. Nothing goes to the internet.";
 
-const blank = { address: '', code: '', on: false, sentAt: 0, error: '' };
+const blank = { address: '', key: '', name: '', on: false, sentAt: 0, error: '' };
 export function tvConfig() {
   try { return { ...blank, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...blank }; }
 }
@@ -56,23 +58,79 @@ export function cleanAddress(typed) {
   return `http://${host}:${port}`;
 }
 
-async function ask(address, method, path, body) {
+async function ask(address, method, path, body, wait = 6000) {
   if (Capacitor.isNativePlatform()) {
-    const got = await CapacitorHttp.request({ url: address + path, method, headers: { 'Content-Type': 'text/plain' }, data: body, responseType: 'text', connectTimeout: 6000, readTimeout: 10000 });
+    const got = await CapacitorHttp.request({ url: address + path, method, headers: { 'Content-Type': 'text/plain' }, data: body, responseType: 'text', connectTimeout: wait, readTimeout: wait + 4000 });
     return { status: got.status, text: typeof got.data === 'string' ? got.data : JSON.stringify(got.data) };
   }
-  const got = await fetch(address + path, { method, headers: { 'Content-Type': 'text/plain' }, body, signal: AbortSignal.timeout(10000) });
+  const got = await fetch(address + path, { method, headers: { 'Content-Type': 'text/plain' }, body, signal: AbortSignal.timeout(wait + 4000) });
   return { status: got.status, text: await got.text() };
 }
 
-/** Does a Life Is TV answer at this address? Sends nothing of yours. Throws in words. */
+/** Asks an address if a Life Is TV is there. Returns { address, name, pairing } or null. Sends nothing of the person's. */
+async function hello(address, wait) {
+  try {
+    const got = await ask(address, 'GET', '/hello', undefined, wait);
+    const said = JSON.parse(got.text);
+    if (got.status === 200 && said?.app === 'lifeis-tv') return { address, name: String(said.name || 'TV'), pairing: Boolean(said.pairing) };
+  } catch { /* nothing there */ }
+  return null;
+}
+
+/** Does a Life Is TV answer at this address? Throws in words. */
 export async function findTv(typedAddress) {
   const address = cleanAddress(typedAddress);
+  const got = await hello(address, 6000);
+  if (!got) throw new Error(t('No Life Is TV answered at {address}. Is the Life Is TV app open, and is this phone on the same Wi-Fi?', { address }));
+  return got;
+}
+
+/**
+ * Looks for Life Is TVs on the home Wi-Fi with no camera and no typing: asks each address in the usual home ranges, one
+ * by one, "are you a Life Is TV?" (GET /hello). Nothing of the person's is sent. The range this phone paired in comes first,
+ * and it stops after the first range that has a TV. `onStep(text)` says where it is; `stop.now = true` ends it.
+ */
+export async function scanForTvs(onStep, stop = { now: false }) {
+  const saved = (tvConfig().address || '').replace('http://', '').split(':')[0].split('.').slice(0, 3).join('.');
+  const rows = [...new Set([saved, ...HOME_ROWS].filter(Boolean))];
+  const found = [];
+  for (const row of rows) {
+    if (stop.now) break;
+    onStep?.(t('Looking at {row}.x', { row }));
+    const hosts = Array.from({ length: 254 }, (_, i) => `http://${row}.${i + 1}:${PORT}`);
+    let next = 0;
+    const worker = async () => {
+      while (!stop.now && next < hosts.length) {
+        const one = await hello(hosts[next++], 700);
+        if (one) found.push(one);
+      }
+    };
+    await Promise.all(Array.from({ length: 48 }, worker));
+    if (found.length) break;
+  }
+  return found;
+}
+
+/** Pairs with the TV at this address using the code on its screen. Keeps the long key. Throws in words. */
+export async function pairWithTv(address, typedCode) {
+  const code = cleanCode(typedCode);
   let got;
-  try { got = await ask(address, 'GET', '/hello'); } catch { throw new Error(t('Nothing answered at {address}. Is the Life Is TV app open, and is this phone on the same Wi-Fi?', { address })); }
-  let said = null; try { said = JSON.parse(got.text); } catch { /* not ours */ }
-  if (got.status !== 200 || said?.app !== 'lifeis-tv') throw new Error(t('Something answered at {address}, but it is not the Life Is TV app.', { address }));
-  return address;
+  try { got = await ask(address, 'POST', '/pair', JSON.stringify(await pairBody(code))); } catch { throw new Error(t('Could not reach the TV. Is the Life Is TV app open, and is this phone on the same Wi-Fi?')); }
+  if (got.status === 403) throw new Error(t('That code did not work. The code on the TV lasts 10 minutes and gets 5 tries. Check the code on the TV, or press OK on the remote for a new one.'));
+  if (got.status !== 200) throw new Error(t('The TV did not take the code. Try again.'));
+  const key = await readPairAnswer(code, JSON.parse(got.text));
+  const one = await hello(address, 4000);
+  return setTvConfig({ address, key, name: one?.name ?? 'TV', on: true, error: '' });
+}
+
+/** The colors of the look this phone uses (classic or a theme, light or dark), so the TV can wear the same one. */
+export function currentLook() {
+  const root = document.documentElement;
+  const dark = root.classList.contains('dark');
+  const theme = THEME_LIST.find((x) => x.id === root.getAttribute('data-theme'));
+  if (!theme) return dark ? { page: '#2a190d', box: '#3a2413', bar: '#1f1209', barText: '#fbf4e4', title: '#fbf4e4', text: '#f3e6c9' } : null;
+  const { page, box, bar, barText, title, text } = theme[dark ? 'dark' : 'light'];
+  return { page, box, bar, barText, title, text };
 }
 
 let sending = null;
@@ -83,13 +141,13 @@ export function sendToTv() {
     const config = tvConfig();
     try {
       const address = cleanAddress(config.address);
-      const code = cleanCode(config.code);
+      if (!config.key) throw new Error(t('Pair with the TV first.'));
       const { data } = await axios.get('/api/tv-screen/snapshot', { headers: { 'X-Background': '1' } });
       const { sends, ...copy } = data;
-      const body = JSON.stringify(await lock(code, copy));
+      const body = JSON.stringify(await lock(config.key, { ...copy, look: currentLook() }));
       let got;
       try { got = await ask(address, 'POST', '/update', body); } catch { throw new Error(t('Could not reach the TV. Is the Life Is TV app open, and is this phone on the same Wi-Fi?')); }
-      if (got.status === 403) throw new Error(t('The TV did not accept the code. Check the code on the TV and pair again.'));
+      if (got.status === 403) throw new Error(t('The TV no longer knows this phone. Pair again.'));
       if (got.status !== 200) throw new Error(t('The TV did not take the copy. Try again.'));
       setTvConfig({ sentAt: Date.now(), error: '' });
       return true;

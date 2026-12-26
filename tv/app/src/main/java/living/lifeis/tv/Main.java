@@ -3,6 +3,7 @@ package living.lifeis.tv;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,18 +26,24 @@ import org.json.JSONObject;
  */
 public class Main extends Activity implements Hub.Owner {
   static final int PORT = 8765;
+  static final long CODE_LIVES_MS = 10 * 60 * 1000;
+  static final int TRIES = 5;
   private WebView web;
   private SharedPreferences prefs;
   private Hub hub;
   private final Handler ui = new Handler(Looper.getMainLooper());
   private boolean ready = false;
+  // The pairing code is short and does not last: 10 minutes, 5 tries, then a new one. It only carries the long key to a phone.
   private boolean pairing = false;
+  private String code = null;
+  private long expires = 0;
+  private int tries = 0;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     prefs = getSharedPreferences("tv", MODE_PRIVATE);
-    if (prefs.getString("code", null) == null) prefs.edit().putString("code", Lock.newCode()).apply();
+    if (prefs.getString("key", null) == null) openPairing();
     web = new WebView(this);
     web.setBackgroundColor(Color.rgb(43, 27, 18));
     WebSettings s = web.getSettings();
@@ -52,6 +59,13 @@ public class Main extends Activity implements Hub.Owner {
     hub.start();
   }
 
+  private synchronized void openPairing() {
+    code = Lock.newCode();
+    expires = System.currentTimeMillis() + CODE_LIVES_MS;
+    tries = 0;
+    pairing = true;
+  }
+
   private String address() {
     try {
       for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
@@ -61,14 +75,15 @@ public class Main extends Activity implements Hub.Owner {
     return "";
   }
 
-  /** Hands the page everything it shows: the pairing words, and the last copy with when it came. */
+  /** Hands the page everything it shows: the pairing words while pairing is open, and the last copy with when it came. */
   private void push() {
     if (!ready) return;
     try {
       JSONObject o = new JSONObject();
-      o.put("address", address() + ":" + PORT);
-      o.put("code", Lock.show(prefs.getString("code", "")));
-      o.put("pairing", pairing);
+      o.put("address", address());
+      o.put("code", pairingCode() != null ? Lock.show(pairingCode()) : "");
+      o.put("pairing", pairingCode() != null);
+      o.put("paired", prefs.getString("key", null) != null);
       o.put("receivedAt", prefs.getLong("at", 0));
       String words = prefs.getString("words", null);
       if (words != null) o.put("copy", new JSONObject(words).getJSONObject("data"));
@@ -79,15 +94,27 @@ public class Main extends Activity implements Hub.Owner {
 
   @Override protected void onResume() { super.onResume(); push(); ui.postDelayed(tick, 30000); }
   @Override protected void onPause() { super.onPause(); ui.removeCallbacks(tick); }
-  private final Runnable tick = new Runnable() { public void run() { push(); ui.postDelayed(this, 30000); } };
+  private final Runnable tick = new Runnable() {
+    public void run() {
+      if (pairing && System.currentTimeMillis() > expires) openPairing(); // an open panel never sits on a dead code
+      push();
+      ui.postDelayed(this, 30000);
+    }
+  };
 
   @Override public boolean dispatchKeyEvent(KeyEvent e) {
     if (e.getAction() == KeyEvent.ACTION_UP) {
       int k = e.getKeyCode();
-      if (k == KeyEvent.KEYCODE_MENU) { pairing = !pairing; push(); return true; }
-      if (pairing && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
-        prefs.edit().putString("code", Lock.newCode()).putLong("seq", 0).remove("words").putLong("at", 0).apply();
+      boolean hasKey = prefs.getString("key", null) != null;
+      if (k == KeyEvent.KEYCODE_MENU) {
+        if (pairing && hasKey) pairing = false; else openPairing();
         push(); return true;
+      }
+      if (pairing && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) { openPairing(); push(); return true; }
+      if (pairing && (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY)) {
+        // Forget every phone: a new long key is made when the next one pairs, so the old phones stop working.
+        prefs.edit().remove("key").remove("words").putLong("at", 0).apply();
+        openPairing(); push(); return true;
       }
     }
     return super.dispatchKeyEvent(e);
@@ -96,11 +123,22 @@ public class Main extends Activity implements Hub.Owner {
   @Override protected void onDestroy() { hub.stop(); super.onDestroy(); }
 
   // --- Hub.Owner ---
-  @Override public String code() { return prefs.getString("code", ""); }
+  @Override public synchronized String pairingCode() { return pairing && System.currentTimeMillis() <= expires ? code : null; }
+  @Override public byte[] key() { String k = prefs.getString("key", null); return k == null ? null : Lock.unbase64(k); }
+  @Override public synchronized void paired(byte[] key) {
+    prefs.edit().putString("key", Lock.base64(key)).apply();
+    pairing = false; code = null;
+    push();
+  }
+  @Override public synchronized void badTry() {
+    tries++;
+    if (tries >= TRIES) openPairing(); // too many wrong tries: the code is gone and a new one is shown
+    push();
+  }
+  @Override public String name() { return Build.MANUFACTURER + " " + Build.MODEL; }
   @Override public long lastSeq() { return prefs.getLong("seq", 0); }
   @Override public void got(String words, long seq) {
     prefs.edit().putString("words", words).putLong("seq", seq).putLong("at", System.currentTimeMillis()).apply();
-    pairing = false;
     push();
   }
 }

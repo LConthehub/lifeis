@@ -2,55 +2,73 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Life Is TV</title>
 <style>
-/* 70s fall, like the family screen: chocolate, harvest gold, orange and avocado. Plain shapes and type only. Sizes in vw so any TV fits. */
-html{font-size:1.05vw}
+/* The look of Life Is: cream paper, chocolate bar, cards with a colored top. Fonts and the heart mark are the app's own files.
+   The phone can send the colors of the look chosen in the app (state.look); these are the classic ones. Sizes scale with the screen. */
+@font-face{font-family:'Fraunces TV';src:url(fraunces.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:'Nunito TV';src:url(nunito.woff2) format('woff2');font-weight:200 1000}
+:root{--page:#f1e5c8;--box:#fbf3e0;--bar:#5f361b;--barText:#fbf3e0;--title:#422a17;--text:#422a17;--edge:rgba(66,42,23,.18)}
+html{font-size:min(1.05vw,1.87vh)}
 *{box-sizing:border-box}
-body{margin:0;background:#2b1b12;color:#f6ead2;font-family:Georgia,'Times New Roman',serif;overflow:hidden;height:100vh}
-.sans{font-family:'Trebuchet MS',Arial,sans-serif}
-#app{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:auto 1fr auto;gap:1.6rem 2.4rem;height:100vh;padding:2.4rem 3.2rem}
-header{grid-column:1/3;display:flex;justify-content:space-between;align-items:flex-end;border-bottom:.3rem solid #d9a21b;padding-bottom:1rem}
-#clock{font-size:6.4rem;line-height:1;color:#f6ead2}
-#date{font-size:2.4rem;color:#d9a21b}
-#kitchen{font-size:2rem;color:#d9631e;text-align:right}
-h2{margin:0 0 1rem;font-size:2.2rem;font-weight:normal;color:#d9a21b;letter-spacing:.08rem;text-transform:uppercase}
-#week,#groceries{overflow:hidden}
-.day{margin-bottom:1.1rem}
-.dayname{font-size:2.1rem;color:#d9631e;margin-bottom:.3rem}
-.line{display:flex;gap:1rem;align-items:baseline;font-size:2.4rem;line-height:1.28;white-space:nowrap}
-.dot{flex:none;width:1rem;height:1rem;border-radius:50%;background:#d9a21b;position:relative;top:-.15rem}
-.dot.meal{background:#8a9a35}.dot.plan{background:#b07aa8}.dot.chore,.dot.job{background:#e6b84a}.dot.use_by{background:#d9631e}
-.time{flex:none;width:9.6rem;color:#d9a21b}
+body{margin:0;background:var(--page);color:var(--text);font-family:'Nunito TV',Arial,sans-serif;font-weight:600;overflow:hidden;height:100vh}
+.disp{font-family:'Fraunces TV',Georgia,serif;font-weight:800}
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
+header{background:var(--bar);color:var(--barText);display:flex;justify-content:space-between;align-items:center;padding:1.2rem 5.5rem}
+header .who{display:flex;align-items:center;gap:2rem}
+header img{width:5.2rem;height:5.2rem}
+#clock{font-size:4.6rem;line-height:1}
+#date{font-size:2rem;opacity:.85;margin-top:.3rem}
+#kitchen{font-size:2rem;border:.15rem solid var(--barText);border-radius:5rem;padding:.6rem 1.8rem;opacity:.9}
+main{display:grid;grid-template-columns:2fr 1fr;gap:2.4rem;padding:1.6rem 5.5rem .6rem;min-height:0}
+.card{background:var(--box);border:.12rem solid var(--edge);border-radius:2rem;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.card h2{margin:0;padding:.6rem 2rem;font-size:2.2rem;color:#fbf3e0;font-family:'Fraunces TV',Georgia,serif;font-weight:800}
+#weekCard h2{background:#8c3a14}
+#grocCard h2{background:#e7602b}
+.body{padding:.8rem 2rem;flex:1;min-height:0;overflow:hidden}
+.day{margin-bottom:.7rem}
+.dayname{font-family:'Fraunces TV',Georgia,serif;font-weight:800;font-size:2rem;color:var(--title);margin-bottom:.1rem}
+.day.today .dayname{color:#8c3a14}
+.line{display:flex;gap:1rem;align-items:baseline;font-size:2.1rem;line-height:1.25;white-space:nowrap;font-weight:700}
+.dot{flex:none;width:1rem;height:1rem;border-radius:50%;background:#e7602b;position:relative;top:-.15rem}
+.dot.meal{background:#3a742f}.dot.plan{background:#60304f}.dot.chore,.dot.job{background:#eead3e}.dot.use_by{background:#8c3a14}
+.time{flex:none;width:9.6rem}
 .title{overflow:hidden;text-overflow:ellipsis}
-.detail{color:#c9b693;font-size:1.8rem;margin-left:.6rem}
-#groceries li{list-style:none;font-size:2.4rem;line-height:1.42;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#groceries ul{margin:0;padding:0}
-#groceries .amount{color:#c9b693;font-size:1.8rem;margin-left:.6rem}
-.more{color:#c9b693;font-size:1.8rem;margin-top:.4rem}
-footer{grid-column:1/3;font-size:1.8rem;color:#c9b693;display:flex;justify-content:space-between}
-footer .old{color:#d9631e}
-.empty{font-size:2.2rem;color:#c9b693}
-#pair{position:fixed;left:0;top:0;right:0;bottom:0;background:#2b1b12;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:3rem}
+.detail{opacity:.7;font-size:1.8rem;margin-left:.8rem;font-weight:600}
+#groceries{margin:0;padding:0}
+#groceries li{list-style:none;font-size:2.1rem;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;display:flex;align-items:center;gap:1rem}
+#groceries li:before{content:"";flex:none;width:1.6rem;height:1.6rem;border:.18rem solid #c29a68;border-radius:.4rem}
+#groceries li.empty:before{display:none}
+#groceries .amount{opacity:.7;font-size:1.8rem;margin-left:.4rem;font-weight:600}
+.more{opacity:.7;font-size:1.8rem;margin-top:.4rem}
+footer{padding:.2rem 5.5rem 1.6rem;font-size:1.8rem;display:flex;justify-content:space-between;opacity:.8}
+footer .old{color:#8c3a14;opacity:1}
+.empty{font-size:2.1rem;opacity:.8}
+#pair{position:fixed;left:0;top:0;right:0;bottom:0;background:var(--page);display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4rem 6rem}
 #pair.show{display:flex}
-#pair h1{font-size:4.2rem;font-weight:normal;color:#d9a21b;margin:0 0 1.6rem}
-#pair p{font-size:2.4rem;margin:.6rem 0;max-width:60rem;line-height:1.4}
-#pair .big{font-size:5.4rem;letter-spacing:.3rem;color:#f6ead2;margin:1rem 0}
-#pair .small{font-size:1.8rem;color:#c9b693}
+#pair h1{font-size:2.8rem;margin:0 0 .4rem;color:#8c3a14}
+#pair p{font-size:1.9rem;margin:.25rem 0;max-width:70rem;line-height:1.4;font-weight:700}
+#pair .big{font-size:4.6rem;letter-spacing:.3rem;margin:.1rem 0;color:var(--title)}
+#pair .small{font-size:1.7rem;opacity:.8;font-weight:600}
+#pairQr{width:14rem;height:14rem;margin:.3rem 0;border-radius:1rem}
 </style></head>
 <body>
 <div id="app">
-  <header><div><div id="clock"></div><div id="date"></div></div><div id="kitchen">Life Is</div></header>
-  <section id="week"><h2>This week</h2><div id="days"></div></section>
-  <section id="groceries"><h2>Groceries</h2><ul id="list"></ul><div class="more" id="more"></div></section>
-  <footer class="sans"><span id="age"></span><span>Menu: pairing</span></footer>
+  <header><div class="who"><img src="logo.png" alt=""><div><div id="clock" class="disp"></div><div id="date" class="disp"></div></div></div><div id="kitchen">Life Is</div></header>
+  <main>
+    <section class="card" id="weekCard"><h2>This week</h2><div class="body" id="week"><div id="days"></div></div></section>
+    <section class="card" id="grocCard"><h2>Groceries</h2><div class="body"><ul id="groceries"></ul><div class="more" id="more"></div></div></section>
+  </main>
+  <footer><span id="age"></span><span>Menu: add a phone</span></footer>
 </div>
-<div id="pair" class="sans">
-  <h1>Life Is TV</h1>
-  <p>On your phone, open Life Is, then Settings, then TV screen. Type:</p>
-  <p class="big" id="pairAddress"></p>
-  <p class="big" id="pairCode"></p>
-  <p class="small">Your phone and this TV need the same Wi-Fi. Only your phone can unlock what it sends.</p>
-  <p class="small">Press OK on the remote for a new code. Press Menu to close this.</p>
+<div id="pair">
+  <h1 class="disp">Life Is TV</h1>
+  <p>On your phone, open Life Is, then Settings, then TV screen. Tap Find my TV and type this code:</p>
+  <p class="big disp" id="pairCode"></p>
+  <p class="small">Or scan this picture:</p>
+  <canvas id="pairQr" width="420" height="420"></canvas>
+  <p class="small">Or type this address: <span id="pairAddress"></span></p>
+  <p class="small">Same Wi-Fi as this TV. The code lasts 10 minutes. OK: new code. Menu: close. Play: forget all phones.</p>
 </div>
+<script src="qrcode.js"></script>
 <script>
 (function () {
   var state = { copy: null, receivedAt: 0, address: '', code: '', pairing: false };
@@ -77,16 +95,29 @@ footer .old{color:#d9631e}
   }
   function text(tag, cls, words) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = words; return e; }
 
+  var qrDrawn = '';
+  function drawQr(words) {
+    if (qrDrawn === words || !window.QRCode || !state.address) return;
+    qrDrawn = words;
+    try { QRCode.toCanvas($('pairQr'), words, { margin: 2, width: 420, errorCorrectionLevel: 'M', color: { dark: '#422a17', light: '#fbf3e0' } }, function () { var c = $('pairQr'); c.style.width = '14rem'; c.style.height = '14rem'; }); } catch (e) { /* the typed address still works */ }
+  }
+
+  var LOOK = { page: '--page', box: '--box', bar: '--bar', barText: '--barText', title: '--title', text: '--text' };
+  function applyLook(look) {
+    var root = document.documentElement.style;
+    for (var k in LOOK) { if (look && /^#[0-9a-fA-F]{6}$/.test(look[k] || '')) root.setProperty(LOOK[k], look[k]); else root.removeProperty(LOOK[k]); }
+  }
+
   function draw() {
     var now = new Date();
     $('clock').textContent = clockWords(now);
     $('date').textContent = WEEKDAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate();
-    var days = $('days'), list = $('list');
+    var days = $('days'), list = $('groceries');
     days.innerHTML = ''; list.innerHTML = ''; $('more').textContent = '';
     var today = dayKey(now), t2 = new Date(now.getTime() + 86400000), tomorrow = dayKey(t2);
     var copy = state.copy;
     if (!copy) {
-      days.appendChild(text('div', 'empty', 'Waiting for your phone. Press Menu to pair it.'));
+      days.appendChild(text('div', 'empty', 'Waiting for your phone. Press Menu to add a phone.'));
     } else {
       var byDay = {}, order = [], hidden = 0, full = false, week = $('week');
       for (var i = 0; i < copy.lines.length; i++) {
@@ -100,6 +131,7 @@ footer .old{color:#d9631e}
       for (var d = 0; d < order.length; d++) {
         var rows = byDay[order[d]];
         var box = document.createElement('div'); box.className = 'day';
+        if (order[d] === today) box.className = 'day today';
         box.appendChild(text('div', 'dayname', dayWords(order[d], today, tomorrow)));
         days.appendChild(box);
         var added = 0;
@@ -130,11 +162,12 @@ footer .old{color:#d9631e}
     else { var ms = now.getTime() - state.receivedAt; age.textContent = 'Updated ' + ageWords(ms); age.className = ms > 86400000 ? 'old' : ''; }
     $('pairAddress').textContent = state.address;
     $('pairCode').textContent = state.code;
-    $('pair').className = (state.pairing || !state.copy) ? 'show' : '';
+    if (state.code) drawQr('lifeis-tv:' + state.address + '/' + String(state.code).replace('-', ''));
+    $('pair').className = state.pairing ? 'show' : '';
   }
 
   window.tv = {
-    set: function (s) { state = s; if (!s.copy) state.copy = null; draw(); }
+    set: function (s) { state = s; if (!s.copy) state.copy = null; applyLook(s.copy && s.copy.look); draw(); }
   };
   setInterval(draw, 15000);
   draw();

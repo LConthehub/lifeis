@@ -37,6 +37,22 @@ final class Lock {
     }
   }
 
+  /** The long-term key the TV makes when a phone pairs, as a key. */
+  static SecretKey fromBytes(byte[] raw) { return new SecretKeySpec(raw, "AES"); }
+
+  /** Bytes to base64 (no padding trouble: java.util.Base64 needs a newer Android than the oldest Fire Sticks). */
+  static String base64(byte[] data) {
+    String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < data.length; i += 3) {
+      int b0 = data[i] & 0xFF, b1 = i + 1 < data.length ? data[i + 1] & 0xFF : 0, b2 = i + 2 < data.length ? data[i + 2] & 0xFF : 0;
+      out.append(chars.charAt(b0 >> 2)).append(chars.charAt(((b0 & 3) << 4) | (b1 >> 4)));
+      out.append(i + 1 < data.length ? chars.charAt(((b1 & 15) << 2) | (b2 >> 6)) : '=');
+      out.append(i + 2 < data.length ? chars.charAt(b2 & 63) : '=');
+    }
+    return out.toString();
+  }
+
   /** The way the phone does it, for tests. */
   static byte[] close(SecretKey key, byte[] iv, String words) throws Exception {
     Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
