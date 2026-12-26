@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { t } from '../lang.js';
 
 // The note at the top of the demo that runs in a visitor's own browser (frontend/src/device/demo.jsx), with the
-// button that puts the sample data back. window.lifeisDemo.startOver is made there.
+// button that puts the sample data back and one that leads to the page that says where to get Life Is.
+// window.lifeisDemo.startOver is made there.
 export default function BrowserDemoNote() {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -21,7 +22,10 @@ export default function BrowserDemoNote() {
           <button type="button" onClick={() => setAsking(false)} disabled={busy} className={button}>{t('No, keep it')}</button>
         </div>
       ) : (
-        <div className="mt-2"><button type="button" onClick={() => setAsking(true)} className={button} data-demo-start-over>{t('Start over')}</button></div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <a href="https://lifeis.living/get" className="inline-flex min-h-[44px] items-center rounded-xl bg-life-700 px-4 py-2 text-sm font-semibold text-white" data-demo-get>{t('Get the app')}</a>
+          <button type="button" onClick={() => setAsking(true)} className={button} data-demo-start-over>{t('Start over')}</button>
+        </div>
       )}
     </div>
   );
