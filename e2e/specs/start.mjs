@@ -84,12 +84,15 @@ check('step 2 asks what they want help with', /Step 2 of 4/.test(t) && /What do 
 check('step 2 is one list, with no second "What to set up first" list and no hobby question', (await dlg.getByRole('group', { name: 'What to set up first' }).count()) === 0 && !/What do you make or do\?/.test(t));
 check('the one list shows the parts to keep, all ticked', (await dlg.locator('[data-start-parts] input:checked').count()) > 3 && (await dlg.locator('[data-start-parts] input:not(:checked)').count()) === 0);
 check('the old long checklist is one tap away', await dlg.getByRole('button', { name: 'Choose everything myself' }).isVisible());
+check('Money, Media and Projects are three more rows under "Tick to add", not ticked', (await dlg.locator('[data-start-extras] input').count()) === 3 && (await dlg.locator('[data-start-extras] input:checked').count()) === 0);
+await dlg.locator('[data-extra="media"]').check();
 await fits(page, 'step 2');
 await page.screenshot({ path: shots + '/start-phone.png' });
 await page.setViewportSize({ width: 1000, height: 900 }); await wait(page, 300);
 await page.screenshot({ path: shots + '/start-step2.png' });
 await page.setViewportSize({ width: 375, height: 812 }); await wait(page, 300);
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
+check('the ticked extra (Media) is kept as an area, and the ones not ticked are not', JSON.stringify((await api(page, 'GET', '/api/life')).json.areas.filter((a) => ['enjoying', 'spending', 'making'].includes(a))) === '["enjoying"]');
 
 await dlg.getByText('Start with the usual upkeep?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
@@ -169,7 +172,7 @@ check('the edited example and their own recipe stay, nothing else', left.join('|
 check('no examples are on offer any more', (await card.getByRole('button', { name: 'Clear the examples' }).count()) === 0);
 await page.reload(); await wait(page, 1500);
 check('after a reload, the start does not come back', (await dlg.count()) === 0 && (await page.getByRole('region', { name: 'Finish setting up' }).count()) === 0);
-check('and the chosen parts are what shows', (await page.locator('nav[aria-label="Home and sections"] a').allInnerTexts()).map((t) => t.trim()).join(',') === 'Life is,cooking,in order', (await page.locator('nav[aria-label="Home and sections"] a').allInnerTexts()).join(','));
+check('and the chosen parts are what shows (Media was ticked in step 2)', (await page.locator('nav[aria-label="Home and sections"] a').allInnerTexts()).map((t) => t.trim()).join(',') === 'Life is,cooking,in order,entertaining', (await page.locator('nav[aria-label="Home and sections"] a').allInnerTexts()).join(','));
 
 // ---------- Settings: the same lines, and a save with nothing changed ----------
 {

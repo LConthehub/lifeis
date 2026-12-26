@@ -312,6 +312,16 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
               ))}
             </div>
           )}
+          {/* Money, Media and Projects are not parts that can be turned off, so they start unticked: tick one to bring it in. */}
+          <p className="pt-1 text-sm font-medium text-gray-700 dark:text-life-100">{t('Tick to add')}</p>
+          <div role="group" aria-label={t('Tick to add')} className="space-y-2" data-start-extras>
+            {s.options.wants.filter((w) => ['money', 'media', 'projects'].includes(w.key)).map((w) => (
+              <label key={w.key} className={picked(wants.includes(w.key))}>
+                <input type="checkbox" checked={wants.includes(w.key)} onChange={() => toggle(wants, setWants, w.key)} className={tick} data-extra={w.key} />
+                <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(w.label)}</span><span className="block text-xs text-gray-500 dark:text-life-300">{said(w.about)}</span></span>
+              </label>
+            ))}
+          </div>
           <button type="button" onClick={() => setEverything(true)} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('Choose everything myself')}</button>
         </div>
       )}

@@ -108,6 +108,7 @@ export default {
   'What do you want help with?': '¿Con qué quieres ayuda?',
   'Untick what you don’t need. It is tucked away, not deleted. You can change it in Settings.': 'Desmarca lo que no necesites. Se guarda aparte, no se borra. Puedes cambiarlo en Ajustes.',
   'Parts to show': 'Partes que se muestran',
+  'Tick to add': 'Marca para agregar',
   'What to set up first': 'Qué configurar primero',
   'What do you make or do?': '¿Qué haces o creas?',
   'Don’t see yours? Add it later in Projects and Things.': '¿No ves lo tuyo? Agrégalo después en Proyectos y Cosas.',
