@@ -13,7 +13,7 @@ import { Problem, quick, remembered, search, type SearchKind } from '../../core/
 import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
-import { displayName, dontForget, features, home, life, mayChangeFeatures, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
+import { displayName, dontForget, features, home, life, mayChangeFeatures, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, MANUAL_SERVICE, thingManual, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
 import { FILM_SERVICE, fillFrom, TMDB_API, TMDB_IMAGES } from '../../core/src/lookups.ts';
 import { connectionRoutes, type Reach } from './connectionRoutes.ts';
 import type { AssistantTools } from '../../core/src/index.ts';
@@ -146,8 +146,8 @@ function recipeFrom(body: Body) {
   };
 }
 
-/** Where TMDB and its pictures are asked. A walk-through can point them at a stand-in with TMDB_API and TMDB_IMAGES; nothing else changes them. */
-const tmdbAddress = (name: 'TMDB_API' | 'TMDB_IMAGES', real: string): string => {
+/** Where TMDB and its pictures, and the Internet Archive, are asked. A walk-through can point them at a stand-in with TMDB_API, TMDB_IMAGES and ARCHIVE_API; nothing else changes them. */
+const tmdbAddress = (name: 'TMDB_API' | 'TMDB_IMAGES' | 'ARCHIVE_API', real: string): string => {
   const set = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
   return set && /^https?:\/\//.test(set) ? set : real;
 };
@@ -197,7 +197,13 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
   const finder = (c: Context) => lookups(db, c.user.id, c.clock, outside, {
     sealer: options.assistant?.sealer ?? options.reach?.sealer, api: tmdbAddress('TMDB_API', TMDB_API), images: tmdbAddress('TMDB_IMAGES', TMDB_IMAGES), noTitles: options.noTitles,
   });
-  const lookupState = async (c: Context) => ({ ...await finder(c).status(), service: BOOK_SERVICE, grocery_service: GROCERY_SERVICE, ...(options.noTitles ? {} : { title_services: TITLE_SERVICES }), film_service: FILM_SERVICE });
+  const lookupState = async (c: Context) => ({ ...await finder(c).status(), service: BOOK_SERVICE, grocery_service: GROCERY_SERVICE, ...(options.noTitles ? {} : { title_services: TITLE_SERVICES }), film_service: FILM_SERVICE, manual_service: MANUAL_SERVICE });
+  // The owner's manual of one thing: found only from the thing, so a gun or ammunition can be refused.
+  const manualState = async (c: Context, state: Awaited<ReturnType<ReturnType<typeof ownersManual>['get']>>) => {
+    const { available, manuals: on } = await finder(c).status();
+    return { json: { ...state, available, on, service: MANUAL_SERVICE } };
+  };
+  const ownersManual = (c: Context) => thingManual(db, c.user.id, c.clock, outside, { archive: tmdbAddress('ARCHIVE_API', MANUAL_SERVICE.site) });
   const book = (c: Context) => manual(db, c.user.id, c.clock);
   const services = (c: Context) => homeServices(db, c.user.id, c.clock);
   const serviceFrom = (body: Body) => ({
@@ -257,15 +263,21 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     // Looking a book up from its barcode: an outside service too, off until turned on. See core/'s lookups.ts.
     ['GET', /^\/api\/lookups$/, async (c) => ({ json: await lookupState(c) })],
     ['PUT', /^\/api\/lookups$/, async (c) => {
-      if (!['books', 'groceries', 'titles', 'films', 'forget_films_key'].some((k) => Object.hasOwn(c.body, k))) throw notUnderstood('books');
+      if (!['books', 'groceries', 'titles', 'films', 'forget_films_key', 'manuals'].some((k) => Object.hasOwn(c.body, k))) throw notUnderstood('books');
       if (Object.hasOwn(c.body, 'books')) await finder(c).setBooks(read.yesNo(c.body, 'books'));
       if (Object.hasOwn(c.body, 'groceries')) await finder(c).setGroceries(read.yesNo(c.body, 'groceries'));
       if (Object.hasOwn(c.body, 'titles')) await finder(c).setTitles(read.yesNo(c.body, 'titles'));
+      if (Object.hasOwn(c.body, 'manuals')) await finder(c).setManuals(read.yesNo(c.body, 'manuals'));
       // TMDB: the key typed here is locked and kept, and never sent back to the page.
       if (Object.hasOwn(c.body, 'films')) await finder(c).setFilms(read.yesNo(c.body, 'films'), read.maybeText(c.body, 'films_key'));
       if (read.yesNo(c.body, 'forget_films_key', false)) await finder(c).forgetFilmsKey();
       return { json: await lookupState(c) };
     }],
+    // The owner's manual of a thing, from the Internet Archive. See core/'s thingManual.ts and lookups.ts. Only `find` asks anything outside.
+    ['GET', /^\/api\/things\/items\/(\d{1,15})\/manual$/, async (c) => manualState(c, await ownersManual(c).get(c.id))],
+    ['GET', /^\/api\/things\/items\/(\d{1,15})\/manual\/find$/, async (c) => ({ json: await ownersManual(c).find(c.id, c.query.get('q') ?? '') })],
+    ['PUT', /^\/api\/things\/items\/(\d{1,15})\/manual$/, async (c) => manualState(c, await ownersManual(c).keep(c.id, { id: read.text(c.body, 'id'), title: read.text(c.body, 'title') }))],
+    ['DELETE', /^\/api\/things\/items\/(\d{1,15})\/manual$/, async (c) => manualState(c, await ownersManual(c).remove(c.id))],
     // Films and shows from TMDB, with the person's own key. See core/'s lookups.ts for what is sent.
     ['POST', /^\/api\/lookups\/films\/test$/, async (c) => ({ json: await finder(c).testFilms() })],
     ['GET', /^\/api\/lookups\/films\/search$/, async (c) => ({ json: { matches: await finder(c).searchFilms({ title: c.query.get('q') ?? '', year: maybeCount(c.query.get('year')), kind: c.query.get('kind') ?? 'film' }) } })],
