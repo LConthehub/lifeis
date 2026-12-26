@@ -47,8 +47,8 @@ These work in the phone app, and on a Life Is you host too.
 | Turn on the weather (a Life Is you host, never the phone app keeping things on the phone) | Open-Meteo | The town name you type, then the rounded position (to about half a mile) of the place you pick |
 | Scan a book's barcode | Open Library | The number under the barcode |
 | Scan a grocery's barcode | Open Food Facts | The number under the barcode |
-| Tap **Find the manual** on a thing, then **Search** | The Internet Archive (archive.org) | The words in the search box. They start as the thing's make and model, and you can change them first. Nothing else about the thing. Never for guns or ammunition |
 | Scan the barcode of a film, album or game (a Life Is you host, never the phone app keeping things on the phone) | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
+| Tap **Find the manual** on a thing, then **Search** (a Life Is you host, never the phone app keeping things on the phone) | The Internet Archive (archive.org) | The words in the search box. They start as the thing's make and model, and you can change them first. Nothing else about the thing. Never for guns or ammunition |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
 | Tap **Get the voice file** under the mic in search (Android app only, on a phone that needs it) | The place your phone gets its voice files from, usually Google | Your phone asks for the voice file for your language. Nothing you say is sent |

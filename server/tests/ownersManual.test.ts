@@ -1,7 +1,8 @@
 /**
- * Owner's manuals over the web addresses, on a hosted Life Is and in the phone app keeping its own things: off until
- * turned on, only the make and model sent, never for a gun or ammunition, and never for a kid or a helper. The
- * Internet Archive here is made up; nothing in these tests reaches outside.
+ * Owner's manuals over the web addresses, on a hosted Life Is: off until turned on, only the make and model sent, never
+ * for a gun or ammunition, and never for a kid or a helper. In the phone app keeping its own things they are held back,
+ * whatever is saved: the Internet Archive's terms are unclear for an app that is sold (frontend/src/device/answer.js).
+ * The Internet Archive here is made up; nothing in these tests reaches outside.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -9,10 +10,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { migrate, type Fetcher } from '../../core/src/index.ts';
+import { bringInDownload, exportEverything, inventory, lookups, makeBackup, migrate, splitDownload, thingManual, type Db, type Fetcher } from '../../core/src/index.ts';
+import { KINDS } from '../../core/src/exportAll.ts';
 import { memoryDb } from '../../core/tests/memoryDb.ts';
 // @ts-expect-error -- plain JavaScript, no types
-import { deviceAnswers } from '../../frontend/src/device/answer.js';
+import { deviceAnswers, withoutManualSearch } from '../../frontend/src/device/answer.js';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 import { vault } from '../src/vault.ts';
@@ -59,12 +61,12 @@ async function hosted(withReach = true): Promise<Ask> {
   return owner;
 }
 
-async function phone(): Promise<Ask> {
+async function phone(): Promise<{ db: Db; ask: Ask }> {
   const db = memoryDb();
   await migrate(db);
   const answer = (await deviceAnswers(db, { fetcher: outside })) as (method: string, address: string, body?: unknown) => Promise<{ status: number; data: any }>;
   await answer('GET', '/api/auth/status');
-  return async (method, address, body) => { const { status, data } = await answer(method, address, body); return { status, json: data }; };
+  return { db, ask: async (method, address, body) => { const { status, data } = await answer(method, address, body); return { status, json: data }; } };
 }
 
 async function walk(ask: Ask) {
@@ -130,7 +132,67 @@ it('works on a hosted Life Is, for adults and only for their own things', async 
   expect(asked).toHaveLength(1);
 });
 
-it('works in the phone app keeping its own things, by the same rules', async () => { await walk(await phone()); });
+const SAID = "Owner's manual lookups are only in a Life Is you host, not in the phone app.";
+/** Everything the phone may be asked about looking for manuals: refused, and nothing sent. */
+async function heldBack(ask: Ask, thing: number) {
+  const state = (await ask('GET', '/api/lookups')).json;
+  expect(state).toMatchObject({ available: true, manuals: false });
+  expect(state).not.toHaveProperty('manual_service');
+  expect((await ask('GET', `/api/things/items/${thing}/manual`)).json).toMatchObject({ available: false, on: false });
+  for (const [method, address, body] of [['PUT', '/api/lookups', { manuals: true }], ['GET', `/api/things/items/${thing}/manual/find?q=Bosch%20SHX878`]] as const) {
+    const no = await ask(method, address, body);
+    expect([no.status, no.json.detail]).toEqual([400, SAID]);
+  }
+  expect((await ask('PUT', '/api/lookups', { manuals: false })).status).toBe(200);
+  expect(asked).toEqual([]);
+}
+
+it('is held back in the phone app keeping its own things, even with the switch saved as on', async () => {
+  const { db, ask } = await phone();
+  const kind = (await ask('POST', '/api/things/kinds', { name: 'Appliances' })).json.find((k: any) => k.name === 'Appliances');
+  const thing = (await ask('POST', '/api/things/items', { kind_id: kind.id, name: 'Dishwasher', records: { model: 'SHX878' } })).json.id;
+  await heldBack(ask, thing);
+  await db.run("INSERT INTO user_settings (user_id, key, value) SELECT id, 'lookup_manuals', '1' FROM users");
+  await heldBack(ask, thing);
+});
+
+it('a hosted Life Is brought to the phone, as a backup or a download, sends nothing; its kept link shows and can be removed', async () => {
+  const db = memoryDb();
+  await migrate(db);
+  const me = (await db.run("INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES ('me', 'none', 1, 1, 'now')")).lastId;
+  const kind = (await inventory(db, me).createKind({ name: 'Appliances' })).find((k) => k.name === 'Appliances')!.id;
+  const thing = (await inventory(db, me).createItem({ kind_id: kind, name: 'Dishwasher', records: { model: 'SHX878' } } as never)).id;
+  await lookups(db, me, () => new Date(), outside).setManuals(true);
+  await thingManual(db, me).keep(thing, { id: 'bosch_shx878', title: 'Bosch SHX878 Use and Care' });
+
+  const check = async (ask: Ask, id: number) => {
+    await heldBack(ask, id);
+    expect((await ask('GET', `/api/things/items/${id}/manual`)).json.kept).toEqual({ id: 'bosch_shx878', title: 'Bosch SHX878 Use and Care', url: 'https://archive.org/details/bosch_shx878' });
+    expect((await ask('DELETE', `/api/things/items/${id}/manual`)).json.kept).toBeNull();
+    expect(asked).toEqual([]);
+  };
+  const pass = 'a passphrase for trying it';
+  const file = Buffer.from(await makeBackup(db, pass, () => new Date())).toString('base64');
+  const restored = await phone();
+  expect((await restored.ask('POST', '/api/device/restore', { file, passphrase: pass })).status).toBe(200);
+  expect(await restored.db.get("SELECT value FROM user_settings WHERE key = 'lookup_manuals'")).toEqual({ value: '1' });
+  await check(restored.ask, thing);
+
+  const imported = await phone();
+  const { files } = await splitDownload((await exportEverything(db, me, () => new Date())).bytes);
+  const owner = (await imported.db.get<{ id: number }>('SELECT id FROM users'))!.id;
+  for (const k of (await bringInDownload(imported.db, owner, files, KINDS.filter((x) => x.importable).map((x) => x.key), () => new Date())).kinds) expect(k.ok, `${k.key}: ${k.problem}`).toBe(true);
+  await check(imported.ask, (await inventory(imported.db, owner).listItems())[0]!.id);
+});
+
+it("the way out of the phone refuses the Archive's search and lets others through", async () => {
+  const seen: string[] = [];
+  const way = withoutManualSearch(async (url: string) => { seen.push(url); return { status: 200 }; });
+  for (const url of ['https://archive.org/advancedsearch.php?q=x', 'https://www.archive.org/advancedsearch.php', 'https://archive.org/services/search/v1/scrape?q=x']) await expect(way(url, {})).rejects.toThrow();
+  const fine = ['https://openlibrary.org/api/books', 'https://web.archive.org/web/2020/https://example.com/recipe'];
+  for (const url of fine) await way(url, {});
+  expect(seen).toEqual(fine);
+});
 
 it('a copy that cannot reach outside says so and asks nothing', async () => {
   const owner = await hosted(false);

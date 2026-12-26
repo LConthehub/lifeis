@@ -57,6 +57,26 @@ it('is off until turned on, and asks nothing while off, without a way outside, o
   expect(asked).toEqual([]);
 });
 
+it('held back (the phone app keeping its own things), nothing turns it on or searches, even with the switch saved as on; a kept link stays', async () => {
+  await turn(true);
+  const held = { noManuals: true };
+  const phone = lookups(db, owner, clock, fetcher, held);
+  const said = "Owner's manual lookups are only in a Life Is you host, not in the phone app.";
+  expect(await phone.status()).toMatchObject({ available: true, manuals: false });
+  await expect(phone.setManuals(true)).rejects.toEqual(problem(400, said));
+  await expect(phone.findManuals('Whirlpool')).rejects.toEqual(problem(400, said));
+  await expect(thingManual(db, owner, clock, fetcher, held).find(washer, 'Whirlpool')).rejects.toEqual(problem(400, said));
+  await of().keep(washer, { id: 'whirlpool_1', title: 'Guide' });
+  expect((await thingManual(db, owner, clock, fetcher, held).get(washer)).kept!.id).toBe('whirlpool_1');
+  expect((await thingManual(db, owner, clock, fetcher, held).remove(washer)).kept).toBeNull();
+  expect(await phone.setManuals(false)).toMatchObject({ manuals: false });
+  // Holding this back leaves the others, and holding titles back leaves this.
+  expect(await phone.setTitles(true)).toMatchObject({ titles: true });
+  await turn(true);
+  expect(await lookups(db, owner, clock, fetcher, { noTitles: true }).status()).toMatchObject({ manuals: true, titles: false });
+  expect(asked).toEqual([]);
+});
+
 it('sends the words and nothing else', async () => {
   await turn(true);
   await of().find(washer, (await of().get(washer)).words);

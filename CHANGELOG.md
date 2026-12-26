@@ -30,7 +30,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 - **Find the manual**, on a thing that has a model: look for its owner's manual at the Internet Archive, pick one, and its
   link stays on the thing. Off until you turn on **Owner's manual lookups** in Settings, Connections. It sends the words in
-  the search box, which start as the make and model, and nothing else. Never for guns or ammunition. (Migration 153.)
+  the search box, which start as the make and model, and nothing else. Never for guns or ammunition. Only on a Life Is you
+  host: the phone app keeping things on the phone has no search, and shows a link already kept. (Migration 153.)
 - **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
   Kids add and change their own. A thing you bought can go straight into Things.
 - **What's new**: after an update, a short note over Home says what is new, once for each adult. Someone new to Life Is

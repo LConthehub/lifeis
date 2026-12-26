@@ -1066,11 +1066,11 @@ function OtherCalendarsService() {
   );
 }
 
-/** Owner's manuals from the Internet Archive, looked for on a thing's own page (components/ThingManual.jsx). */
+/** Owner's manuals from the Internet Archive, looked for on a thing's own page (components/ThingManual.jsx). Left out of the phone app keeping everything on the phone. */
 function ManualLookupService() {
   const [l, setL] = useState(null);
   useEffect(() => { axios.get('/api/lookups').then(({ data }) => setL(data)).catch(() => {}); }, []);
-  if (!l?.manual_service) return null;
+  if (onDevice() || !l?.manual_service) return null;
   const turn = async (manuals) => { const { data } = await axios.put('/api/lookups', { manuals }); setL(data); };
   return (
     <ServiceRow icon="book" title={t("Owner's manual lookups")} line={t("Finds the owner's manual for a thing from its make and model.")} on={l.manuals} anchors={['manual-lookup']}>

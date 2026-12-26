@@ -67,6 +67,8 @@ export type Outside = {
   noWeather?: boolean;
   /** Film, music and game lookups are held back, whatever is saved: the phone app again (MusicBrainz's free service is not for an app that is sold). */
   noTitles?: boolean;
+  /** Owner's manual lookups are held back, whatever is saved: the phone app again (the Internet Archive's terms are unclear for an app that is sold). A link already kept still shows. */
+  noManuals?: boolean;
   /** How a media server is reached and its key locked. Left out: none can be connected. */
   reach?: Reach;
   mail?: MailTools;
@@ -195,15 +197,15 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
   const skies = (c: Context) => weather(db, c.user.id, c.clock, outside, options.noWeather);
   // TMDB's key is locked with the same lock as the assistant's (or a media server's), and so is kept only where one of them is.
   const finder = (c: Context) => lookups(db, c.user.id, c.clock, outside, {
-    sealer: options.assistant?.sealer ?? options.reach?.sealer, api: tmdbAddress('TMDB_API', TMDB_API), images: tmdbAddress('TMDB_IMAGES', TMDB_IMAGES), noTitles: options.noTitles,
+    sealer: options.assistant?.sealer ?? options.reach?.sealer, api: tmdbAddress('TMDB_API', TMDB_API), images: tmdbAddress('TMDB_IMAGES', TMDB_IMAGES), noTitles: options.noTitles, noManuals: options.noManuals,
   });
-  const lookupState = async (c: Context) => ({ ...await finder(c).status(), service: BOOK_SERVICE, grocery_service: GROCERY_SERVICE, ...(options.noTitles ? {} : { title_services: TITLE_SERVICES }), film_service: FILM_SERVICE, manual_service: MANUAL_SERVICE });
+  const lookupState = async (c: Context) => ({ ...await finder(c).status(), service: BOOK_SERVICE, grocery_service: GROCERY_SERVICE, ...(options.noTitles ? {} : { title_services: TITLE_SERVICES }), film_service: FILM_SERVICE, ...(options.noManuals ? {} : { manual_service: MANUAL_SERVICE }) });
   // The owner's manual of one thing: found only from the thing, so a gun or ammunition can be refused.
   const manualState = async (c: Context, state: Awaited<ReturnType<ReturnType<typeof ownersManual>['get']>>) => {
     const { available, manuals: on } = await finder(c).status();
-    return { json: { ...state, available, on, service: MANUAL_SERVICE } };
+    return { json: { ...state, available: available && !options.noManuals, on, service: MANUAL_SERVICE } };
   };
-  const ownersManual = (c: Context) => thingManual(db, c.user.id, c.clock, outside, { archive: tmdbAddress('ARCHIVE_API', MANUAL_SERVICE.site) });
+  const ownersManual = (c: Context) => thingManual(db, c.user.id, c.clock, outside, { archive: tmdbAddress('ARCHIVE_API', MANUAL_SERVICE.site), noManuals: options.noManuals });
   const book = (c: Context) => manual(db, c.user.id, c.clock);
   const services = (c: Context) => homeServices(db, c.user.id, c.clock);
   const serviceFrom = (body: Body) => ({

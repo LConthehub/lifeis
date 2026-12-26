@@ -22,6 +22,7 @@ const languageName = (given) => {
  * A thing's owner's manual, found at the Internet Archive from its make and model. Not the House Manual, and not one of
  * its papers: only a link is kept, to the one the person picked. Nothing is asked until the switch in Settings is on
  * and the person taps Search, and the words that go are the ones in the box. Shown only for a thing with a model.
+ * In the phone app keeping things on the phone there is no search (`available` is false), only a link kept before.
  */
 export default function ThingManual({ item }) {
   const [m, setM] = useState(null);

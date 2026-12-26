@@ -170,6 +170,7 @@ export default {
   "Open Food Facts couldn't answer just now. Try again in a moment.": 'Open Food Facts no pudo responder en este momento. Inténtalo de nuevo en un momento.',
   "Open Food Facts' answer couldn't be read": 'No se pudo leer la respuesta de Open Food Facts',
   "Looking for owner's manuals is turned off. Turn it on in Settings, under \"Connections\".": 'La búsqueda de manuales del fabricante está desactivada. Actívala en Ajustes, en "Conexiones".',
+  "Owner's manual lookups are only in a Life Is you host, not in the phone app.": 'La búsqueda de manuales del fabricante solo está en un Life Is que tú alojas, no en la app del teléfono.',
   "Type the make and model to look for": 'Escribe la marca y el modelo que quieres buscar',
   "The Internet Archive couldn't be reached just now. Try again in a little while.": 'No se pudo conectar con Internet Archive en este momento. Inténtalo de nuevo en un rato.',
   "The Internet Archive asked Life Is to slow down. Try again in a few minutes.": 'Internet Archive le pidió a Life Is que vaya más despacio. Inténtalo de nuevo en unos minutos.',

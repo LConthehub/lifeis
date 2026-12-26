@@ -225,7 +225,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   (what is sent; off until turned on). Routes: `/api/things/items/:id/manual` and `/manual/find` in `everydayRoutes.ts`.
   Piece: `components/ThingManual.jsx`, inside `Records.jsx`; the switch is `ManualLookupService` in `Settings.jsx`. Tests:
   `core/tests/thingManual.test.ts`, `server/tests/ownersManual.test.ts` (hosted and phone), walk-through `manual-lookup`
-  with the stand-in `e2e/fixtures/archive.mjs`. Not the House Manual (`manual.ts`), and not a thing's papers.
+  with the stand-in `e2e/fixtures/archive.mjs`, and `lookups-phone`. Held back in the phone app keeping its own data:
+  `noManuals`, set in `frontend/src/device/answer.js` (the Archive's terms are unclear for an app that is sold). A link
+  already kept still shows there and can be removed. Not the House Manual (`manual.ts`), and not a thing's papers.
 - Room map (migration 132): a room keeps `map_cols` and `map_rows` (up to 7 across so boxes stay tappable on a phone, 12 down); each spot (a child place) keeps
   `map_x`, `map_y`, `map_w`, `map_h` in boxes from the top left. Null means no map, or not on it. Moving a spot to another
   place, or removing its room, takes it off the map (`updatePlace`, `deletePlace` in `inventory.ts`). Core:
@@ -815,7 +817,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `database.js` | A stand-in database for trying the phone app in a browser. Not the real one on the phone. |
 | `kept.js` | The few settings the app must remember: where Life Is is kept, and the pass for a hosted one. |
 | `remote.js` | The mode where the phone is only a window onto a Life Is you host yourself. |
-| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather, or a film, album or game's barcode: `answer.js` holds them back and refuses open-meteo.com, musicbrainz.org and upcitemdb.com. |
+| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather, a film, album or game's barcode, or an owner's manual: `answer.js` holds them back and refuses open-meteo.com, musicbrainz.org, upcitemdb.com and archive.org's search. |
 | `autoBackup.js` | The weekly backup, made when the app is opened, put in the phone's Documents. |
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |

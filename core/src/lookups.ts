@@ -66,6 +66,11 @@ export const MANUAL_SERVICE = {
   site: 'https://archive.org',
   sends: "The words in the search box, sent to the Internet Archive (archive.org) each time you tap Search. They start as the thing's make and model, and you can change them first. Nothing else about the thing is sent. No account, no key.",
 };
+/**
+ * Said by the phone app keeping things on the phone, where this is held back (owner, Dec 26, 2026): the Internet Archive's
+ * terms are unclear for an app that is sold, and that app is. A Life Is the person hosts still has it.
+ */
+export const MANUALS_NOT_HERE = "Owner's manual lookups are only in a Life Is you host, not in the phone app.";
 /** How many manuals are asked for and shown at a time. */
 const MANUALS_SHOWN = 10;
 
@@ -135,7 +140,7 @@ export function isbnOf(read: string): string | null {
 }
 
 /** What TMDB's own answers need to be asked from and kept by: a sealer for the key, and (for a stand-in in a test) the addresses. */
-export type FilmTools = { sealer?: Sealer; api?: string; images?: string; /** Film, music and game lookups are held back, whatever is saved: see TITLES_NOT_HERE. */ noTitles?: boolean; /** Where the Internet Archive is asked, for a stand-in in a test. */ archive?: string };
+export type FilmTools = { sealer?: Sealer; api?: string; images?: string; /** Film, music and game lookups are held back, whatever is saved: see TITLES_NOT_HERE. */ noTitles?: boolean; /** Owner's manual lookups are held back, whatever is saved: see MANUALS_NOT_HERE. Apart from noTitles: other services, and another reason. */ noManuals?: boolean; /** Where the Internet Archive is asked, for a stand-in in a test. */ archive?: string };
 
 export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(), fetcher?: Fetcher, tools: FilmTools = {}) {
   const isOn = async (key: string) => (await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]))?.value === '1';
@@ -144,7 +149,7 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
   const status = async (): Promise<Lookups> => ({
     available: Boolean(fetcher), books: Boolean(fetcher) && await on(), groceries: Boolean(fetcher) && await isOn(GROCERIES), titles: Boolean(fetcher) && !tools.noTitles && await isOn(TITLES),
     films: Boolean(fetcher) && await isOn(FILMS) && await hasFilmKey(), film_key: await hasFilmKey(),
-    manuals: Boolean(fetcher) && await isOn(MANUALS),
+    manuals: Boolean(fetcher) && !tools.noManuals && await isOn(MANUALS),
   });
   const api = (tools.api ?? TMDB_API).replace(/\/+$/, '');
   const images = (tools.images ?? TMDB_IMAGES).replace(/\/*$/, '/');
@@ -222,13 +227,17 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
     setGroceries: (wanted: boolean) => turn(GROCERIES, wanted),
 
     /** Turn looking for owner's manuals on or off. Off, nothing is ever asked. */
-    setManuals: (wanted: boolean) => turn(MANUALS, wanted),
+    async setManuals(wanted: boolean): Promise<Lookups> {
+      if (wanted && tools.noManuals) throw new Problem(400, MANUALS_NOT_HERE);
+      return turn(MANUALS, wanted);
+    },
 
     /**
      * Manuals the Internet Archive has for these words, up to ten. The words are all that is sent. A thing's own rules
      * (whose it is, and never a gun or ammunition) are checked in thingManual.ts, which is the only way here.
      */
     async findManuals(typed: string): Promise<ManualMatches> {
+      if (tools.noManuals) throw new Problem(400, MANUALS_NOT_HERE);
       if (!fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside services");
       if (!(await isOn(MANUALS))) throw new Problem(400, 'Looking for owner\'s manuals is turned off. Turn it on in Settings, under "Connections".');
       const asked = clean(typed.replace(/\s+/g, ' '), 120) ?? '';
