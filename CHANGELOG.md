@@ -6,6 +6,14 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- On **The week**, every meal still to cook has **Cook this meal**, not only planned recipes. A meal with no recipe opens
+  cooking mode with its name and note, a timer and **Done cooking**. The button opens the dish you tapped first, and a
+  dinner no longer opens a dish planned for any time.
+- **What Life Is sends** in the phone apps also lists the store's rating box and, on Android, the voice file for search.
+- The store's rating box is only asked for on an adult's sign-in.
+- The picture made for **Send a card** on Android is cleared when you open Life Is again or sign out.
+- Scan a note keeps every line you wrote, also a whole sentence among lines with list marks.
+- Dinners and things from your AI app are added all together or not at all.
 - Messages cards on the iPhone match your theme, light or dark, with its colors and fonts. So do the screens where you pick
   and open one. A recipe that came out of a book is no longer offered there.
 - Pasting a grocery list copied from an AI app: when its things have list marks, the talk around them, bold headings and
@@ -114,9 +122,6 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   reminder, in short spoken sentences. A key can be turned off or deleted at once, sees only what its person can see, and
   never reaches guns or ammunition, measures, hidden gifts, money or mail. A new guide, Siri and Shortcuts, builds the
   five shortcuts step by step.
-- **Azalea Swamp Princess**, a theme in Settings, Look, Theme: magnolia, azalea pink, blush, Spanish moss and cypress
-  green by day, swamp night with azalea and firefly gold after dark. Colors only, in the usual fonts. It comes with the
-  unlock, and can be tried until Life Is is closed before unlocking.
 
 ### Changed
 

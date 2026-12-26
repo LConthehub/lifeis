@@ -16,6 +16,9 @@ describe('lines from a read note', () => {
     const note = ['Shopping:', '- milk', '  * 2 lb chicken thighs', '', '1. eggs', '2) black beans', '[ ] bread', '☐ butter', '# Later', '   '].join('\n');
     expect(noteLines(note)).toEqual(['milk', '2 lb chicken thighs', 'eggs', 'black beans', 'bread', 'butter']);
   });
+  it('keeps a whole sentence someone wrote among the marked lines', () => {
+    expect(noteLines('- milk\n- eggs\nGet the good butter from the farm stand.\n- rice')).toEqual(['milk', 'eggs', 'Get the good butter from the farm stand.', 'rice']);
+  });
   it('leaves one line alone when the comma is part of it', () => {
     expect(noteLines('tomatoes, diced')).toEqual(['tomatoes, diced']);
   });

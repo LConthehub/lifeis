@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { onDevice } from '../where';
 import { useDialogFocus, errorMessage } from './ui';
+import { useSignInKind } from './signInKind';
 import { TimerNote, TimerStrip, minutesWords, shortName, useCookTimers } from './CookTimers';
-import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
+import { AllSteps, FixAmounts, MealAlone, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
 import { useAboveKeyboard } from '../keyboard.js';
@@ -70,6 +71,14 @@ async function fetchDish(id, servings) {
   return { recipe, data };
 }
 
+/** What a start opens is known by its recipe's id, or for a planned meal with no recipe, by "meal-12". */
+const startId = (s) => s.recipeId ?? `meal-${s.mealPlanId}`;
+/** A planned meal with no recipe (`alone`): its name and note, a timer and Done cooking. It has no steps, so no place is kept for it. */
+const mealAlone = (s) => ({
+  id: startId(s), alone: true, title: s.title, note: s.note ?? '', recipe: { ingredients: [], steps: [] }, data: { steps: [] },
+  servings: s.servings ?? null, step: 0, ci: [], cs: [], mealPlanId: s.mealPlanId, updatedAt: nowIso(),
+});
+
 /** The first step that is not a heading, from `from` on (or the last one there is). */
 const stepFrom = (steps, from) => (steps.find((s) => !s.is_heading && s.position >= from) ?? [...steps].reverse().find((s) => !s.is_heading))?.position ?? 0;
 
@@ -82,7 +91,8 @@ const placeOf = (d) => ({
  * A full-screen cooking view for the kitchen. One tab for each dish that is open; each shows its open step, big, with a very tall
  * Next step button, or every step at once. The place in each dish is kept for the person (and on this device, for no connection).
  *
- * `starts` is what opens: [{ recipeId, servings, mealPlanId }]. `signedOut` is the screen that stays up after the idle sign-out: the
+ * `starts` is what opens: [{ recipeId, servings, mealPlanId }], or { title, note, servings, mealPlanId } for a planned meal with no
+ * recipe (weekCook.js). `signedOut` is the screen that stays up after the idle sign-out: the
  * dishes come from memory, nothing is asked of or sent to Life Is, and private things are hidden.
  */
 export default function CookingView(props) {
@@ -232,7 +242,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     const made = Math.max(at ?? Date.now(), when(was.updatedAt) + 1);
     const next = { ...was, ...make(was), updatedAt: new Date(made).toISOString() };
     setList(dishesRef.current.map((d) => (d.id === id ? next : d)));
-    if (signedOut || !whoRef.current) return;
+    if (signedOut || !whoRef.current || next.alone) return;
     rememberPlace(whoRef.current.user, id, { place: placeOf(next), title: next.title, pending: true });
     sync(id);
   };
@@ -265,23 +275,25 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
       const asked = startsRef.current;
       const listed = await axios.get('/api/cooking/places').then((r) => r.data).catch(() => null);
       const places = listed ?? readPlaces(me.user).map(({ record }) => record.place);
-      const ids = asked.map((s) => s.recipeId);
+      const ids = [...new Set(asked.map(startId))];
       for (const p of places) if (!ids.includes(p.recipe_id)) ids.push(p.recipe_id);
       for (const { recipe, record } of readPlaces(me.user)) if (record.pending && !ids.includes(recipe)) ids.push(recipe);
       const list = [];
       for (const id of ids) {
+        const start = asked.find((s) => startId(s) === id);
+        if (start && !start.recipeId) { list.push(mealAlone(start)); continue; }
         try {
           let reachable = Boolean(listed);
           let onServer = listed ? listed.find((p) => p.recipe_id === id) ?? null : null;
           if (!listed) { try { onServer = (await axios.get(`/api/cooking/places/${id}`)).data.place; reachable = true; } catch { /* no connection: the place kept here is used */ } }
-          list.push(await openOne(id, asked.find((s) => s.recipeId === id), onServer, me, reachable));
+          list.push(await openOne(id, start, onServer, me, reachable));
         } catch (err) {
-          if (asked.some((s) => s.recipeId === id)) setProblem(errorMessage(err, t("That recipe couldn't be opened.")));
+          if (start) setProblem(errorMessage(err, t("That recipe couldn't be opened.")));
         }
       }
       if (!live) return;
       setList(list);
-      setActiveId(asked.length ? (list.find((d) => d.id === asked[0].recipeId)?.id ?? list[0]?.id ?? null) : list[0]?.id ?? null);
+      setActiveId(asked.length ? (list.find((d) => d.id === startId(asked[0]))?.id ?? list[0]?.id ?? null) : list[0]?.id ?? null);
       setLoading(false);
       flushAll();
     })();
@@ -369,14 +381,14 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   /** Done cooking one dish: its place is forgotten (this dish only). Then a screen that can be skipped, for an adult who is signed in. */
   const finishDish = (dish) => {
     drop();
-    if (!signedOut && whoRef.current) {
+    if (!signedOut && whoRef.current && !dish.alone) {
       forgetPlace(whoRef.current.user, dish.id);
       axios.post(`/api/cooking/places/${dish.id}/done`, {}, { quiet: true }).catch(() => {}); // offline or refused: the dish just stays kept
     }
     const rest = dishesRef.current.filter((d) => d.id !== dish.id);
     setList(rest);
     setFixing(false);
-    if (!signedOut && whoRef.current?.adult) setFinished({ id: dish.id, title: dish.title, mealPlanId: dish.mealPlanId, rest: rest[0]?.id ?? null, none: rest.length === 0 });
+    if (!signedOut && whoRef.current?.adult) setFinished({ id: dish.id, title: dish.title, alone: Boolean(dish.alone), mealPlanId: dish.mealPlanId, rest: rest[0]?.id ?? null, none: rest.length === 0 });
     else if (rest.length === 0) onDone();
     else setActiveId(rest[0].id);
   };
@@ -386,8 +398,8 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     cook.timers.filter((tm) => tm.recipeId === dish.id).forEach((tm) => cook.stop(tm.id));
     const at = dishesRef.current.findIndex((d) => d.id === dish.id);
     const rest = dishesRef.current.filter((d) => d.id !== dish.id);
-    forgetPlace(whoRef.current.user, dish.id);
-    const request = axios.delete(`/api/cooking/places/${dish.id}`, { quiet: true }).catch(() => {}); // offline or refused: the dish just stays kept
+    if (!dish.alone) forgetPlace(whoRef.current.user, dish.id);
+    const request = dish.alone ? Promise.resolve() : axios.delete(`/api/cooking/places/${dish.id}`, { quiet: true }).catch(() => {}); // offline or refused: the dish just stays kept
     setList(rest);
     if (dish.id === activeId) setActiveId(rest[Math.min(at, rest.length - 1)]?.id ?? null);
     clearTimeout(offTimer.current);
@@ -409,13 +421,14 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     box.current?.focus();
   };
 
+  const adult = useSignInKind() === 'adult' && !signedOut; // signed out, nobody knows who is cooking
   const afterDone = (trouble) => {
     const was = finished;
     setFinished(null);
     if (!was) return;
     if (was.none) onDone(); else setActiveId(was.rest);
-    // Finished, with nothing else on the go: the phone app may ask for a rating now (device/askReview.js). Nothing else listens.
-    if (was.none && !trouble && cook.timers.length === 0) window.dispatchEvent(new Event('lifeis-cooked'));
+    // Finished, with nothing else on the go: the phone app may ask an adult for a rating now (device/askReview.js). Nothing else listens.
+    if (adult && was.none && !trouble && cook.timers.length === 0) window.dispatchEvent(new Event('lifeis-cooked'));
   };
 
   // ---------- fixing a step ----------
@@ -449,7 +462,8 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
 
   // ---------- the watch, voice, and following another device ----------
 
-  const pictureNow = () => (signedOut || loading ? nothingCooking() : watchPicture(dishesRef.current, activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
+  // A meal with no recipe has no steps to show there, so only its timers go along.
+  const pictureNow = () => (signedOut || loading ? nothingCooking() : watchPicture(dishesRef.current.filter((d) => !d.alone), active?.alone ? null : activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
   latest.current = { act, change, drop, cook, setShowIng, setActiveId, pictureNow };
 
   // The iPhone app hands the watch and the Lock Screen what is showing, each time it changes. Signed out, or on leaving, they are
@@ -589,7 +603,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         </div>
         {!phone && <div className="flex flex-wrap items-center gap-2">
           {!signedOut && <button type="button" onClick={() => setAdding(true)} className={small}>{t('Add a dish')}</button>}
-          <button type="button" onClick={flip} className={small}>{layout === 'one' ? t('All steps') : t('One big step')}</button>
+          {!active?.alone && <button type="button" onClick={flip} className={small}>{layout === 'one' ? t('All steps') : t('One big step')}</button>}
           {voiceCan && !signedOut && <button type="button" onClick={voiceTap} aria-pressed={voiceOn} data-voice className={`${small} ${voiceOn ? 'bg-life-700 !text-white' : ''}`}>{voiceOn ? t('Voice on') : t('Voice')}</button>}
           {signedOut && <button type="button" onClick={onDone} className={`${small} bg-life-700 !text-white`}>{t('Sign in')}</button>}
           <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? t('Close') : t('Leave')}</button>
@@ -617,8 +631,9 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         {!loading && problem && <p role="alert" className="p-4 text-lg text-red-700 dark:text-red-300">{problem}</p>}
         {!loading && !active && !problem && <p className="p-4 text-lg text-gray-700 dark:text-life-100">{t('No dish is open. Choose Add a dish.')}</p>}
         {!loading && !active && phone && !signedOut && <div className="px-4"><button type="button" onClick={() => setAdding(true)} className={small}>{t('Add a dish')}</button></div>}
-        {active && layout === 'one' && <OneStep dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} showIng={showIng} undoReady={undoReady} shape={shape} />}
-        {active && layout === 'all' && (
+        {active?.alone && <MealAlone dish={active} cook={cook} act={act} shape={shape} signedOut={signedOut} onAdd={phone && !signedOut ? () => setAdding(true) : null} />}
+        {active && !active.alone && layout === 'one' && <OneStep dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} showIng={showIng} undoReady={undoReady} shape={shape} />}
+        {active && !active.alone && layout === 'all' && (
           <>
             <AllSteps dish={active} cook={cook} act={act} shape={shape} />
             <div className="flex shrink-0 gap-2 border-t border-life-200 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 dark:border-life-600">
@@ -730,7 +745,7 @@ function DishPicker({ open, onPick, onClose }) {
   );
 }
 
-/** After Done cooking: a screen that can be skipped. A note for next time, and marking the meal cooked when the dish came from The week. */
+/** After Done cooking: a screen that can be skipped. A note for next time (kept with the recipe, so not for a meal with none), and marking the meal cooked when the dish came from The week. */
 function DoneScreen({ finished, onClose }) {
   const [note, setNote] = useState('');
   const [said, setSaid] = useState('');
@@ -748,7 +763,7 @@ function DoneScreen({ finished, onClose }) {
     try {
       const { data } = await axios.post(`/api/kitchen/plan/${finished.mealPlanId}/cooked`);
       setCooked(true);
-      setSaid(data.check_by_hand?.length ? `${t('Taken out of the pantry.')} ${t('Check these by hand: {foods}.', { foods: data.check_by_hand.join(', ') })}` : t('Taken out of the pantry.'));
+      setSaid(finished.alone ? t('Marked as cooked.') : data.check_by_hand?.length ? `${t('Taken out of the pantry.')} ${t('Check these by hand: {foods}.', { foods: data.check_by_hand.join(', ') })}` : t('Taken out of the pantry.'));
     } catch (err) { setProblem(errorMessage(err, t("Couldn't save"))); }
     setBusy(false);
   };
@@ -757,16 +772,16 @@ function DoneScreen({ finished, onClose }) {
     <div className="safe-top safe-sides safe-bottom fixed inset-0 z-[56] overflow-y-auto bg-card dark:bg-life-800" data-done-screen>
       <div role="group" aria-label={t('Done cooking')} className="mx-auto max-w-lg space-y-4 px-4 pb-10 pt-8">
         <h2 className="break-words text-2xl font-semibold text-life-800 dark:text-life-50">{t('{title} is done', { title: finished.title })}</h2>
-        <p className="text-base text-gray-700 dark:text-life-100">{t('Its place is cleared. You can skip the rest.')}</p>
-        <section className="space-y-2">
+        {!finished.alone && <p className="text-base text-gray-700 dark:text-life-100">{t('Its place is cleared. You can skip the rest.')}</p>}
+        {!finished.alone && <section className="space-y-2">
           <label htmlFor="cook-note" className="block text-lg font-semibold text-life-700 dark:text-life-200">{t('A note for next time')}</label>
           <textarea id="cook-note" value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={1000}
             className="w-full rounded-xl border-2 border-life-300 bg-card px-3 py-2 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
           <button type="button" disabled={busy || !note.trim()} onClick={saveNote} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white disabled:opacity-50">{t('Save note')}</button>
-        </section>
+        </section>}
         {finished.mealPlanId && !cooked && (
           <section className="space-y-2">
-            <p className="text-base text-gray-700 dark:text-life-100">{t('This dish is from The week. Marking it cooked takes what it used out of the pantry.')}</p>
+            <p className="text-base text-gray-700 dark:text-life-100">{finished.alone ? t('This meal is from The week.') : t('This dish is from The week. Marking it cooked takes what it used out of the pantry.')}</p>
             <button type="button" disabled={busy} onClick={markCooked} className="min-h-[48px] rounded-full border-2 border-life-500 px-6 text-base font-semibold text-life-700 disabled:opacity-50 dark:border-life-300 dark:text-life-100">{t('Mark meal cooked')}</button>
           </section>
         )}

@@ -62,7 +62,7 @@ export default function ThemePicker() {
     <fieldset className="mt-4" data-theme-choices>
       <legend className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Theme')}</legend>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {ALL.map((x) => {
+        {ALL.filter((x) => !x.hidden || current === x.id).map((x) => { // a theme held back shows only where it is already in use
           const c = dark ? x.dark : x.light;
           const on = current === x.id;
           return (

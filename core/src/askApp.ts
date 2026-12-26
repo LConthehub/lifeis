@@ -139,6 +139,17 @@ export function askApp(db: Db, owner: number, clock: Clock = () => new Date()) {
     return out;
   }
 
+  /** Takes back what one `add` made. Only what still carries its note, and never a dinner that was cooked since. */
+  async function undo(made: Partial<Made>): Promise<{ removed: number }> {
+    const ids = (list: unknown) => (Array.isArray(list) ? list : []).filter((n): n is number => Number.isInteger(n)).slice(0, 200);
+    const mark = `%${APP_MARK}%`;
+    let removed = 0;
+    for (const id of ids(made.meals)) if (await db.get('SELECT id FROM meal_plan WHERE id = ? AND owner_id = ? AND cooked_on IS NULL AND note LIKE ?', [id, owner, mark])) { await kept.deletePlan(id); removed += 1; }
+    for (const id of ids(made.groceries)) if (await db.get('SELECT id FROM grocery WHERE id = ? AND owner_id = ? AND done = 0 AND note LIKE ?', [id, owner, mark])) { await kept.deleteGrocery(id); removed += 1; }
+    for (const id of ids(made.things)) if (await db.get('SELECT id FROM items WHERE id = ? AND owner_id = ? AND note LIKE ?', [id, owner, mark])) { await stuff.deleteItem(id); removed += 1; }
+    return { removed };
+  }
+
   return {
     /** What a dinner request may hold: the days with no dinner, food on hand, food to use soon, and recipe names. */
     async facts(start?: string | null, days?: number | null) {
@@ -195,32 +206,29 @@ export function askApp(db: Db, owner: number, clock: Clock = () => new Date()) {
         return true;
       });
       const made: Made = { meals: [], groceries: [], things: [] };
-      if (put.length > 0) {
-        made.meals = (await kept.addPlans(put.map((d) => ({ day: d.day, meal: 'dinner', note: APP_MARK, ...(d.recipe_id !== null ? { recipe_id: d.recipe_id } : { title: d.title }) })))).map((m) => m.id);
-      }
       let already = 0;
-      if (foods.length > 0) {
-        const before = new Set((await kept.listGrocery()).map((g) => g.id));
-        const done = await kept.addGroceries(foods);
-        already = done.already;
-        for (const g of done.items.filter((one) => !before.has(one.id))) {
-          await db.run('UPDATE grocery SET note = ? WHERE id = ? AND owner_id = ?', [g.note ? `${g.note} · ${APP_MARK}` : APP_MARK, g.id, owner]);
-          made.groceries.push(g.id);
+      try {
+        if (put.length > 0) {
+          made.meals = (await kept.addPlans(put.map((d) => ({ day: d.day, meal: 'dinner', note: APP_MARK, ...(d.recipe_id !== null ? { recipe_id: d.recipe_id } : { title: d.title }) })))).map((m) => m.id);
         }
+        if (foods.length > 0) {
+          const before = new Set((await kept.listGrocery()).map((g) => g.id));
+          const done = await kept.addGroceries(foods);
+          already = done.already;
+          for (const g of done.items.filter((one) => !before.has(one.id))) {
+            await db.run('UPDATE grocery SET note = ? WHERE id = ? AND owner_id = ?', [g.note ? `${g.note} · ${APP_MARK}` : APP_MARK, g.id, owner]);
+            made.groceries.push(g.id);
+          }
+        }
+        for (const name of names) made.things.push((await stuff.createItem({ kind_id: input.kind_id!, name, place_id: input.place_id ?? null, note: APP_MARK })).id);
+      } catch (problem) {
+        // All or nothing: what was added before the trouble is taken back, so trying again does not add it twice.
+        await undo(made).catch(() => {});
+        throw problem;
       }
-      for (const name of names) made.things.push((await stuff.createItem({ kind_id: input.kind_id!, name, place_id: input.place_id ?? null, note: APP_MARK })).id);
       return { made, skipped_days: skipped, already };
     },
 
-    /** Takes back what one `add` made. Only what still carries its note, and never a dinner that was cooked since. */
-    async undo(made: Partial<Made>): Promise<{ removed: number }> {
-      const ids = (list: unknown) => (Array.isArray(list) ? list : []).filter((n): n is number => Number.isInteger(n)).slice(0, 200);
-      const mark = `%${APP_MARK}%`;
-      let removed = 0;
-      for (const id of ids(made.meals)) if (await db.get('SELECT id FROM meal_plan WHERE id = ? AND owner_id = ? AND cooked_on IS NULL AND note LIKE ?', [id, owner, mark])) { await kept.deletePlan(id); removed += 1; }
-      for (const id of ids(made.groceries)) if (await db.get('SELECT id FROM grocery WHERE id = ? AND owner_id = ? AND done = 0 AND note LIKE ?', [id, owner, mark])) { await kept.deleteGrocery(id); removed += 1; }
-      for (const id of ids(made.things)) if (await db.get('SELECT id FROM items WHERE id = ? AND owner_id = ? AND note LIKE ?', [id, owner, mark])) { await stuff.deleteItem(id); removed += 1; }
-      return { removed };
-    },
+    undo,
   };
 }

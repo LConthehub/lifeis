@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import axios from 'axios';
 import { cardBlob, cardWords } from '../cardPicture';
+import { CARD_FOLDER, clearSentCard } from '../sentCard';
 import CopyButton from './Copy';
 import Modal, { Field, buttonClass, errorMessage, inputClass, quietButtonClass } from './ui';
 import { t } from '../lang.js';
@@ -21,7 +22,6 @@ export function cardsOffered() {
   try { return Boolean(navigator.canShare?.({ files: [new File([''], 'card.png', { type: 'image/png' })] })); } catch { return false; }
 }
 
-const FOLDER = 'cards';
 const cancelled = (err) => err?.name === 'AbortError' || /cancel/i.test(String(err?.message ?? err));
 const base64 = (blob) => new Promise((done, failed) => {
   const reader = new FileReader();
@@ -38,9 +38,9 @@ async function hand(blob, words) {
   const { Share } = await import('@capacitor/share');
   const directory = Directory.Cache;
   // The chat app may read the picture after the share sheet has closed, so it stays in the app's own temporary folder
-  // until the next card is sent, which clears it.
-  await Filesystem.rmdir({ path: FOLDER, directory, recursive: true }).catch(() => {});
-  const { uri } = await Filesystem.writeFile({ path: `${FOLDER}/life-is-card-${Date.now()}.png`, data: await base64(blob), directory, recursive: true });
+  // for now (sentCard.js says when it is cleared).
+  await clearSentCard();
+  const { uri } = await Filesystem.writeFile({ path: `${CARD_FOLDER}/life-is-card-${Date.now()}.png`, data: await base64(blob), directory, recursive: true });
   await Share.share({ files: [uri], text: words, dialogTitle: t('Send a card') });
 }
 

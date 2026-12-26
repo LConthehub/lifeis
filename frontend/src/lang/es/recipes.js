@@ -287,6 +287,8 @@ export default {
   'Its place is cleared. You can skip the rest.': 'Se borró tu avance. Puedes omitir el resto.',
   'Save note': 'Guardar nota',
   'This dish is from The week. Marking it cooked takes what it used out of the pantry.': 'Este plato es de La semana. Al marcarlo como cocinado, se saca de la despensa lo que usó.',
+  'This meal is from The week.': 'Esta comida es de La semana.',
+  'Marked as cooked.': 'Marcado como cocinado.',
   'Mark meal cooked': 'Marcar comida como cocinada',
 
   // One dish: steps, ingredients and fixing amounts.
@@ -298,6 +300,7 @@ export default {
   'Numbers written inside a step’s words are not changed.': 'Los números escritos dentro del texto de un paso no se cambian.',
   'That is the last step.': 'Ese es el último paso.',
   'This recipe has no steps.': 'Esta receta no tiene pasos.',
+  'This meal has no recipe, so there are no steps.': 'Esta comida no tiene receta, así que no hay pasos.',
   'Next step': 'Siguiente paso',
   // Voice in cooking mode (the iPhone app) and the cooking remote on the watch. What a person says in Spanish is
   // "Siguiente paso" and "Paso anterior" (device/cookVoice.js).

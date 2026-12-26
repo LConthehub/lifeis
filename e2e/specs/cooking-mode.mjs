@@ -294,9 +294,10 @@ const meal1 = await send('POST', '/api/kitchen/plan', { day: dayText, meal: 'din
 const meal2 = await send('POST', '/api/kitchen/plan', { day: dayText, meal: 'dinner', recipe_id: soup.id, servings: null });
 await page.goto(base + '/week'); await wait(1200);
 const cookBtn = page.getByRole('button', { name: /Cook this meal: Dinner/ });
-check('a day with recipes on a meal has "Cook this meal"', (await cookBtn.count()) === 1, await cookBtn.count());
-await cookBtn.click(); await wait(1500);
+check('each recipe on a meal has "Cook this meal"', (await cookBtn.count()) === 2, await cookBtn.count());
+await page.getByRole('button', { name: /Cook this meal: Dinner, Slow Tomato Stew/ }).click(); await wait(1500);
 check('it opens every recipe on the meal as tabs', (await tabs.count()) === 2, await view.getByRole('tablist').innerText().catch(() => ''));
+check('the one that was tapped is the open one', /Slow Tomato Stew/.test(await tabs.nth(0).innerText()) && (await tabs.nth(0).getAttribute('aria-selected')) === 'true');
 await next.click(); await wait(700);
 const placed = await send('GET', '/api/cooking/places');
 check('each dish keeps the meal it came from', placed.some((p) => p.recipe_id === stew.id && p.meal_plan_id === meal1.id), JSON.stringify(placed));
@@ -312,6 +313,40 @@ check('Leave closes the view and keeps the place in the other dish', (await view
 check('the week shows the stew cooked', /cooked ✓/.test(await page.locator('main').innerText()));
 await send('DELETE', `/api/cooking/places/${soup.id}`);
 await send('DELETE', `/api/kitchen/plan/${meal1.id}`); await send('DELETE', `/api/kitchen/plan/${meal2.id}`);
+
+// ---- Every meal has it: a meal with no recipe opens by its name ----
+const cake = await send('POST', '/api/kitchen/plan', { day: dayText, any_time: true, recipe_id: soup.id });
+const typed = [];
+for (const m of [{ meal: 'breakfast', title: 'Oatmeal' }, { meal: 'lunch', title: 'Chicken wraps and chips', note: 'Use the open bag of chips' }, { meal: 'snack', title: 'Crackers' }, { meal: 'dinner', title: 'Tacos' }]) typed.push(await send('POST', '/api/kitchen/plan', { day: dayText, ...m }));
+await page.goto(base + '/week'); await wait(1200);
+const today = page.locator(`section[data-day="${dayText}"]`);
+check('every meal of the day has "Cook this meal", with a recipe or without', (await today.getByRole('button', { name: /^Cook this meal/ }).count()) === 5 && (await today.locator('[data-meal-actions]').count()) === 5);
+check('and the week still fits a phone', await overflow());
+await today.screenshot({ path: `${shots}/cooking-mode-week-every-meal.png` });
+await page.getByRole('button', { name: /Cook this meal: Dinner, Tacos/ }).click(); await wait(1200);
+check('a dinner with no recipe opens itself, not the dish planned for any time', (await tabs.count()) === 1 && /Tacos/.test(await tabs.nth(0).innerText()));
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
+await page.getByRole('button', { name: /Cook this meal: Lunch/ }).click(); await wait(1200);
+const alone = view.locator('[data-meal-alone]');
+check('it shows the name and the note, and says there is no recipe', /Chicken wraps and chips/.test(await alone.innerText()) && /Use the open bag of chips/.test(await alone.innerText()) && /This meal has no recipe/.test(await alone.innerText()));
+check('it fits a phone, with buttons 44px or taller', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
+await shot('meal-alone');
+await view.getByRole('button', { name: /^Set a timer/ }).click(); await view.getByLabel('Minutes', { exact: true }).fill('5'); await view.getByRole('button', { name: 'Start', exact: true }).click(); await wait(700);
+const mealTimer = view.locator('[data-timer]', { hasText: 'Chicken wraps' });   // another dish's timer may still be running
+check('a timer runs, named for the meal', (await mealTimer.count()) === 1);
+await mealTimer.getByRole('button', { name: /^Stop/ }).click(); await wait(400);
+check('no place is kept for it', (await send('GET', '/api/cooking/places')).length === 0);
+await page.setViewportSize({ width: 1180, height: 820 }); await wait(500);
+check('on a tablet it fits too, with one Add a dish', await overflow() && (await tall()).length === 0 && (await view.getByRole('button', { name: 'Add a dish' }).count()) === 1);
+await shot('meal-alone-tablet');
+await page.setViewportSize({ width: 375, height: 812 }); await wait(500);
+await view.getByRole('button', { name: 'Done cooking', exact: true }).click(); await wait(500);
+check('its done screen has no recipe note', (await offer.getByLabel('A note for next time').count()) === 0);
+await offer.getByRole('button', { name: 'Mark meal cooked' }).click(); await wait(800);
+check('marking it cooked says so', /Marked as cooked\./.test(await offer.innerText()));
+await offer.getByRole('button', { name: 'Close', exact: true }).click(); await wait(900);
+check('the view closes, and that meal is cooked with no Cook button left', (await view.count()) === 0 && (await today.getByRole('button', { name: /^Cook this meal/ }).count()) === 4 && /cooked ✓/.test(await today.locator('li', { hasText: 'Chicken wraps' }).innerText()));
+for (const m of [cake, ...typed]) await send('DELETE', `/api/kitchen/plan/${m.id}`);
 
 // ---- A different serving count says numbers inside a step are not changed ----
 await page.goto(`${base}/recipes/${soup.id}`); await wait(900);
