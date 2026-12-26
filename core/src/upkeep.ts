@@ -202,7 +202,8 @@ export function dueOf(job: Pick<JobRow, 'every_n' | 'every_unit' | 'every_readin
   const states: DueState[] = [];
   // A bill or renewal with no date and never paid: its date is the person's to set. It is not late, and it is
   // not quietly due a year off either; it says so, until they give it a date.
-  if (anchored(job.kind ?? 'job') && !job.first_due && !last) { out.needs_date = true; return out; }
+  // A renewal with no round to it, once renewed, asks for its next date too: a renewal comes round again, so it is not "no schedule".
+  if (anchored(job.kind ?? 'job') && !job.first_due && (!last || (job.kind === 'renewal' && !job.every_n))) { out.needs_date = true; return out; }
   if (job.every_n && job.every_unit) {
     // A bill or renewal is due on its own date; anything else, so long after it was last done.
     // A job with no dates at all is counted from the day it was added, so it ages ("Was due Dec 18") rather than staying "Due today".

@@ -152,10 +152,16 @@ it('a bill stays on its date however late it is paid, costs its usual amount, an
   const back = await jobs.undo((await jobs.get(rent.id)).done[0]!.id);
   expect(back.due.next_day).toBe('2046-04-01');
 
-  // A renewal with no round to it is finished with once renewed.
+  // A renewal with a date but no "How often", once renewed, asks for its next date (it does not say "no schedule").
   const visa = await jobs.create({ name: 'Visa', kind: 'renewal', first_due: '2046-03-20' });
   expect(visa.due).toMatchObject({ state: 'later', next_day: '2046-03-20' });
-  expect((await jobs.done(visa.id, {})).job.due.state).toBe('unscheduled');
+  const renewed = (await jobs.done(visa.id, {})).job;
+  expect(renewed.due).toMatchObject({ needs_date: true });
+  // Giving it the next date puts it back on the calendar.
+  expect((await jobs.update(visa.id, { name: 'Visa', kind: 'renewal', first_due: '2047-03-20' })).due).toMatchObject({ state: 'later', next_day: '2047-03-20' });
+  // A bill with no round, once paid, is finished with.
+  const fee = await jobs.create({ name: 'One fee', kind: 'bill', first_due: '2046-03-20' });
+  expect((await jobs.done(fee.id, {})).job.due.state).toBe('unscheduled');
   await expect(jobs.create({ name: 'Bad', kind: 'tax' })).rejects.toEqual(problem(400));
   await expect(jobs.create({ name: 'Bad', kind: 'chore', points: 5000 })).rejects.toEqual(problem(400));
 });
