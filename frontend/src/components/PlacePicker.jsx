@@ -33,7 +33,7 @@ function Marked({ text, q }) {
  * `asks` is for a page where picking a spot moves the thing at once: leaving the box never moves it, and the spot the words
  * name waits for a tap on "Use this spot".
  */
-export default function PlacePicker({ value, places, onChange, onPlaces, onPending, asks = false }) {
+export default function PlacePicker({ value, places, onChange, onPlaces, onPending, asks = false, saveAdds = false }) {
   const id = useId();
   const [text, setText] = useState(null);       // null: not typing (the chosen spot shows); else what is typed
   const [active, setActive] = useState(0);
@@ -55,6 +55,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
   };
   const heldLine = (words) => (matchPlace(places, words).several
     ? t('More than one spot fits "{name}". Choose the one you mean from the list.', { name: words })
+    : saveAdds ? t('"{name}" is added as a new spot when you save. Or choose a spot from the list.', { name: words })
     : t('"{name}" is not a spot yet. Add it, or choose a spot from the list.', { name: words }));
   // Set at once, not after the page is drawn again: pressing Save takes the words out of the box just before the form is sent.
   const notReady = (words) => { if (!onPending) field.current?.setCustomValidity(words === null ? '' : heldLine(words)); };
