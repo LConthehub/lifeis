@@ -490,7 +490,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Also: `frontend/src/pages/PrivacyCheck.jsx` (the privacy check-up: what other people who sign in could see, from
   `server/src/privacyRoutes.ts`, `/api/privacy/people`, and `core/src/privacyCheck.ts`; test
   `core/tests/privacyCheck.test.ts`; walk-through `privacy-check`) and `frontend/src/pages/WhatSends.jsx` (every
-  outside connection, on or off, and what it sends). `core/src/paused.ts` and `server/src/pausedRoutes.ts`
+  outside connection, on or off, and what it sends). In the Android app both pages also show one line with no switch,
+  from `frontend/src/device/googleCode.js`: Google's own purchase and built-in AI code reports to Google by itself
+  (the long account is in `docs/privacy.md`; where each fact comes from is in `docs/store-listing.md`, under Data
+  safety). When a Google or Apple package is added to or taken out of a phone app, check those three. `core/src/paused.ts` and `server/src/pausedRoutes.ts`
   (`/api/paused`) switch a connection off and keep its setup; test `core/tests/paused.test.ts`.
 - Also: `core/src/displayName.ts` (the name shown for a person), `core/src/life.ts` (what a person wants Life Is to
   look after, which decides which sections show)
@@ -639,6 +642,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `addParts` in `core/src/projects.ts`, so a bad part adds nothing. A link to a thing, and where it is kept, needs Things
   checked too. No tool marks a cost paid or touches a paid one. What an AI app is told on connecting, with how to set up
   a repair, is `connectorInstructions`. Test `core/tests/connectorProjects.test.ts`.
+  Places: `add_place` (Things and "It may add things") makes a room or a spot inside one through `addPlacePath` in
+  `core/src/inventory.ts`, which uses a place that is already there, whatever its capitals, and makes all of a path or
+  none. `find_things` lists every place under `places`. `add_thing` and `change_thing` never make a place (`placeOf`):
+  their refusal names `add_place`. No tool renames, moves or removes a place. Test `core/tests/connectorPlaces.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`

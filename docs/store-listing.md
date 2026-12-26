@@ -4,33 +4,43 @@ Not published by this file. This is the text and the answers to paste into the P
 are written once and looked over before anything goes live. The account holder pastes and submits; nothing here
 is sent anywhere by itself.
 
-Last matched to the app: 2026-12-14, main at `18bda39` (title, AI line and Run your own checked; the rest was
-matched 2026-12-04, at the stripe look). Android build 1.0.5 (versionCode 6) made 2026-12-07 for
-the closed test (Play held 1.0.2 (3) before it).
+Last matched to the app: 2026-12-26, main at `3c9f3e7` (store name and One fair price checked against the code and the
+live Play page; the privacy lines and Data safety were checked against main at `e04ee8d` the same day; the AI line and Run your own were checked 2026-12-14, the rest 2026-12-04). The code on main is
+1.0.11 (versionCode 12). Google Play has 1.0.9.
+
+**This text is for the next Android update, not for 1.0.9.** From 1.0.10 the app keeps 25 recipes free and puts store
+prices in the unlock. The description on Play today was written for 1.0.9 and says recipes and prices are free for
+good, so it changes in Play Console on the day the update goes out, and not before.
 
 ## Where things stand
 
-- The closed test is approved and published (2026-12-01). App ID `living.lifeis.app`, final.
-- Before applying for the full store: 12 testers opted in for 14 days in a row.
+- Live on Google Play for everyone since 2026-12-22, as 1.0.9. App ID `living.lifeis.app`, final.
+- The description on Play (read 2026-12-26) is an older, shorter one. Its price lines: "Recipes, the week, groceries,
+  pantry, prices and backups are free, for good", "Everything else is free to try for 14 days", "One payment through
+  Google Play unlocks the rest". It also names weather as a look-up, which the phone app does not have.
 - Website: https://lifeis.living  Privacy policy: https://lifeis.living/privacy  Contact: `hello@lifeis.living`
 - Price: free to install, one in-app purchase, "Unlock Life Is", $14.99 once.
 
 ## Still to decide
 
-- **The store name.** Settled: **Life Is: Meals & Home**, the name on Play now. The app was created as "Life Is: Home
-  Organizer", and the website and this file use the new name.
+- **The store name.** Settled (owner, Dec 15, 2026): **Life Is: Meals, Home & Family**, the name on Play now (seen
+  2026-12-26). On the App Store it is "Life Is: Home & Family", with the subtitle "Meals, pantry & upkeep".
 - **Weather and the paid app.** Settled: weather is left out of the phone app keeping its own data, because
   Open-Meteo's free service is for non-commercial use. It stays in a Life Is the person hosts.
 - **The Kid sign-in against "18 and over".** A hosted Life Is can have kid sign-ins; the phone app keeping its
   own data has none. The target audience answer below is 18 and over.
 - **Data safety, one judgment call** (see that section): whether the outside look-ups a person switches on
   count as "collected". The draft answers "No", with the reasons written out.
+- **Data safety and Google's own code** (found 2026-12-23, written up 2026-12-26; see "Google's own code in the
+  app" in that section). The form on Play says "No data collected". Google's ML Kit code in the app sends Google
+  an identifier and diagnostics, and Google's rules count what a library sends. The account holder decides
+  whether to change the form; nothing in Play Console was changed by this draft.
 
 ## Title (30 characters at most)
 
-    Life Is: Meals & Home
+    Life Is: Meals, Home & Family
 
-(21 characters)
+(29 characters)
 
 ## Short description (80 characters at most)
 
@@ -48,7 +58,7 @@ the closed test (Play held 1.0.2 (3) before it).
 
     • Recipes, kept exactly as you wrote them. Import one from a website, from a photo of a card or a cookbook page, or by pasting the text. Nothing is shortened or rewritten.
     • The week's meals, a grocery list built from them, and your pantry.
-    • Start cooking: big steps, timers, and a screen that stays on.
+    • Cooking mode: big steps, timers, and a screen that stays on.
     • Everything you own, in kinds you define yourself: cast iron with its maker and care notes, fabric by the yard, tools, books, films. Say where each thing lives, by room, shelf and bin.
     • Upkeep: the furnace filter, the car's oil, a renewal. Life Is reminds you when each is due.
     • Routines and chore charts for mornings, evenings, kids and pets.
@@ -60,11 +70,12 @@ the closed test (Play held 1.0.2 (3) before it).
 
     YOURS, AND ONLY YOURS
 
-    • Open it and start. No advertising. No tracking.
+    • Open it and start. No advertising. Life Is has no tracking or analytics of its own.
     • Everything is stored on your phone, encrypted with a key that never leaves it.
     • Backups are files you make and keep wherever you like, locked with a passphrase only you know.
     • Life Is has no servers of its own. Nobody else can read what you keep.
     • A few look-ups are there if you want them, such as a barcode. Each one is off until you turn it on, and the screen says exactly what is sent and to whom.
+    • The app includes Google's own code for the purchase, as apps sold on Google Play do, and for the phone's built-in AI. That code tells Google how it is running. Your records are not part of what it sends. The privacy policy says what is.
 
     BRING YOUR OWN AI (BYOAI)
 
@@ -74,10 +85,11 @@ the closed test (Play held 1.0.2 (3) before it).
 
     ONE FAIR PRICE
 
-    • Your first 25 recipes, the week, groceries, the pantry and backups are free, for good.
-    • Cooking mode, printing, scanning, prices, plan 2 weeks, more recipes and everything else are free to try for 14 days.
-    • Unlock Life Is is one payment of $14.99, through Google Play. No subscription and no limits on how much you keep.
-    • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
+    • Free for good: your first 25 recipes, the week, groceries, the pantry, the allergy check and backups.
+    • Free to try for 14 days: cooking mode, printing, scanning, recipes from a photo, store prices, plan 2 weeks, belongings, upkeep, projects, plans, the calendar, money and the other parts in Life Is today. The 14 days start when you first add something in one of them.
+    • Unlock Life Is is one payment of $14.99, through Google Play. It keeps those parts and adds more recipes and color themes. No subscription, no automatic charge, and no limit on how much you keep.
+    • If you don't unlock, nothing you entered is hidden or deleted. You can still read it, finish what is already there and back it up.
+    • No ads, ever. The one payment is what supports Life Is.
 
     RUN YOUR OWN
 
@@ -93,8 +105,21 @@ Checked against the app on 2026-12-04:
   key (`frontend/src/components/Assistant.jsx`), and it is off until set up. Ads are named only to say there are none.
 - Checked 2026-12-14: kid and helper sign-ins, the family screen and Home Assistant are only on a Life Is someone
   hosts, which is why they sit under Run your own.
-- Cooking mode (one big step, your place kept) is built on a branch and is not in the app yet. When it ships, the
-  Start cooking line can say so.
+- Cooking mode is in the app (`frontend/src/components/CookingView.jsx`), so the line names it.
+- Checked 2026-12-26, One fair price, line by line:
+  - Free for good: `core/src/access.ts` (the kitchen by hand, the allergy check and backups) and `FREE_RECIPES = 25` in
+    `core/src/recipeLimit.ts`. The same list is in the app, in `frontend/src/components/UnlockWords.jsx`.
+  - Free to try: `PAID_PARTS` and `PAID_KITCHEN` in `access.ts` (store prices are under `/api/shopping`, which is covered),
+    and the features gated in the pages (`PaidGate.jsx`: printing, cooking mode). `TRIAL_DAYS = 14`. On Android the days
+    start with the first thing written in a covered part.
+  - More recipes and color themes come only with the unlock. The trial does not lift the 25 recipes
+    (`recipeLimit.ts`) or keep a theme (`frontend/src/components/ThemePicker.jsx`). So "more recipes" is not in the
+    free-to-try line.
+  - The unlock covers what is in Life Is today. Never "everything" or "everything else" (owner, Dec 22, 2026;
+    `UnlockWords.jsx`).
+  - `PRICE = '$14.99'`, once, with no charge by itself (`access.ts`, `UnlockWords.jsx`).
+  - After the trial nothing is hidden: reading, finishing what is there (`FINISHING` in `access.ts`) and backups still work.
+  - No Windows offer in the text (owner, Dec 22, 2026). No held-back health part is named.
 
 ## Category and tags
 
@@ -117,8 +142,9 @@ service's own data does not count if the app never reads it. A wrong form can br
 
 ### Why "No" is honest, and where it is a judgment call
 
-The developer receives nothing. The app has no analytics, no crash reporting, no ad code and no server of its
-own. The database is on the phone, encrypted, with a key the phone's keystore holds.
+The developer receives nothing from the app. Life Is has no analytics, no crash reporting, no ad code and no server
+of its own. The database is on the phone, encrypted, with a key the phone's keystore holds. Google's own code in
+the app is a separate matter: see "Google's own code in the app" below, which may change the first answer.
 
 What can leave the phone, and only after the person turns that one thing on, having read what is sent:
 
@@ -152,6 +178,34 @@ The judgment call (only for a Life Is the person hosts; the phone app keeping it
    Everything else stays undeclared. This is the cautious answer if Google ever asks.
 
 Weather is left out of the phone app keeping its own data, so for the app on its own the question goes away.
+
+### Google's own code in the app (added 2026-12-26)
+
+What is in the Android app, from `frontend/android/app/build.gradle` and the build file of `@capgo/capacitor-llm` 8.2.4:
+
+| Google's code | Why it is there | What Google says it sends |
+| --- | --- | --- |
+| Play Billing 8.3.0 | The unlock (`LifeIsBilling.java`) | The purchase itself goes through Google Play. Since version 6 the library also logs "API usage (such as success and failure) and service connection issues" (Play Billing release notes). Google gives no Data safety guidance for it (Play SDK Index, read 2026-12-26) |
+| ML Kit GenAI Prompt 1.0.0-beta2 | Gemini Nano for the assistant (`frontend/src/device/phoneModel.js`) | Device information, package name and app version, a "user, device or other" identifier, performance metrics, API settings, input and output size, event type and error codes, for "diagnostics and usage analytics". Input and output stay on the device (ML Kit's Android data disclosure page and terms, read 2026-12-26) |
+| Play review 2.0.2 | The store's rating box (`LifeIsReview.java`) | Not looked up |
+| MediaPipe tasks-genai 0.10.24, LiteRT-LM 0.10.0 | Come with the AI plugin; Life Is never starts them | Not looked up |
+
+Seen once, on 2026-12-23: in GitHub's pretend phone the app sent a request to Google's logging address
+(`firebaselogging.googleapis.com`) soon after opening, with nothing turned on.
+
+What Google's Data safety help says (page 10787469, read 2026-12-26): what a library in the app sends off the device
+must be declared, whoever receives it. What Google Play's billing collects for a payment need not be, if the app
+never reads it.
+
+So the likely honest answers, for the account holder to weigh:
+
+- "Does your app collect or share any of the required user data types?" **Yes.**
+- **Device or other IDs:** collected, not shared, not optional, for Analytics.
+- **App info and performance > Diagnostics:** collected, not shared, not optional, for Analytics.
+- Encrypted in transit: Yes (ML Kit's page says HTTPS). Deletion: the developer holds nothing to delete.
+
+The other way to settle it is to take ML Kit out of the Android app (the assistant would lose the phone's built-in
+model there), and then check again what Play Billing alone sends.
 
 ## Health apps declaration
 
@@ -217,7 +271,7 @@ Very difficult].
 
 **How does your app provide value to users?**
 
-    Life Is puts recipes, the week's meals, groceries, the pantry, belongings, upkeep, routines, projects, plans and a simple budget in one app, and links them: a planned meal becomes a grocery list, a project knows which tools and materials it uses, an upkeep job knows which thing it belongs to. Everything is stored encrypted on the person's own phone. There are no ads, no tracking and no subscription. The kitchen and backups are free for good, and the rest is one payment. When a trial ends, nothing the person entered is hidden or deleted.
+    Life Is puts recipes, the week's meals, groceries, the pantry, belongings, upkeep, routines, projects, plans and a simple budget in one app, and links them: a planned meal becomes a grocery list, a project knows which tools and materials it uses, an upkeep job knows which thing it belongs to. Everything is stored encrypted on the person's own phone. There are no ads and no subscription, and Life Is has no tracking or analytics of its own. The kitchen and backups are free for good, and the rest is one payment. When a trial ends, nothing the person entered is hidden or deleted.
 
 **Estimated installs in the first year:** [pick a range; a small, honest one is fine, such as 1,000 to 10,000].
 

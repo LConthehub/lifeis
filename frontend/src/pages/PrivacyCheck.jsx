@@ -6,6 +6,7 @@ import { inApp, onDevice } from '../where';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { LOCK, WATCH, WATCH_ANDROID, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
 import { hideNowOn } from '../screenGuard';
+import { googleCode, googleCodeHere } from '../device/googleCode';
 import { isBrowserDemo } from '../browserDemo.js';
 import { dateLocale, plural, t, said } from '../lang.js';
 
@@ -204,6 +205,12 @@ export default function PrivacyCheck() {
             <p><span className="font-medium">{t('What it sends:')}</span> {c.sends}</p>
           </Line>
         ))}
+        {googleCodeHere() && (
+          <Line title={googleCode().name}>
+            <p><span className="font-medium">{t('What it sends:')}</span> {googleCode().sends}</p>
+            <p>{googleCode().noSwitch}</p>
+          </Line>
+        )}
         {closed.length > 0 && (
           <Line title={t('Off: {n}', { n: closed.length })} to="/settings/connections" change={t('See them in Connections')}>
             <p>{t('{list}. Nothing is sent for these.', { list: closed.map((c) => c.name).join(', ') })}</p>
