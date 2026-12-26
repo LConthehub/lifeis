@@ -57,7 +57,7 @@ export const LOCK = {
 /** The Android app's own: an Android watch gets only these. */
 export const WATCH_ANDROID = {
   name: 'Android watch',
-  sends: "Life Is copies to your watch: your grocery list, the recipe you are cooking with its steps and timers, and your theme's colors. It uses Google's link between your phone and your watch, and only while the two are connected directly, such as by Bluetooth. While you cook, the watch face can show your step number and timer, with no names. If you speak a grocery item, the watch's own voice typing may send the sound to Google. Life Is keeps the copy only on your phone and your watch.",
+  sends: "Life Is copies to your watch: your grocery list, the recipe you are cooking with its steps and timers, and your theme's colors. It uses Google's link between your phone and your watch, and only while the two are connected directly, such as by Bluetooth. While you cook, a small icon on the watch face shows your step number and timer, with no names. If you speak a grocery item, the watch's own voice typing may send the sound to Google. Life Is keeps the copy only on your phone and your watch.",
 };
 const KEY = 'lifeis.watchOn';
 const LOCK_KEY = 'lifeis.cookLock';
