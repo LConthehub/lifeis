@@ -436,6 +436,11 @@ export function JobPage() {
     navigate('/things/upkeep');
   };
   const undo = async (d) => { if (window.confirm(t('Undo {day}?', { day: dayText(d.day) }))) setJob((await axios.delete(`/api/things/upkeep/done/${d.id}`)).data); };
+  // Whose turn it is now, put right by hand (someone is away). The order stays.
+  const giveTurn = async (key) => {
+    setSaid('');
+    try { setJob((await axios.put(`/api/things/upkeep/${id}/turn`, { who: key })).data); } catch (err) { setSaid(errorMessage(err, t("That didn't save. Try again."))); }
+  };
   const fixed = async () => { const { data } = await axios.post(`/api/things/renting/jobs/${id}/fixed`, {}); setJob({ ...job, ...data }); load(); };
   const steps = (job.steps || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
@@ -470,6 +475,16 @@ export function JobPage() {
           {job.mine && <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Change')}</button>}
           {job.kind === 'bill' && <Link to={`/money/splits?bill=${job.id}`} className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>{t('Split')}</Link>}
         </div>
+        {job.mine && job.turns && (
+          <div data-turn-now>
+            <label className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-gray-700 dark:text-life-100">{t('Whose turn')}
+              <select value={job.member ? `m${job.member.id}` : `u${job.assigned_to?.id}`} onChange={(e) => giveTurn(e.target.value)} className={`${inputClass} !w-auto max-w-full`}>
+                {job.turns.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+              </select>
+            </label>
+            <p className="text-xs text-gray-500 dark:text-life-300">{t('Someone away? Pick who has it now. The order stays the same.')}</p>
+          </div>
+        )}
         {job.landlord && job.asked_days != null && <p className="text-sm font-semibold text-honey-700" role="status" data-asked>{askedText(job.asked_days)}</p>}
         {job.landlord && job.fixed_on && <p className="text-sm text-life-700 dark:text-life-100" role="status">{t('Fixed {day}', { day: dayText(job.fixed_on) })}</p>}
         {said && <p className="text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
@@ -575,6 +590,9 @@ function JobForm({ job, onDone }) {
   }, []);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const named = (id) => things.find((t) => t.id === Number(id));
+  // Who can take turns: the adults and helpers with a sign-in, and the household members. A kid with a sign-in is there once, as their own child.
+  const takers = [...people.map((p) => ({ key: `u${p.id}`, name: p.name, turns: p.turns })), ...members.map((p) => ({ key: `m${p.id}`, name: p.name, turns: true }))]
+    .filter((p) => p.turns || form.turns.includes(p.key));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -620,26 +638,29 @@ function JobForm({ job, onDone }) {
             {things.map((t) => <option key={t.id} value={t.id}>{t.name}{t.place ? ` (${t.place})` : ''}</option>)}
           </select>
         </Field>
-        <Field label={t('Usually done by')}>
-          <select value={form.assigned_to} onChange={set('assigned_to')} className={inputClass}>
-            <option value="">{t('Anyone')}</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            {members.map((p) => <option key={`m${p.id}`} value={`m:${p.id}`}>{p.name}</option>)}
-          </select>
-        </Field>
+        {/* While people take turns, the turn says who does it. */}
+        {!(form.kind === 'chore' && form.turns.length >= 2) && (
+          <Field label={t('Usually done by')}>
+            <select value={form.assigned_to} onChange={set('assigned_to')} className={inputClass}>
+              <option value="">{t('Anyone')}</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {members.map((p) => <option key={`m${p.id}`} value={`m:${p.id}`}>{p.name}</option>)}
+            </select>
+          </Field>
+        )}
       </div>
-      {form.kind === 'chore' && people.length + members.length >= 2 && (
+      {form.kind === 'chore' && takers.length >= 2 && (
         <fieldset className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-turns>
           <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Take turns')}</legend>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Check two or more, in order. It goes to the next person only when it's done.")}</p>
           <div className="flex flex-wrap gap-x-4">
-            {[...people.map((p) => ({ key: `u${p.id}`, name: p.name })), ...members.map((p) => ({ key: `m${p.id}`, name: p.name }))].map((p) => (
+            {takers.map((p) => (
               <label key={p.key} className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
                 <input type="checkbox" checked={form.turns.includes(p.key)} onChange={(e) => setForm({ ...form, turns: e.target.checked ? [...form.turns, p.key] : form.turns.filter((k) => k !== p.key) })} className="h-5 w-5 accent-life-600" /> {p.name}
               </label>
             ))}
           </div>
-          {form.turns.length >= 2 && <p className="text-xs text-gray-600 dark:text-life-200" role="status">{t('Order: {names}.', { names: form.turns.map((k) => [...people.map((p) => [`u${p.id}`, p.name]), ...members.map((p) => [`m${p.id}`, p.name])].find(([key]) => key === k)?.[1]).filter(Boolean).join(', ') })}</p>}
+          {form.turns.length >= 2 && <p className="text-xs text-gray-600 dark:text-life-200" role="status">{t('Order: {names}.', { names: form.turns.map((k) => takers.find((p) => p.key === k)?.name).filter(Boolean).join(', ') })}</p>}
         </fieldset>
       )}
 
@@ -726,6 +747,8 @@ function DoneForm({ job, onDone, replace = null }) {
   const [categories, setCategories] = useState([]);
   const [members, setMembers] = useState([]);
   const [who, setWho] = useState(job.member ? String(job.member.id) : '');
+  // Someone else with a sign-in who takes turns may be the one who did it.
+  const others = (job.turns || []).filter((p) => p.key.startsWith('u') && !p.you);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const cleared = useRef(false);
@@ -743,17 +766,18 @@ function DoneForm({ job, onDone, replace = null }) {
       if (replace && !cleared.current) { await axios.delete(`/api/things/upkeep/done/${replace}`); cleared.current = true; }
       onDone((await axios.post(`/api/things/upkeep/${job.id}/done`, {
         day: form.day, reading: form.reading === '' ? null : Number(form.reading), minutes: form.minutes === '' ? null : Number(form.minutes),
-        cost_cents: cents, note: form.note || null, by_member: who === '' ? null : Number(who), by_me: who === '', spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
+        cost_cents: cents, note: form.note || null, by_member: who === '' || who.startsWith('u') ? null : Number(who), by_user: who.startsWith('u') ? Number(who.slice(1)) : null, by_me: who === '', spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
       })).data);
     } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); setBusy(false); }
   };
   const gather = [...job.tools.map((t) => `${t.name}${t.place ? ` (${t.place})` : ''}`), ...job.supplies.map((s) => `${saidAmount(s.amount)} ${s.name}`)];
   return (
     <form onSubmit={submit} className="space-y-3">
-      {members.length > 0 && (
+      {members.length + others.length > 0 && (
         <Field label={t('Who did it')}>
           <select value={who} onChange={(e) => setWho(e.target.value)} className={inputClass}>
             <option value="">{t('Me')}</option>
+            {others.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
             {members.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>

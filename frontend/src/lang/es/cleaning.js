@@ -17,6 +17,10 @@ export default {
   "Check two or more, in order. It goes to the next person only when it's done.": 'Marca dos o más, en orden. Pasa a la siguiente persona solo cuando se hace.',
   'Order: {names}.': 'Orden: {names}.',
   "{name}'s turn": 'Le toca a {name}',
+  "{1}'s turn": 'le toca a {1}',
+  'your turn': 'te toca a ti',
+  'Whose turn': 'A quién le toca',
+  'Someone away? Pick who has it now. The order stays the same.': '¿Alguien no está? Elige a quién le toca ahora. El orden no cambia.',
   "{name}'s turn, then {next}": 'Le toca a {name}, después a {next}',
 
   // ---- What the core sends: the set, its rooms and jobs ----
@@ -60,7 +64,10 @@ export default {
 
   // ---- What can go wrong ----
   'Pick at least one room': 'Elige al menos un cuarto.',
+  "This chore doesn't take turns": 'Este quehacer no va por turnos.',
+  "That person isn't in this chore's turns": 'Esa persona no está en los turnos de este quehacer.',
   'Only a chore can take turns': 'Solo un quehacer puede ir por turnos.',
   "One of those people isn't in your household": 'Una de esas personas no está en tu hogar.',
   'A chore can take turns between 12 people at most': 'Un quehacer puede ir por turnos entre 12 personas como máximo.',
+  'A chore can take turns between {1} people at most': 'Un quehacer puede ir por turnos entre {1} personas como máximo.',
 };
