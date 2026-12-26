@@ -198,7 +198,8 @@ export const KID_ADDS: { method: string; path: RegExp }[] = [
 /** Addresses under a part a kid may look at that a kid still never opens (what a plan costs is money). */
 export const KID_NEVER: RegExp[] = [/^plans\/\d+\/cost$/];
 
-/** The outside services an adult can turn on for a kid, by the name the Settings page shows. The words say what is sent (see core/src/lookups.ts). */
+/** The outside services an adult can turn on for a kid, by the name the Settings page shows. The words say what is sent (see core/src/lookups.ts).
+ *  Owner's manuals are not here: they are looked for on a thing's page, and Things is an adult's part. */
 export const KID_SERVICES: { key: string; name: string; sends: string }[] = [
   { key: 'books', name: BOOK_SERVICE.name, sends: BOOK_SERVICE.sends },
   { key: 'groceries', name: GROCERY_SERVICE.name, sends: GROCERY_SERVICE.sends },

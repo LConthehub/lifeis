@@ -3397,6 +3397,19 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 153,
+    name: "the owner's manual picked for a thing, from the Internet Archive",
+    statements: [
+      // One link for each thing: the Archive's own name for the manual (the address is made from it, thingManual.ts) and its title.
+      `CREATE TABLE item_manuals (
+        item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+        archive_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

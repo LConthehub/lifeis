@@ -147,6 +147,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 | Scan a book | The number under the barcode | Open Library |
 | Scan a grocery | The number under the barcode | Open Food Facts |
 | Scan a film, album or game (a Life Is the person hosts only) | The number under the barcode | MusicBrainz, then UPCitemdb |
+| Look for a thing's owner's manual (a Life Is the person hosts only) | The words in the search box, which start as its make and model | The Internet Archive (archive.org) |
 | Import a recipe from a web address | A request for that one page | The site the person named |
 | Weather (a Life Is the person hosts only) | The town typed, then that place rounded to about half a mile | Open-Meteo |
 | Car recalls | Make, model and year of each car recorded | NHTSA (api.nhtsa.gov) |
@@ -160,7 +161,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 
 None of these goes to the developer, none carries a name, an account or an advertising ID, and each starts with
 the person's own choice on a screen that says what is sent and to whom. Film, music and game look-ups (TMDB,
-MusicBrainz and UPCitemdb) and weather are not offered in the phone app keeping its own data.
+MusicBrainz and UPCitemdb), owner's manual look-ups (the Internet Archive) and weather are not offered in the phone app keeping its own data.
 
 The judgment call (only for a Life Is the person hosts; the phone app keeping its own data has no weather): the weather forecast is fetched again each time Home opens, without a tap each time. Google's
 "specific user-initiated action" is narrower than "the person turned it on once". Two honest ways to answer:

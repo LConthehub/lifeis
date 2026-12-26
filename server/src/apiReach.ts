@@ -158,6 +158,7 @@ export const SHUT: Record<string, string> = {
   'GET things/items/:id/sharing': SHARING, 'PUT things/items/:id/sharing': SHARING,
   'GET things/items/:id/links': 'a link can lead to any part, guns among them', 'POST things/items/:id/links': 'a link can lead to any part, guns among them',
   'DELETE things/items/:id/links/:n': 'a link can lead to any part, guns among them',
+  'GET things/items/:id/manual': OUTSIDE, 'GET things/items/:id/manual/find': OUTSIDE, 'PUT things/items/:id/manual': OUTSIDE, 'DELETE things/items/:id/manual': OUTSIDE,
   'GET things/packing': GUNS, 'POST things/packing/boxes': GUNS, 'PUT things/packing/boxes/:id': GUNS, 'DELETE things/packing/boxes/:id': GUNS,
   'POST things/packing/boxes/:id/unpack': GUNS,
   'GET things/upkeep/turns': "a list of other people's chores, for the Upkeep page",

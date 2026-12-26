@@ -40,6 +40,10 @@ The phone apps with these changes are version 1.0.12. The Home Assistant integra
 - **Day counts**, a chip on Routines: how long since a day ("Haircut, 6 weeks ago") or until one ("12 days until Beach trip").
   **Again today** sets one to today, with undo. Just for you unless you share it. A small card shows on Home once you have
   one. (Migration 151.)
+- **Find the manual**, on a thing that has a model: look for its owner's manual at the Internet Archive, pick one, and its
+  link stays on the thing. Off until you turn on **Owner's manual lookups** in Settings, Connections. It sends the words in
+  the search box, which start as the make and model, and nothing else. Never for guns or ammunition. Only on a Life Is you
+  host: the phone app keeping things on the phone has no search, and shows a link already kept. (Migration 153.)
 - **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
   Kids add and change their own. A thing you bought can go straight into Things.
 - **Meters**, on House Manual: log what the power, water and gas meters say, see how much you use a day, and get a quiet

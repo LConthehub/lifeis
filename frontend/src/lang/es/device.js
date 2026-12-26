@@ -51,6 +51,7 @@ export default {
   "Couldn't reach {server}": 'No se pudo llegar a {server}',
   // device/answer.js
   'Weather is not in the phone app': 'El clima no está en la app del teléfono',
+  "Owner's manual lookups are not in the phone app": 'La búsqueda de manuales del fabricante no está en la app del teléfono',
   'Film, music and game lookups are not in the phone app': 'La búsqueda de películas, música y juegos no está en la app del teléfono',
   "There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own.": 'No hay cuentas ni contraseñas cuando Life Is guarda todo en este dispositivo. Su cerradura es la del propio dispositivo.',
   'Choose the backup file': 'Elige el archivo de la copia de seguridad',
