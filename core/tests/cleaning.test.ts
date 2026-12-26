@@ -4,7 +4,8 @@ import type { Db } from '../src/db.ts';
 import { home } from '../src/home.ts';
 import { LATEST, migrate } from '../src/migrations.ts';
 import { routines } from '../src/routines.ts';
-import { cleaningJobs, isCleaning, turnAfter, upkeep, type Upkeep } from '../src/upkeep.ts';
+import { turnAfter } from '../src/turnKeys.ts';
+import { cleaningJobs, isCleaning, upkeep, type Upkeep } from '../src/upkeep.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -61,7 +62,7 @@ describe('the cleaning set', () => {
 
 describe('chores that take turns', () => {
   it('steps along the list, and starts at the first when nobody has it', () => {
-    expect([turnAfter(['m1', 'u2', 'm3'], 'm1'), turnAfter(['m1', 'u2', 'm3'], 'm3'), turnAfter(['m1', 'u2'], null), turnAfter(['m1', 'u2', 'm3'], 'm1', -1)]).toEqual(['u2', 'm1', 'm1', 'm3']);
+    expect([turnAfter(['m1', 'u2', 'm3'], 'm1'), turnAfter(['m1', 'u2', 'm3'], 'm3'), turnAfter(['m1', 'u2'], null), turnAfter(['m1', 'u2', 'm3'], 'm1', new Set(['m1', 'm3']))]).toEqual(['u2', 'm1', 'm1', 'm3']);
   });
 
   it('go to the next person only when done, and back again when that is taken back', async () => {

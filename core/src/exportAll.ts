@@ -38,7 +38,7 @@ import { recipeKey } from './recipeFiles.ts';
 import { hasPaperNumber, restoreCare } from './care.ts';
 import { foodById } from './nutrition.ts';
 import type { Label } from './nutritionLabel.ts';
-import { turnKeys } from './turnKeys.ts';
+import { giveTurn, turnKeys } from './turnKeys.ts';
 import { restoreMedicine } from './medicines.ts';
 import { daysAsText, daysFromText, MAX_STEPS, MAX_TIMES, NO_NUMBERS, tidyNumbers, type StepRule } from './routines.ts';
 import { cut, linesAsText, splitLines } from './recipeText.ts';
@@ -683,7 +683,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     if (r.item_id !== null) readingOf.set(`i${r.item_id}`, r.value as number);
     if (r.job_id !== null) readingOf.set(`j${r.job_id}`, r.value as number);
   }
-  const done = await all(`SELECT d.job_id, d.day, d.reading, d.minutes, d.cost_cents, d.points, d.note, COALESCE(d.done_name, u.username) AS who
+  const done = await all(`SELECT d.job_id, d.day, d.reading, d.minutes, d.cost_cents, d.points, d.note, d.turn_of, COALESCE(d.done_name, u.username) AS who
     FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id LEFT JOIN users u ON u.id = d.done_by WHERE j.owner_id = ? ORDER BY d.job_id, d.day, d.id`);
   const tools = await all('SELECT t.job_id, i.name FROM upkeep_tools t JOIN items i ON i.id = t.item_id JOIN upkeep_jobs j ON j.id = t.job_id WHERE j.owner_id = ? ORDER BY t.job_id, t.sort_order');
   const supplies = await all('SELECT s.job_id, i.name, s.quantity, s.unit FROM upkeep_supplies s JOIN items i ON i.id = s.item_id JOIN upkeep_jobs j ON j.id = s.job_id WHERE j.owner_id = ? ORDER BY s.job_id, s.sort_order, s.id');
@@ -691,14 +691,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     FROM upkeep_jobs j LEFT JOIN items it ON it.id = j.item_id LEFT JOIN pets p ON p.id = j.pet_id LEFT JOIN users u ON u.id = j.assigned_to
     LEFT JOIN household_members m ON m.id = j.assigned_member WHERE j.owner_id = ? ORDER BY j.name COLLATE NOCASE, j.id`);
   const jobName = new Map(jobs.map((j) => [j.id as number, j]));
-  // The people a chore takes turns between, by name, in order.
+  // The people a chore takes turns between, by name, in order. A sign-in says so, as a household member can have the same name.
   const turnNames = new Map<string, string>();
-  for (const key of new Set(jobs.flatMap((j) => turnKeys(j.turns as string | null)))) {
+  for (const key of new Set([...jobs.flatMap((j) => turnKeys(j.turns as string | null)), ...done.map((d) => str(d.turn_of)).filter(Boolean)])) {
     const found = await q.get<{ name: string }>(key.startsWith('m') ? 'SELECT name FROM household_members WHERE id = ?' : 'SELECT username AS name FROM users WHERE id = ?', [Number(key.slice(1))]);
-    if (found) turnNames.set(key, found.name);
+    if (found) turnNames.set(key, key.startsWith('u') ? `${found.name}${SIGN_IN}` : found.name);
   }
   out.csv('upkeep.csv',
-    ['Job', 'Kind', 'Activity', 'For this thing', 'Its place', 'For this pet', 'Repeats every', 'Repeats every (unit)', 'Or every (miles, hours)', 'Counted in', 'First due', 'Last done', 'Next due', 'Amount', 'Points', 'Pays by itself', 'Assigned to (sign-in)', 'Assigned to (household)', 'Steps', 'Notes', 'Tools', 'Supplies', 'The landlord’s job', 'Asked the landlord on', 'Fixed on', 'Made on', 'Takes turns'],
+    ['Job', 'Kind', 'Activity', 'For this thing', 'Its place', 'For this pet', 'Repeats every', 'Repeats every (unit)', 'Or every (miles, hours)', 'Counted in', 'First due', 'Last done', 'Next due', 'Amount', 'Points', 'Pays by itself', 'Assigned to (sign-in)', 'Assigned to (household)', 'Steps', 'Notes', 'Tools', 'Supplies', 'The landlord’s job', 'Asked the landlord on', 'Fixed on', 'Made on', 'Takes turns', 'Turn given by hand on'],
     jobs.map((j) => {
       const mine = done.filter((d) => d.job_id === j.id);
       const last = mine.length ? { day: str(mine[mine.length - 1]!.day), reading: num(mine[mine.length - 1]!.reading) } : null;
@@ -711,11 +711,11 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
         tools.filter((t) => t.job_id === j.id).map((t) => str(t.name)).join('; '),
         supplies.filter((s) => s.job_id === j.id).map((s) => `${str(s.name)} | ${str(s.quantity)} | ${str(s.unit)}`).join('\n'),
         yes(j.landlord), str(j.asked_on), str(j.fixed_on), str(j.made_on),
-        turnKeys(j.turns as string | null).map((k) => turnNames.get(k)).filter(Boolean).join('; '),
+        turnKeys(j.turns as string | null).map((k) => turnNames.get(k)).filter(Boolean).join('; '), str(j.turn_from),
       ];
     }));
-  out.csv('upkeep-history.csv', ['Job', 'For this pet', 'Done on', 'Done by', 'Reading', 'Minutes', 'Cost', 'Points', 'Notes'],
-    done.map((d) => { const j = jobName.get(d.job_id as number)!; return [str(j.name), str(j.pet), str(d.day), str(d.who), str(d.reading), str(d.minutes), dollars(d.cost_cents), str(d.points), str(d.note)]; }));
+  out.csv('upkeep-history.csv', ['Job', 'For this pet', 'Done on', 'Done by', 'Reading', 'Minutes', 'Cost', 'Points', 'Notes', 'Whose turn it was'],
+    done.map((d) => { const j = jobName.get(d.job_id as number)!; return [str(j.name), str(j.pet), str(d.day), str(d.who), str(d.reading), str(d.minutes), dollars(d.cost_cents), str(d.points), str(d.note), turnNames.get(str(d.turn_of)) ?? '']; }));
   const earned = new Map((await all(`SELECT d.done_member AS id, COUNT(*) AS n, COALESCE(SUM(d.points), 0) AS points FROM upkeep_done d
     JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.owner_id = ? AND d.done_member IS NOT NULL GROUP BY d.done_member`)).map((r) => [r.id as number, r]));
   out.csv('household.csv', ['Name', 'Chores done', 'Points earned', 'Shared by the whole household'],
@@ -1416,6 +1416,8 @@ function shownWhen(text: string): string | null {
     return JSON.stringify({ field: found.field.slice(0, 60), is: (found.is as string[]).slice(0, 20).map((v) => v.slice(0, 60)) });
   } catch { return null; }
 }
+/** What comes after a sign-in's name where household members are named too ("Takes turns"). */
+const SIGN_IN = ' (sign-in)';
 const listOf = (text: string): string[] => text.split(/[;\n]/).map((s) => s.trim()).filter(Boolean);
 
 // ---------- what a download holds ----------
@@ -2578,6 +2580,25 @@ ${made}`;
       if (yesOf(cellOf(row, 'The landlord’s job'))) {
         await c.tx.run('UPDATE upkeep_jobs SET landlord = 1, asked_on = ?, fixed_on = ? WHERE id = ?', [dayOf(cellOf(row, 'Asked the landlord on')), dayOf(cellOf(row, 'Fixed on')), id]);
       }
+      // The people it takes turns between, in order. When the sign-in whose turn it was is not here, it is whoever came after them.
+      const turnKey = async (named: string) => {
+        if (!named.endsWith(SIGN_IN)) return `m${await memberFor(named)}`;
+        const user = people.get(named.slice(0, -SIGN_IN.length).toLowerCase());
+        return user === undefined ? null : `u${user}`;
+      };
+      const turnList = kind === 'chore' ? listOf(cellOf(row, 'Takes turns')) : [];
+      if (turnList.length >= 2) {
+        const keys: (string | null)[] = [];
+        for (const one of turnList) keys.push(await turnKey(one));
+        const turns = [...new Set(keys.filter((k): k is string => k !== null))];
+        if (turns.length < turnList.length) lost = true;
+        if (turns.length >= 2) await c.tx.run('UPDATE upkeep_jobs SET turns = ?, turn_from = ? WHERE id = ?', [JSON.stringify(turns), dayOf(cellOf(row, 'Turn given by hand on')), id]);
+        if (assignedTo === null && !member) {
+          const at = turnList.findIndex((one) => one.toLowerCase() === `${signin}${SIGN_IN}`.toLowerCase());
+          const next = [...keys.slice(at + 1), ...keys.slice(0, at + 1)].find((k) => k !== null);
+          if (next) await giveTurn(c.tx, id, next);
+        }
+      }
       for (const [i, tool] of listOf(cellOf(row, 'Tools')).entries()) {
         const toolId = things.get(labelKey(tool));
         if (toolId === undefined) { lost = true; continue; }
@@ -2598,8 +2619,8 @@ ${made}`;
         const who = clean(cellOf(h, 'Done by'), 80);
         const minutes = wholeOf(cellOf(h, 'Minutes'));
         const hp = wholeOf(cellOf(h, 'Points'));
-        await c.tx.run('INSERT INTO upkeep_done (job_id, day, done_member, done_name, reading, minutes, cost_cents, points, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [id, day, who ? members.get(labelKey(who)) ?? null : null, who, numberOf(cellOf(h, 'Reading')), minutes !== null && minutes >= 0 ? minutes : null, centsOf(cellOf(h, 'Cost')), hp, clean(h.notes, 1000), c.at]);
+        await c.tx.run('INSERT INTO upkeep_done (job_id, day, done_member, done_name, reading, minutes, cost_cents, points, note, created_at, turn_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, day, who ? members.get(labelKey(who)) ?? null : null, who, numberOf(cellOf(h, 'Reading')), minutes !== null && minutes >= 0 ? minutes : null, centsOf(cellOf(h, 'Cost')), hp, clean(h.notes, 1000), c.at, turnList.length >= 2 && cellOf(h, 'Whose turn it was') ? await turnKey(cellOf(h, 'Whose turn it was')) ?? '' : '']);
       }
       if (lost) d.unlinked += 1;
       d.fresh += 1;

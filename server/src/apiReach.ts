@@ -70,7 +70,7 @@ export const OPEN = new Set<string>([
   'GET things/upkeep', 'GET things/upkeep/people', 'GET things/upkeep/members', 'GET things/upkeep/scores', 'GET things/upkeep/chart',
   'GET things/upkeep/starters', 'GET things/upkeep/sets', 'POST things/upkeep/sets',
   'POST things/upkeep', 'GET things/upkeep/:id', 'PUT things/upkeep/:id', 'DELETE things/upkeep/:id', 'POST things/upkeep/:id/done',
-  'POST things/upkeep/:id/reading', 'DELETE things/upkeep/done/:id',
+  'PUT things/upkeep/:id/turn', 'POST things/upkeep/:id/reading', 'DELETE things/upkeep/done/:id',
   // pets
   'GET things/pets', 'POST things/pets', 'GET things/pets/:id', 'PUT things/pets/:id', 'DELETE things/pets/:id',
   'GET things/pets/:id/care', 'POST things/pets/:id/care', 'POST things/pets/:id/weights', 'DELETE things/pets/weights/:id',

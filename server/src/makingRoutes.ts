@@ -400,12 +400,14 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
         status: 201,
         json: await jobs(c).done(c.id, {
           day: read.maybeText(c.body, 'day'), reading: read.maybeNumber(c.body, 'reading'), minutes: read.maybeWhole(c.body, 'minutes'),
-          cost_cents: read.maybeWhole(c.body, 'cost_cents'), note: read.maybeText(c.body, 'note'), by_member: read.maybeWhole(c.body, 'by_member'),
+          cost_cents: read.maybeWhole(c.body, 'cost_cents'), note: read.maybeText(c.body, 'note'), by_member: read.maybeWhole(c.body, 'by_member'), by_user: read.maybeWhole(c.body, 'by_user'),
           by_me: read.yesNo(c.body, 'by_me', false),
           spend: spend ? { category_id: read.maybeWhole(spend, 'category_id') } : null,
         }),
       };
     }],
+    // Whose turn it is now, put right by hand. The order stays.
+    ['PUT', at('things/upkeep/:id/turn'), async (c) => ({ json: await jobs(c).setTurn(c.id, read.text(c.body, 'who')) })],
     ['POST', at('things/upkeep/:id/reading'), async (c) => {
       const value = read.maybeNumber(c.body, 'value');
       if (value === null) throw notUnderstood('value');
