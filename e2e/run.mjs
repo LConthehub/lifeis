@@ -39,11 +39,13 @@ const SUITE = [
   { specs: ['name-it-now'] },
   { specs: ['house-wishlist'] },
   { specs: ['meters'] },
+  { specs: ['day-counts'] },
   { specs: ['job-finish'] },
   { specs: ['whats-new'] },
   { specs: ['fill-a-place', 'gear-and-copy-history'], online: true },
   { specs: ['upkeep'] },
   { specs: ['cleaning'] },
+  { specs: ['chore-turns'] },
   { specs: ['household'] },
   // Its own data folder, so the walk-through can add the copies an older Life Is with separate sign-ins would have left.
   { specs: ['household-people'], env: { DATA_DIR: path.join(tmpdir(), 'lifeis-e2e-household-people') } },

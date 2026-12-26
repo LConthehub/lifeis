@@ -15,7 +15,8 @@ import { NAME_SETTING, shown } from './displayName.ts';
 import { familySettings, saveFamilySettings, type FamilyScreenSettings } from './familySettings.ts';
 import { isInCharge } from './household.ts';
 import { Problem } from './problem.ts';
-import { addDays, clean, dayOrNull, stamp, zoneKnown, zoneNow, type Clock } from './small.ts';
+import { addDays, clean, dayOrNull, stamp, todayOf, zoneKnown, zoneNow, type Clock } from './small.ts';
+import { leaveTurns } from './turnKeys.ts';
 
 /** The outside services a kid can have, and the setting each look-up reads (see lookups.ts). */
 const LOOKUP_SWITCH: Record<string, string> = { books: 'lookup_books', groceries: 'lookup_groceries', titles: 'lookup_titles' };
@@ -175,7 +176,10 @@ export function signins(db: Db, viewer: number, clock: Clock) {
         const checked = await signInDay(tx, id, day, clock());
         const over = hasEnded(day, checked) || hasEnded(day, here);
         await tx.run('UPDATE users SET ends_on = ? WHERE id = ?', [over && !hasEnded(day, checked) ? addDays(checked, -1) : day, id]);
-        if (over) await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
+        if (over) {
+          await leaveTurns(tx, `u${id}`, todayOf(clock));
+          await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
+        }
       });
     },
 

@@ -13,6 +13,9 @@ it('marks everyone who was here before the update, and nobody who comes after', 
   // Back to the version before the notes, then the update again.
   expect(MIGRATIONS.some((m) => m.number === 149)).toBe(true);
   for (const table of ['meter_seen', 'meter_readings', 'meters']) await db.run(`DROP TABLE ${table}`);
+  await db.run('DROP TABLE day_counters');
+  await db.run('ALTER TABLE upkeep_done DROP COLUMN turn_of');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turn_from');
   await db.run('PRAGMA user_version = 148');
   await migrate(db);
   const fresh = (await db.run(add, ['bob'])).lastId;

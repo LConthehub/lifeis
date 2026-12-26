@@ -3336,6 +3336,33 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    number: 150,
+    name: 'chores that take turns: whose turn each time finished, and since when the turn is theirs',
+    statements: [
+      // Both are explained at the top of turnKeys.ts. Every time done before this gets '' (settled): it is not known whose turn it was.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turn_from TEXT`,
+      `ALTER TABLE upkeep_done ADD COLUMN turn_of TEXT DEFAULT ''`,
+    ],
+  },
+  {
+    number: 151,
+    name: 'day counts: how long since a day, or until one',
+    statements: [
+      // A name and a day (dayCounters.ts). `just_me` starts at 1: only its maker sees it until they share it. `day_before` is the day
+      // it had before "Again today", kept for Undo.
+      `CREATE TABLE day_counters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        day TEXT NOT NULL,
+        day_before TEXT,
+        just_me INTEGER NOT NULL DEFAULT 1 CHECK(just_me IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_day_counters_owner ON day_counters(owner_id)`,
+    ],
+  },
+  {
     number: 152,
     name: 'meters: what the power, water and gas meters at home say',
     statements: [
