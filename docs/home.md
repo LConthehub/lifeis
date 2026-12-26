@@ -63,7 +63,7 @@ intro: Life Is is built so that nobody else holds your household.
 <!-- Cards: title | text -->
 - On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a server you run yourself. There is no Life Is cloud, so nobody else holds a copy.
 - Nothing leaves unless you say | Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.
-- No ads, no tracking | No ads, ever. This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the [privacy policy](privacy): it's short.
+- No ads, ever | Life Is has no ads and no tracking or analytics of its own. This website loads nothing from anywhere else and sets no cookies. The Android app includes Google's own purchase and AI code, which reports to Google how it is running. The [privacy policy](privacy) says what.
 - Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so an AI app that can use one can work with the parts you pick.
 
 ## price

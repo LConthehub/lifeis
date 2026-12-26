@@ -37,7 +37,9 @@ The things that can reach outside:
 | Single sign-on (on a Life Is you run) | Only while someone signs in with it: the one-time code from that sign-in, Life Is's client ID and secret, and its web address, to the sign-in provider the admin chose. See [Get started](getting-started.html#single-sign-on) |
 | Reading your bank | Only on a Life Is you run, and only when you press Read now. Your setup token once, then a read-only request for the accounts you chose. Nothing of yours is sent. See [Reading your bank](bank-reading.html) |
 
-All of them are in **Settings**, under **Connections**, **AI** and **Your own tools**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
+One more thing reaches outside in the Android app, and it is not Life Is's doing. The app from Google Play is built with Google's own code for the purchase and for the phone's built-in AI. That code tells Google how it is running, by itself, and there is no switch for it. Your records are not part of what it sends. The [privacy policy](../privacy) says what it sends. A Life Is you run has none of that code.
+
+All the others are in **Settings**, under **Connections**, **AI** and **Your own tools**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
 
 ## What this app sends
 
