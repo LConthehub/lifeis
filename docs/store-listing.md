@@ -70,7 +70,7 @@ good, so it changes in Play Console on the day the update goes out, and not befo
 
     YOURS, AND ONLY YOURS
 
-    • Open it and start. No accounts. No advertising. Life Is has no tracking or analytics of its own.
+    • Open it and start. No advertising. Life Is has no tracking or analytics of its own.
     • Everything is stored on your phone, encrypted with a key that never leaves it.
     • Backups are files you make and keep wherever you like, locked with a passphrase only you know.
     • Life Is has no servers of its own. Nobody else can read what you keep.
