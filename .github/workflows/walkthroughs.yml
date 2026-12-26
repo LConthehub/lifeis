@@ -7,11 +7,17 @@ name: Walk-throughs
 # When it runs: on a push to a branch whose name starts with "release-", and by hand once this file is on main
 # (Actions, "Walk-throughs", "Run workflow").
 #
-# Not run here: the ones that need the internet, the mail server or the photo library, and every screen size
-# (see the flags at the top of e2e/run.mjs).
+# Not run here unless asked: the ones that look things up on the internet, and every screen size. Check "extra" when
+# starting it by hand and an eleventh computer runs those five. Never run here: mail and the photo library, which need
+# stand-ins only the Docker test setup has (see the flags at the top of e2e/run.mjs).
 
 on:
   workflow_dispatch:
+    inputs:
+      extra:
+        description: "Also the walk-throughs that use the internet, and every screen size"
+        type: boolean
+        default: false
   push:
     branches:
       - "release-**"
@@ -115,6 +121,53 @@ jobs:
         if: failure()
         with:
           name: shots-${{ matrix.part }}
+          retention-days: 3
+          path: |
+            walk.log
+            e2e/shots
+
+  # Only when "extra" is checked: the five walk-throughs the ten parts leave out and GitHub can still run.
+  extra:
+    if: ${{ inputs.extra }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    name: internet and screen sizes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - uses: actions/download-artifact@v4
+        with:
+          name: pages
+          path: frontend
+      - name: Walk through
+        run: |
+          set -o pipefail
+          node e2e/run.mjs fill-a-place gear-and-copy-history home barcode-lookups screen-sizes 2>&1 | tee walk.log
+      - name: Say what happened
+        if: always()
+        run: |
+          [ -f walk.log ] || exit 0
+          grep -E '^✗|^ +FAIL' walk.log | head -9 | cut -c1-600 | sed -e 's/%/%25/g' | while IFS= read -r line; do
+            echo "::error title=Walk-through::$line"
+          done
+          echo "::notice title=Internet and screen sizes::$(grep -E 'checks passed' walk.log | tail -1)"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: shots-extra
           retention-days: 3
           path: |
             walk.log
