@@ -175,6 +175,7 @@ export default {
   'Taxable': 'Con impuesto',
   'Treat': 'Capricho',
   'Next trip': 'Próxima compra',
+  'Save for later': 'Guardar para después',
   'Take {name} off the list': 'Quitar {name} de la lista',
   'Take off': 'Quitar',
   'Dismiss the note about {name}': 'Descartar la nota sobre {name}',
@@ -208,7 +209,7 @@ export default {
   // The next trip and wishlists.
   'The next-trip list': 'La lista de la próxima compra',
   "Kept off today's list. They join the list once this trip is done.": 'Fuera de la lista de hoy. Entran cuando termines esta compra.',
-  'Nothing yet. Tap "Next trip" on a line, or type something below.': 'Nada aún. Toca "Próxima compra" en una línea o escribe algo abajo.',
+  'Nothing yet. Tap "Save for later" on a line, or type something below.': 'Nada aún. Toca "Guardar para después" en una línea o escribe algo abajo.',
   'Put on the list now': 'Poner en la lista ya',
   'Take {name} off the next-trip list': 'Quitar {name} de la próxima compra',
   'Sale ended {day}': 'La oferta acabó el {day}',

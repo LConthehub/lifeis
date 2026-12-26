@@ -171,6 +171,7 @@ export default {
   'Taxable': 'С налогом',
   'Treat': 'Вкусность',
   'Next trip': 'В другой раз',
+  'Save for later': 'Отложить',
   'Take {name} off the list': 'Убрать из списка: {name}',
   'Take off': 'Убрать',
   'Dismiss the note about {name}': 'Скрыть заметку: {name}',
@@ -204,7 +205,7 @@ export default {
   // The next trip and wishlists.
   'The next-trip list': 'Список на следующий раз',
   "Kept off today's list. They join the list once this trip is done.": 'Не в сегодняшнем списке. Вернутся после этого похода.',
-  'Nothing yet. Tap "Next trip" on a line, or type something below.': 'Пока пусто. Нажмите «В другой раз» у товара или впишите ниже.',
+  'Nothing yet. Tap "Save for later" on a line, or type something below.': 'Пока пусто. Нажмите «Отложить» у товара или впишите ниже.',
   'Put on the list now': 'В список сейчас',
   'Take {name} off the next-trip list': 'Убрать из списка на следующий раз: {name}',
   'Sale ended {day}': 'Скидка кончилась {day}',

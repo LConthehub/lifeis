@@ -171,6 +171,7 @@ export default {
   'Taxable': 'Vergili',
   'Treat': 'Kaçamak',
   'Next trip': 'Sonraki sefer',
+  'Save for later': 'Sonraya sakla',
   'Take {name} off the list': 'Listeden çıkar: {name}',
   'Take off': 'Çıkar',
   'Dismiss the note about {name}': 'Notu kapat: {name}',
@@ -204,7 +205,7 @@ export default {
   // The next trip and wishlists.
   'The next-trip list': 'Sonraki alışveriş listesi',
   "Kept off today's list. They join the list once this trip is done.": 'Bugünün listesinde değil. Bu alışveriş bitince listeye gelir.',
-  'Nothing yet. Tap "Next trip" on a line, or type something below.': 'Henüz boş. Bir satırda "Sonraki sefer"e dokunun ya da aşağıya yazın.',
+  'Nothing yet. Tap "Save for later" on a line, or type something below.': 'Henüz boş. Bir satırda "Sonraya sakla"ya dokunun ya da aşağıya yazın.',
   'Put on the list now': 'Şimdi listeye al',
   'Take {name} off the next-trip list': 'Sonraki listeden çıkar: {name}',
   'Sale ended {day}': 'İndirim bitti: {day}',

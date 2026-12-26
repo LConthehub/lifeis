@@ -355,7 +355,7 @@ export default function Groceries() {
                       {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
                       {g.note && <span className="block text-xs text-gray-400"><NoteText of={sayIt(g.note)} /></span>}
                       {needOf(g)?.meals.length > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-needed-for={g.label}>{forMeals(needOf(g).meals)}</span>}
-                      {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Next trip')}</button>}
+                      {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Save for later')}</button>}
                       {atHome(g) && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
                           {homeNote(atHome(g).note)}
@@ -660,7 +660,7 @@ export default function Groceries() {
         <section className={cardClass} data-next-trip aria-label={t('The next-trip list')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Next trip')}{next.items.length > 0 ? ` (${next.items.length})` : ''}</h2>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Kept off today's list. They join the list once this trip is done.")}</p>
-          {next.items.length === 0 ? <p className="mt-2 text-sm text-gray-400 dark:text-life-400">{t('Nothing yet. Tap "Next trip" on a line, or type something below.')}</p> : (
+          {next.items.length === 0 ? <p className="mt-2 text-sm text-gray-400 dark:text-life-400">{t('Nothing yet. Tap "Save for later" on a line, or type something below.')}</p> : (
             <ul className="mt-1 divide-y divide-life-50 dark:divide-life-700">
               {next.items.map((it) => {
                 const sale = it.sale || shop.next_deals?.[it.id] || null;
