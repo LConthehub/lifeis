@@ -3335,6 +3335,15 @@ export const MIGRATIONS: Migration[] = [
       `INSERT OR IGNORE INTO user_settings (user_id, key, value) SELECT id, 'whats_new', 'before' FROM users`,
     ],
   },
+  {
+    number: 150,
+    name: 'chores that take turns: whose turn each time finished, and since when the turn is theirs',
+    statements: [
+      // Both are explained at the top of turnKeys.ts. Every time done before this gets '' (settled): it is not known whose turn it was.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turn_from TEXT`,
+      `ALTER TABLE upkeep_done ADD COLUMN turn_of TEXT DEFAULT ''`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

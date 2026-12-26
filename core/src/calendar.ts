@@ -203,7 +203,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       // Upkeep due: on the day it comes round, and anything late on today.
       for (const { day, job } of await upkeep(db, owner, clock).dueBetween(start, days)) {
         const late = lateWords(job, todayOf(clock));
-        const who = job.assigned_to && job.assigned_to.id !== owner ? job.assigned_to.name : !job.mine ? `for ${job.owner}` : null;
+        const who = job.member ? job.member.name : job.assigned_to && job.assigned_to.id !== owner ? job.assigned_to.name : !job.mine ? `for ${job.owner}` : null;
         entries.push({ kind: 'upkeep', day, time: null, title: job.name, detail: [late ?? (job.item ? job.item.name : null), who].filter(Boolean).join(' · ') || null, link: `/things/upkeep/${job.id}`, id: null });
       }
 

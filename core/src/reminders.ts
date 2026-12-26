@@ -209,7 +209,8 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         const when = late ? late[0]!.toLowerCase() + late.slice(1)
           : d.days_left !== null && d.days_left > 0 && ((d.state === 'due' && j.kind === 'renewal') || d.days_left <= 3) ? `due in ${plural(d.days_left, 'day')}`
           : d.state === 'due' ? 'due today' : `due in ${d.reading_left!.toLocaleString('en')}${j.reading_unit ? ` ${j.reading_unit}` : ''}`;
-        const who = j.assigned_to && j.assigned_to.id !== owner ? `${j.assigned_to.name} usually does it` : null;
+        const who = j.turns ? (j.assigned_to?.id === owner ? 'your turn' : `${(j.member ?? j.assigned_to)?.name ?? ''}'s turn`)
+          : j.assigned_to && j.assigned_to.id !== owner ? `${j.assigned_to.name} usually does it` : null;
         lines.push({ kind: 'upkeep', icon: '🔧', title: j.name, detail: [when, who].filter(Boolean).join(' · '), link: `/things/upkeep/${j.id}`, urgent: d.state !== 'soon' });
       }
     }
