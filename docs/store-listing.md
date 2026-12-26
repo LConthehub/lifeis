@@ -126,6 +126,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 | --- | --- | --- |
 | Scan a book | The number under the barcode | Open Library |
 | Scan a grocery | The number under the barcode | Open Food Facts |
+| Look for a thing's owner's manual | The words in the search box, which start as its make and model | The Internet Archive (archive.org) |
 | Scan a film, album or game (a Life Is the person hosts only) | The number under the barcode | MusicBrainz, then UPCitemdb |
 | Import a recipe from a web address | A request for that one page | The site the person named |
 | Weather (a Life Is the person hosts only) | The town typed, then that place rounded to about half a mile | Open-Meteo |

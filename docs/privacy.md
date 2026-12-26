@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 23 December 2026
+Last updated: 26 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -47,6 +47,7 @@ These work in the phone app, and on a Life Is you host too.
 | Turn on the weather (a Life Is you host, never the phone app keeping things on the phone) | Open-Meteo | The town name you type, then the rounded position (to about half a mile) of the place you pick |
 | Scan a book's barcode | Open Library | The number under the barcode |
 | Scan a grocery's barcode | Open Food Facts | The number under the barcode |
+| Tap **Find the manual** on a thing, then **Search** | The Internet Archive (archive.org) | The words in the search box. They start as the thing's make and model, and you can change them first. Nothing else about the thing. Never for guns or ammunition |
 | Scan the barcode of a film, album or game (a Life Is you host, never the phone app keeping things on the phone) | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
@@ -56,7 +57,7 @@ These work in the phone app, and on a Life Is you host too.
 
 One more way to use an AI sends nothing from Life Is itself. **Dinners from my AI app** and **List what's on a shelf** write a request on your device and let you read every word of it. A dinner request holds the days with no dinner. It holds your pantry and your recipe names only if you check them, and anything you type. A shelf request holds nothing from your Life Is. Nothing goes anywhere until you share or copy the request to an AI app yourself. Then it goes to the app you pick and the company that makes it, which may keep it, and that company's own privacy policy covers it. You paste the answer back, and it is read on your own Life Is.
 
-The assistant, the weather, barcode look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
+The assistant, the weather, barcode look-ups, owner's manual look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
 
 ### Connections offered only on a Life Is you host
 

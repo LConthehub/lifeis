@@ -22,6 +22,7 @@ The things that can reach outside:
 | What | Sends |
 |---|---|
 | Barcode look-ups | The number under the barcode, and nothing else |
+| Owner's manual look-ups | The words in the search box, which start as the thing's make and model, to the Internet Archive. Nothing else about the thing. See [Find the owner's manual](home.html#find-the-owners-manual) |
 | The weather (on a Life Is you run) | The town you type, then the place you pick, rounded to about half a mile |
 | A recipe from a website | A request for that one page |
 | Car recall checks | The make, model and year of each car, to the U.S. traffic safety agency (NHTSA) |

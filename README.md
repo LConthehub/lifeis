@@ -167,6 +167,9 @@ each off until you turn it on, each saying exactly what it sends:
   key). It is sent the number under the barcode and nothing else. Scanning works without it.
 - **Looking a book up when you scan it**, from [Open Library](https://openlibrary.org) (no account, no key). It is
   sent the number under the book's barcode and nothing else; what comes back is yours to check before saving.
+- **Finding a thing's owner's manual**, from the [Internet Archive](https://archive.org) (no account, no key). It is sent
+  the words in the search box, which start as the thing's make and model, and nothing else about it. It never looks up
+  guns or ammunition.
 - **Photos from your own Immich**, linked to plans and memories without copying them. Life Is asks your Immich
   which photos were taken on a plan's days and fetches the ones shown; a plan keeps only which photo it is. The
   key needs two permissions, `asset.read` and `asset.view`, and nothing in Immich is changed.
