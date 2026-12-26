@@ -656,7 +656,7 @@ it('a kid sign-in sees the collection and checks a copy out to themselves, but n
 });
 
 // ---------- helpers see only what is given to them ----------
-it('a chore that takes turns: a kid and a helper each pass it on once, an adult takes it back, and only the adult whose chore it is sets whose turn it is', async () => {
+it('a chore that takes turns: a kid and a helper each pass it on once, an adult takes it back, and any adult sets whose turn it is, but no kid, helper or family screen', async () => {
   const { owner, hank, charlie, helperId } = await household();
   const chore = (await owner.post('/api/things/upkeep', { name: 'Feed the cat', kind: 'chore', every_n: 1, every_unit: 'day', turns: [`m${charlie.id}`, `u${helperId}`] })).json.id as number;
   expect((await owner.put(`/api/household/signins/${helperId}`, { parts: ['things/upkeep'] })).status).toBe(200);
@@ -665,7 +665,23 @@ it('a chore that takes turns: a kid and a helper each pass it on once, an adult 
   const loretta = await signedIn('loretta');
   const whose = async () => { const j = (await owner.get(`/api/things/upkeep/${chore}`)).json; return j.member?.name ?? j.assigned_to?.name; };
   expect(await whose()).toBe('Charlie');
-  for (const v of [kid, loretta, hank]) expect((await v.put(`/api/things/upkeep/${chore}/turn`, { who: `u${helperId}` })).status).toBeGreaterThanOrEqual(403);
+  expect((await owner.post('/api/household/signins', { kind: 'family', username: 'kitchen', password: PASSWORD })).status).toBe(201);
+  const screen = await signedIn('kitchen');
+  for (const v of [kid, loretta, screen]) {
+    expect((await v.put(`/api/things/upkeep/${chore}/turn`, { who: `u${helperId}` })).status).toBe(403);
+    expect((await v.get('/api/things/upkeep/turns')).status).toBe(403);
+  }
+  expect(await whose()).toBe('Charlie');
+  // Hank is an adult who is not in the turns and does not see the chore otherwise: the turn alone, and it can be moved.
+  const only = ['assigned_to', 'id', 'member', 'name', 'owner', 'turn_only', 'turns'];
+  const listed = (await hank.get('/api/things/upkeep/turns')).json;
+  expect([listed.length, Object.keys(listed[0]).sort()]).toEqual([1, only]);
+  expect((await hank.get('/api/things/upkeep')).json).toEqual([]);
+  expect(Object.keys((await hank.get(`/api/things/upkeep/${chore}`)).json).sort()).toEqual(only);
+  const moved = await hank.put(`/api/things/upkeep/${chore}/turn`, { who: `u${helperId}` });
+  expect([moved.status, moved.json.assigned_to.name, Object.keys(moved.json).sort()]).toEqual([200, 'Loretta', only]);
+  expect((await hank.put(`/api/things/upkeep/${chore}/turn`, { who: `m${charlie.id}` })).status).toBe(200);
+  expect((await hank.put(`/api/things/upkeep/${chore}`, { name: 'Mine' })).status).toBe(404);
   expect(await whose()).toBe('Charlie');
 
   const first = await kid.post(`/api/things/upkeep/${chore}/done`, {});

@@ -160,6 +160,7 @@ export const SHUT: Record<string, string> = {
   'DELETE things/items/:id/links/:n': 'a link can lead to any part, guns among them',
   'GET things/packing': GUNS, 'POST things/packing/boxes': GUNS, 'PUT things/packing/boxes/:id': GUNS, 'DELETE things/packing/boxes/:id': GUNS,
   'POST things/packing/boxes/:id/unpack': GUNS,
+  'GET things/upkeep/turns': "a list of other people's chores, for the Upkeep page",
   'POST things/upkeep/members': HOUSEHOLD, 'PUT things/upkeep/members/:id': HOUSEHOLD, 'DELETE things/upkeep/members/:id': HOUSEHOLD,
   'PUT things/upkeep/points': MONEY, 'GET things/upkeep/allowance': MONEY, 'POST things/upkeep/allowance/paid': MONEY, 'DELETE things/upkeep/allowance/paid/:id': MONEY,
   'POST projects/:id/costs': MONEY, 'PUT projects/costs/:id': MONEY, 'DELETE projects/costs/:id': MONEY, 'POST projects/costs/:id/pay': MONEY,

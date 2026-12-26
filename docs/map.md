@@ -247,7 +247,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Routes: `server/src/makingRoutes.ts` (`/api/things/upkeep`)
 - Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done; the ready-made sets,
   among them Cleaning, made room by room by `cleaningJobs`; chores that take turns, kept as `upkeep_jobs.turns`,
-  migrations 146 and 150, with the rule in `core/src/turnKeys.ts`: passed on in `done`, given back in `undo`, set by hand in `setTurn`). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
+  migrations 146 and 150, with the rule in `core/src/turnKeys.ts`: passed on in `done`, given back in `undo`, set by hand in `setTurn` by any adult, who sees only the `TurnOnly` part of a chore that is not theirs). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
 - Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`, `choreTurns.test.ts`
 - Walk-throughs: `upkeep`, `cleaning`, `chore-turns`, `household`, `family`
 

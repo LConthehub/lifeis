@@ -256,6 +256,7 @@ export default function UpkeepPage() {
   const sel = useSelecting();
   const [scores, setScores] = useState(null);
   const [members, setMembers] = useState([]);
+  const [others, setOthers] = useState([]);         // other people's chores that take turns: only the turn
   const [didToday, setDidToday] = useState({});     // job id -> { rec: the record the tap just made, group: where the row sat, details: whether it was filled in }
   const [didError, setDidError] = useState('');
   const navigate = useNavigate();
@@ -263,6 +264,7 @@ export default function UpkeepPage() {
     axios.get('/api/things/upkeep', { params: { tag: tag || undefined } }).then(({ data }) => setJobs(data)).catch(() => setJobs([]));
     axios.get('/api/things/upkeep/scores').then(({ data }) => setScores(data)).catch(() => {});
     axios.get('/api/things/upkeep/members').then(({ data }) => setMembers(data)).catch(() => {});
+    axios.get('/api/things/upkeep/turns').then(({ data }) => setOthers(data)).catch(() => {});
   }, [tag]);
   useEffect(() => { load(); axios.get('/api/things/upkeep/starters').then(({ data }) => setStarters(data)).catch(() => {}); axios.get('/api/things/upkeep/sets').then(({ data }) => setSets(data)).catch(() => {}); }, [load]);
   if (!jobs) return null;
@@ -388,6 +390,22 @@ export default function UpkeepPage() {
           </section>
         );
       })}
+      {others.length > 0 && (!kind || kind === 'chore') && !tag && (
+        <section className={cardClass} aria-label={t('Other chores that take turns')} data-other-turns>
+          <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Other chores that take turns')}</h2>
+          <p className="text-xs text-gray-500 dark:text-life-300">{t('Tap one to change whose turn it is.')}</p>
+          <ul>
+            {others.map((j) => (
+              <li key={j.id}>
+                <Link to={`/things/upkeep/${j.id}`} className="flex min-h-11 flex-col justify-center py-1">
+                  <span className="break-words text-sm text-gray-800 underline dark:text-life-50">{j.name}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{t("{name}'s turn", { name: (j.member ?? j.assigned_to)?.name ?? '' })} · {t("{owner}'s job", { owner: j.owner })}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {sets.length > 0 && !kind && !tag && (
         <details className={cardClass} role="region" aria-label={t('Ready-made sets')} open={setsOpen ?? jobs.length === 0} onToggle={(e) => setSetsOpen(e.currentTarget.open)}>
           <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-life-800 dark:text-life-50">{t('Add a ready-made set')}</summary>
@@ -419,6 +437,24 @@ export default function UpkeepPage() {
   );
 }
 
+const turnKey = (job) => (job.member ? `m${job.member.id}` : `u${job.assigned_to?.id}`);
+/** "Sam's turn, then Ava". */
+const turnText = (job) => t("{name}'s turn, then {next}", { name: (job.member ?? job.assigned_to)?.name ?? '', next: job.turns[(job.turns.findIndex((x) => x.key === turnKey(job)) + 1) % job.turns.length].name });
+
+/** Whose turn it is now, for any adult to put right. */
+function TurnNow({ job, onPick }) {
+  return (
+    <div data-turn-now>
+      <label className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-gray-700 dark:text-life-100">{t('Whose turn')}
+        <select value={turnKey(job)} onChange={(e) => onPick(e.target.value)} className={`${inputClass} !w-auto max-w-full`}>
+          {job.turns.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-gray-500 dark:text-life-300">{t('Someone away? Pick who has it now. The order stays the same.')}</p>
+    </div>
+  );
+}
+
 /** One job: what it needs and where those things are, its steps, and each time it was done. */
 export function JobPage() {
   const id = Number(useParams().id);
@@ -441,6 +477,18 @@ export function JobPage() {
     setSaid('');
     try { setJob((await axios.put(`/api/things/upkeep/${id}/turn`, { who: key })).data); } catch (err) { setSaid(errorMessage(err, t("That didn't save. Try again."))); }
   };
+  // Someone else's chore that takes turns: any adult can put right whose turn it is, and sees nothing more of it.
+  if (job.turn_only) return (
+    <div className="space-y-4">
+      <Link to="/things/upkeep" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← {t('Upkeep')}</Link>
+      <section className={`${cardClass} space-y-2`} data-turn-only>
+        <h1 className="break-words text-xl font-semibold text-life-800 dark:text-life-50">{job.name}</h1>
+        <p className="text-sm text-gray-600 dark:text-life-100">{turnText(job)} · {t("{owner}'s job", { owner: job.owner })}</p>
+        <TurnNow job={job} onPick={giveTurn} />
+        {said && <p className="text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
+      </section>
+    </div>
+  );
   const fixed = async () => { const { data } = await axios.post(`/api/things/renting/jobs/${id}/fixed`, {}); setJob({ ...job, ...data }); load(); };
   const steps = (job.steps || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
@@ -456,7 +504,7 @@ export function JobPage() {
               {scheduleText(job)}{job.amount_cents != null && <> · {t('{amount} each time', { amount: money(job.amount_cents) })}</>}{job.autopay && ` · ${t('pays itself')}`}{job.points != null && <> · {plural(job.points, '{n} point', '{n} points')}</>}
             </p>
             <p className="text-xs text-gray-500 dark:text-life-300">
-              {[saidStarter(job.activity), job.turns ? t("{name}'s turn, then {next}", { name: (job.member ?? job.assigned_to)?.name ?? '', next: job.turns[(job.turns.findIndex((x) => x.key === (job.member ? `m${job.member.id}` : `u${job.assigned_to?.id}`)) + 1) % job.turns.length].name }) : job.assigned_to ? t('{name} usually does it', { name: job.assigned_to.name }) : null, !job.mine && t("{owner}'s job", { owner: job.owner }),
+              {[saidStarter(job.activity), job.turns ? turnText(job) : job.assigned_to ? t('{name} usually does it', { name: job.assigned_to.name }) : null, !job.mine && t("{owner}'s job", { owner: job.owner }),
                 job.last_done && (job.last_done.reading !== null ? t('last done {day} at {reading}', { day: dayText(job.last_done.day), reading: `${number(job.last_done.reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}` }) : t('last done {day}', { day: dayText(job.last_done.day) })),
                 job.due.latest_reading !== null && t('now {reading}', { reading: `${number(job.due.latest_reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}` })].filter(Boolean).join(' · ')}
             </p>
@@ -475,16 +523,7 @@ export function JobPage() {
           {job.mine && <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Change')}</button>}
           {job.kind === 'bill' && <Link to={`/money/splits?bill=${job.id}`} className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>{t('Split')}</Link>}
         </div>
-        {job.mine && job.turns && (
-          <div data-turn-now>
-            <label className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-gray-700 dark:text-life-100">{t('Whose turn')}
-              <select value={job.member ? `m${job.member.id}` : `u${job.assigned_to?.id}`} onChange={(e) => giveTurn(e.target.value)} className={`${inputClass} !w-auto max-w-full`}>
-                {job.turns.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-              </select>
-            </label>
-            <p className="text-xs text-gray-500 dark:text-life-300">{t('Someone away? Pick who has it now. The order stays the same.')}</p>
-          </div>
-        )}
+        {job.turns && <TurnNow job={job} onPick={giveTurn} />}
         {job.landlord && job.asked_days != null && <p className="text-sm font-semibold text-honey-700" role="status" data-asked>{askedText(job.asked_days)}</p>}
         {job.landlord && job.fixed_on && <p className="text-sm text-life-700 dark:text-life-100" role="status">{t('Fixed {day}', { day: dayText(job.fixed_on) })}</p>}
         {said && <p className="text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
@@ -653,6 +692,7 @@ function JobForm({ job, onDone }) {
         <fieldset className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-turns>
           <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Take turns')}</legend>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Check two or more, in order. It goes to the next person only when it's done.")}</p>
+          <p className="text-xs text-gray-500 dark:text-life-300">{t('Every adult here can see its name and order, and change whose turn it is.')}</p>
           <div className="flex flex-wrap gap-x-4">
             {takers.map((p) => (
               <label key={p.key} className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">

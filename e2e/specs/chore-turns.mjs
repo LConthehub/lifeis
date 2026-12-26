@@ -76,4 +76,32 @@ check('Undo gives it back to Ava', (await main()).includes("Ava's turn, then Cam
 const chart = await api('GET', '/api/things/upkeep/chart?week=next');
 const days = chart.groups.flatMap((p) => p.chores.filter((c) => c.name === 'Wash the dishes').flatMap((c) => c.days.map((on) => [on, p.who]))).sort().map(([, name]) => name);
 check('the chart for next week has one person a day, in the order', days.length === 7 && days.every((name, i) => i === 0 || name === { Sam: 'Ava', Ava: 'Cam', Cam: 'Sam' }[days[i - 1]]), days.join(', '));
+
+// Another adult, who is not in the turns: the chore is on their Upkeep page as its turn alone, and they can move it.
+await api('POST', '/api/users', { username: 'ben', password: PASS });
+const other = await (await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true })).newPage();
+other.on('pageerror', (e) => check('no page errors for the other adult', false, e.message));
+await other.goto(base + '/'); await other.waitForTimeout(1000);
+await other.getByRole('textbox').first().fill('ben');
+await other.locator('input[type=password]').fill(PASS);
+await other.getByRole('button', { name: /Sign in/ }).first().click(); await other.waitForTimeout(2000);
+const skip = other.getByText('Skip, show me everything');
+if (await skip.isVisible().catch(() => false)) { await skip.click(); await other.waitForTimeout(1200); }
+await other.goto(`${base}/things/upkeep`); await other.waitForTimeout(1500);
+const theirs = other.locator('[data-other-turns]');
+check("another adult's Upkeep lists the chore, with whose turn it is", /Wash the dishes/.test(await theirs.innerText()) && /Ava's turn · ana's job/.test(await theirs.innerText()), (await theirs.innerText()).replace(/\s+/g, ' '));
+await theirs.scrollIntoViewIfNeeded();
+await other.screenshot({ path: `${shots}/chore-turns-other-list-phone.png` });
+await theirs.getByRole('link', { name: /Wash the dishes/ }).click(); await other.waitForTimeout(1200);
+const seen = await other.locator('main').innerText();
+check('its page shows the turn and nothing else', /Ava's turn, then Cam/.test(seen) && !/points|every day|Each time|Was due|Done|Change/.test(seen), seen.replace(/\s+/g, ' '));
+await other.locator('[data-turn-now] select').selectOption({ label: 'Cam' }); await other.waitForTimeout(1200);
+check('they move the turn and still see the chore, with no error', /Cam's turn, then Sam/.test(await other.locator('main').innerText()));
+const small = await other.evaluate(() => ({ wide: document.documentElement.scrollWidth <= window.innerWidth + 1, short: [...document.querySelectorAll('[data-turn-only] select')].filter((e) => e.getBoundingClientRect().height < 44).length }));
+check('their page fits a phone, with controls 44px tall or more', small.wide && small.short === 0);
+await other.screenshot({ path: `${shots}/chore-turns-other-phone.png` });
+await other.emulateMedia({ colorScheme: 'dark' }); await other.waitForTimeout(300);
+await other.screenshot({ path: `${shots}/chore-turns-other-phone-dark.png` });
+await page.reload(); await page.waitForTimeout(1200);
+check('the person whose chore it is sees it too, with the history as it was', (await main()).includes("Cam's turn, then Sam") && (await api('GET', `/api/things/upkeep/${id}`)).done.length === 2);
 await browser.close();

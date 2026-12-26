@@ -529,6 +529,11 @@ export function daysDueIn(next: string, n: number, unit: EveryUnit, start: strin
 
 export type ChartChore = { id: number; name: string; points: number | null; every: { n: number; unit: EveryUnit } | null; days: string[]; anytime: boolean };
 export type ChartGroup = { who: string | null; member_id: number | null; chores: ChartChore[] };
+/**
+ * What any adult in the household may see of someone else's chore that takes turns, to put right whose turn it is: nothing but this.
+ * `turn_only` tells it from a whole job.
+ */
+export type TurnOnly = { turn_only: true; id: number; name: string; owner: string; turns: NonNullable<Job['turns']>; member: Job['member']; assigned_to: Job['assigned_to'] };
 export type Chart = { week_start: string; days: string[]; today: string; point_cents: number | null; groups: ChartGroup[] };
 
 export type PaidPayment = { on: string; through: string; points: number; cents: number | null };
@@ -564,15 +569,18 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     OR ((SELECT kind FROM users WHERE id = ${me}) = 'helper' AND (EXISTS (SELECT 1 FROM helper_shares s WHERE s.helper_id = ${me} AND s.part = 'things/upkeep' AND s.scoped = 0)
       OR j.id IN (SELECT chore_id FROM helper_gives WHERE helper_id = ${me} AND chore_id IS NOT NULL)))))`;
 
-  /** `passed`: also a chore that just went on to someone else's turn, which the person who did it may still read back and take back. */
-  async function rows(q: Queries, where = '', args: Value[] = [], passed: number | null = null): Promise<JobRow[]> {
+  /**
+   * `passed`: also a chore that just went on to someone else's turn, which the person who did it may still read back and take back; or the
+   * chores `turnsOnly` picked, which never go back whole.
+   */
+  async function rows(q: Queries, where = '', args: Value[] = [], passed: number | number[] | null = null): Promise<JobRow[]> {
     return q.all<JobRow>(
       `SELECT j.id, j.owner_id, ${shown('o')} AS owner, j.name, j.activity, j.item_id, j.every_n, j.every_unit, j.every_reading, j.reading_unit,
               j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name, j.turns, j.turn_from, j.made_on, j.created_at,
               CASE WHEN j.kind = 'renewal' THEN (SELECT l.expires_on FROM licenses l WHERE l.job_id = j.id ORDER BY l.id LIMIT 1) END AS license_expires
        FROM upkeep_jobs j JOIN users o ON o.id = j.owner_id LEFT JOIN users a ON a.id = j.assigned_to LEFT JOIN pets p ON p.id = j.pet_id
        LEFT JOIN household_members hm ON hm.id = j.assigned_member
-       WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}${passed !== null ? ' OR j.id = ' + Number(passed) : ''}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
+       WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}${passed !== null ? ` OR j.id IN (${[passed].flat().map(Number).join(',')})` : ''}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
   }
 
   async function seen(q: Queries, id: number): Promise<JobRow> {
@@ -584,6 +592,42 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     const row = await seen(q, id);
     if (row.owner_id !== viewer) throw new Problem(403, 'Only the person whose job this is can change it');
     return row;
+  }
+
+  const isAdult = async (q: Queries) => Boolean(await q.get("SELECT id FROM users WHERE id = ? AND kind = 'adult' AND turned_off_at IS NULL", [viewer]));
+
+  /**
+   * The chores that take turns an adult does not otherwise see (their numbers), for `turnsOnly` and `setTurn`.
+   * Left out, as the name or the people would say something kept private: one with someone in Caring for who is not shared with this adult,
+   * and one about a gun or ammunition.
+   */
+  async function turnChores(q: Queries, id: number | null = null): Promise<number[]> {
+    if (!(await isAdult(q))) return [];
+    const found = await q.all<{ id: number; turns: string }>(
+      `SELECT j.id, j.turns FROM upkeep_jobs j WHERE j.kind = 'chore' AND j.turns IS NOT NULL AND j.owner_id != ? AND j.assigned_to IS NOT ?${id === null ? '' : ' AND j.id = ?'}
+         AND NOT EXISTS (SELECT 1 FROM items i JOIN kinds k ON k.id = i.kind_id WHERE k.guard IS NOT NULL AND (i.id = j.item_id
+           OR i.id IN (SELECT item_id FROM upkeep_tools WHERE job_id = j.id) OR i.id IN (SELECT item_id FROM upkeep_supplies WHERE job_id = j.id)))`,
+      id === null ? [viewer, viewer] : [viewer, viewer, id]);
+    if (found.length === 0) return [];
+    const hidden = new Set((await q.all<{ id: number }>(
+      `SELECT hm.id FROM household_members hm WHERE hm.shared = 0 AND hm.owner_id != ?
+         AND NOT EXISTS (SELECT 1 FROM care_people c JOIN care_shares s ON s.care_id = c.id WHERE c.member_id = hm.id AND s.user_id = ?)`, [viewer, viewer])).map((m) => `m${m.id}`));
+    return found.filter((j) => !turnKeys(j.turns).some((k) => hidden.has(k))).map((j) => j.id);
+  }
+  /** Those chores, each as its name, whose it is, the people in order and whose turn it is: nothing else of them goes back. */
+  async function turnsOnly(id: number | null = null): Promise<TurnOnly[]> {
+    const ids = await turnChores(db, id);
+    if (ids.length === 0) return [];
+    return (await wholeMany(db, await rows(db, `AND j.id IN (${ids.join(',')})`, [], ids)))
+      .flatMap((j) => (j.turns ? [{ turn_only: true as const, id: j.id, name: j.name, owner: j.owner, turns: j.turns, member: j.member, assigned_to: j.assigned_to }] : []));
+  }
+  /** A job whole, for whoever may see it; or, for an adult who may not, its turn alone when it takes turns. */
+  async function openJob(id: number): Promise<(Job & { done: DoneRecord[] }) | TurnOnly> {
+    if ((await rows(db, 'AND j.id = ?', [id])).length === 0) {
+      const turn = (await turnsOnly(id))[0];
+      if (turn) return turn;
+    }
+    return getJob(id);
   }
 
   async function latestReading(q: Queries, row: { id: number; item_id: number | null }): Promise<number | null> {
@@ -949,6 +993,9 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     /** Every job this person owns or has been given, the most pressing first. */
     list: listJobs,
     get: (id: number) => getJob(id),
+    open: openJob,
+    /** Other people's chores that take turns, for putting right whose turn it is. */
+    turnsOnly: () => turnsOnly(),
 
     create(input: JobInput): Promise<Job> {
       return atomic(db, async (tx): Promise<number> => {
@@ -1125,12 +1172,13 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     },
 
     /**
-     * Whose turn it is now, put right by the person whose chore it is (someone is away, or did it and nobody said). The order stays as
-     * it is: the turn goes on from here.
+     * Whose turn it is now, put right by any adult in the household (someone is away, or did it and nobody said). The order stays as
+     * it is: the turn goes on from here. What comes back is what they may see of it now, which can be the turn alone.
      */
-    async setTurn(id: number, key: string): Promise<Job & { done: DoneRecord[] }> {
+    async setTurn(id: number, key: string): Promise<(Job & { done: DoneRecord[] }) | TurnOnly> {
       await atomic(db, async (tx) => {
-        const row = await mine(tx, id);
+        if (!(await isAdult(tx))) throw new Problem(403, 'Only an adult can change whose turn it is');
+        const row = (await turnChores(tx, id)).length ? (await rows(tx, 'AND j.id = ?', [id], id))[0]! : await seen(tx, id);
         const keys = row.kind === 'chore' ? turnKeys(row.turns) : [];
         if (keys.length < 2) throw new Problem(400, "This chore doesn't take turns");
         if (!keys.includes(key) || !(await turnsHere(tx, [key], today())).has(key)) throw new Problem(404, "That person isn't in this chore's turns");
@@ -1138,7 +1186,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         await giveTurn(tx, id, key);
         await startTurn(tx, id);
       });
-      return getJob(id);
+      return openJob(id);
     },
 
     /** The jobs due on each day from `start`, for the calendar. Anything late shows on today. */

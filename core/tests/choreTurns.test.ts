@@ -36,7 +36,7 @@ const clock = () => time;
 /** Moves the clock to a day in March 2046, at an hour. */
 const on = (day: number, hour = 10, minute = 0) => { time = new Date(2046, 2, day, hour, minute, 0); };
 const id = (key: string) => Number(key.slice(1));
-const who = (job: Job) => job.member?.name ?? job.assigned_to?.name ?? null;
+const who = (job: Pick<Job, 'member' | 'assigned_to'>) => job.member?.name ?? job.assigned_to?.name ?? null;
 const turn = async (job: number) => who(await jobs.get(job));
 const person = async (name: string, kind = 'adult', member: number | null = null) =>
   (await db.run("INSERT INTO users (username, password_hash, kind, member_id, created_at) VALUES (?, 'x', ?, ?, 'now')", [name, kind, member])).lastId;
@@ -419,9 +419,89 @@ describe('setting whose turn it is', () => {
     expect(who((await jobs.done(job.id, {})).job)).toBe('Sam');
   });
 
-  it('only by the person whose chore it is, and only to someone in the turns', async () => {
+  it('by an adult who is not in the turns: the order and the history stay, and they get the turn back, not an error', async () => {
+    const job = await chore([sam, ava, cam], [1, 'day'], { note: 'The good sponge', steps: 'Rinse' });
+    await jobs.done(job.id, {});
+    const before = await jobs.get(job.id);
+    const theirs = upkeep(db, partner, clock);
+    const set = await theirs.setTurn(job.id, sam);
+    const key = (name: string) => ({ Sam: sam, Ava: ava, Cam: cam })[name]!;
+    // Exactly this, and nothing more, for an adult who does not see the chore otherwise.
+    expect(set).toEqual({ turn_only: true, id: job.id, name: 'Dishes', owner: 'ana', member: { id: id(sam), name: 'Sam' }, assigned_to: null,
+      turns: ['Sam', 'Ava', 'Cam'].map((name) => ({ key: key(name), name, you: false })) });
+    expect(await theirs.open(job.id)).toEqual(set);
+    expect(await theirs.turnsOnly()).toEqual([set]);
+    const after = await jobs.get(job.id);
+    expect(who(after)).toBe('Sam');
+    expect([after.turns, after.done]).toEqual([before.turns, before.done]);
+    expect(who((await jobs.done(job.id, { day: '2046-03-05', by_me: true })).job)).toBe('Sam'); // today's was done already
+    on(6);
+    expect(who((await jobs.done(job.id, {})).job)).toBe('Ava');
+  });
+
+  it('by an adult whose own turn it was: after it is moved they still get an answer', async () => {
     const job = await chore([`u${partner}`, sam]);
-    await expect(upkeep(db, partner, clock).setTurn(job.id, sam)).rejects.toThrow('Only the person whose job this is can change it');
+    const theirs = upkeep(db, partner, clock);
+    expect(await theirs.open(job.id)).toMatchObject({ kind: 'chore', points: 1 }); // whole, while it is theirs
+    expect(await theirs.turnsOnly()).toEqual([]);
+    const set = await theirs.setTurn(job.id, sam);
+    expect([who(set), 'turn_only' in set, 'points' in set]).toEqual(['Sam', true, false]);
+    expect(await theirs.setTurn(job.id, `u${partner}`)).toMatchObject({ kind: 'chore', assigned_to: { name: 'ben' } });
+  });
+
+  it('shows another adult nothing else: not a chore without turns, a job or a bill, and nothing whole', async () => {
+    const theirs = upkeep(db, partner, clock);
+    const turned = await chore([sam, ava]);
+    const plain = await jobs.create({ name: 'Mop', kind: 'chore', assigned_member: id(sam) });
+    const bill = await jobs.create({ name: 'Electric', kind: 'bill', amount_cents: 9000 });
+    const job = await jobs.create({ name: 'Furnace filter' });
+    expect((await theirs.turnsOnly()).map((j) => j.name)).toEqual(['Dishes']);
+    expect(await theirs.list()).toEqual([]);
+    await expect(theirs.get(turned.id)).rejects.toThrow("isn't here");
+    await expect(theirs.update(turned.id, { name: 'Mine now' })).rejects.toThrow("isn't here");
+    await expect(theirs.done(turned.id, {})).rejects.toThrow("isn't here");
+    for (const hidden of [plain, bill, job]) {
+      await expect(theirs.open(hidden.id)).rejects.toThrow("isn't here");
+      await expect(theirs.setTurn(hidden.id, sam)).rejects.toThrow("isn't here");
+    }
+  });
+
+  it('keeps back a chore whose people or thing are private', async () => {
+    const theirs = upkeep(db, partner, clock);
+    const people = care(db, owner, clock);
+    const nana = await people.create({ name: 'Nana' });
+    const member = (await db.get<{ id: number }>("SELECT id FROM household_members WHERE name = 'Nana'"))!.id;
+    const meds = await chore([sam, `m${member}`]);
+    expect(await theirs.turnsOnly()).toEqual([]);
+    await expect(theirs.setTurn(meds.id, sam)).rejects.toThrow("isn't here");
+    await people.shareWith(nana.id, [partner]);
+    expect((await theirs.turnsOnly()).length).toBe(1);
+
+    const kind = (await db.run("INSERT INTO kinds (owner_id, name, key, guard, created_at) VALUES (?, 'Firearms', 'firearms', 'firearm', 'now')", [owner])).lastId;
+    const gun = (await db.run("INSERT INTO items (owner_id, kind_id, name, created_at, updated_at) VALUES (?, ?, 'Rifle', 'now', 'now')", [owner, kind])).lastId;
+    const clean = await chore([ava, cam], [1, 'month'], { name: 'Clean the rifle', item_id: gun });
+    expect((await theirs.turnsOnly()).length).toBe(1);
+    await expect(theirs.open(clean.id)).rejects.toThrow("isn't here");
+    await expect(theirs.setTurn(clean.id, cam)).rejects.toThrow("isn't here");
+  });
+
+  it('never by a kid, a helper, a family screen or an adult who is turned off', async () => {
+    const kid = await person('sammy', 'kid', id(sam));
+    const helper = await person('hal', 'helper');
+    await db.run("INSERT INTO helper_shares (helper_id, part, shared_by, created_at, scoped) VALUES (?, 'things/upkeep', ?, 'now', 0)", [helper, owner]);
+    const screen = await person('kitchen', 'family');
+    await turnOffAdult(db, owner, partner, clock);
+    const job = await chore([sam, `u${helper}`]);
+    for (const one of [kid, helper, screen, partner]) {
+      const theirs = upkeep(db, one, clock);
+      await expect(theirs.setTurn(job.id, `u${helper}`)).rejects.toMatchObject({ status: 403, message: 'Only an adult can change whose turn it is' });
+      expect(await theirs.turnsOnly()).toEqual([]);
+    }
+    expect(await turn(job.id)).toBe('Sam');
+  });
+
+  it('only to someone in the turns, on a chore that takes turns', async () => {
+    const job = await chore([`u${partner}`, sam]);
     await expect(jobs.setTurn(job.id, ava)).rejects.toThrow("isn't in this chore's turns");
     await expect(jobs.setTurn((await jobs.create({ name: 'Mop', kind: 'chore' })).id, ava)).rejects.toThrow("doesn't take turns");
   });
