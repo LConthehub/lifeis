@@ -60,6 +60,9 @@ check('first open is ready within 10 seconds', opened < 10000, `${(opened / 1000
 check('no sign-in, no setup questions', !(await page.getByRole('dialog').isVisible().catch(() => false)) && !/Sign in|Set up Life Is/.test(home));
 const note = (await page.locator('[data-demo-banner]').innerText()).replace(/\s+/g, ' ');
 check('the demo note says it is made up, in this browser, and how long it lasts', /made up/.test(note) && /your own browser/.test(note) && /goes nowhere/.test(note) && /Start over/.test(note) && /clear your browser/.test(note), note.slice(0, 120));
+const get = page.locator('[data-demo-get]');
+const getBox = await get.boundingBox();
+check('the demo note leads back to the page to get the app, and the button is 44px tall', (await get.getAttribute('href')) === 'https://lifeis.living/get' && getBox.height >= 43.5 && getBox.y + getBox.height < 812, JSON.stringify(getBox));
 check('no trial or unlock note', (await page.locator('[data-access]').count()) === 0 && !/Unlock|trial|Windows code/i.test(home));
 check('the first page does not scroll sideways', (await sideways()) <= 0);
 await page.screenshot({ path: `${shots}/browser-demo-home-375.png` });
@@ -69,6 +72,7 @@ for (const [where, text, shot] of [['#/recipes', 'Leek and potato soup', 'recipe
   await page.goto(demo + where); await wait(1600);
   const body = await main();
   check(`${where} opens with data`, body.includes(text), body.slice(0, 80));
+  check(`${where} has the button to get the app`, await page.locator('[data-demo-get]').isVisible());
   check(`${where} does not scroll sideways`, (await sideways()) <= 0, String(await sideways()));
   await page.screenshot({ path: `${shots}/browser-demo-${shot}-375.png` });
 }
