@@ -164,6 +164,22 @@ Search finds a thing by its serial or model number, which is what a repair shop 
 
 If a thing is a car, Life Is can also look for safety recalls on it. See [Licenses and recalls](licenses.html#recall-alerts).
 
+### Find the owner's manual
+
+Life Is can look for a thing's manual at the [Internet Archive](https://archive.org), a free online library. This is **off until you turn it on**, and only on a Life Is you run, not in the phone app while it keeps everything on the phone.
+
+1. Open **Settings**, then **Connections**, open **Owner's manual lookups** and check the box.
+2. Open the thing. It needs a **Model**, in its Records or in its own details.
+3. Under its papers, tap **Find the manual**. The box starts as the make and model. Change the words if you like.
+4. Tap **Search**. Those words go to the Internet Archive, and nothing else about the thing.
+5. Look at a manual before you pick it: it may not be your exact model. Then tap **Keep this one**.
+
+The link stays on the thing, and opens on archive.org. Tap **Find another** to change it, or **Remove** to take it off. Life Is keeps the link, not the manual itself. A link brought into the phone app still shows there. To keep a copy of your own, add the PDF to the thing's papers.
+
+If nothing is found, try only the model number. The maker's own website may have it too. Life Is never looks up guns or ammunition.
+
+This is not the **House Manual**, which is the one you write about your home.
+
 ### The home inventory
 
 On the Things page, choose **More**, then **Home inventory**. It lists everything room by room, with what each is worth, its serial number, and whether there is a photo and a receipt to show for it. It says how many things still have no value, so you know what is left to do.

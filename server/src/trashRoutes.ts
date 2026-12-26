@@ -177,6 +177,7 @@ export const NOT_TRASHED: Record<string, string> = {
 
   // A photo taken off something that stays
   'kitchen/recipes/:id/photo': 'a photo taken off a recipe that stays',
+  'things/items/:id/manual': 'a link to a manual taken off a thing that stays; it can be found and picked again',
   'things/items/:id/photo': 'a photo taken off a thing that stays',
   'things/pets/:id/photo': 'a photo taken off a pet that stays',
   'medicines/:id/photo': 'a photo taken off a medicine that stays',

@@ -33,6 +33,7 @@ function connectionsFrom(d) {
   // Not in the phone app keeping things on the phone either.
   if (!onDevice()) add('lookups', t('Film, music and game lookups'), !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
   if (!l || l.film_service) add('lookups', t('TMDB film lookups'), !l ? 'missing' : l.films ? 'on' : 'off', l?.film_service?.sends, '/settings/connections#lookups');
+  if (!onDevice()) add('manual-lookup', t("Owner's manual lookups"), !l ? 'missing' : l.manuals ? 'on' : 'off', l?.manual_service?.sends, '/settings/connections#manual-lookup');
   const p = d.photos;
   add('photos', t('Photos from Immich'), !p ? 'missing' : p.connected && !paused.photos ? 'on' : 'off', p?.service?.sends, '/settings/connections#photos');
   add('media', t('Jellyfin or Emby'), !Array.isArray(d.servers) ? 'missing' : d.servers.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });

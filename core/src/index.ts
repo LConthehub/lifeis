@@ -61,7 +61,8 @@ export { weather, sky, readForecast, WEATHER_SERVICE, WEATHER_NOT_HERE } from '.
 export type { Forecast, FoundPlace, Units, Weather, WeatherDay, WeatherOf, WeatherPlace } from './weather.ts';
 export { mail, buildReply, isNearby, MAIL_SERVICE } from './mail.ts';
 export type { Inbox, Mail, MailAccount, MailAccountInput, MailMessage, MailServer, MailSummary, Outgoing, Postbox, Who } from './mail.ts';
-export { lookups, isbnOf, bookGenres, readProduct, BOOK_SERVICE, GROCERY_SERVICE, TITLE_SERVICES } from './lookups.ts';
+export { lookups, isbnOf, bookGenres, readProduct, BOOK_SERVICE, GROCERY_SERVICE, MANUAL_SERVICE, TITLE_SERVICES } from './lookups.ts';
+export { thingManual } from './thingManual.ts';
 export type { FoundBook, FoundProduct, FoundTitle, Lookups } from './lookups.ts';
 export { holidays, givenTo, GIFT_STATES } from './holidays.ts';
 export type { DateDraft, GatheringView } from './holidays.ts';
