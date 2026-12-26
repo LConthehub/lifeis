@@ -49,9 +49,9 @@ volumes:
   lifeis_keys:
 \`\`\``;
 const PARTS = {
-  released: RELEASED ? '' : `> **Not released yet.** Life Is for your own computer comes out with the app. Meanwhile, [try the demo](${DEMO}).`,
-  builder: `The [setup builder on the website](${SITE}/docs/install) writes this file for you from your choices. The simplest setup, kept by Docker and open on this computer only, is:\n\n${COMPOSE}`,
-  steps: '1. Save the file above as `docker-compose.yml` in your Life Is folder.\n2. Open a terminal in that folder and run `docker compose up -d`.\n3. On this computer, open http://localhost:8020 and make your account.',
+  released: RELEASED ? '' : `> **Not released yet.** Life Is for your own server comes out with the app. Meanwhile, [try the demo](${DEMO}).`,
+  builder: `The [setup builder on the website](${SITE}/docs/install) writes this file for you from your choices. The simplest setup, kept by Docker and open on this server only, is:\n\n${COMPOSE}`,
+  steps: '1. Save the file above as `docker-compose.yml` in your Life Is folder.\n2. Open a terminal in that folder and run `docker compose up -d`.\n3. On the server, open http://localhost:8020 and make your account.',
 };
 
 const wikiText = (g) => {
@@ -70,7 +70,7 @@ const wikiText = (g) => {
 
 const listed = guides.filter((g) => !QUIET.includes(g.slug));
 const files = {
-  'Home.md': `Life Is is a private home organizer: meals and groceries, the things you keep, upkeep and chores, routines, plans, money and your collection. It runs on your phone or on a computer you run at home, and nothing leaves it unless you turn that on.\n\nThese are the same guides as on the [website](${SITE}/docs/). To see it first, [try the demo](${DEMO}).\n\n${listed.map((g) => `- **[${g.title}](${g.page})**${g.blurb ? `: ${g.blurb}` : ''}`).join('\n')}\n`,
+  'Home.md': `Life Is is a private home organizer: meals and groceries, the things you keep, upkeep and chores, routines, plans, money and your collection. It runs on your phone or on a server you run at home, and nothing leaves it unless you turn that on.\n\nThese are the same guides as on the [website](${SITE}/docs/). To see it first, [try the demo](${DEMO}).\n\n${listed.map((g) => `- **[${g.title}](${g.page})**${g.blurb ? `: ${g.blurb}` : ''}`).join('\n')}\n`,
   '_Sidebar.md': `**[Life Is](Home)**\n\n${listed.map((g) => `- [${g.title}](${g.page})`).join('\n')}\n`,
   '_Footer.md': `These pages are made from \`docs/guide\` in the [Life Is code](https://github.com/LConthehub/lifeis). A change made here is written over on the next update. Questions: [${SITE}](${SITE}).\n`,
 };

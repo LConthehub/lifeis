@@ -153,7 +153,7 @@ check('it starts with the simplest setup', y.includes('"127.0.0.1:8020:8008"') &
 await page.getByLabel('In folders I choose').check();
 await page.getByLabel('Folder for your records').fill('D:\\My Files\\lifeis\\data\\');
 await page.getByLabel('Folder for the keys').fill('D:\\My Files\\lifeis\\keys');
-await page.getByLabel('Port on this computer').fill('9000');
+await page.getByLabel('Port on the server').fill('9000');
 await page.getByLabel(/Sign out after/).fill('0');
 y = await file();
 check('folders with spaces are quoted and written the way Docker wants', y.includes('- "D:/My Files/lifeis/data:/data"') && y.includes('- "D:/My Files/lifeis/keys:/keys"') && !/^volumes:/m.test(y), y.split('\n').filter((l) => l.includes(':/')).join(' | '));
@@ -165,8 +165,8 @@ await page.getByLabel('A web address of its own (https)').check();
 await page.getByLabel(/The address, already pointing/).fill('https://Home.Example.com/anything');
 await page.getByLabel(/I run Jellyfin/).check();
 y = await file();
-check('a web address adds the small web server, and Life Is answers this computer alone', y.includes('caddy reverse-proxy --from home.example.com --to lifeis:8008') && y.includes('"127.0.0.1:9000:8008"') && y.includes('- "443:443"') && y.includes('volumes:\n  caddy_data:'));
-check('a media server on the same computer can be reached', y.includes('host.docker.internal:host-gateway'));
+check('a web address adds the small web server, and Life Is answers the server alone', y.includes('caddy reverse-proxy --from home.example.com --to lifeis:8008') && y.includes('"127.0.0.1:9000:8008"') && y.includes('- "443:443"') && y.includes('volumes:\n  caddy_data:'));
+check('a media server on the same server can be reached', y.includes('host.docker.internal:host-gateway'));
 writeFileSync(path.join(shots, 'compose-from-builder.yml'), y);
 check('the steps name the address', (await page.locator('#steps').innerText()).includes('https://home.example.com'));
 await page.screenshot({ path: path.join(shots, 'site-install.png'), fullPage: true });
@@ -245,7 +245,7 @@ await page.goto(at('docs/getting-started.html')); await page.waitForTimeout(400)
 const composeButton = page.locator('#copy-compose');
 got = await pressed(composeButton);
 check('the setup file copies exactly as shown', got.copied === (await file()) && got.copied.includes('image: ghcr.io/') && got.label === 'Copied', got.label);
-await page.getByLabel('Port on this computer').fill('9100');
+await page.getByLabel('Port on the server').fill('9100');
 await page.getByLabel('Other devices on my home network').check();
 got = await pressed(composeButton);
 check('after a change, it copies the new file', got.copied === (await file()) && got.copied.includes('- "9100:8008"'));

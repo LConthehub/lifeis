@@ -166,7 +166,7 @@ ${body}
 `;
 
 const policy = readFileSync(path.join(here, 'privacy.md'), 'utf8');
-writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', 'Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself.', 'privacy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
+writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', 'Life Is does not collect anything about you. What you put into it stays on your own device, or on a server you run yourself.', 'privacy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
 // A plain page that sets Life Is next to other apps, each line checked against that app's own site (docs/compare.md).
 const compare = readFileSync(path.join(here, 'compare.md'), 'utf8');
 writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', 'Life Is next to HomeBox, Grocy, Mealie, Cozi, Paprika and others: where the data lives, what each one costs, and who should pick which.', 'compare', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
@@ -220,7 +220,7 @@ const shots = SHOTS.filter(([file]) => {
 });
 const YOURS = cardsOf('yours', 2).map((c) => c.cells);
 const PRICES = cardsOf('price', 2);
-// Where to get the app (## get in home.md): one card each for Android, iPhone and your own computer. A store's button shows
+// Where to get the app (## get in home.md): one card each for Android, iPhone and your own server. A store's button shows
 // only once its "open:" line says yes and its address is a real one; until then the card says it is coming.
 const maybe = (name, key) => homePart(name).keys[key] ?? '';
 const STORES = ['android', 'iphone', 'own'].map((k) => {
@@ -418,7 +418,7 @@ ${FOLLOW.length ? `<h2>${words(say('follow', 'heading'))}</h2>\n<p>${words(say('
 
 // ---------- the guides ----------
 
-/** Whether Life Is for your own computer can be downloaded yet. Until it can, the Get started page says so. */
+/** Whether Life Is for your own server can be downloaded yet. Until it can, the Get started page says so. */
 const RELEASED = true;
 const IMAGE = 'ghcr.io/lconthehub/lifeis:latest';
 // The order the guides are listed in.
@@ -427,7 +427,7 @@ const GUIDES = ['getting-started', 'home', 'upkeep', 'licenses', 'garden', 'kitc
 // listed so people who want it find it (owner, Dec 17, 2026). AI still stays off the app's everyday pages.
 const QUIET = [];
 // Pages that were folded into another guide. Each old address stays, as a small page that sends the reader on.
-const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'], install: ['getting-started', 'run-it-on-your-own-computer'] };
+const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'], install: ['getting-started', 'run-it-on-your-own-server'] };
 
 const guideDir = path.join(here, 'guide');
 const guides = GUIDES.filter((slug) => existsSync(path.join(guideDir, `${slug}.md`))).map((slug) => {
@@ -452,17 +452,17 @@ const BUILDER = `<p id="no-script" class="note">This builder needs JavaScript. W
     </div>
   </fieldset>
   <fieldset><legend>Who can open it</legend>
-    <label><input type="radio" name="reach" value="computer" checked> This computer only</label>
+    <label><input type="radio" name="reach" value="computer" checked> This server only</label>
     <label><input type="radio" name="reach" value="network"> Other devices on my home network</label>
     <label><input type="radio" name="reach" value="web"> A web address of its own (https)</label>
     <div data-when="reach=web" hidden>
-      <label class="field">The address, already pointing at this computer <input name="web_address" placeholder="home.example.com" autocomplete="off" inputmode="url"></label>
+      <label class="field">The address, already pointing at your server <input name="web_address" placeholder="home.example.com" autocomplete="off" inputmode="url"></label>
     </div>
   </fieldset>
   <fieldset><legend>The rest</legend>
-    <label class="field">Port on this computer <input name="port" type="number" min="1" max="65535" value="8020"></label>
+    <label class="field">Port on the server <input name="port" type="number" min="1" max="65535" value="8020"></label>
     <label class="field">Sign out after this many minutes unused (0: never) <input name="idle" type="number" min="0" max="1440" value="15"></label>
-    <label><input type="checkbox" name="media"> I run Jellyfin, Emby or Immich on this same computer</label>
+    <label><input type="checkbox" name="media"> I run Jellyfin, Emby or Immich on this same server</label>
   </fieldset>
 </form>
 <h3>Your setup file</h3>
@@ -474,7 +474,7 @@ services:
   lifeis:
     image: ${IMAGE}
     ports:
-      - "127.0.0.1:8020:8008"     # this computer only
+      - "127.0.0.1:8020:8008"     # this server only
     volumes:
       - lifeis_data:/data        # your records, encrypted
       - lifeis_keys:/keys        # the key that opens them, kept apart
@@ -488,8 +488,8 @@ volumes:
 </textarea>
   <p><button type="button" class="copy" id="copy-compose" aria-label="Copy the setup file" hidden>Copy</button> <button type="button" id="download-compose">Download docker-compose.yml</button></p>
 </div>`;
-const STEPS = `<ol id="steps"><li>Save the file above as <code>docker-compose.yml</code> in your Life Is folder.</li><li>Open a terminal in that folder and run <code class="cmd" data-what="command">docker compose up -d</code>.</li><li>On this computer, open <a href="http://localhost:8020">http://localhost:8020</a> and make your account.</li></ol>`;
-const NOT_YET = RELEASED ? '' : `<p class="note"><strong>Not released yet.</strong> Life Is for your own computer comes out with the app. This page already makes the file you will use, so you can see what is involved; it will not start until then. Meanwhile, <a href="${DEMO}">try the demo</a>.</p>`;
+const STEPS = `<ol id="steps"><li>Save the file above as <code>docker-compose.yml</code> in your Life Is folder.</li><li>Open a terminal in that folder and run <code class="cmd" data-what="command">docker compose up -d</code>.</li><li>On the server, open <a href="http://localhost:8020">http://localhost:8020</a> and make your account.</li></ol>`;
+const NOT_YET = RELEASED ? '' : `<p class="note"><strong>Not released yet.</strong> Life Is for your own server comes out with the app. This page already makes the file you will use, so you can see what is involved; it will not start until then. Meanwhile, <a href="${DEMO}">try the demo</a>.</p>`;
 
 const docPage = (guide) => `<!doctype html>
 <html lang="en">
