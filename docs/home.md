@@ -42,7 +42,7 @@ intro: Five parts. Start with one and add the rest when you want them. [The guid
 
 ## search
 heading: One search, and reminders that reach you
-intro: Type "kettle" and Life Is says which box it's in. Each morning it tells you what needs you today, and only on days there is something to say.
+intro: Type "holiday lights" and Life Is says which box they're in. Each morning it tells you what needs you today, and only on days there is something to say.
 
 ## pictures
 <!-- Cards: picture file | what the picture shows (the first one is the big picture at the top).
