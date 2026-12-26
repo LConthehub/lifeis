@@ -38,6 +38,7 @@ const SUITE = [
   { specs: ['friendly-search'] },
   { specs: ['name-it-now'] },
   { specs: ['house-wishlist'] },
+  { specs: ['meters'] },
   { specs: ['day-counts'] },
   { specs: ['job-finish'] },
   { specs: ['whats-new'] },

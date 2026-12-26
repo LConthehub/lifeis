@@ -57,7 +57,7 @@ Life Is reads as a sentence: "Life is" and then a word. There are five words, an
 |---|---|
 | **on track** | The calendar, routines (with day counts, measures, medicines and the private pages for checkups, a daily check-in and an incident log), caring for a parent, plans (with holidays and trips), projects and activities. See [Routines](routines.html), [Medicines and care](care.html), [Plans and projects](plans.html), [Holidays](holidays.html) and [Outdoor trips](trips.html). |
 | **cooking** | The week, groceries, recipes, the pantry, prices. See [The kitchen](kitchen.html). |
-| **in order** | The House Manual (with the Home lab), upkeep, pets, places, things (with licenses and renting) and the garden. See [Your home](home.html), [Upkeep](upkeep.html), [Licenses and recalls](licenses.html) and [The garden](garden.html). |
+| **in order** | The House Manual (with the Home lab and meters), upkeep, pets, places, things (with licenses and renting) and the garden. See [Your home](home.html), [Upkeep](upkeep.html), [Licenses and recalls](licenses.html) and [The garden](garden.html). |
 | **budgeted** | Money: this month, income and bills, goals and savings pots, splits, and the year. See [Money and budget](money.html). |
 | **entertaining** | Your collection of books, films, shows, music and games, your lists, and your connections to servers. See [Films, music and books](collection.html). |
 

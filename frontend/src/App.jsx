@@ -57,6 +57,8 @@ const PetsPage = lazyPage(() => import('./pages/Pets'));
 const PetPage = lazyPage(() => import('./pages/Pets').then((m) => ({ default: m.PetPage })));
 const LicensesPage = lazyPage(() => import('./pages/Licenses'));
 const HouseWishlistPage = lazyPage(() => import('./pages/HouseWishlist'));
+const MetersPage = lazyPage(() => import('./pages/Meters'));
+const MeterPage = lazyPage(() => import('./pages/Meters').then((m) => ({ default: m.MeterPage })));
 const RentingPage = lazyPage(() => import('./pages/Renting'));
 const RentingPrint = lazyPage(() => import('./pages/RentingPrint'));
 const ManualPage = lazyPage(() => import('./pages/Manual'));
@@ -152,7 +154,7 @@ const SECTIONS = [
     tabs: [['/week', 'Week'], ['/groceries', 'Groceries'], ['/recipes', 'Recipes'], ['/pantry', 'Pantry'], ['/prices', 'Prices']] },
   // Home services sit inside the House Manual, and Licenses inside Things.
   { word: 'keeping', shown: 'in order', icon: 'thing', home: '/manual', owns: (path) => (path.startsWith('/things') && !path.startsWith('/things/activities')) || path.startsWith('/manual') || path.startsWith('/garden'),
-    tabs: [['/manual', 'House Manual', ['/manual/services']], ['/things/upkeep', 'Upkeep'], ['/things/pets', 'Pets'], ['/things/places', 'Places'], ['/things', 'Things', ['/things/wishlist', '/things/licenses', '/things/renting']], ['/garden', 'Garden']] },
+    tabs: [['/manual', 'House Manual', ['/manual/services', '/manual/meters']], ['/things/upkeep', 'Upkeep'], ['/things/pets', 'Pets'], ['/things/places', 'Places'], ['/things', 'Things', ['/things/wishlist', '/things/licenses', '/things/renting']], ['/garden', 'Garden']] },
   { word: 'spending', shown: 'budgeted', icon: 'bill', home: '/money', owns: (path) => path.startsWith('/money'), tabs: [['/money', 'This month'], ['/money/income', 'Income and bills'], ['/money/goals', 'Goals'], ['/money/splits', 'Splits'], ['/money/year', 'Year']] },
   { word: 'enjoying', shown: 'entertaining', icon: 'media', home: '/media', owns: (path) => path.startsWith('/media'),
     // The third place in a tab is the older addresses that still open it (the book shelves are now chips in the Collection).
@@ -168,7 +170,7 @@ const TAB_FEATURE = { '/things': 'things', '/things/places': 'things', '/pantry'
 // A kid: the family's everyday parts. A helper: only what an adult shared with them (user.shares, each with the page it opens).
 const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media', 'Collection'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/day-counts', 'Day counts'], ['/things/pets', 'Pets'], ['/things/wishlist', 'House wishlist'], ['/manual', 'House manual']];
 const HELPER_PAGES = { grocery: ['/groceries', 'Groceries'], chores: ['/things/upkeep', 'Chores'], routines: ['/routines', 'Routines'], manual: ['/manual', 'House manual'], pets: ['/things/pets', 'Pets'] };
-const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart', '/media/print'];
+const KID_NOT = ['/manual/services', '/manual/meters', '/plans/holidays', '/plans/trips', '/things/upkeep/chart', '/media/print'];
 /** The pages a kid or a helper opens, as [address, name]. */
 const pagesFor = (user) => (user.kind === 'helper'
   ? (user.shares ?? []).map((share) => HELPER_PAGES[share.key]).filter(Boolean)
@@ -601,6 +603,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/privacy-check" element={<PrivacyCheck />} />
           <Route path="/what-this-app-sends" element={<WhatSends />} />
           <Route path="/manual/services" element={<HomeServicesPage />} />
+          <Route path="/manual/meters" element={<MetersPage />} />
+          <Route path="/manual/meters/:id" element={<MeterPage />} />
           <Route path="/things/wishlist" element={<HouseWishlistPage />} />
           <Route path="/things/licenses" element={<LicensesPage />} />
           <Route path="/things/renting" element={<RentingPage />} />

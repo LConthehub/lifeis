@@ -28,6 +28,7 @@ import { guardOfKindName, readyByKey } from './catalog.ts';
 import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
 import { fits, MAX_ACROSS, MAX_DOWN } from './roomMap.ts';
+import { MAX_METERS, METER_UNITS, type MeterKind } from './meters.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
 import { readChoices } from './foodWords.ts';
@@ -108,6 +109,7 @@ export const KINDS: KindInfo[] = [
   { key: 'incidents', label: 'Your own incident log, with what was added to each entry (private to you: only your own download holds it)', file: 'incident-log.csv', importable: true, matched: 'an entry by when it was written and what it says; an addition by when and words' },
   { key: 'manual', label: 'The house manual', file: 'house-manual.csv', importable: true, matched: 'by part and title' },
   { key: 'services', label: 'Home lab: your links, and who sees each', file: 'home-services.csv', importable: true, matched: 'by name and address' },
+  { key: 'meters', label: 'Meters: the power, water and gas readings', file: 'meters.csv', importable: true, matched: 'a meter by name and kind; a reading by day and number' },
   { key: 'licenses', label: 'Licenses and permits', file: 'licenses.csv', importable: true, matched: 'by name and holder' },
   { key: 'collection', label: 'The collection: titles, copies and what was watched or read', file: 'collection.csv', importable: true, matched: 'by title and type' },
   { key: 'lists', label: 'Lists of titles: To watch, read or hear, and the ones you made, in their order and whether they are shared', file: 'lists.csv', importable: true, matched: 'a list by its name; a title on it by title and type' },
@@ -324,6 +326,8 @@ const slug = (name: string, id: number): string => `${plainName(name) || 'item'}
 
 type R = Record<string, Value>;
 const str = (v: Value | undefined): string => (v === null || v === undefined ? '' : String(v));
+/** Why a meter's reading is lower than the one before it (meters.ts), as the download says it. */
+const RESTART_WORDS: Record<string, string> = { rolled: 'started over', replaced: 'new meter' };
 const num = (v: Value | undefined): number | null => (typeof v === 'number' ? v : null);
 const yes = (v: Value | undefined): string => (v ? 'yes' : 'no');
 const bytesOf = (v: Value | undefined): Uint8Array | null => (v instanceof Uint8Array ? v : null);
@@ -765,6 +769,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       const es = entriesOf.get(m.id as number) ?? [];
       return es.length ? es.map((e) => [str(m.name), str(m.unit), str(m.target), str(e.day), str(e.value)]) : [[str(m.name), str(m.unit), str(m.target), '', '']];
     }));
+
+  // ---------- meters: the household's ----------
+  if (await hasTable(q, 'meters')) {
+    // Every meter with its readings, oldest first; one with none has a row of its own.
+    out.csv('meters.csv', ['Meter', 'Kind', 'Unit', 'Day', 'Reading', 'What happened', 'Highest number on the dial'],
+      (await all('SELECT m.name, m.kind, m.unit, r.day, r.value, r.restart, r.top FROM meters m LEFT JOIN meter_readings r ON r.meter_id = m.id WHERE HOUSE(m.owner_id) ORDER BY m.id, r.day, r.id'))
+        .map((r) => [str(r.name), str(r.kind), str(r.unit), str(r.day), str(r.value), RESTART_WORDS[str(r.restart)] ?? '', typeof r.top === 'number' ? r.top - 1 : '']));
+  }
 
   // ---------- checkups, check-ins and the incident log: the person's own, never anyone else's ----------
   out.csv('checkups.csv', ['Checkup', 'Every', 'Unit', 'Last done', 'Next due', 'Note', 'Cost (cents)'],
@@ -1253,6 +1265,7 @@ const FILE_ABOUT: [string, string][] = [
   ['medicines.csv', 'Your own medicines: the name, the dose and when it is taken in your own words, how many are left, who prescribed it and which pharmacy, what it is for, notes, who it is for (a pet or a household member; blank is you), where it shows in a routine, and the sign-in names of the people it is shared with. They are private to you, so only your own download holds them. medicine-doses.csv has each dose taken, and the photos of labels are in pictures/medicines.'],
   ['caring.csv', 'The people you care for, and everything filed under their name: their visits (appointments and rides, with who is driving), contacts, papers by name and date only, and the care log, with the sign-in names of the people each is shared with. They are private to you, so only your own download holds them. Their medicines are in medicines.csv.'],
   ['measures.csv', 'Your own measures: one row for each entry, with its unit and target. They are private to you, so only your own download holds them.'],
+  ['meters.csv', "The home's meters: one row for each reading, with the meter's kind and unit, and whether the dial started over or the meter was new."],
   ['checkups.csv', 'Your own checkups: how often, when each was last done and when it is next due, with a note and a cost in cents. They are private to you, so only your own download holds them.'],
   ['check-ins.csv', 'Your own daily check-ins: sleep, water, energy and a line, one row for each day. They are private to you, so only your own download holds them.'],
   ['incident-log.csv', 'Your own incident log: one row for each entry, and one more for each thing added to it later, with when each was written. It is private to you, so only your own download holds it. Keep it as carefully as the papers it describes.'],
@@ -2794,6 +2807,45 @@ ${made}`;
     return d;
   },
 
+  /** The household's meters and their readings. */
+  async meters(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'meters.csv');
+    if (!t) return d;
+    const keyOf = (kind: string, name: string) => `${kind}|${labelKey(name)}`;
+    const have = new Map((await seenAll<{ id: number; kind: string; name: string }>(c, 'SELECT id, kind, name FROM meters WHERE HOUSE(owner_id) ORDER BY id DESC')).map((m) => [keyOf(m.kind, m.name), m.id]));
+    const counted = new Set<string>();
+    const kept = new Map<number, Set<string>>();
+    for (const [at, row] of t.rows.entries()) {
+      const name = clean(cellOf(row, 'Meter'), 60);
+      const kind = cellOf(row, 'Kind').toLowerCase();
+      const unit = cellOf(row, 'Unit').toLowerCase();
+      if (!name) { skip(d, at, 'it has no name'); continue; }
+      if (!Object.hasOwn(METER_UNITS, kind) || !METER_UNITS[kind as MeterKind].includes(unit)) { skip(d, at, 'its kind or unit is not one a meter has'); continue; }
+      const key = keyOf(kind, name);
+      let id = have.get(key);
+      if (!counted.has(key)) { counted.add(key); d.found += 1; if (id === undefined) d.fresh += 1; else d.already += 1; }
+      if (id === undefined) {
+        if (have.size >= MAX_METERS) { skip(d, at, `Life Is keeps ${MAX_METERS} meters at most`); continue; }
+        id = (await c.tx.run('INSERT INTO meters (owner_id, kind, name, unit, created_at) VALUES (?, ?, ?, ?, ?)', [c.owner, kind, name, unit, c.at])).lastId;
+        have.set(key, id);
+      }
+      const day = dayOf(cellOf(row, 'Day'));
+      const value = numberOf(cellOf(row, 'Reading'));
+      if (!day || value === null || value < 0) continue;
+      let there = kept.get(id);
+      if (!there) { there = new Set((await c.tx.all<{ day: string; value: number }>('SELECT day, value FROM meter_readings WHERE meter_id = ?', [id])).map((r) => `${r.day}|${r.value}`)); kept.set(id, there); }
+      if (there.has(`${day}|${value}`)) continue;
+      there.add(`${day}|${value}`);
+      const said = cellOf(row, 'What happened').toLowerCase();
+      const restart = said === RESTART_WORDS.rolled ? 'rolled' : said === RESTART_WORDS.replaced ? 'replaced' : null;
+      const highest = numberOf(cellOf(row, 'Highest number on the dial'));
+      await c.tx.run('INSERT INTO meter_readings (meter_id, day, value, restart, top, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, day, value, restart, restart === 'rolled' && highest !== null ? highest + 1 : null, c.at]);
+    }
+    return d;
+  },
+
   async daycounts(c) {
     const d = blank();
     const t = tableOf(c.files, 'day-counts.csv');
@@ -4029,7 +4081,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'daycounts', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'daycounts', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'meters', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;
