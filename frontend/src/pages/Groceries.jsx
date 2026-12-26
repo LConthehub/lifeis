@@ -526,7 +526,7 @@ export default function Groceries() {
           {bare && adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
           {bare && !next.unavailable && <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px]`} data-next-trip-open>{t('Add for next trip')}</button>}
           {bare && <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px]`} data-coupon-add>{t('+ Add a coupon')}</button>}
-          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a book')}</button>}
+          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a savings book')}</button>}
           {bare && <div className="basis-full">{putAwayBox}{coldLastBox}</div>}
           <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>{t("Add what's running low")}</button>
           {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Share the list')}</button>}
@@ -801,12 +801,12 @@ export default function Groceries() {
       </div>}
 
       {!shopping && shop.book.length === 0 && !bare && (
-        <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a book')}</button>
+        <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a savings book')}</button>
       )}
       {!shopping && shop.book.length > 0 && <div className={cardClass} data-book>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Savings book')}</h2>
-          <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>{t('+ Type in a book')}</button>
+          <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>{t('+ Type in a savings book')}</button>
         </div>
         {(
           <ul className="divide-y divide-life-50 dark:divide-life-700">

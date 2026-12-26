@@ -241,7 +241,7 @@ export default {
   'code {code}': 'kod {code}',
   "Check one to use it on today's trip.": 'Bugünkü alışverişte kullanmak için işaretleyin.',
   'Savings book': 'İndirim kitapçığı',
-  '+ Type in a book': '+ Kitapçık yaz',
+  '+ Type in a savings book': '+ Tasarruf kitapçığı yaz',
   "None. Type in a store's monthly savings book and the list says which items on it have a saving now.": 'Yok. Bir mağazanın aylık indirim kitapçığını yazın, liste hangi ürünlerde indirim olduğunu söylesin.',
   'from {day}': 'başlangıç {day}',
   'ended': 'bitti',

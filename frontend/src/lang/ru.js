@@ -241,7 +241,7 @@ export default {
   'code {code}': 'код {code}',
   "Check one to use it on today's trip.": 'Отметьте купон, чтобы использовать сегодня.',
   'Savings book': 'Каталог скидок',
-  '+ Type in a book': '+ Вписать каталог',
+  '+ Type in a savings book': '+ Вписать каталог скидок',
   "None. Type in a store's monthly savings book and the list says which items on it have a saving now.": 'Нет. Впишите месячный каталог скидок магазина, и список покажет, на что сейчас скидка.',
   'from {day}': 'с {day}',
   'ended': 'закончилась',

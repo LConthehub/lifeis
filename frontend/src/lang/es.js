@@ -245,7 +245,7 @@ export default {
   'code {code}': 'código {code}',
   "Check one to use it on today's trip.": 'Marca uno para usarlo en la compra de hoy.',
   'Savings book': 'Folleto de ofertas',
-  '+ Type in a book': '+ Escribir un folleto',
+  '+ Type in a savings book': '+ Escribir un folleto de ahorros',
   "None. Type in a store's monthly savings book and the list says which items on it have a saving now.": 'Ninguno. Escribe el folleto del mes de una tienda y la lista dirá qué cosas tienen descuento.',
   'from {day}': 'desde el {day}',
   'ended': 'terminada',
