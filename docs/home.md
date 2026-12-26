@@ -61,7 +61,7 @@ phone words: The app on a phone: what needs you today
 heading: Your data stays yours
 intro: Life Is is built so that nobody else holds your household.
 <!-- Cards: title | text -->
-- On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.
+- On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a server you run yourself. There is no Life Is cloud, so nobody else holds a copy.
 - Nothing leaves unless you say | Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.
 - No ads, ever | Life Is has no ads and no tracking or analytics of its own. This website loads nothing from anywhere else and sets no cookies. The Android app includes Google's own purchase and AI code, which reports to Google how it is running. The [privacy policy](privacy) says what.
 - Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price. A Life Is you host also has a built-in [MCP server](docs/ai-app.html), so an AI app that can use one can work with the parts you pick.
@@ -100,8 +100,8 @@ iphone ready: Free to try on the App Store.
 iphone button: Get it on the App Store
 iphone address: https://apps.apple.com/us/app/life-is-home-family/id6847880093
 iphone open: yes
-own: Your own computer
-own ready: Free, with every part included. Run it at home and open it from any browser.
+own: Or your own server
+own ready: Free, with every part included, for people who run a server at home. The phone app does not need one.
 own button: See how
 own address: docs/getting-started
 

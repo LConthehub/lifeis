@@ -12,7 +12,7 @@ When the app first opens it offers three things:
 
 - **Start on this phone.** Everything is kept on the phone, encrypted. No server, and nothing to set up. This is what most people want.
 - **I have a backup.** Choose the backup file from your other phone and type its passphrase. Everything comes back as it was.
-- **I host my own Life Is.** The app is a window onto the Life Is on your own computer.
+- **I host my own Life Is.** The app is a window onto the Life Is on your own server.
 
 You can change your mind later. Nothing held in either place is touched.
 
@@ -50,16 +50,16 @@ When weekly backups are on, Life Is makes one more copy before an app update cha
 
 ## Reaching a Life Is at home
 
-A Life Is on your home computer answers only that computer unless you say otherwise ([Get started](getting-started.html#run-it-on-your-own-computer) shows how). Two good ways to reach it from your phone:
+A Life Is on your home server answers only that server unless you say otherwise ([Get started](getting-started.html#run-it-on-your-own-server) shows how). Two good ways to reach it from your phone:
 
-- **On your home network.** Let it answer other devices on your network, and open it at your computer's address while you are at home.
-- **From anywhere, privately.** A private network such as Tailscale joins your phone and your computer so the phone can reach it wherever you are, without opening it to the internet.
+- **On your home network.** Let it answer other devices on your network, and open it at your server's address while you are at home.
+- **From anywhere, privately.** A private network such as Tailscale joins your phone and your server so the phone can reach it wherever you are, without opening it to the internet.
 
 A web address of its own works too, but then Life Is is on the public internet, behind your password.
 
 ## The camera
 
-Scanning barcodes and stickers uses the camera. The picture is read on the device and goes nowhere. In a browser, the camera only works over https or on the computer itself.
+Scanning barcodes and stickers uses the camera. The picture is read on the device and goes nowhere. In a browser, the camera only works over https or on the server itself.
 
 ## Short requests
 
