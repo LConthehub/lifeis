@@ -222,7 +222,7 @@ it('a saved order shows the cards in that order, hidden ones keep their place, a
 it('an order of [] or null goes back to the usual order, and a repeated key counts once', async () => {
   await front.saveCards([], ['week', 'week', 'jot', 'week']);
   expect((await front.summary()).cards.slice(0, 3)).toEqual(['week', 'jot', 'days']);
-  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'jot', 'routines', 'days', 'garden', 'weather', 'mail', 'coming', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
+  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'jot', 'routines', 'days', 'garden', 'weather', 'mail', 'coming', 'counters', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
   let s = await front.saveCards([], []);
   expect([s.cards, s.custom_order, await stored(owner, 'home_card_order')]).toEqual([USUAL_TEN, false, null]);
   await front.saveCards([], ['week']);
@@ -293,8 +293,8 @@ it('a card they cannot use right now keeps its place and stays hidden when they 
   expect(s.choices.map((c) => c.key)).not.toContain('weather');
   // They save Customize with a card moved: the page sends only the cards it listed. Weather follows Coming up, wherever that goes.
   s = await front.saveCards(['pantry'], ['week', 'coming', 'jot', 'days', 'kitchen', 'pantry', 'projects', 'upkeep', 'things', 'collection']);
-  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'coming', 'weather', 'mail', 'jot', 'routines', 'days', 'garden', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
-  // (Mail, Routines, Garden, Coupons and Home lab are not offered either: each stays behind the card it followed.)
+  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'coming', 'counters', 'weather', 'mail', 'jot', 'routines', 'days', 'garden', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
+  // (Day counts, Mail, Routines, Garden, Coupons and Home lab are not offered either: each stays behind the card it followed.)
   expect(JSON.parse((await stored(owner, 'home_hidden_cards'))!)).toEqual(['weather', 'pantry']);
   // Turn weather back on: still hidden, and in its place. Showing it puts it right behind Coming up.
   await setting(owner, 'weather_place', WEATHER);

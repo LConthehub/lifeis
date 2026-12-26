@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 import { browserChoice } from './browser.mjs';
 
 export const PAGES = ['/', '/recipes', '/week', '/groceries', '/pantry', '/prices', '/things', '/things/kinds', '/things/places', '/things/places/stickers', '/things/activities',
-  '/routines', '/garden', '/measures', '/jottings', '/medicines', '/care', '/checkups', '/check-in', '/incident-log', '/things/upkeep', '/things/upkeep/chart',
+  '/routines', '/garden', '/day-counts', '/measures', '/jottings', '/medicines', '/care', '/checkups', '/check-in', '/incident-log', '/things/upkeep', '/things/upkeep/chart',
   '/things/stickers', '/things/report', '/things/packing', '/manual', '/privacy-check', '/what-this-app-sends', '/manual/services', '/things/wishlist', '/things/licenses',
   '/things/renting', '/things/pets', '/projects', '/calendar', '/mail', '/plans', '/plans/holidays', '/plans/trips', '/media', '/media/books', '/media/ebooks',
   '/media/audiobooks', '/media/lists', '/media/connections', '/tags', '/money', '/money/year', '/money/goals', '/money/income', '/money/splits', '/connect',
