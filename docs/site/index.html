@@ -16,6 +16,13 @@
 <meta property="og:image:alt" content="Life Is: your whole home, in one place that is yours">
 <meta name="twitter:card" content="summary_large_image">
 <title>Life Is: Meals &amp; Home</title>
+<script>
+  // Shows an iPhone or iPad the App Store button and an Android phone the Google Play one. Anything else, or a browser
+  // with scripts off, shows both. An iPad calls itself a Mac, so a Mac with a touch screen counts as one. Nothing is sent.
+  (() => { const n = navigator; const on = /Android/i.test(n.userAgent) ? 'on-android'
+    : /iPhone|iPad|iPod/.test(n.userAgent) || (/Mac/.test(n.platform) && n.maxTouchPoints > 1) ? 'on-iphone' : '';
+    if (on) document.documentElement.classList.add(on); })();
+</script>
 <link rel="icon" href="icon.png" media="(prefers-color-scheme: light)">
 <link rel="icon" href="icon-dark.png" media="(prefers-color-scheme: dark)">
 <style>
@@ -26,31 +33,6 @@ b, strong { font-weight: 850; }
   @media (prefers-color-scheme: dark) { :root { --ink: #fbf4e4; --soft: #d2b184; --paper: #2a190d; --card: #422a17; --line: #5a3a20; --deep: #f2ce47; --teal: #eead3e; --btn: #eead3e; --btn-ink: #2a190d; } }
   h1, h2, .bar strong { font-family: "Fraunces Variable", Georgia, Cambria, serif; font-variation-settings: "SOFT" 100; }
   .bands { height: 40px; background: linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px, #3a742f 13px 20px, #5f361b 20px 23px, #f2ce47 23px 30px, #5f361b 30px 33px, #e7602c 33px 40px); }
-  /* The ticker: the stripe under the header, without its green band (owner, Dec 6, 2026), and its gold band made wide
-     enough to carry a line of green words that moves slowly to the left. The words are large and bold so brand green
-     on gold is easy to read. It stops while a pointer is on it or after a tap (it takes focus), and stays still, to be
-     swiped instead, when the device asks for less motion. The words are listed twice so the loop has no gap; the second
-     copy is hidden from screen readers. */
-  .ticker { position: relative; background: #f2ce47; color: #3a742f; overflow: hidden; outline: none; }
-  .ticker::before { content: ""; display: block; height: 13px; background: linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px); }
-  .ticker::after { content: ""; display: block; height: 10px; background: linear-gradient(180deg, #5f361b 0 3px, #e7602c 3px 10px); }
-  .ticker .track { display: flex; width: max-content; animation: ticker 150s linear infinite; }
-  .ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
-  .ticker li { white-space: nowrap; font-weight: 800; font-size: 1.2rem; line-height: 2.8rem; padding: 0 1.2rem; }
-  .ticker li::after { content: "\2022"; margin-left: 2.4rem; opacity: .6; }
-  .ticker:hover .track, .ticker:focus .track, .ticker.paused .track { animation-play-state: paused; }
-  /* A Pause button at the right end, so anyone can stop it for good, not only while pointing at it. */
-  .ticker .stop { position: absolute; right: 0; top: 13px; bottom: 10px; z-index: 1; min-height: 44px; padding: 0 1rem 0 2.2rem; border: 0;
-    font: inherit; font-weight: 800; font-size: .95rem; color: #3a742f; cursor: pointer;
-    background: linear-gradient(90deg, rgba(242,206,71,0), #f2ce47 1.6rem); text-decoration: underline; }
-  .ticker .stop:focus-visible { outline: 3px solid #3a742f; outline-offset: -3px; }
-  .ticker:focus-visible { box-shadow: inset 0 0 0 3px #3a742f; }
-  @keyframes ticker { to { transform: translateX(-50%); } }
-  @media (prefers-reduced-motion: reduce) {
-    .ticker { overflow-x: auto; }
-    .ticker .track { animation: none; }
-    .ticker ul[aria-hidden], .ticker .stop { display: none; }
-  }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 600 17px/1.6 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
   a { color: var(--teal); }
@@ -66,8 +48,12 @@ b, strong { font-weight: 850; }
   .hero p { font-size: 1.15rem; max-width: 46ch; margin: 0 0 1.6rem; opacity: .95; }
   .button { background: #f6ead0; color: #422a17; padding: .7rem 1.4rem; margin: 0 .5rem .5rem 0; }
   .button.quiet { background: rgba(255,255,255,.18); color: #fff; }
+  .hero .act { display: flex; flex-wrap: wrap; gap: .7rem; } .hero .act .button { margin: 0; min-height: 44px; }
+  .on-iphone .hero .store-android, .on-android .hero .store-iphone { display: none; }
   .wrap { padding: 0 1.1rem; }
   .shot { margin: 1.5rem auto 0; display: block; width: 100%; height: auto; border-radius: 1rem; box-shadow: 0 12px 40px rgba(0,0,0,.25); border: 1px solid var(--line); }
+  .shot.phone { display: none; }
+  @media (max-width: 40rem) { .shot.not-phone { display: none; } .shot.phone { display: block; } }
   h2 { font-size: 1.5rem; margin: 3.5rem 0 .4rem; }
   .lede { color: var(--soft); margin: 0 0 1.4rem; max-width: 60ch; }
   .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
@@ -90,6 +76,17 @@ b, strong { font-weight: 850; }
   .center { text-align: center; margin: 2.5rem 0; }
   .center .button { background: var(--btn); color: var(--btn-ink); }
   footer { border-top: 1px solid var(--line); margin-top: 4rem; padding: 1.5rem 1.1rem 3rem; font-size: .9rem; color: var(--soft); text-align: center; }
+  /* On a phone the menu is one row (the rest of it is further down the same page), the buttons are as wide as the
+     screen, and the big picture is the phone app's. */
+  @media (max-width: 40rem) {
+    .hero { padding-bottom: 1.8rem; }
+    .bar { flex-wrap: nowrap; gap: 1.1rem; } .bar strong { white-space: nowrap; }
+    .bar a { display: inline-flex; align-items: center; min-height: 44px; }
+    .bar .wide-only { display: none; }
+    .hero h1 { margin: 1.6rem 0 .8rem; font-size: 2.1rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
+    .hero .act { flex-direction: column; } .hero .act .button { text-align: center; }
+    .shot.phone { width: min(80%, 20rem); border-radius: 1.6rem; }
+  }
   /* On a phone the smaller pictures sit in one row to swipe through, so they do not take three screens of scrolling. */
   @media (max-width: 40rem) {
     h2 { margin-top: 2.6rem; }
@@ -102,34 +99,27 @@ b, strong { font-weight: 850; }
 <header class="hero">
   <div class="bar">
     <strong><img src="icon.png" alt=""> Life Is</strong>
-    <a href="#what">What it does</a>
-    <a href="#yours">Your data</a>
+    <a class="wide-only" href="#what">What it does</a>
+    <a class="wide-only" href="#yours">Your data</a>
     <a href="#price">Price</a>
     <a href="docs/">Guides</a>
-    <a href="#get">Get it</a>
-    <a class="pill" href="https://lifeis.living/demo/">Try the demo</a>
+    <a class="wide-only" href="#get">Get it</a>
+    <a class="pill wide-only" href="https://lifeis.living/demo/">Try the demo</a>
   </div>
   <div class="wrap" style="padding:0">
     <h1>Your whole home, in one place that is yours.</h1>
     <p>Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.</p>
-    <a class="button" href="https://lifeis.living/demo/">Try the demo</a>
-    <a class="button quiet" href="#what">See what it does</a>
+    <div class="act">
+      <a class="button store-android" href="https://play.google.com/store/apps/details?id=living.lifeis.app">Get it on Google Play</a>
+      <a class="button store-iphone" href="https://apps.apple.com/us/app/life-is-home-family/id6847880093">Get it on the App Store</a>
+      <a class="button quiet" href="https://lifeis.living/demo/">Try the demo</a>
+    </div>
   </div>
 </header>
-<div class="ticker" tabindex="0" role="region" aria-label="An example day at home">
-  <div class="track">
-    <ul><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li></ul>
-    <ul aria-hidden="true"><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li></ul>
-  </div>
-  <button type="button" class="stop" hidden>Pause</button>
-</div>
-<script>
-  // The Pause button needs a script, so it shows only when scripts run. It stops the ticker until pressed again.
-  (() => { const t = document.querySelector('.ticker'); const b = t.querySelector('.stop'); b.hidden = false;
-    b.addEventListener('click', () => { const p = t.classList.toggle('paused'); b.textContent = p ? 'Play' : 'Pause'; }); })();
-</script>
+<div class="bands" aria-hidden="true"></div>
 <div class="wrap">
-<img class="shot" src="img/demo-home.png" alt="The front page: today, tomorrow and what needs you" width="1280" height="900">
+<img class="shot not-phone" src="img/demo-home.png" alt="The front page: today, tomorrow and what needs you" width="1280" height="900" loading="lazy">
+<img class="shot phone" src="img/demo-home-phone.png" alt="The app on a phone: what needs you today" width="720" height="1558" loading="lazy">
 <h2 id="what">What it does</h2>
 <p class="lede">Five parts. Start with one and add the rest when you want them. <a href="docs/">The guides</a> go through each one.</p>
 <div class="card list">

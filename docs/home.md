@@ -5,7 +5,7 @@ You can change any words below. The page's look and layout are not in this file.
 
 What you may change: the text after each "name:", and the text of each "- " card line.
 What must stay:
-  - Each "## name" heading (hero, menu, ticker, what, search, pictures, yours, price, get, follow, demo, closing, footer).
+  - Each "## name" heading (hero, menu, what, search, pictures, yours, price, get, follow, demo, closing, footer).
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
@@ -29,21 +29,6 @@ demo: Try the demo
 heading: Your whole home, in one place that is yours.
 text: Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.
 button: Try the demo
-quiet button: See what it does
-
-## ticker
-<!-- The lines that move across the gold band under the top of the page: a made-up day at home, never real data.
-     One "- " line each. Keep them short. A short list is repeated so the band is always full. -->
-- Tonight: turkey and mash
-- Eggs running low
-- Move the chicken to the fridge by 6 pm
-- Trash goes out tomorrow
-- Dentist Thursday at 3:30 pm
-- Furnace filter is due
-- Leftover soup: eat by Friday
-- Milk is on the list
-- George's flea treatment on Saturday
-- Car registration due in 3 weeks
 
 ## what
 heading: What it does
@@ -60,7 +45,10 @@ heading: One search, and reminders that reach you
 intro: Type "kettle" and Life Is says which box it's in. Each morning it tells you what needs you today, and only on days there is something to say.
 
 ## pictures
-<!-- Cards: picture file | what the picture shows (the first one is the big picture at the top) -->
+<!-- Cards: picture file | what the picture shows (the first one is the big picture at the top).
+     The phone picture takes its place on a phone. It is a picture of the demo at a phone's size. -->
+phone picture: demo-home-phone.png
+phone words: The app on a phone: what needs you today
 - demo-home.png | The front page: today, tomorrow and what needs you
 - demo-upkeep.png | Upkeep: jobs, bills, renewals and chores, by how soon they are due
 - demo-inventory.png | The home inventory, room by room
