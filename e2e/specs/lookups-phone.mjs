@@ -1,5 +1,5 @@
 // What the phone app looks up when it keeps its own data (dist-device): books and groceries only. A film, album or game
-// is typed, and no address of MusicBrainz or UPCitemdb is ever asked (see frontend/src/device/answer.js).
+// is typed, a thing's owner's manual is found once that is turned on, and no address of MusicBrainz or UPCitemdb is ever asked (see frontend/src/device/answer.js).
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
 const [base, shots] = process.argv.slice(2);
@@ -16,7 +16,8 @@ await context.exposeFunction('noteOutside', (url) => { outside.push(url); });
 await context.addInitScript(() => {
   window.lifeisTryOutside = async (url) => {
     window.noteOutside(url);
-    const found = { 'ISBN:9780441172719': { title: 'Dune', authors: [{ name: 'Frank Herbert' }] } };
+    const found = url.startsWith('https://archive.org/') ? { response: { numFound: 1, start: 0, docs: [{ identifier: 'bosch_shx878', title: 'Bosch SHX878 Use and Care' }] } }
+      : { 'ISBN:9780441172719': { title: 'Dune', authors: [{ name: 'Frank Herbert' }] } };
     return { status: 200, type: 'application/json', header: () => null, json: async () => found, bytes: async () => new Uint8Array() };
   };
 });
@@ -82,6 +83,36 @@ check('and it fits the phone', await fits());
 await page.screenshot({ path: `${shots}/lookups-phone-fill.png` });
 await page.getByRole('button', { name: 'Turn look-ups on' }).click(); await wait(900);
 check('turning it on works, and the offer goes', !/Turn look-ups on/.test(await text()), await text());
+
+// A thing's owner's manual: off, then on, one search, and the link is kept.
+await page.goto(base + '/things'); await wait(1500);
+await page.getByRole('button', { name: '+ Add' }).first().click(); await wait(700);
+const form = page.getByRole('dialog');
+await form.locator('[data-picker-button]').first().click();
+const sheet = page.getByRole('dialog', { name: 'What kind of thing?' });
+await sheet.getByLabel('Search the kinds of things').fill('small appliances'); await wait(400);
+await sheet.locator('[data-kind-key="kitchen.small-appliances"]').click(); await wait(900);
+await form.getByLabel('What *').fill('Dishwasher');
+await form.getByRole('button', { name: /^(Save|Add|Add it)$/ }).last().click(); await wait(1500);
+if (!/things\/\d+/.test(page.url())) { await page.getByRole('link', { name: /Dishwasher/ }).first().click(); await wait(1500); }
+const thing = page.url();
+const records = page.getByRole('region', { name: 'Records' });
+await records.getByRole('button', { name: 'Add', exact: true }).click(); await wait(400);
+await records.getByLabel('Model').fill('Bosch SHX878'); await records.getByRole('button', { name: 'Save' }).click(); await wait(1200);
+const manual = page.locator('[data-owners-manual]');
+await manual.getByRole('button', { name: 'Find the manual' }).click(); await wait(600);
+check('off: it says what would be sent, and asks nothing', /nothing is sent until you turn it on/.test(await manual.innerText()) && !outside.some((url) => /archive\.org/.test(url)), await manual.innerText());
+await manual.getByRole('link', { name: 'Go to the switch' }).click(); await wait(1500);
+await page.getByLabel("Turn on owner's manual lookups").click(); await wait(900);
+await page.goto(thing); await wait(1800);
+await manual.getByRole('button', { name: 'Find the manual' }).click(); await wait(600);
+await manual.getByRole('button', { name: 'Search' }).click(); await wait(1200);
+const sentTo = outside.filter((url) => /archive\.org/.test(url));
+check('on: one search, with only the make and model', sentTo.length === 1 && sentTo[0].startsWith('https://archive.org/advancedsearch.php?q=%22Bosch%22+AND+%22SHX878%22+AND+collection%3Amanuals') && !/Dishwasher/.test(sentTo[0]), sentTo.join(' '));
+await manual.getByRole('button', { name: /Keep this one/ }).click(); await wait(900);
+check('the one picked is kept, and opens on archive.org', (await manual.locator('[data-kept-manual] a').getAttribute('href')) === 'https://archive.org/details/bosch_shx878');
+check('and it fits the phone too', await fits());
+await manual.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/lookups-phone-manual.png` });
 
 check('nothing was asked of MusicBrainz or UPCitemdb', !outside.some((url) => /musicbrainz|upcitemdb/.test(url)), outside.join(' '));
 await browser.close();

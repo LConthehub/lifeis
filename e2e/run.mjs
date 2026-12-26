@@ -134,6 +134,7 @@ const SUITE = [
   { specs: ['backup-copy'], account: TRIAL, fixtures: [['webdav', 8104]], env: { BACKUP_COPY_DIR: path.join(tmpdir(), 'lifeis-e2e-second-drive') } },
   { specs: ['bank-reading'], account: TRIAL, fixtures: [['simplefin', 8102]], env: { SIMPLEFIN_ALLOW_LOCAL: '1' } },
   { specs: ['film-lookup'], account: TRIAL, fixtures: [['tmdb', 8101]], env: { TMDB_API: 'http://127.0.0.1:8101', TMDB_IMAGES: 'http://127.0.0.1:8101/t/p/' } },
+  { specs: ['manual-lookup'], account: TRIAL, fixtures: [['archive', 8112]], env: { ARCHIVE_API: 'http://127.0.0.1:8112' } },
   { specs: ['book-servers'], account: TRIAL, fixtures: [['books', 8099]] },
   { specs: ['photo-library'], account: TRIAL, docker: true },
   { specs: ['kitchen-week'], account: TRIAL },
