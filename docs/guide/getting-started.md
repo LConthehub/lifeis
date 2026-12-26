@@ -1,10 +1,10 @@
 ---
 title: Get started
-blurb: Make your account, say what Life Is should look after, do the things worth doing on day one, and set it up on your phone or your own computer.
+blurb: Make your account, say what Life Is should look after, do the things worth doing on day one, and set it up on your phone or your own server.
 ---
 # Get started
 
-Life Is runs **on your phone**, where the app keeps everything on the phone itself, or **on a computer you run at home**, which you open from any browser. Both hold the same things and look the same. Most people need no server: start on your phone, and move to a server later with a backup file.
+Life Is runs **on your phone**, where the app keeps everything on the phone itself, or **on a server you run at home**, which you open from any browser. Both hold the same things and look the same. Most people need no server: start on your phone, and move to a server later with a backup file.
 
 To see it first, try the [demo](https://lifeis.living/demo/): a made-up household you can change freely. It runs in your own browser, so what you type stays on your device, and Start over puts the sample back.
 
@@ -14,7 +14,7 @@ A Life Is you run yourself is free, with every part included. The phone app has 
 
 ## Your first five minutes
 
-1. **Make your account.** On a computer, make the first account from your home network, such as at `http://localhost:8020` on the computer that runs Life Is. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
+1. **Make your account.** On your own server, make the first account from your home network, such as at `http://localhost:8020` on the server itself. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
 2. **Say what bugs you most at home.** Pick one: meals, clutter, bills, the calendar, chores, or keeping track of things. Life Is starts there, and the front page opens on that card. You can skip it.
 3. **Say what you want help with.** Tick the parts you want: Things and Places, Pantry, Meals, Calendar and House Manual. Untick what you don't need. It is tucked away, not deleted. Below that, check what to set up first: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change both later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.
@@ -111,7 +111,7 @@ If there is too much for one page, the last lines are left off and the page says
 
 ## Sharing it with the people you live with
 
-On a computer you run, the admin adds people under **Settings › People**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
+On a server you run, the admin adds people under **Settings › People**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
 
 To add an adult, the admin uses **Someone else in the house** under **Settings › People**. They get their own sign-in and a kitchen of their own.
 
@@ -149,13 +149,13 @@ After that first time, a person's provider account opens their Life Is account, 
 
 While someone signs in this way, Life Is sends the provider the one-time code from that sign-in, its client ID and secret, and its own web address. The provider answers with the person's ID there, name, username and email. Single sign-on is only on a Life Is you run, not in the phone app.
 
-## Run it on your own computer
+## Run it on your own server
 
 Pick your options, copy one file, start it. This part writes the setup file for you.
 
-Most people need no server. Start on your phone, and move to a server later with a backup file. If you would like Life Is on a computer at home, read on.
+Most people need no server. Start on your phone, and move to a server later with a backup file. If you would like Life Is on a server at home, read on.
 
-Life Is on your own computer is free, with every part included. It runs in Docker, a free program that keeps Life Is and everything it needs in one tidy box.
+Life Is on your own server is free, with every part included. It runs in Docker, a free program that keeps Life Is and everything it needs in one tidy box.
 
 {{released}}
 
@@ -180,11 +180,11 @@ The whole setup is one file, `docker-compose.yml`: where your records live, and 
 
 **In folders you choose** puts your records where you can see them and copy them. Pick one folder for the records and another for the keys. Keep both: one is no use without the other.
 
-**This computer only** is the safest, and the default.
+**This server only** is the safest, and the default.
 
-**Other devices on my home network** lets a phone or tablet at home open it, at this computer's address.
+**Other devices on my home network** lets a phone or tablet at home open it, at the server's address.
 
-**A web address of its own** adds a small web server (Caddy) that gets a certificate by itself, so Life Is opens at `https://` your address from anywhere. The address must already point at this computer, and ports 80 and 443 must reach it. Life Is is then on the public internet, behind your password. The first account is still made on this computer itself.
+**A web address of its own** adds a small web server (Caddy) that gets a certificate by itself, so Life Is opens at `https://` your address from anywhere. The address must already point at your server, and ports 80 and 443 must reach it. Life Is is then on the public internet, behind your password. The first account is still made on the server itself.
 
 ### Updating
 

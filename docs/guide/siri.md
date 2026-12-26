@@ -8,7 +8,7 @@ You can say "Hey Siri, what's for dinner" and hear the answer from your own Life
 
 ## What you need
 
-- **A Life Is you run.** Keys work only on a Life Is on your own computer or server. They do not work in the phone app while it keeps everything on the phone, because there is no server for a shortcut to reach.
+- **A Life Is you run.** Keys work only on a Life Is on your own server. They do not work in the phone app while it keeps everything on the phone, because there is no server for a shortcut to reach.
 - **An address your phone can reach over HTTPS.** The address must start with `https://`, and your phone must be able to open it from where you are. [On your phone](phone.html#reaching-a-life-is-at-home) shows ways to do that.
 - **The Shortcuts app** on your iPhone. It comes with iOS.
 

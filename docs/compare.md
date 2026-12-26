@@ -6,8 +6,8 @@ Everything about the other apps comes from each app's own site, checked on Nov 2
 
 ## What Life Is is
 
-- **Where data lives:** on your phone, or on a computer you run at home. It is encrypted. There is no Life Is cloud, so nobody else holds a copy.
-- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen by hand free for good (up to 25 recipes). Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money are free for 14 days. One payment of $14.99 through Google Play or the App Store, for that phone, keeps them and adds more recipes and color themes. No subscription.
+- **Where data lives:** on your phone, or on a server you run at home. It is encrypted. There is no Life Is cloud, so nobody else holds a copy.
+- **Price:** free on your own server, with every part included. The phone app keeps the kitchen by hand free for good (up to 25 recipes). Cooking mode, printing, scanning, prices, plan 2 weeks, belongings, upkeep, projects, calendar and money are free for 14 days. One payment of $14.99 through Google Play or the App Store, for that phone, keeps them and adds more recipes and color themes. No subscription.
 - **Platforms:** any web browser (including on an iPhone, through a Life Is you run), an Android app on Google Play, and an iPhone and iPad app on the App Store.
 - **AI:** optional, and off until you set it up. Bring your own: a local AI or a cloud model of your choice. No AI costs are built into the price, and there are no ads, ever.
 - **What it covers:** recipes kept as you wrote them, the week's meals (with a two-week dinner plan from your pantry), a grocery list that knows your pantry and what things cost, and allergy word checks on recipes and labels; things and places with receipts and warranties, QR stickers for shelves, upkeep, chores, routines and workouts, pets, a House Manual; a monthly budget; a calendar, projects, plans, holidays and trips; medicines, caring for a parent, a garden; books, films, music and games. On a Life Is you run: sign-ins for kids and helpers, a family screen for a shared tablet or computer, and Home Assistant.
@@ -48,7 +48,7 @@ A free family organizer: a shared calendar color-coded by person, shopping and t
 
 - **Choose Cozi if** your main need is a family calendar and lists that everyone sees at once on their own phone, and a company-run service is fine with you.
 - **Choose Life Is if** you want your household's records to stay on a device you control, with no ads and no subscription.
-- **Where Life Is lacks:** Cozi has iPhone and Android apps today, shared live lists, and imports of school and sports schedules. Phone-only Life Is does not sync between family phones. To share, run Life Is on a home computer.
+- **Where Life Is lacks:** Cozi has iPhone and Android apps today, shared live lists, and imports of school and sports schedules. Phone-only Life Is does not sync between family phones. To share, run Life Is on a home server.
 
 Checked: https://cozi.com/
 
@@ -101,7 +101,7 @@ Checked: https://www.icollecteverything.com/
 ## Where Life Is is behind
 
 - No Mac or Windows app. A computer can use a Life Is you run, through the browser.
-- No live sharing between phones unless you run Life Is on a computer at home.
+- No live sharing between phones unless you run Life Is on a server at home.
 - Newer than most of these apps, with fewer users and no add-on ecosystem.
 - Fewer ways in for other programs than the older apps here. There are API keys, webhooks, a Home Assistant integration and a connector for AI apps, but no plugin system.
 
