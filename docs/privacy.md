@@ -8,6 +8,8 @@ Last updated: 26 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
+One thing to know about the Android app: it is built with code that Google wrote, for the purchase and for the phone's built-in AI. That code contacts Google by itself. What it sends is under "Google's and Apple's own code in the phone app" below.
+
 This policy covers the Life Is app for phones and tablets, and the free Life Is software you can run on your own computer.
 
 ## What we collect
@@ -15,8 +17,29 @@ This policy covers the Life Is app for phones and tablets, and the free Life Is 
 Nothing.
 
 - You never sign up with us for anything. A Life Is you run at home has its own sign-ins, and those are kept on your computer.
-- The app contains no advertising, no analytics, no tracking and no crash reporting that sends anything to us or to anyone else.
+- Life Is has no advertising, and no analytics, tracking or crash reporting of its own. Nothing about you, or about how you use it, is sent to us.
+- The phone app is built with some code from Google (on Android) or Apple (on an iPhone or iPad). On Android, Google's code sends Google technical details about how that code is running. The next part says what.
 - We run no server that your recipes, lists, belongings, plans, spending or anything else passes through. We could not look at them if we wanted to.
+
+## Google's and Apple's own code in the phone app
+
+The phone app uses a few pieces of code that Google or Apple wrote. We did not write them and cannot change what they do. Life Is gives the purchase code none of your records. The built-in model gets your question, and the parts you check, only when you ask it something.
+
+**On Android.** The app from Google Play is built with this code from Google:
+
+| Google's code | What Life Is uses it for | What it sends to Google |
+| --- | --- | --- |
+| Google Play Billing | The one-time unlock, and checking whether your Google account already has it | It asks Google Play, through the Play Store on your phone, whether your Google account has the unlock. It also sends Google a log of its own work. Google says the log covers whether its calls worked and connection problems |
+| ML Kit | The assistant's built-in model (Gemini Nano), on phones that have one | What Google calls diagnostics and usage analytics. Google lists the phone's make, model and Android version, the app's name and version, an identifier, how long things took, how large a question and its answer were, and error codes. Google says the question and the answer themselves stay on the phone |
+| Google Play's rating box | Asking for a rating now and then | See Ratings, below |
+
+Google's code does this by itself. It can start when the app opens, whether or not you buy anything or use the assistant, and Life Is has no switch for it. In a test on December 23, 2026, the Android app contacted Google's logging address soon after it opened, with every connection off. Google's own privacy policy covers what Google does with what it gets. None of it comes to us.
+
+The same package brings two more pieces of Google's code for running other AI models (MediaPipe and LiteRT-LM). Life Is never starts them.
+
+**On an iPhone or iPad.** The purchase, the free trial, the rating box, the voice features and the built-in model (Apple Intelligence) all use parts of iOS itself. Buying goes through Apple's App Store with your Apple account, and Apple's own privacy policy covers it. We put no analytics or advertising code in the app. The app does carry one piece of Google's code (LiteRT-LM), which came with the package for the built-in model. Life Is never starts it.
+
+**On a Life Is you host yourself.** None of this code is there. With every connection off, it contacts no one.
 
 ## Where your information is kept
 
@@ -52,7 +75,7 @@ These work in the phone app, and on a Life Is you host too.
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
 | Tap **Get the voice file** under the mic in search (Android app only, on a phone that needs it) | The place your phone gets its voice files from, usually Google | Your phone asks for the voice file for your language. Nothing you say is sent |
 | Turn on voice search and tap the mic in search (Android app only, on a phone that can't turn speech into words by itself) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
-| Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. A model built into the phone keeps everything on the phone |
+| Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. With a model built into the phone, the question and the answer stay on the phone. On Android, Google's code for that model still tells Google that it ran (see "Google's and Apple's own code in the phone app") |
 
 One more way to use an AI sends nothing from Life Is itself. **Dinners from my AI app** and **List what's on a shelf** write a request on your device and let you read every word of it. A dinner request holds the days with no dinner. It holds your pantry and your recipe names only if you check them, and anything you type. A shelf request holds nothing from your Life Is. Nothing goes anywhere until you share or copy the request to an AI app yourself. Then it goes to the app you pick and the company that makes it, which may keep it, and that company's own privacy policy covers it. You paste the answer back, and it is read on your own Life Is.
 
@@ -146,7 +169,7 @@ On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", onl
 
 ## Payments
 
-The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment. We do not receive your card details. A Life Is you host yourself is free.
+The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment, and the store knows which account paid. The app asks the store whether the unlock is yours when it opens, when you come back to it, and when you tap **Restore my purchase**. We do not receive your name, your email or your card details. Each store sends us sales reports. Google Play's lists each purchase with its date, the phone's model, and the buyer's state, postal code and country. A Life Is you host yourself is free.
 
 ## Ratings
 
