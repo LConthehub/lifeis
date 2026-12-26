@@ -5,7 +5,8 @@ import { cardClass } from '../components/ui';
 import { inApp, linkedServer, onApple, onDevice, storeName, unlockTools } from '../where';
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
-import { LOCK, WATCH, cookLockOn, watchCould, watchOn } from '../device/watchCook';
+import { LOCK, WATCH, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
+import { LOCK_ANDROID } from '../device/cookCard';
 import { googleCode, googleCodeHere } from '../device/googleCode';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
@@ -33,6 +34,7 @@ function connectionsFrom(d) {
   // Not in the phone app keeping things on the phone either.
   if (!onDevice()) add('lookups', t('Film, music and game lookups'), !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
   if (!l || l.film_service) add('lookups', t('TMDB film lookups'), !l ? 'missing' : l.films ? 'on' : 'off', l?.film_service?.sends, '/settings/connections#lookups');
+  if (!onDevice()) add('manual-lookup', t("Owner's manual lookups"), !l ? 'missing' : l.manuals ? 'on' : 'off', l?.manual_service?.sends, '/settings/connections#manual-lookup');
   const p = d.photos;
   add('photos', t('Photos from Immich'), !p ? 'missing' : p.connected && !paused.photos ? 'on' : 'off', p?.service?.sends, '/settings/connections#photos');
   add('media', t('Jellyfin or Emby'), !Array.isArray(d.servers) ? 'missing' : d.servers.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });
@@ -71,11 +73,9 @@ function connectionsFrom(d) {
   if (googleCodeHere()) { const g = googleCode(); add('google-code', g.name, 'always', g.sends, null, { note: g.noSwitch }); }
   // The phone apps only (device/askReview.js).
   if (inApp()) add('rating', t("The store's rating box"), 'sometimes', t('Now and then, after you finish cooking, the app asks {store} to show its rating box. Life Is sends nothing about you. If you leave a rating, it goes to the store.', { store: t(storeName()) }), null);
-  // The iPhone app only: what Apple's own link copies to a watch, and what shows on the Lock Screen (device/watchCook.js).
-  if (watchCould()) {
-    add('apple-watch', t('Apple Watch'), watchOn() ? 'on' : 'off', WATCH.sends, '/settings/connections#apple-watch');
-    add('cooking-lock-screen', t('Cooking on the Lock Screen'), cookLockOn() ? 'on' : 'off', LOCK.sends, '/settings/connections#cooking-lock-screen');
-  }
+  // The iPhone app only: what Apple's own link copies to a watch (device/watchCook.js). Cooking on the Lock Screen is on both phones.
+  if (watchCould()) add('apple-watch', t('Apple Watch'), watchOn() ? 'on' : 'off', WATCH.sends, '/settings/connections#apple-watch');
+  if (lockCould()) add('cooking-lock-screen', t('Cooking on the Lock Screen'), cookLockOn() ? 'on' : 'off', watchCould() ? LOCK.sends : LOCK_ANDROID.sends, '/settings/connections#cooking-lock-screen');
   if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through {store}', { store: t(storeName()) }), 'ask', null, '/settings/data#unlock', { says: onApple() ? `${PLAY_WORDS} ${t('The free trial starts there too, for $0.')}` : PLAY_WORDS });
   return rows;
 }

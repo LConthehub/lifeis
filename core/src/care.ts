@@ -19,6 +19,7 @@ import { shown } from './displayName.ts';
 import { medicines, shareMedicineWithCare, type Medicine } from './medicines.ts';
 import { Problem } from './problem.ts';
 import { addDays, clean, dayNumber, dayOrNull, labelKey, stamp, todayOf, type Clock } from './small.ts';
+import { leaveTurns } from './turnKeys.ts';
 
 export const MAX_CARE_PEOPLE = 10;
 export const MAX_VISITS = 500;
@@ -237,6 +238,7 @@ export function care(db: Db, viewer: number, clock: Clock = () => new Date()) {
         const row = await owned(tx, id);
         // A medicine is a step in a routine: the steps go first, then the household member, who takes the rest with them.
         await tx.run('DELETE FROM routine_steps WHERE medicine_id IN (SELECT id FROM medicines WHERE for_member = ?)', [row.member_id]);
+        await leaveTurns(tx, `m${row.member_id}`, todayOf(clock));
         await tx.run('DELETE FROM household_members WHERE id = ? AND owner_id = ?', [row.member_id, viewer]);
       });
     },

@@ -17,6 +17,7 @@ import { atomic, type Db, type Queries } from './db.ts';
 import { shown } from './displayName.ts';
 import { Problem } from './problem.ts';
 import { labelKey } from './small.ts';
+import { turnKeys } from './turnKeys.ts';
 
 /** Part of a WHERE clause: this member or pet is the viewer's own, or belongs to the whole household. Give it the viewer. */
 export const SEEN = '(owner_id = ? OR shared = 1)';
@@ -199,6 +200,14 @@ export function household(db: Db, viewer: number) {
             'UPDATE media_turns SET member_id = ? WHERE member_id = ?',
             'UPDATE users SET member_id = ? WHERE member_id = ?',
           ]) await tx.run(sql, [keep, drop]);
+          // The people a chore takes turns between are kept as a list of keys ("m3"), each once.
+          for (const j of await tx.all<{ id: number; turns: string }>('SELECT id, turns FROM upkeep_jobs WHERE turns IS NOT NULL')) {
+            const keys = turnKeys(j.turns);
+            if (!keys.includes(`m${drop}`)) continue;
+            const joined = [...new Set(keys.map((k) => (k === `m${drop}` ? `m${keep}` : k)))];
+            await tx.run('UPDATE upkeep_jobs SET turns = ? WHERE id = ?', [joined.length >= 2 ? JSON.stringify(joined) : null, j.id]);
+          }
+          await tx.run('UPDATE upkeep_done SET turn_of = ? WHERE turn_of = ?', [`m${keep}`, `m${drop}`]);
           // What each adult has marked as paid is kept by the child's number, in that adult's settings.
           for (const s of await tx.all<{ user_id: number; value: string | null }>("SELECT user_id, value FROM user_settings WHERE key = 'allowance_paid'")) {
             try {

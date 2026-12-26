@@ -86,6 +86,19 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   layout fits (a phone upright, a phone sideways, a tablet) is decided in `frontend/src/cookShape.js`. What "Cook this meal" on
   the Week opens is `frontend/src/weekCook.js` (test `core/tests/weekCook.test.ts`); a meal with no recipe shows `MealAlone` in
   `CookingDish.jsx`, and no place is kept for it.
+- Nutrition from ingredients (the Nutrition box on a recipe, Your portion, Check the matches, calories and protein beside a
+  planned meal, and a pantry food's Nutrition, weighed in grams, ounces, cups or servings): pieces
+  `frontend/src/components/NutritionBox.jsx`, `FoodPicker.jsx` (count a food as a USDA food, one of your recipes, or its label,
+  read from its words or a photo on the device) and `FoodNumbers.jsx` (in the pantry's food view), routes
+  `server/src/nutritionRoutes.ts` (`/api/kitchen/nutrition`), core `core/src/nutrition.ts` with the food table
+  `core/src/foodTable.json` (USDA FoodData Central SR Legacy, public domain; rebuilt by
+  `node scripts/food-table.mjs <folder of the USDA CSV files>`), the checked list `core/src/nutritionNames.ts` and label
+  reading `core/src/nutritionLabel.ts`, tables `food_nutrition` (a person's match for a food, used by every recipe and the
+  pantry: a USDA food, a label, or a recipe and how much it makes) and `recipe_nutrition_skips` (a food left out of one
+  recipe), tests `core/tests/nutrition.test.ts` and `server/tests/nutrition.test.ts`, walk-through `nutrition`. A food with
+  the name of one of your recipes counts as that recipe. Worked out each time from the lines as they are; nothing is sent
+  anywhere. API keys reach these addresses as part of "recipes" (another app reads a recipe's numbers that way).
+  Changing a match is part of the unlock (`PAID_KITCHEN` in `core/src/access.ts`).
 
 ### The week and prep reminders
 
@@ -156,7 +169,18 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
     short; shown under **Check what was read** (`data-receipt-gaps`). Two receipt lines for one list line add up to its price.
   - Tests: `core/tests/shoppingTrip.test.ts`, `server/tests/shoppingTrip.test.ts`
 - Download everything also holds `everything.json`: every CSV in the zip as rows keyed by column, one table per CSV, named by the file without ".csv" (`Out.json()` in `core/src/exportAll.ts`; read only, bring-in still uses the CSVs). Test: "puts every spreadsheet in everything.json too" in `core/tests/exportAll.test.ts`
-- Download everything holds wishlists as `wishlists.csv` (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
+- The house wishlist (Dec 23, 2026, migration 148): one list of what the household wants for the house, apart from gifts, in
+  `core/src/houseWishlist.ts` (`house_wishes`) over `/api/house-wishlist` in `server/src/houseWishlistRoutes.ts`. Page:
+  `frontend/src/pages/HouseWishlist.jsx` at `/things/wishlist`, opened from Things, and a choice on the price tag sheet. Adults
+  change anything and mark things bought; a bought one goes into Things with the usual form and keeps its number (`item_id`). A
+  kid adds, changes only their own, and sees no prices (held in core). Deletes go to the trash. No API key, webhook or AI app
+  reaches it. Tests: `core/tests/houseWishlist.test.ts`, `server/tests/houseWishlist.test.ts`, walk-through `house-wishlist`
+- What's new after an update (Dec 23, 2026, migration 149): a small dialog over Home, once for each adult, never for a new sign-in and
+  never in the demo. **For each release, change the `id` and the lines in `frontend/src/whatsNew.js`** and their Spanish in
+  `lang/es/whats-new.js`; the same id shows nobody anything. Dialog: `frontend/src/components/WhatsNewDialog.jsx`. The last note a
+  person closed is their setting `whats_new` (`core/src/whatsNew.ts`, `/api/whats-new` in `server/src/whatsNewRoutes.ts`).
+  Tests: `core/tests/whatsNew.test.ts`, `server/tests/whatsNew.test.ts`, walk-through `whats-new`
+- Download everything holds wishlists as `wishlists.csv` (and the house one as `house-wishlist.csv`) (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
 - Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`, `aisle-learned`
 
 ### Pantry and prices
@@ -196,6 +220,14 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   clears it. Core: `markDonate`, `clearDonate`, `dropOff`, `undoDropOff`, `donatePile`, `donated` in `inventory.ts`. Routes:
   `/api/things/donate`, `/donated`, `/donate/places`, and `/items/:id/donate` and `/dropped-off`. The connector's `find_things`
   adds `to_donate`. Test: `core/tests/donatePile.test.ts`, walk-through `e2e/specs/donate-pile.mjs`. Not in the all-data download yet.
+- The owner's manual of a thing (migration 153): `item_manuals` keeps the Internet Archive's name for the one picked, and its
+  title. Core: `thingManual.ts` (the make and model, keep, remove; never a gun or ammunition), `findManuals` in `lookups.ts`
+  (what is sent; off until turned on). Routes: `/api/things/items/:id/manual` and `/manual/find` in `everydayRoutes.ts`.
+  Piece: `components/ThingManual.jsx`, inside `Records.jsx`; the switch is `ManualLookupService` in `Settings.jsx`. Tests:
+  `core/tests/thingManual.test.ts`, `server/tests/ownersManual.test.ts` (hosted and phone), walk-through `manual-lookup`
+  with the stand-in `e2e/fixtures/archive.mjs`, and `lookups-phone`. Held back in the phone app keeping its own data:
+  `noManuals`, set in `frontend/src/device/answer.js` (the Archive's terms are unclear for an app that is sold). A link
+  already kept still shows there and can be removed. Not the House Manual (`manual.ts`), and not a thing's papers.
 - Room map (migration 132): a room keeps `map_cols` and `map_rows` (up to 7 across so boxes stay tappable on a phone, 12 down); each spot (a child place) keeps
   `map_x`, `map_y`, `map_w`, `map_h` in boxes from the top left. Null means no map, or not on it. Moving a spot to another
   place, or removing its room, takes it off the map (`updatePlace`, `deletePlace` in `inventory.ts`). Core:
@@ -221,9 +253,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - Pages: `frontend/src/pages/Upkeep.jsx` (also holds the single job page), `ChoreChart.jsx`, `Activities.jsx`
 - Routes: `server/src/makingRoutes.ts` (`/api/things/upkeep`)
-- Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done)
-- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`
-- Walk-throughs: `upkeep`, `household`, `family`
+- Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done; the ready-made sets,
+  among them Cleaning, made room by room by `cleaningJobs`; chores that take turns, kept as `upkeep_jobs.turns`,
+  migrations 146 and 150, with the rule in `core/src/turnKeys.ts`: passed on in `done`, given back in `undo`, set by hand in `setTurn` by any adult, who sees only the `TurnOnly` part of a chore that is not theirs). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
+- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`, `choreTurns.test.ts`
+- Walk-throughs: `upkeep`, `cleaning`, `chore-turns`, `household`, `family`
 
 ### Routines and measures
 
@@ -234,6 +268,18 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Tests: `core/tests/routines.test.ts`, `measures.test.ts`; `server/tests/routines.test.ts`, `measures.test.ts`
 - Walk-throughs: `routines`, `pet-routines`, `workouts`, `measures`
 - Android: Measures is held back there (see "The phone app"). Workouts stay.
+
+### Day counts
+
+- Page: `frontend/src/pages/DayCounts.jsx` at `/day-counts`, a chip on Routines. The card on Home is in `Home.jsx` (card key
+  `counters`, offered only once there is one to show). The words around the number: `frontend/src/dayCounts.js`
+- Routes: `server/src/dayCounterRoutes.ts` (`/api/day-counters`; `POST` and `DELETE /api/day-counters/:id/again` are Again today and its undo)
+- Core: `core/src/dayCounters.ts`. `howFar` works out the count and its unit from calendar days in the person's own time zone. `just_me` starts on; a shared
+  one is changed by any adult and looked at by a kid. No reminders, and no API key, webhook or AI app reaches it
+- Tables: `day_counters` (migration 151). In the download as `day-counts.csv`, brought back in by name. Deletes go to the trash
+- Part of the unlock, except Again today and its undo (`core/src/access.ts`)
+- Tests: `core/tests/dayCounters.test.ts`, `server/tests/dayCounters.test.ts`
+- Walk-throughs: `day-counts`
 
 ### Just the first step
 
@@ -400,13 +446,21 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### House manual
 
-- Pages: `frontend/src/pages/Manual.jsx`, `HomeServices.jsx`. Printing: `frontend/src/print/ManualSheets.jsx`,
+- Pages: `frontend/src/pages/Manual.jsx`, `HomeServices.jsx`, `Meters.jsx`. Printing: `frontend/src/print/ManualSheets.jsx`,
   `manualParts.js`
 - Routes: `server/src/everydayRoutes.ts` (`/api/manual`, `/api/home-services`). The shared link that needs no
   sign-in is served from `server/src/app.ts`.
 - Core: `core/src/manual.ts`, `core/src/homeServices.ts`
 - Tests: `core/tests/manual.test.ts`, `homeServices.test.ts`
-- Walk-throughs: `manual`, `home-services`, `printouts`
+- Walk-throughs: `manual`, `home-services`, `printouts`, `meters`
+- Meters (Dec 25, 2026, migration 152: `meters`, `meter_readings`, `meter_seen`): the home's power, water and gas readings, at
+  `/manual/meters`. All of it is `core/src/meters.ts`: use between two readings, a dial that rolled over or was replaced, and the
+  whole rule for a jump in one commented place (`lookAtUse`). Routes: `server/src/meterRoutes.ts` (`/api/meters`). A reading that
+  doesn't follow on is not saved: the answer is `{ saved: false, question }`, and the page sends it again with what happened. The chart
+  is `frontend/src/components/MeterChart.jsx`. A jump is a `meter-<id>` line in `core/src/dontForget.ts`; Done or Not now there
+  is the same as **Seen it**, for that person. Adults only (`server/src/kinds.ts`); no API key, webhook, AI app or search reaches it. In
+  Download everything as `meters.csv`, and importable. Not the same as `readings`, which is a car's or a job's own in `upkeep.ts`.
+  Tests: `core/tests/meters.test.ts`, `server/tests/meters.test.ts`
 
 ### Projects
 
@@ -415,8 +469,19 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Piece: `frontend/src/components/ProjectPictures.jsx`. Kinds of project come from the shared list
   (`core/src/catalog.ts`) through `frontend/src/projectKinds.js`.
 - Core: `core/src/projects.ts`
-- Tables: `projects`, `project_items`, `project_sessions`, `project_costs`, `project_pictures`
-- Tests: `core/tests/making.test.ts`, `projectPictures.test.ts`
+- Tables: `projects`, `project_items`, `project_sessions`, `project_costs`, `project_pictures`, `project_steps`, `project_templates`
+- The job planner (Dec 21, 2026, migration 147): a step can carry a `spec` ("25 ft-lb"). `projects.job_id` ties a project
+  to one of the person's own upkeep jobs (a plain number; a job that is gone reads as none). `finishJob` in
+  `core/src/projects.ts` logs it on the upkeep job (`upkeep().done`, with the day and a reading such as the mileage),
+  which sets when it is next due, then finishes the project; it stays free after the trial (`FINISHING` in
+  `core/src/access.ts`). `saveTemplate` keeps a project's steps and what it uses by name in `project_templates`;
+  `useTemplate` starts a new project from one. Addresses: `PUT /api/projects/:id/job`, `POST /api/projects/:id/finish-job`,
+  `POST /api/projects/:id/template`, `GET /api/projects/templates`, `POST /api/projects/templates/:id/use`,
+  `DELETE /api/projects/templates/:id`. Page: the **Upkeep job** box (`UpkeepJob`, `data-upkeep-job`), **Save as
+  template** in the header, and **Start from a template** in the new project window (`FromTemplate`). The connector's
+  `add_project` takes `steps` with a `spec` each, and `get_projects` reads them back. Templates are in the download as
+  `project-templates.csv` (not brought in again); specs are a column of `project-steps.csv`.
+- Tests: `core/tests/making.test.ts`, `projectPictures.test.ts`, `jobPlanner.test.ts`, walk-through `job-finish`
 - Walk-throughs: `project-pictures`; `things-kept` and `gear-and-copy-history` touch projects too (not checked in
   detail)
 
@@ -779,11 +844,12 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `database.js` | A stand-in database for trying the phone app in a browser. Not the real one on the phone. |
 | `kept.js` | The few settings the app must remember: where Life Is is kept, and the pass for a hosted one. |
 | `remote.js` | The mode where the phone is only a window onto a Life Is you host yourself. |
-| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather, or a film, album or game's barcode: `answer.js` holds them back and refuses open-meteo.com, musicbrainz.org and upcitemdb.com. |
+| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather, a film, album or game's barcode, or an owner's manual: `answer.js` holds them back and refuses open-meteo.com, musicbrainz.org, upcitemdb.com and archive.org's search. |
 | `autoBackup.js` | The weekly backup, made when the app is opened, put in the phone's Documents. |
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
+| `cookCard.js` | Cooking on an Android phone's Lock Screen: what the card says, handed to `LifeIsCooking.java`. `watchCook.js` decides when. |
 | `askReview.js` | The store's own rating box, after cooking (`LifeIsReview.swift`, `LifeIsReview.java`). When and how often are two numbers at the top. `CookingView.jsx` sends `lifeis-cooked` when an adult finishes cooking; only `main.jsx` listens. Test `core/tests/askReview.test.ts`, walk-through `ask-rating-phone`. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
 | `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
@@ -807,6 +873,7 @@ Other files for the phone app:
   - `java/living/lifeis/app/MainActivity.java`: starts Capacitor. `LifeIsBilling.java` talks to Google Play for the
     unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen. `LifeIsListen.java` hears the mic in search, on the phone.
     `LifeIsReview.java` asks Google Play for its rating box (Play In-App Review 2.0.2).
+    `LifeIsCooking.java` and `CookCard.java` show cooking on the Lock Screen (a Live Update on Android 16 and up).
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).
@@ -885,6 +952,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The week's meals or the week's grocery list is off | `frontend/src/pages/Week.jsx`, `core/src/kitchen.ts`, `core/src/prep.ts` |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | A chore or upkeep job shows the wrong due date | `core/src/upkeep.ts`, `frontend/src/pages/Upkeep.jsx` |
+| A chore that takes turns is on the wrong person | `core/src/turnKeys.ts` (the rule), `turnFinished` and `takeBackTurn` in `core/src/upkeep.ts` |
 | The phone app will not open, or opens to the wrong screen | `frontend/src/device/main.jsx`, `Welcome.jsx`, `kept.js`, `frontend/android/app/src/main/AndroidManifest.xml` |
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |
@@ -904,6 +972,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | AND, OR, NOT, + or - or "quotes" in a search do the wrong thing | `core/src/searchQuery.ts` (`readSearch` reads it, `searchWhere` turns it into SQL, `matchesSearch` checks text), tests in `core/tests/searchQuery.test.ts` |
 | Things or places: wrong place, sticker will not scan | `core/src/inventory.ts`, `core/src/whereabouts.ts`, `frontend/src/pages/Places.jsx`, `ThingStickers.jsx` |
 | A film, show or book lookup finds nothing | `core/src/lookups.ts`, `frontend/src/pages/Media.jsx` (lookups are off until turned on in Settings) |
+| Find the manual finds nothing, or a kept manual is wrong | `core/src/thingManual.ts` (the make and model, the one kept), `findManuals` in `core/src/lookups.ts` (the Internet Archive; off until turned on), `frontend/src/components/ThingManual.jsx` |
 | The assistant or the AI-app connector will not answer | `core/src/assistant.ts`, `server/src/assistantRoutes.ts`, `core/src/connector.ts`, `server/src/connectorRoutes.ts` |
 | A page looks broken on a phone-sized screen | The page file in `frontend/src/pages`, then `node e2e/run.mjs screen-sizes --slow` and `touch-targets` |
 | Home Assistant shows no Life Is sensors, or wrong counts | `custom_components/lifeis/coordinator.py`, `custom_components/lifeis/api.py`; in Life Is, Settings, Your own tools, API keys (is the key on, and set to Read?) |

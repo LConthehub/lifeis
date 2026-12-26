@@ -6,7 +6,7 @@ is sent anywhere by itself.
 
 Last matched to the app: 2026-12-26, main at `3c9f3e7` (store name and One fair price checked against the code and the
 live Play page; the privacy lines and Data safety were checked against main at `e04ee8d` the same day; the AI line and Run your own were checked 2026-12-14, the rest 2026-12-04). The code on main is
-1.0.11 (versionCode 12). Google Play has 1.0.9.
+1.0.12 (versionCode 13). Google Play has 1.0.9.
 
 **This text is for the next Android update, not for 1.0.9.** From 1.0.10 the app keeps 25 recipes free and puts store
 prices in the unlock. The description on Play today was written for 1.0.9 and says recipes and prices are free for
@@ -153,6 +153,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 | Scan a book | The number under the barcode | Open Library |
 | Scan a grocery | The number under the barcode | Open Food Facts |
 | Scan a film, album or game (a Life Is the person hosts only) | The number under the barcode | MusicBrainz, then UPCitemdb |
+| Look for a thing's owner's manual (a Life Is the person hosts only) | The words in the search box, which start as its make and model | The Internet Archive (archive.org) |
 | Import a recipe from a web address | A request for that one page | The site the person named |
 | Weather (a Life Is the person hosts only) | The town typed, then that place rounded to about half a mile | Open-Meteo |
 | Car recalls | Make, model and year of each car recorded | NHTSA (api.nhtsa.gov) |
@@ -166,7 +167,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 
 None of these goes to the developer, none carries a name, an account or an advertising ID, and each starts with
 the person's own choice on a screen that says what is sent and to whom. Film, music and game look-ups (TMDB,
-MusicBrainz and UPCitemdb) and weather are not offered in the phone app keeping its own data.
+MusicBrainz and UPCitemdb), owner's manual look-ups (the Internet Archive) and weather are not offered in the phone app keeping its own data.
 
 The judgment call (only for a Life Is the person hosts; the phone app keeping its own data has no weather): the weather forecast is fetched again each time Home opens, without a tap each time. Google's
 "specific user-initiated action" is narrower than "the person turned it on once". Two honest ways to answer:
@@ -209,7 +210,9 @@ model there), and then check again what Play Billing alone sends.
 
 ## Health apps declaration
 
-- Answer: **Activity and Fitness** only (workouts are kept as routines).
+- Answer: **Activity and Fitness** (workouts are kept as routines). From 1.0.12 a recipe shows calories and more, so
+  **Nutrition and Weight Management** most likely needs a check too. It is in the same Health and fitness group on
+  Google's form (help page 14738291, read 2026-12-26), not under Medical. Not checked in Play Console.
 - Nothing under Medical. On a personal account a Medical item gets the release turned down (release 1.0 (1) was,
   on 2026-12-01). Medicines, Caring for, Checkups, Check-in and Measures are held back in the Android app.
 
@@ -288,7 +291,7 @@ Very difficult].
 Notes for the day:
 - "We" is fine in Google's private form; the voice rules are for the app and the store page.
 - The update lines above are true only once those fixes are in the build testers have. The week starting today, the
-  trial and price on the first screen, and the color themes are in 1.0.11 (12) and later. Take out any that did not ship.
+  trial and price on the first screen, and the color themes are in 1.0.12 (13) and later. Take out any that did not ship.
 - Google says a common reason for "keep testing" is fewer than 12 testers or little use. Check the count first.
 
 ## Before applying for the full store

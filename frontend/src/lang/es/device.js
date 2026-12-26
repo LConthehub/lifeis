@@ -51,6 +51,7 @@ export default {
   "Couldn't reach {server}": 'No se pudo llegar a {server}',
   // device/answer.js
   'Weather is not in the phone app': 'El clima no está en la app del teléfono',
+  "Owner's manual lookups are not in the phone app": 'La búsqueda de manuales del fabricante no está en la app del teléfono',
   'Film, music and game lookups are not in the phone app': 'La búsqueda de películas, música y juegos no está en la app del teléfono',
   "There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own.": 'No hay cuentas ni contraseñas cuando Life Is guarda todo en este dispositivo. Su cerradura es la del propio dispositivo.',
   'Choose the backup file': 'Elige el archivo de la copia de seguridad',
@@ -275,6 +276,10 @@ export default {
   "{n} to buy": "{n} por comprar",
   "Cooking on the Lock Screen": "Cocina en la pantalla bloqueada",
   "Your step and timer, with the iPhone locked.": "Tu paso y tu temporizador, con el iPhone bloqueado.",
+  "Your step and timer, with the phone locked.": "Tu paso y tu temporizador, con el teléfono bloqueado.",
+  "While you cook, Life Is shows the dish, your step and your timers on this phone's Lock Screen and at the top of the screen, where others can see them. Android may also show them on a watch paired with this phone. You can hide the dish and step.": "Mientras cocinas, Life Is muestra el plato, tu paso y tus temporizadores en la pantalla bloqueada de este teléfono y en la parte de arriba de la pantalla, donde otros pueden verlos. Android también puede mostrarlos en un reloj enlazado con este teléfono. Puedes ocultar el plato y el paso.",
+  "This phone is not letting Life Is show notifications. Allow them in the phone’s own settings, under Life Is.": "Este teléfono no permite que Life Is muestre notificaciones. Permítelas en los ajustes del teléfono, en Life Is.",
+  "Needs notifications allowed for Life Is. The timer at the top of the screen needs Android 16 or later.": "Requiere notificaciones permitidas para Life Is. El temporizador en la parte de arriba de la pantalla requiere Android 16 o posterior.",
   "Show the dish and step": "Mostrar el plato y el paso",
   "Show cooking on the Lock Screen": "Mostrar la cocina en la pantalla bloqueada",
   "Needs iOS 16.2 or later, with Live Activities allowed for Life Is in the iPhone’s own settings.": "Requiere iOS 16.2 o posterior, con las Actividades en vivo permitidas para Life Is en los ajustes del iPhone.",

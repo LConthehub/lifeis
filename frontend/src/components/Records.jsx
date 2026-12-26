@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import Icon from './Icon';
 import { shrink } from './shrink';
+import ThingManual from './ThingManual';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { inApp } from '../where';
 import { dateLocale, plural, t } from '../lang.js';
@@ -111,6 +112,7 @@ export default function Records({ item, onChanged }) {
         </div>
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       </div>
+      {!item.guard && <ThingManual item={item} key={`manual-${item.id}`} />}
     </section>
   );
 }

@@ -22,7 +22,7 @@ export default function SubChips({ items, label }) {
   );
 }
 
-export const ROUTINE_CHIPS = [['/routines', 'Routines'], ['/measures', 'Measures'], ['/medicines', 'Medicines'], ['/care', 'Caring for'], ['/checkups', 'Checkups'], ['/check-in', 'Check-in'], ['/incident-log', 'Incident log']];
+export const ROUTINE_CHIPS = [['/routines', 'Routines'], ['/day-counts', 'Day counts'], ['/measures', 'Measures'], ['/medicines', 'Medicines'], ['/care', 'Caring for'], ['/checkups', 'Checkups'], ['/check-in', 'Check-in'], ['/incident-log', 'Incident log']];
 export const PLAN_CHIPS = [['/plans', 'All'], ['/plans/holidays', 'Holidays'], ['/plans/trips', 'Trips']];
-export const MANUAL_CHIPS = [['/manual', 'Manual'], ['/manual/services', 'Home lab']];
-export const THING_CHIPS = [['/things', 'Things'], ['/things/licenses', 'Licenses'], ['/things/renting', 'Renting']];
+export const MANUAL_CHIPS = [['/manual', 'Manual'], ['/manual/services', 'Home lab'], ['/manual/meters', 'Meters']];
+export const THING_CHIPS = [['/things', 'Things'], ['/things/wishlist', 'House wishlist'], ['/things/licenses', 'Licenses'], ['/things/renting', 'Renting']];

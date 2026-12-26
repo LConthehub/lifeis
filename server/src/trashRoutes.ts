@@ -37,6 +37,7 @@ export const TRASHED: Record<string, Trashed> = {
   'kitchen/leftovers/:id': { area: 'Pantry', table: 'leftovers', label: 'label' },
   'things/places/:id': { area: 'Places', table: 'places', label: 'name' },
   'things/items/:id': { area: 'Things', table: 'items', label: 'name' },
+  'house-wishlist/:id': { area: 'Things', table: 'house_wishes', label: 'label' },
 
   // Kitchen
   'kitchen/foods/names/:id': { area: 'Kitchen', table: 'ingredient_names', label: 'name' },
@@ -61,6 +62,8 @@ export const TRASHED: Record<string, Trashed> = {
   'things/pets/:id': { area: 'Pets', table: 'pets', label: 'name' },
   'things/pets/weights/:id': { area: 'Pets', table: 'pet_weights', label: named("SELECT p.name || ' weight on ' || w.day AS l FROM pet_weights w JOIN pets p ON p.id = w.pet_id WHERE w.id = ?") },
   'home-services/:id': { area: 'Home', table: 'home_services', label: 'name' },
+  'meters/:id': { area: 'Meters', table: 'meters', label: 'name' },
+  'meters/readings/:id': { area: 'Meters', table: 'meter_readings', label: named("SELECT m.name || ' on ' || r.day AS l FROM meter_readings r JOIN meters m ON m.id = r.meter_id WHERE r.id = ?") },
   'manual/entries/:id': { area: 'Manual', table: 'manual_entries', label: 'title' },
   'routines/:id': { area: 'Routines', table: 'routines', label: 'name' },
 
@@ -68,6 +71,7 @@ export const TRASHED: Record<string, Trashed> = {
   'projects/:id': { area: 'Projects', table: 'projects', label: 'name' },
   'projects/lines/:id': { area: 'Projects', table: 'project_items', label: 'label' },
   'projects/steps/:id': { area: 'Projects', table: 'project_steps', label: 'text' },
+  'projects/templates/:id': { area: 'Projects', table: 'project_templates', label: 'name' },
   'projects/costs/:id': { area: 'Projects', table: 'project_costs', label: 'label' },
   'projects/sessions/:id': { area: 'Projects', table: 'project_sessions', label: named("SELECT p.name || ' on ' || s.day AS l FROM project_sessions s JOIN projects p ON p.id = s.project_id WHERE s.id = ?") },
 
@@ -130,6 +134,7 @@ export const TRASHED: Record<string, Trashed> = {
   'care/:id/notes/:n': { area: 'Caring for', table: 'care_log', id: 'last', label: 'words' },
   'measures/:id': { area: 'Measures', table: 'measures', label: 'name' },
   'measures/entries/:id': { area: 'Measures', table: 'measure_entries', label: named("SELECT m.name || ' on ' || e.day AS l FROM measure_entries e JOIN measures m ON m.id = e.measure_id WHERE e.id = ?") },
+  'day-counters/:id': { area: 'Day counts', table: 'day_counters', label: 'name' },
   'jottings/:id': { area: 'Jottings', table: 'jottings', label: 'text' },
   'checkups/:id': { area: 'Checkups', table: 'checkups', label: 'name' },
   'incidents/:id': { area: 'Incidents', table: 'incidents', label: 'what' },
@@ -143,6 +148,7 @@ export const NOT_TRASHED: Record<string, string> = {
   'webhooks/:id': 'a connection turned off for good, like a key',
   'wishlist/:id': 'a gift wish; taking it off keeps nothing, so a hidden gift is never in a trash a person can see',
   'kitchen/next-trip/:id': 'a note to buy something next trip; taking it off keeps nothing, and it can be typed again',
+  'kitchen/nutrition/matches/:id': 'unmatches a food from its nutrition numbers; the food stays, and it can be matched again',
 
   // Settings and connections turned off
   'weather': 'turns the weather off; nothing kept',
@@ -165,11 +171,13 @@ export const NOT_TRASHED: Record<string, string> = {
   'things/donate/places/:id': 'a place you typed, with nothing marked or dropped there; type it again',
   'things/uses/:id': 'undo: takes back a recorded use',
   'things/upkeep/done/:id': 'undo: takes back a chore marked done',
+  'day-counters/:id/again': 'undo: puts back the day it had before "Again today"',
   'things/upkeep/allowance/paid/:id': 'undo: takes back a payment mark, a setting not a row',
   'things/packing/boxes/:id': 'only stops a place being a box; the place stays',
 
   // A photo taken off something that stays
   'kitchen/recipes/:id/photo': 'a photo taken off a recipe that stays',
+  'things/items/:id/manual': 'a link to a manual taken off a thing that stays; it can be found and picked again',
   'things/items/:id/photo': 'a photo taken off a thing that stays',
   'things/pets/:id/photo': 'a photo taken off a pet that stays',
   'medicines/:id/photo': 'a photo taken off a medicine that stays',

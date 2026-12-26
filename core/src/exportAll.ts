@@ -18,6 +18,7 @@
  * anything locked with a key (the key of a media server, an email password, the assistant's key). See `LEFT_OUT`.
  */
 import { csvRows } from './bookList.ts';
+import { MAX_DAY_COUNTERS } from './dayCounters.ts';
 import { atomic, type Db, type Queries, type Row, type Value } from './db.ts';
 import { calendarMonths, CALENDARS, type CalendarName } from './holidayDates.ts';
 import { addressFrom, chosenNames, SERVICE_COLORS, SERVICE_ICONS, servicesSeenBy } from './homeServices.ts';
@@ -27,15 +28,20 @@ import { guardOfKindName, readyByKey } from './catalog.ts';
 import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
 import { fits, MAX_ACROSS, MAX_DOWN } from './roomMap.ts';
+import { MAX_METERS, METER_UNITS, type MeterKind } from './meters.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
 import { readChoices } from './foodWords.ts';
 import { halvesOf } from './letterboxd.ts';
 import { BUILT_IN_NAMES, LIST_TYPES, TO_WATCH } from './mediaLists.ts';
+import { manualId, manualLink } from './lookups.ts';
 import { Problem } from './problem.ts';
 import { nearestMeal, prepAsText, prepFromText, type PrepRule } from './prep.ts';
 import { recipeKey } from './recipeFiles.ts';
 import { hasPaperNumber, restoreCare } from './care.ts';
+import { foodById } from './nutrition.ts';
+import type { Label } from './nutritionLabel.ts';
+import { giveTurn, turnKeys } from './turnKeys.ts';
 import { restoreMedicine } from './medicines.ts';
 import { daysAsText, daysFromText, MAX_STEPS, MAX_TIMES, NO_NUMBERS, tidyNumbers, type StepRule } from './routines.ts';
 import { cut, linesAsText, splitLines } from './recipeText.ts';
@@ -97,12 +103,14 @@ export const KINDS: KindInfo[] = [
   { key: 'medicines', label: 'Medicines (private to you: only your own download holds them), with who each is for, where it shows in a routine, who it is shared with and the doses taken', file: 'medicines.csv', importable: true, matched: 'by name and who it is for' },
   { key: 'care', label: 'People you care for (private to you: only your own download holds them): who they are, their visits, contacts, papers by name and date, the care log, and who each is shared with', file: 'caring.csv', importable: true, matched: 'a person by name; a visit by day, time and title; a contact by name; a paper by name; a note by when it was written and its words' },
   { key: 'measures', label: 'Your own measures, with their entries (private to you: only your own download holds them)', file: 'measures.csv', importable: true, matched: 'a measure by name; an entry by day and value' },
+  { key: 'daycounts', label: 'Day counts: each name and its day', file: 'day-counts.csv', importable: true, matched: 'by name' },
   { key: 'jottings', label: 'Your jottings (private to you: only your own download holds them)', file: 'jottings.csv', importable: true, matched: 'by the words and the day' },
   { key: 'checkups', label: 'Your own checkups (private to you: only your own download holds them)', file: 'checkups.csv', importable: true, matched: 'by name' },
   { key: 'checkins', label: 'Your own daily check-ins (private to you: only your own download holds them)', file: 'check-ins.csv', importable: true, matched: 'by day' },
   { key: 'incidents', label: 'Your own incident log, with what was added to each entry (private to you: only your own download holds it)', file: 'incident-log.csv', importable: true, matched: 'an entry by when it was written and what it says; an addition by when and words' },
   { key: 'manual', label: 'The house manual', file: 'house-manual.csv', importable: true, matched: 'by part and title' },
   { key: 'services', label: 'Home lab: your links, and who sees each', file: 'home-services.csv', importable: true, matched: 'by name and address' },
+  { key: 'meters', label: 'Meters: the power, water and gas readings', file: 'meters.csv', importable: true, matched: 'a meter by name and kind; a reading by day and number' },
   { key: 'licenses', label: 'Licenses and permits', file: 'licenses.csv', importable: true, matched: 'by name and holder' },
   { key: 'collection', label: 'The collection: titles, copies and what was watched or read', file: 'collection.csv', importable: true, matched: 'by title and type' },
   { key: 'lists', label: 'Lists of titles: To watch, read or hear, and the ones you made, in their order and whether they are shared', file: 'lists.csv', importable: true, matched: 'a list by its name; a title on it by title and type' },
@@ -121,6 +129,8 @@ export const KINDS: KindInfo[] = [
   { key: 'holidays', label: 'Holidays: how each finds its day, and what each year kept (guests, cards, gifts, decorations, countdown)', file: 'holidays.csv', importable: true, matched: 'by name; a year by its plan' },
   { key: 'trips', label: 'Outdoor trips: the parts each has on, and what each year kept (bring list, seasons, catch and harvest logs, site booking)', file: 'outdoor-trips.csv', importable: true, matched: 'by name; a year by its plan' },
   { key: 'wishlists', label: 'Wishlists: gifts spotted in a store, with price, store, link, note and the day a sale ends (never a wish for you)', file: 'wishlists.csv', importable: false, matched: '' },
+  { key: 'house-wishlist', label: 'House wishlist: what you want for the house, with price, store, link, note, who added it and the day it was bought', file: 'house-wishlist.csv', importable: false, matched: '' },
+  { key: 'nutrition', label: 'Nutrition: what you matched each food to, numbers typed from labels, and foods left out of a recipe', file: 'nutrition-foods.csv', importable: false, matched: '' },
   { key: 'tags', label: 'Tags, and what carries them', file: 'tags.csv', importable: true, matched: 'by path; a tag on something by that thing’s name' },
   { key: 'connections', label: 'Servers and accounts you connected (names and addresses only)', file: 'connections.csv', importable: false, matched: '' },
   { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, what a helper was shared and given, and what outside services a kid may use (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
@@ -317,6 +327,8 @@ const slug = (name: string, id: number): string => `${plainName(name) || 'item'}
 
 type R = Record<string, Value>;
 const str = (v: Value | undefined): string => (v === null || v === undefined ? '' : String(v));
+/** Why a meter's reading is lower than the one before it (meters.ts), as the download says it. */
+const RESTART_WORDS: Record<string, string> = { rolled: 'started over', replaced: 'new meter' };
 const num = (v: Value | undefined): number | null => (typeof v === 'number' ? v : null);
 const yes = (v: Value | undefined): string => (v ? 'yes' : 'no');
 const bytesOf = (v: Value | undefined): Uint8Array | null => (v instanceof Uint8Array ? v : null);
@@ -349,6 +361,7 @@ const PLAIN_SETTINGS: Record<string, string> = {
   lookup_books: 'Look books up from a barcode',
   lookup_groceries: 'Look groceries up from a barcode',
   lookup_titles: 'Look films, music and games up from a barcode',
+  lookup_manuals: "Look for owner's manuals at the Internet Archive",
   shopping_currency: 'Money sign',
   shopping_store: 'Shop the grocery list is read by',
   cold_last: 'Cold and frozen food last on the grocery list (0 is off; no line means on)',
@@ -544,6 +557,25 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all(`SELECT u.username AS signin, m.name AS member, w.label, w.cents, w.store, w.sale_until, w.link, w.note, w.got_on, a.username AS added FROM wishlist_items w JOIN users a ON a.id = w.owner_id
       LEFT JOIN users u ON u.id = w.for_user LEFT JOIN household_members m ON m.id = w.for_member WHERE HOUSE(w.owner_id) AND (w.for_user IS NULL OR w.for_user != ${Math.trunc(owner)}) ORDER BY w.id`))
       .map((w) => [str(w.signin ?? w.member), str(w.label), dollars(w.cents), str(w.store), str(w.sale_until), str(w.added), str(w.link), str(w.note), str(w.got_on)]));
+  // Nutrition: what each food was matched to by hand, and foods left out of a recipe's numbers. The label is one serving's numbers.
+  if (await hasTable(q, 'food_nutrition')) {
+    const label = (kept: unknown): string => {
+      try {
+        const l = JSON.parse(String(kept)) as Label;
+        return [`${l.serving_quantity}${l.serving_unit ? ` ${l.serving_unit}` : ''} (${l.serving_grams} g)`, ...Object.entries(l.values).map(([key, value]) => `${key} ${value}`)].join('; ');
+      } catch { return ''; }
+    };
+    const matched = (await all('SELECT i.name, f.usda_id, f.label, f.makes_quantity, f.makes_unit, r.title FROM food_nutrition f JOIN ingredients i ON i.id = f.ingredient_id LEFT JOIN recipes r ON r.id = f.recipe_id WHERE HOUSE(f.owner_id) ORDER BY i.name COLLATE NOCASE, f.id'))
+      .map((f) => [str(f.name), f.label !== null ? '' : f.title !== null ? str(f.title) : f.usda_id !== null ? foodById(f.usda_id as number)?.name ?? '' : 'Not counted', f.makes_quantity !== null ? `${str(f.makes_quantity)} ${str(f.makes_unit)}`.trim() : '', f.label !== null ? label(f.label) : '', '']);
+    const skipped = (await all('SELECT i.name, r.title FROM recipe_nutrition_skips s JOIN recipes r ON r.id = s.recipe_id JOIN ingredients i ON i.id = s.ingredient_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, i.name COLLATE NOCASE'))
+      .map((s) => [str(s.name), '', '', '', str(s.title)]);
+    out.csv('nutrition-foods.csv', ['Food', 'Counted as', 'The recipe makes', 'From its label (one serving)', 'Left out of this recipe'], [...matched, ...skipped]);
+  }
+  if (await hasTable(q, 'house_wishes')) {
+    out.csv('house-wishlist.csv', ['Item', 'Price', 'Store', 'Link', 'Note', 'Added by', 'Bought on'],
+      (await all('SELECT w.label, w.cents, w.store, w.link, w.note, w.bought_on, a.username AS added FROM house_wishes w LEFT JOIN users a ON a.id = w.added_by WHERE HOUSE(w.owner_id) ORDER BY w.id'))
+        .map((w) => [str(w.label), dollars(w.cents), str(w.store), str(w.link), str(w.note), str(w.added), str(w.bought_on)]));
+  }
   out.csv('stores.csv', ['Store', 'Notes', 'Price adjustment days'],
     (await all('SELECT name, note, adjust_days FROM stores WHERE HOUSE(owner_id) ORDER BY name COLLATE NOCASE, id')).map((s) => [str(s.name), str(s.note), str(s.adjust_days)]));
   // Allergy watch: one row for each allergen watched, word added, swap changed (an empty swap means the built-in one was removed), and food checked.
@@ -628,6 +660,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     ownRows.push([str(thing.name), where(thing.place_id), str(f.name), str(f.value)]);
   }
   out.csv('thing-own-fields.csv', ['Thing', 'Place', 'Field', 'Value'], ownRows);
+  out.csv('thing-manuals.csv', ['Thing', 'Place', 'Manual', 'Link'],
+    (await all('SELECT m.item_id, m.archive_id, m.title FROM item_manuals m JOIN items i ON i.id = m.item_id JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND k.guard IS NULL ORDER BY m.item_id'))
+      .filter((m) => manualId(m.archive_id)).map((m) => { const t = itemName.get(m.item_id as number)!; return [str(t.name), where(t.place_id), str(m.title), manualLink(str(m.archive_id))]; }));
   // "Safe for" answers. Only a yes or a no is kept: a use with no row is "not sure", and comes back that way.
   out.csv('thing-safe-for.csv', ['Thing', 'Place', 'Use', 'Answer', 'Highest temperature (F)', 'Stoves', 'Note'],
     (await all('SELECT s.item_id, s.use, s.answer, s.max_temp_f, s.stoves, s.note FROM item_safe_for s JOIN items i ON i.id = s.item_id WHERE i.owner_id = ? ORDER BY s.item_id, s.use'))
@@ -659,7 +694,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     if (r.item_id !== null) readingOf.set(`i${r.item_id}`, r.value as number);
     if (r.job_id !== null) readingOf.set(`j${r.job_id}`, r.value as number);
   }
-  const done = await all(`SELECT d.job_id, d.day, d.reading, d.minutes, d.cost_cents, d.points, d.note, COALESCE(d.done_name, u.username) AS who
+  const done = await all(`SELECT d.job_id, d.day, d.reading, d.minutes, d.cost_cents, d.points, d.note, d.turn_of, COALESCE(d.done_name, u.username) AS who
     FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id LEFT JOIN users u ON u.id = d.done_by WHERE j.owner_id = ? ORDER BY d.job_id, d.day, d.id`);
   const tools = await all('SELECT t.job_id, i.name FROM upkeep_tools t JOIN items i ON i.id = t.item_id JOIN upkeep_jobs j ON j.id = t.job_id WHERE j.owner_id = ? ORDER BY t.job_id, t.sort_order');
   const supplies = await all('SELECT s.job_id, i.name, s.quantity, s.unit FROM upkeep_supplies s JOIN items i ON i.id = s.item_id JOIN upkeep_jobs j ON j.id = s.job_id WHERE j.owner_id = ? ORDER BY s.job_id, s.sort_order, s.id');
@@ -667,8 +702,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     FROM upkeep_jobs j LEFT JOIN items it ON it.id = j.item_id LEFT JOIN pets p ON p.id = j.pet_id LEFT JOIN users u ON u.id = j.assigned_to
     LEFT JOIN household_members m ON m.id = j.assigned_member WHERE j.owner_id = ? ORDER BY j.name COLLATE NOCASE, j.id`);
   const jobName = new Map(jobs.map((j) => [j.id as number, j]));
+  // The people a chore takes turns between, by name, in order. A sign-in says so, as a household member can have the same name.
+  const turnNames = new Map<string, string>();
+  for (const key of new Set([...jobs.flatMap((j) => turnKeys(j.turns as string | null)), ...done.map((d) => str(d.turn_of)).filter(Boolean)])) {
+    const found = await q.get<{ name: string }>(key.startsWith('m') ? 'SELECT name FROM household_members WHERE id = ?' : 'SELECT username AS name FROM users WHERE id = ?', [Number(key.slice(1))]);
+    if (found) turnNames.set(key, key.startsWith('u') ? `${found.name}${SIGN_IN}` : found.name);
+  }
   out.csv('upkeep.csv',
-    ['Job', 'Kind', 'Activity', 'For this thing', 'Its place', 'For this pet', 'Repeats every', 'Repeats every (unit)', 'Or every (miles, hours)', 'Counted in', 'First due', 'Last done', 'Next due', 'Amount', 'Points', 'Pays by itself', 'Assigned to (sign-in)', 'Assigned to (household)', 'Steps', 'Notes', 'Tools', 'Supplies', 'The landlord’s job', 'Asked the landlord on', 'Fixed on', 'Made on'],
+    ['Job', 'Kind', 'Activity', 'For this thing', 'Its place', 'For this pet', 'Repeats every', 'Repeats every (unit)', 'Or every (miles, hours)', 'Counted in', 'First due', 'Last done', 'Next due', 'Amount', 'Points', 'Pays by itself', 'Assigned to (sign-in)', 'Assigned to (household)', 'Steps', 'Notes', 'Tools', 'Supplies', 'The landlord’s job', 'Asked the landlord on', 'Fixed on', 'Made on', 'Takes turns', 'Turn given by hand on'],
     jobs.map((j) => {
       const mine = done.filter((d) => d.job_id === j.id);
       const last = mine.length ? { day: str(mine[mine.length - 1]!.day), reading: num(mine[mine.length - 1]!.reading) } : null;
@@ -681,10 +722,11 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
         tools.filter((t) => t.job_id === j.id).map((t) => str(t.name)).join('; '),
         supplies.filter((s) => s.job_id === j.id).map((s) => `${str(s.name)} | ${str(s.quantity)} | ${str(s.unit)}`).join('\n'),
         yes(j.landlord), str(j.asked_on), str(j.fixed_on), str(j.made_on),
+        turnKeys(j.turns as string | null).map((k) => turnNames.get(k)).filter(Boolean).join('; '), str(j.turn_from),
       ];
     }));
-  out.csv('upkeep-history.csv', ['Job', 'For this pet', 'Done on', 'Done by', 'Reading', 'Minutes', 'Cost', 'Points', 'Notes'],
-    done.map((d) => { const j = jobName.get(d.job_id as number)!; return [str(j.name), str(j.pet), str(d.day), str(d.who), str(d.reading), str(d.minutes), dollars(d.cost_cents), str(d.points), str(d.note)]; }));
+  out.csv('upkeep-history.csv', ['Job', 'For this pet', 'Done on', 'Done by', 'Reading', 'Minutes', 'Cost', 'Points', 'Notes', 'Whose turn it was'],
+    done.map((d) => { const j = jobName.get(d.job_id as number)!; return [str(j.name), str(j.pet), str(d.day), str(d.who), str(d.reading), str(d.minutes), dollars(d.cost_cents), str(d.points), str(d.note), turnNames.get(str(d.turn_of)) ?? '']; }));
   const earned = new Map((await all(`SELECT d.done_member AS id, COUNT(*) AS n, COALESCE(SUM(d.points), 0) AS points FROM upkeep_done d
     JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.owner_id = ? AND d.done_member IS NOT NULL GROUP BY d.done_member`)).map((r) => [r.id as number, r]));
   out.csv('household.csv', ['Name', 'Chores done', 'Points earned', 'Shared by the whole household'],
@@ -715,6 +757,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       WHERE r.owner_id = ? AND s.medicine_id IS NULL ORDER BY r.id, t.id, s.id, k.day`)).map((k) => [str(k.name), str(k.time_name), str(k.words), str(k.day), str(k.ticked_at), str(k.by_name), str(k.sets), str(k.reps), str(k.weight),
       str(k.weight_unit), str(k.minutes), str(k.distance), str(k.distance_unit)]));
 
+  out.csv('day-counts.csv', ['Name', 'Day', 'Just me'],
+    (await all('SELECT name, day, just_me FROM day_counters WHERE SHOWN(owner_id, just_me) ORDER BY day, id')).map((r) => [str(r.name), str(r.day), yes(r.just_me)]));
+
   // ---------- jottings: the person's own, never anyone else's ----------
   out.csv('jottings.csv', ['Jotting', 'Day', 'Checked off'],
     (await all('SELECT text, created_at, done FROM jottings WHERE owner_id = ? ORDER BY id')).map((j) => [str(j.text), str(String(j.created_at).slice(0, 10)), yes(j.done)]));
@@ -729,6 +774,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       const es = entriesOf.get(m.id as number) ?? [];
       return es.length ? es.map((e) => [str(m.name), str(m.unit), str(m.target), str(e.day), str(e.value)]) : [[str(m.name), str(m.unit), str(m.target), '', '']];
     }));
+
+  // ---------- meters: the household's ----------
+  if (await hasTable(q, 'meters')) {
+    // Every meter with its readings, oldest first; one with none has a row of its own.
+    out.csv('meters.csv', ['Meter', 'Kind', 'Unit', 'Day', 'Reading', 'What happened', 'Highest number on the dial'],
+      (await all('SELECT m.name, m.kind, m.unit, r.day, r.value, r.restart, r.top FROM meters m LEFT JOIN meter_readings r ON r.meter_id = m.id WHERE HOUSE(m.owner_id) ORDER BY m.id, r.day, r.id'))
+        .map((r) => [str(r.name), str(r.kind), str(r.unit), str(r.day), str(r.value), RESTART_WORDS[str(r.restart)] ?? '', typeof r.top === 'number' ? r.top - 1 : '']));
+  }
 
   // ---------- checkups, check-ins and the incident log: the person's own, never anyone else's ----------
   out.csv('checkups.csv', ['Checkup', 'Every', 'Unit', 'Last done', 'Next due', 'Note', 'Cost (cents)'],
@@ -872,19 +925,28 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   // ---------- the calendar, projects, plans ----------
   out.csv('events.csv', ['Title', 'Day', 'Ends on', 'Time', 'Every year', 'Notes', 'Minutes to get there', 'Just me'],
     (await all('SELECT title, day, end_day, time, yearly, note, travel_minutes, just_me FROM events WHERE SHOWN(owner_id, just_me) ORDER BY day, time, id')).map((e) => [str(e.title), str(e.day), str(e.end_day), str(e.time), yes(e.yearly), str(e.note), str(e.travel_minutes), yes(e.just_me)]));
-  const projects = await all('SELECT id, name, activity, status, due_on, started_on, finished_on, notes FROM projects WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id');
+  const projects = await all('SELECT * FROM projects WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id');
   const projectOf = new Map(projects.map((p) => [p.id as number, p]));
-  out.csv('projects.csv', ['Project', 'Activity', 'Status', 'Due on', 'Started on', 'Finished on', 'Notes'],
-    projects.map((p) => [str(p.name), str(p.activity), str(p.status), str(p.due_on), str(p.started_on), str(p.finished_on), str(p.notes)]));
+  out.csv('projects.csv', ['Project', 'Activity', 'Status', 'Due on', 'Started on', 'Finished on', 'Notes', 'For the upkeep job'],
+    projects.map((p) => [str(p.name), str(p.activity), str(p.status), str(p.due_on), str(p.started_on), str(p.finished_on), str(p.notes), str(jobName.get(p.job_id as number)?.name)]));
   out.csv('project-lines.csv', ['Project', 'What it uses', 'Amount', 'Unit', 'Used on', 'Notes'],
     (await all('SELECT pi.project_id, pi.label, pi.quantity, pi.unit, pi.used_on, pi.note FROM project_items pi JOIN projects p ON p.id = pi.project_id WHERE p.owner_id = ? ORDER BY pi.project_id, pi.sort_order, pi.id'))
       .map((l) => [str(projectOf.get(l.project_id as number)?.name), str(l.label), str(l.quantity), str(l.unit), str(l.used_on), str(l.note)]));
   out.csv('project-time.csv', ['Project', 'Day', 'Minutes', 'Notes'],
     (await all('SELECT s.project_id, s.day, s.minutes, s.note FROM project_sessions s JOIN projects p ON p.id = s.project_id WHERE p.owner_id = ? ORDER BY s.day, s.id'))
       .map((s) => [str(projectOf.get(s.project_id as number)?.name), str(s.day), str(s.minutes), str(s.note)]));
-  out.csv('project-steps.csv', ['Project', 'Step', 'Done on'],
-    (await all('SELECT t.project_id, t.text, t.done_on FROM project_steps t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ? ORDER BY t.project_id, t.position, t.id'))
-      .map((t) => [str(projectOf.get(t.project_id as number)?.name), str(t.text), str(t.done_on)]));
+  out.csv('project-steps.csv', ['Project', 'Step', 'Spec', 'Done on'],
+    (await all('SELECT t.project_id, t.text, t.spec, t.done_on FROM project_steps t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ? ORDER BY t.project_id, t.position, t.id'))
+      .map((t) => [str(projectOf.get(t.project_id as number)?.name), str(t.text), str(t.spec), str(t.done_on)]));
+  // Jobs saved to do again (the job planner): steps as "words [spec]", one to a line, and what each uses. Not brought in again.
+  if (await hasTable(q, 'project_templates')) {
+    const listed = (kept: unknown): Record<string, Value>[] => { try { const v: unknown = JSON.parse(String(kept)); return Array.isArray(v) ? v : []; } catch { return []; } };
+    out.csv('project-templates.csv', ['Template', 'Kind', 'Steps', 'Uses'],
+      (await all('SELECT name, activity, steps, uses FROM project_templates WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id'))
+        .map((t) => [str(t.name), str(t.activity),
+          listed(t.steps).map((x) => `${str(x.text)}${x.spec ? ` [${str(x.spec)}]` : ''}`).join('\n'),
+          listed(t.uses).map((u) => [u.quantity, u.unit, u.label].map((v) => str(v)).filter(Boolean).join(' ')).join('\n')]));
+  }
   out.csv('project-costs.csv', ['Project', 'What', 'Planned', 'Spent', 'Paid on', 'Notes'],
     (await all('SELECT c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note FROM project_costs c JOIN projects p ON p.id = c.project_id WHERE p.owner_id = ? ORDER BY c.project_id, c.sort_order, c.id'))
       .map((c) => [str(projectOf.get(c.project_id as number)?.name), str(c.label), dollars(c.planned_cents), dollars(c.actual_cents), str(c.paid_on), str(c.note)]));
@@ -1096,6 +1158,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   const settingRows: Cell[][] = [];
   for (const s of await all('SELECT key, value FROM user_settings WHERE user_id = ? ORDER BY key')) {
     const key = str(s.key);
+    if (key === 'whats_new') continue; // only which note after an update was closed
     if (key === 'week_templates' || key === 'own_aisle_order') continue; // they have their own files: week-templates.csv and aisle-order.csv
     if (PLAIN_SETTINGS[key]) settingRows.push([PLAIN_SETTINGS[key], str(s.value)]);
     else missing.push(LEFT_SETTINGS[key] ?? (key.startsWith('license_lead_') ? LEFT_SETTINGS.license_lead_! : key));
@@ -1194,6 +1257,7 @@ const FILE_ABOUT: [string, string][] = [
   ['kinds.csv', 'The kinds of thing you have (Fabric, Seeds) and the fields each has, with which ready-made kind it came from and whether it asks what a thing is safe for.'],
   ['things.csv', 'Everything you keep: where it is, how many, what it cost and is worth, model and serial number, warranty, asset number, whether it is insured, whether it has gone (sold, given away, thrown out or stolen), who a private thing is shared with, and a column for each field of its kind.'],
   ['thing-own-fields.csv', 'The fields you added to one thing yourself: a name and a value for each.'],
+  ['thing-manuals.csv', "The owner's manual you picked for a thing from the Internet Archive: its title and its link."],
   ['thing-safe-for.csv', 'What each kitchen thing is safe for (oven, microwave, stovetop, dishwasher, freezer, broiler). A use that is not here is not sure.'],
   ['thing-pieces.csv', 'The pieces some things list (a lid, a piercing pin): how many, where kept, whether each is here, missing or broken, how often it is replaced, and when the pieces were last checked.'],
   ['thing-links.csv', 'Which thing powers which (a charger and the phone it charges): both things by name and place, and the kind of link. Both things are in things.csv.'],
@@ -1207,6 +1271,7 @@ const FILE_ABOUT: [string, string][] = [
   ['medicines.csv', 'Your own medicines: the name, the dose and when it is taken in your own words, how many are left, who prescribed it and which pharmacy, what it is for, notes, who it is for (a pet or a household member; blank is you), where it shows in a routine, and the sign-in names of the people it is shared with. They are private to you, so only your own download holds them. medicine-doses.csv has each dose taken, and the photos of labels are in pictures/medicines.'],
   ['caring.csv', 'The people you care for, and everything filed under their name: their visits (appointments and rides, with who is driving), contacts, papers by name and date only, and the care log, with the sign-in names of the people each is shared with. They are private to you, so only your own download holds them. Their medicines are in medicines.csv.'],
   ['measures.csv', 'Your own measures: one row for each entry, with its unit and target. They are private to you, so only your own download holds them.'],
+  ['meters.csv', "The home's meters: one row for each reading, with the meter's kind and unit, and whether the dial started over or the meter was new."],
   ['checkups.csv', 'Your own checkups: how often, when each was last done and when it is next due, with a note and a cost in cents. They are private to you, so only your own download holds them.'],
   ['check-ins.csv', 'Your own daily check-ins: sleep, water, energy and a line, one row for each day. They are private to you, so only your own download holds them.'],
   ['incident-log.csv', 'Your own incident log: one row for each entry, and one more for each thing added to it later, with when each was written. It is private to you, so only your own download holds it. Keep it as carefully as the papers it describes.'],
@@ -1222,6 +1287,7 @@ const FILE_ABOUT: [string, string][] = [
   ['checkout-history.csv', 'Who had each copy, from which day to which. One with no last day is still out.'],
   ['lists.csv', 'Your lists of titles (To watch, read or hear, and the ones you made): each title on each list, in order, and whether the list is shared. Titles you do not own yet are in collection.csv, marked Not owned yet.'],
   ['events.csv', 'Calendar events you wrote, with the minutes it takes to get there when you gave them.'],
+  ['day-counts.csv', 'Day counts: each name, its day, and whether it is just for you.'],
   ['jottings.csv', 'Your jottings, with the day of each and whether it is checked off. They are private to you, so only your own download holds them.'],
   ['projects.csv', 'Projects, and project-lines.csv, project-steps.csv, project-time.csv and project-costs.csv for what they use, their steps, the time spent and what they cost.'],
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it. plan-checks.csv has the thawing, cooking and recipe steps checked off on a plan.'],
@@ -1230,7 +1296,10 @@ const FILE_ABOUT: [string, string][] = [
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it.'],
   ['holidays.csv', 'Holidays: how each finds its day. holiday-years.csv has each year (its plan, days to put up and take down, notes for next year) and holiday-lists.csv has what each year keeps: guests, cards, gifts, decorations and countdown steps.'],
   ['outdoor-trips.csv', 'Outdoor trips: the parts each has on. outdoor-trip-years.csv has each year (its plan, the water, the site booking, notes for next year) and outdoor-trip-lists.csv has what each year kept: the bring list, seasons, the catch log and the harvest log.'],
+  ['project-templates.csv', 'Projects saved as templates, to start a job again: each one\'s steps, with any spec such as a torque, and what it uses. They are not brought in again.'],
   ['wishlists.csv', 'Wishlists: each gift idea, who it is for, the price, the store, the day its sale ends, who added it, its link and note, and the day it was got. A wish for you is never here, so a gift stays a surprise. It is not brought in again.'],
+  ['house-wishlist.csv', 'House wishlist: what the household wants for the house, with the price, store, link and note, who added it, and the day it was bought. It is not brought in again.'],
+  ['nutrition-foods.csv', 'Nutrition: what each food is counted as when you picked it, the numbers you typed from its label, and the foods you left out of a recipe. It is not brought in again.'],
   ['money-categories.csv', 'Your spending categories and what each is for a month.'],
   ['money-entries.csv', 'What you wrote down as spent.'],
   ['money-income.csv', 'What comes in, and how often; money-goals.csv and money-goal-saved.csv for goals (and the plan or project each is for) and what was put toward each; money-goal-lines.csv for the costs typed on a goal, with who each is hidden from. Bills are in upkeep.csv.'],
@@ -1372,6 +1441,8 @@ function shownWhen(text: string): string | null {
     return JSON.stringify({ field: found.field.slice(0, 60), is: (found.is as string[]).slice(0, 20).map((v) => v.slice(0, 60)) });
   } catch { return null; }
 }
+/** What comes after a sign-in's name where household members are named too ("Takes turns"). */
+const SIGN_IN = ' (sign-in)';
 const listOf = (text: string): string[] => text.split(/[;\n]/).map((s) => s.trim()).filter(Boolean);
 
 // ---------- what a download holds ----------
@@ -1722,6 +1793,15 @@ const importers: Record<string, Importer> = {
       have.add(labelKey(name));
       ownSeen.set(id, have);
       await c.tx.run('INSERT INTO item_fields (item_id, name, value, sort_order) VALUES (?, ?, ?, ?)', [id, name, value, have.size]);
+    }
+    // The owner's manual picked for a thing that came in now. Only a link to the Internet Archive's own site is kept, and never for a gun or ammunition.
+    for (const row of tableOf(c.files, 'thing-manuals.csv')?.rows ?? []) {
+      const id = fresh.get(`${labelKey(cellOf(row, 'Thing'))}\n${labelKey(book.normal(cellOf(row, 'Place')))}`);
+      const title = clean(cellOf(row, 'Manual'), 300);
+      const link = cellOf(row, 'Link');
+      const manual = manualId(link.slice(manualLink('').length));
+      if (id === undefined || !title || !manual || link !== manualLink(manual)) continue;
+      await c.tx.run('INSERT OR IGNORE INTO item_manuals (item_id, archive_id, title, created_at) SELECT i.id, ?, ?, ? FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.id = ? AND k.guard IS NULL', [manual, title, c.at, id]);
     }
     // What the things that came in now are safe for. A missing, unknown or doubtful answer is "not sure": no row, never a yes.
     const answered = new Set<string>();
@@ -2534,6 +2614,25 @@ ${made}`;
       if (yesOf(cellOf(row, 'The landlord’s job'))) {
         await c.tx.run('UPDATE upkeep_jobs SET landlord = 1, asked_on = ?, fixed_on = ? WHERE id = ?', [dayOf(cellOf(row, 'Asked the landlord on')), dayOf(cellOf(row, 'Fixed on')), id]);
       }
+      // The people it takes turns between, in order. When the sign-in whose turn it was is not here, it is whoever came after them.
+      const turnKey = async (named: string) => {
+        if (!named.endsWith(SIGN_IN)) return `m${await memberFor(named)}`;
+        const user = people.get(named.slice(0, -SIGN_IN.length).toLowerCase());
+        return user === undefined ? null : `u${user}`;
+      };
+      const turnList = kind === 'chore' ? listOf(cellOf(row, 'Takes turns')) : [];
+      if (turnList.length >= 2) {
+        const keys: (string | null)[] = [];
+        for (const one of turnList) keys.push(await turnKey(one));
+        const turns = [...new Set(keys.filter((k): k is string => k !== null))];
+        if (turns.length < turnList.length) lost = true;
+        if (turns.length >= 2) await c.tx.run('UPDATE upkeep_jobs SET turns = ?, turn_from = ? WHERE id = ?', [JSON.stringify(turns), dayOf(cellOf(row, 'Turn given by hand on')), id]);
+        if (assignedTo === null && !member) {
+          const at = turnList.findIndex((one) => one.toLowerCase() === `${signin}${SIGN_IN}`.toLowerCase());
+          const next = [...keys.slice(at + 1), ...keys.slice(0, at + 1)].find((k) => k !== null);
+          if (next) await giveTurn(c.tx, id, next);
+        }
+      }
       for (const [i, tool] of listOf(cellOf(row, 'Tools')).entries()) {
         const toolId = things.get(labelKey(tool));
         if (toolId === undefined) { lost = true; continue; }
@@ -2554,8 +2653,8 @@ ${made}`;
         const who = clean(cellOf(h, 'Done by'), 80);
         const minutes = wholeOf(cellOf(h, 'Minutes'));
         const hp = wholeOf(cellOf(h, 'Points'));
-        await c.tx.run('INSERT INTO upkeep_done (job_id, day, done_member, done_name, reading, minutes, cost_cents, points, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [id, day, who ? members.get(labelKey(who)) ?? null : null, who, numberOf(cellOf(h, 'Reading')), minutes !== null && minutes >= 0 ? minutes : null, centsOf(cellOf(h, 'Cost')), hp, clean(h.notes, 1000), c.at]);
+        await c.tx.run('INSERT INTO upkeep_done (job_id, day, done_member, done_name, reading, minutes, cost_cents, points, note, created_at, turn_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, day, who ? members.get(labelKey(who)) ?? null : null, who, numberOf(cellOf(h, 'Reading')), minutes !== null && minutes >= 0 ? minutes : null, centsOf(cellOf(h, 'Cost')), hp, clean(h.notes, 1000), c.at, turnList.length >= 2 && cellOf(h, 'Whose turn it was') ? await turnKey(cellOf(h, 'Whose turn it was')) ?? '' : '']);
       }
       if (lost) d.unlinked += 1;
       d.fresh += 1;
@@ -2719,6 +2818,67 @@ ${made}`;
       if (!day || value === null) continue;
       if (await c.tx.get('SELECT 1 AS one FROM measure_entries WHERE measure_id = ? AND day = ? AND value = ?', [id, day, value])) continue;
       await c.tx.run('INSERT INTO measure_entries (measure_id, day, value, created_at) VALUES (?, ?, ?, ?)', [id, day, value, c.at]);
+    }
+    return d;
+  },
+
+  async daycounts(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'day-counts.csv');
+    if (!t) return d;
+    const seen = new Seen((await seenAll<{ name: string }>(c, 'SELECT name FROM day_counters WHERE SHOWN(owner_id, just_me)')).map((r) => labelKey(r.name)));
+    let have = (await c.tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM day_counters WHERE owner_id = ?', [c.owner]))?.n ?? 0;
+    for (const [at, row] of t.rows.entries()) {
+      const name = clean(cellOf(row, 'Name'), 100);
+      const day = dayOf(cellOf(row, 'Day'));
+      if (!name || !day) { skip(d, at, name ? 'its day is not a day' : 'it has no name'); continue; }
+      d.found += 1;
+      if (seen.take(labelKey(name))) { d.already += 1; continue; }
+      if (have >= MAX_DAY_COUNTERS) { skip(d, at, `Life Is keeps ${MAX_DAY_COUNTERS} day counts at most`); continue; }
+      have += 1;
+      // Shared only when the file says so: a file with no such column brings them in just for the person.
+      await c.tx.run('INSERT INTO day_counters (owner_id, name, day, just_me, created_at) VALUES (?, ?, ?, ?, ?)',
+        [c.owner, name, day, cellOf(row, 'Just me').trim().toLowerCase() === 'no' ? 0 : 1, c.at]);
+      d.fresh += 1;
+    }
+    return d;
+  },
+
+  /** The household's meters and their readings. */
+  async meters(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'meters.csv');
+    if (!t) return d;
+    const keyOf = (kind: string, name: string) => `${kind}|${labelKey(name)}`;
+    const have = new Map((await seenAll<{ id: number; kind: string; name: string }>(c, 'SELECT id, kind, name FROM meters WHERE HOUSE(owner_id) ORDER BY id DESC')).map((m) => [keyOf(m.kind, m.name), m.id]));
+    const counted = new Set<string>();
+    const kept = new Map<number, Set<string>>();
+    for (const [at, row] of t.rows.entries()) {
+      const name = clean(cellOf(row, 'Meter'), 60);
+      const kind = cellOf(row, 'Kind').toLowerCase();
+      const unit = cellOf(row, 'Unit').toLowerCase();
+      if (!name) { skip(d, at, 'it has no name'); continue; }
+      if (!Object.hasOwn(METER_UNITS, kind) || !METER_UNITS[kind as MeterKind].includes(unit)) { skip(d, at, 'its kind or unit is not one a meter has'); continue; }
+      const key = keyOf(kind, name);
+      let id = have.get(key);
+      if (!counted.has(key)) { counted.add(key); d.found += 1; if (id === undefined) d.fresh += 1; else d.already += 1; }
+      if (id === undefined) {
+        if (have.size >= MAX_METERS) { skip(d, at, `Life Is keeps ${MAX_METERS} meters at most`); continue; }
+        id = (await c.tx.run('INSERT INTO meters (owner_id, kind, name, unit, created_at) VALUES (?, ?, ?, ?, ?)', [c.owner, kind, name, unit, c.at])).lastId;
+        have.set(key, id);
+      }
+      const day = dayOf(cellOf(row, 'Day'));
+      const value = numberOf(cellOf(row, 'Reading'));
+      if (!day || value === null || value < 0) continue;
+      let there = kept.get(id);
+      if (!there) { there = new Set((await c.tx.all<{ day: string; value: number }>('SELECT day, value FROM meter_readings WHERE meter_id = ?', [id])).map((r) => `${r.day}|${r.value}`)); kept.set(id, there); }
+      if (there.has(`${day}|${value}`)) continue;
+      there.add(`${day}|${value}`);
+      const said = cellOf(row, 'What happened').toLowerCase();
+      const restart = said === RESTART_WORDS.rolled ? 'rolled' : said === RESTART_WORDS.replaced ? 'replaced' : null;
+      const highest = numberOf(cellOf(row, 'Highest number on the dial'));
+      await c.tx.run('INSERT INTO meter_readings (meter_id, day, value, restart, top, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, day, value, restart, restart === 'rolled' && highest !== null ? highest + 1 : null, c.at]);
     }
     return d;
   },
@@ -3379,7 +3539,7 @@ ${mediaId}`);
       for (const x of steps.filter(mine)) {
         const text = clean(cellOf(x, 'Step'), 300);
         if (!text || order >= 200) continue;
-        await c.tx.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, ?, ?)', [made.lastId, order, text, dayOf(cellOf(x, 'Done on')), c.at]);
+        await c.tx.run('INSERT INTO project_steps (project_id, position, text, spec, done_on, created_at) VALUES (?, ?, ?, ?, ?, ?)', [made.lastId, order, text, clean(cellOf(x, 'Spec'), 120), dayOf(cellOf(x, 'Done on')), c.at]);
         order += 1;
       }
       order = 0;
@@ -3936,7 +4096,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'daycounts', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'meters', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

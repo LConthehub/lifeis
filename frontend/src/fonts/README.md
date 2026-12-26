@@ -14,6 +14,13 @@ A file is only downloaded when a theme that uses it is on.
 | vt323-400 | VT323 (headings) | Terminal |
 | plex-mono-500, plex-mono-700 | IBM Plex Mono (words) | Terminal |
 | fredoka-500, fredoka-700 | Fredoka (headings; owner's pick, Dec 19, 2026) | Cutesy |
+| righteous-400 | Righteous (headings) | Cape Fine |
+| orbitron-700 | Orbitron (headings); words are Space Grotesk | Rust bucket |
+| great-vibes-400, bodoni-moda-700 | Great Vibes (page heading), Bodoni Moda (box headings) | Motel dusk |
+| jost-500, jost-700 | Jost (words) | Motel dusk |
+| grandstander-800 | Grandstander (headings) | Frog pond |
+| pixelify-sans-600 | Pixelify Sans (headings) | Dream island |
+| figtree-500, figtree-800 | Figtree (words) | Dream island |
 | fraunces-card-600 | Fraunces, semibold with its Soft setting on (made by `scripts/make-card-fonts.py`) | The message card picture, classic look |
 | inter-heart-700 | one outline heart (U+2661) drawn to match Inter | Plain and quiet |
 

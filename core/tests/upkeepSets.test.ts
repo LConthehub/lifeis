@@ -26,7 +26,7 @@ beforeEach(async () => {
 describe('the ready-made sets', () => {
   it('have a name, a line about them and jobs, with no job named twice', () => {
     const sets = readySets('2046-03-05');
-    expect(sets.map((s) => s.slug)).toEqual(['house', 'car', 'papers', 'health', 'yard']);
+    expect(sets.map((s) => s.slug)).toEqual(['house', 'cleaning', 'car', 'papers', 'health', 'yard']);
     const names = sets.flatMap((s) => s.jobs.map((j) => j.name.toLowerCase()));
     expect(new Set(names).size).toBe(names.length);
     for (const s of sets) {
@@ -53,7 +53,7 @@ describe('the ready-made sets', () => {
 
   it('keeps pets, estimated taxes and lawn care out', () => {
     const names = readySets('2046-03-05').flatMap((s) => s.jobs.map((j) => j.name.toLowerCase())).join('|');
-    expect(names).not.toMatch(/pet|vet|estimated|mow the|aerate|fertilize/);
+    expect(names).not.toMatch(/\b(pets?|vet)\b|estimated|mow the|aerate|fertilize/);
   });
 
   it('fixed days come due on their day, the next one from today', async () => {

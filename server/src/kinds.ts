@@ -55,6 +55,8 @@ export const RULES: Record<string, Rule> = {
   'life': { kid: true, kidOwn: true, helper: 'open' },
   // Which sections are on or off. A kid or helper reads them with their life profile; changing them is for adults (and then only a person in charge).
   'features': adults,
+  // "What's new" after an update tells of the adults' pages.
+  'whats-new': adults,
   'health': { kid: true, kidOwn: true, helper: 'open' },
   // The ticker's own switch and its lines; the lines hold only what that sign-in already reaches (tickerRoutes.ts).
   'ticker': { kid: true, kidOwn: true, helper: 'any' },
@@ -69,6 +71,10 @@ export const RULES: Record<string, Rule> = {
   'plans/holidays': adults,
   // Gift wishlists: a wish for someone is hidden from them, so a kid or helper reaches none (core/src/wishlist.ts).
   'wishlist': adults,
+  // The house wishlist: a kid sees it and adds; core (houseWishlist.ts) lets them change and remove only what they added, and never mark it bought.
+  'house-wishlist': kidOwn,
+  // Day counts: a kid looks at the ones an adult shared (core/src/dayCounters.ts keeps the just-me ones to their maker).
+  'day-counters': kidOnly,
   'plans/trips': adults,
   'cooking': kidOwn,
   // A kid reads a recipe's steps with their amounts (GET only) and keeps their own place (cooking/places, under cooking). Fixing a step and adding a note change the recipe for everyone, so a kid cannot.
@@ -116,6 +122,7 @@ export const RULES: Record<string, Rule> = {
   'things/upkeep/sets': adults,
   'things/upkeep/people': adults,
   'things/upkeep/starters': adults,
+  'things/upkeep/turns': adults,
   'things/catalog': adults,
   'things/upkeep/scores': adults,
   'things/upkeep/chart': adults,
@@ -155,6 +162,8 @@ export const RULES: Record<string, Rule> = {
   'mail': adults,
   'measures': adults,
   'medicines': adults,
+  // The home's power, water and gas meters: every adult's, like the bills they belong with.
+  'meters': adults,
   'money': adults,
   'paused': adults,
   'photos': adults,
@@ -189,7 +198,8 @@ export const KID_ADDS: { method: string; path: RegExp }[] = [
 /** Addresses under a part a kid may look at that a kid still never opens (what a plan costs is money). */
 export const KID_NEVER: RegExp[] = [/^plans\/\d+\/cost$/];
 
-/** The outside services an adult can turn on for a kid, by the name the Settings page shows. The words say what is sent (see core/src/lookups.ts). */
+/** The outside services an adult can turn on for a kid, by the name the Settings page shows. The words say what is sent (see core/src/lookups.ts).
+ *  Owner's manuals are not here: they are looked for on a thing's page, and Things is an adult's part. */
 export const KID_SERVICES: { key: string; name: string; sends: string }[] = [
   { key: 'books', name: BOOK_SERVICE.name, sends: BOOK_SERVICE.sends },
   { key: 'groceries', name: GROCERY_SERVICE.name, sends: GROCERY_SERVICE.sends },

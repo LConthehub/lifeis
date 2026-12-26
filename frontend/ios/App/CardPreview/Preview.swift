@@ -51,7 +51,7 @@ private func sheet(dark: Bool) -> UIImage {
     var got = sample("grab")
     got.got = true
     let cards = [sample("list"), sample("event"), sample("recipe"), sample("vote"), sample("grab"), got, sample("event", spanish: true), long]
-    let rows = ["classic", "plain", "cyber", "school", "term", "cute", "azalea"].map { theme in
+    let rows = ["classic", "plain", "cyber", "school", "term", "cute", "cape", "ship", "motel", "frog", "island"].map { theme in
         cards.map { CardPicture.draw($0.face(words), CardLook(theme, dark: dark)) }
     }
     let tall = rows.map { ($0.map { $0.size.height }.max() ?? 0) + 16 }
