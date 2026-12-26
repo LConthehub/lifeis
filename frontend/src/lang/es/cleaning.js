@@ -20,7 +20,7 @@ export default {
   "{1}'s turn": 'le toca a {1}',
   'your turn': 'te toca a ti',
   'Whose turn': 'A quién le toca',
-  'Every adult here can see its name and order, and change whose turn it is.': 'Todos los adultos aquí pueden ver el nombre y el orden, y cambiar a quién le toca.',
+  'Other adults here can see its name and order, and change whose turn it is.': 'Otros adultos aquí pueden ver el nombre y el orden, y cambiar a quién le toca.',
   'Other chores that take turns': 'Otros quehaceres por turnos',
   'Tap one to change whose turn it is.': 'Toca uno para cambiar a quién le toca.',
   'Someone away? Pick who has it now. The order stays the same.': '¿Alguien no está? Elige a quién le toca ahora. El orden no cambia.',

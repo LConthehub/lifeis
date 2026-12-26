@@ -692,7 +692,7 @@ function JobForm({ job, onDone }) {
         <fieldset className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-turns>
           <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Take turns')}</legend>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Check two or more, in order. It goes to the next person only when it's done.")}</p>
-          <p className="text-xs text-gray-500 dark:text-life-300">{t('Every adult here can see its name and order, and change whose turn it is.')}</p>
+          <p className="text-xs text-gray-500 dark:text-life-300">{t('Other adults here can see its name and order, and change whose turn it is.')}</p>
           <div className="flex flex-wrap gap-x-4">
             {takers.map((p) => (
               <label key={p.key} className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
