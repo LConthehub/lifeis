@@ -526,6 +526,7 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE day_counters');
   await db.run('DROP TABLE house_wishes');
   await db.run('DROP TABLE project_templates');
   await db.run('ALTER TABLE projects DROP COLUMN job_id');
@@ -780,6 +781,7 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE day_counters');
   await db.run('DROP TABLE house_wishes');
   await db.run('DROP TABLE project_templates');
   await db.run('ALTER TABLE projects DROP COLUMN job_id');

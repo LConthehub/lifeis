@@ -9,6 +9,7 @@ import { isCleaning, upkeep, type DueState, type Job } from './upkeep.ts';
 import { calendar, type Entry } from './calendar.ts';
 import { planList, PLAN_SOON_DAYS, type PlanLine } from './planList.ts';
 import type { Fetcher } from './connections.ts';
+import { counterSeen, dayCounters, type DayCounter } from './dayCounters.ts';
 import { atomic, remembered, type Db, type Queries } from './db.ts';
 import { homeServices, type ServiceView } from './homeServices.ts';
 import type { FeatureKey } from './features.ts';
@@ -29,7 +30,7 @@ import { weather, type Forecast, type WeatherPlace } from './weather.ts';
 /**
  * The cards, in the order they show, and the section each belongs to. A card with no section is for everyone.
  * The weather and email are only offered once they have been turned on (in Settings, under "Connections"),
- * and plans, coupons and routines only once there is one, so a card never sits there about something a person doesn't use.
+ * and plans, coupons, routines and day counts only once there is one, so a card never sits there about something a person doesn't use.
  * The email card's messages aren't in the summary: the page asks for those apart (they come from the provider).
  */
 export const CARDS = [
@@ -40,6 +41,7 @@ export const CARDS = [
   { key: 'weather', label: 'Weather', about: 'Now and the days ahead.', section: null },
   { key: 'mail', label: 'Email', about: 'What’s unread.', section: null },
   { key: 'coming', label: 'Coming up', about: 'Plans, holidays, trips and birthdays.', section: 'planning' },
+  { key: 'counters', label: 'Day counts', about: 'How long since a day, or until one.', section: null },
   { key: 'kitchen', label: 'Cooking', about: 'Today’s meals, the grocery list and pans you’re short of.', section: 'eating' },
   { key: 'pantry', label: 'Pantry', about: 'Running low and dates to check.', section: 'eating' },
   { key: 'coupons', label: 'Coupons', about: 'The ones about to run out.', section: 'eating' },
@@ -104,6 +106,8 @@ export type HomeSummary = {
    * or a job done once a year or less often (clean the gutters). Weekly chores and monthly bills stay on Upkeep.
    */
   coming: { lines: PlanLine[]; holidays: HolidayCard[]; upkeep: ComingUpkeep[] };
+  /** The day counts they see: today, then the days ahead, then the past (dayCounters.ts). */
+  counters: DayCounter[];
   /** Unused coupons with a week or less left, soonest first. */
   coupons: { currency: string; soon: { id: number; label: string; store: string | null; cents_off: number | null; percent_off: number | null; days_left: number }[] };
   weather: { place: WeatherPlace; forecast: Forecast | null } | null;
@@ -197,16 +201,19 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
     const off = profile.features.filter((f) => !f.on).map((f) => f.key);
     const skies = weather(q, owner, clock, fetcher, noWeather);
     const place = await skies.place();
-    const hasMail = (await q.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(q, owner, 'mail');
-    const any = async (sql: string) => Boolean(await q.get(sql, [owner]));
     const hasServices = (await homeServices(q, owner, clock).pinned()).length > 0;
     // The kitchen and the calendar are the household's (household.ts).
     const reach = await reachOf(q, owner);
-    const hasCoupons = await any(`SELECT 1 AS n FROM coupons WHERE (owner_id = ? OR ${within('owner_id', reach)}) AND used_on IS NULL LIMIT 1`);
-    // Routines for this person (or for everyone); a household member's show on the chore chart instead.
-    const hasRoutines = Boolean(await q.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
-    const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? hasRoutines : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
-      : (card.section === null || sections.includes(card.section)) && !off.includes(CARD_FEATURE[card.key] as FeatureKey) && (card.key !== 'coupons' || hasCoupons) && (card.key !== 'services' || hasServices)));
+    // What there has to be one of for its card to be offered, asked in one question so the front page stays quick on a phone.
+    // Routines: this person's or everyone's; a household member's show on the chore chart instead.
+    const has = (await q.get<{ mail: number; coupons: number; routines: number; counters: number }>(`SELECT
+      EXISTS (SELECT 1 FROM mail_accounts WHERE owner_id = ?) AS mail,
+      EXISTS (SELECT 1 FROM coupons WHERE (owner_id = ? OR ${within('owner_id', reach)}) AND used_on IS NULL) AS coupons,
+      EXISTS (SELECT 1 FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL)) AS routines,
+      EXISTS (SELECT 1 FROM day_counters c WHERE ${counterSeen(owner, reach)}) AS counters`, [owner, owner, owner, owner, owner]))!;
+    const hasMail = has.mail === 1 && !await isPaused(q, owner, 'mail');
+    const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? has.routines === 1 : card.key === 'counters' ? has.counters === 1 : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
+      : (card.section === null || sections.includes(card.section)) && !off.includes(CARD_FEATURE[card.key] as FeatureKey) && (card.key !== 'coupons' || has.coupons === 1) && (card.key !== 'services' || hasServices)));
     return { offered, place, skies };
   }
 
@@ -238,7 +245,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         custom_order: saved !== null, usual: leading(offeredKeys, lead), wide: wideBoxes(sizes),
         days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [], seals: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
-        coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,
+        coming: { lines: [], holidays: [], upkeep: [] }, counters: [], coupons: { currency: '$', soon: [] }, weather: null,
         week: { start: day, end: day, events: null, meals_planned: null, meals_cooked: null, sessions: null, minutes: null, enjoyed: null },
       };
       // Only what will be shown is read, so a section put out of sight costs nothing.
@@ -330,6 +337,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           .sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name)).slice(0, 4);
         summary.coming = { lines, holidays: await holidays(q, owner, clock).cards(), upkeep: big };
       }
+      if (shows('counters')) summary.counters = await dayCounters(q, owner, clock).list();
       if (shows('coupons')) {
         const sign = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
         summary.coupons = {

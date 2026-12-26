@@ -18,6 +18,7 @@
  * anything locked with a key (the key of a media server, an email password, the assistant's key). See `LEFT_OUT`.
  */
 import { csvRows } from './bookList.ts';
+import { MAX_DAY_COUNTERS } from './dayCounters.ts';
 import { atomic, type Db, type Queries, type Row, type Value } from './db.ts';
 import { calendarMonths, CALENDARS, type CalendarName } from './holidayDates.ts';
 import { addressFrom, chosenNames, SERVICE_COLORS, SERVICE_ICONS, servicesSeenBy } from './homeServices.ts';
@@ -100,6 +101,7 @@ export const KINDS: KindInfo[] = [
   { key: 'medicines', label: 'Medicines (private to you: only your own download holds them), with who each is for, where it shows in a routine, who it is shared with and the doses taken', file: 'medicines.csv', importable: true, matched: 'by name and who it is for' },
   { key: 'care', label: 'People you care for (private to you: only your own download holds them): who they are, their visits, contacts, papers by name and date, the care log, and who each is shared with', file: 'caring.csv', importable: true, matched: 'a person by name; a visit by day, time and title; a contact by name; a paper by name; a note by when it was written and its words' },
   { key: 'measures', label: 'Your own measures, with their entries (private to you: only your own download holds them)', file: 'measures.csv', importable: true, matched: 'a measure by name; an entry by day and value' },
+  { key: 'daycounts', label: 'Day counts: each name and its day', file: 'day-counts.csv', importable: true, matched: 'by name' },
   { key: 'jottings', label: 'Your jottings (private to you: only your own download holds them)', file: 'jottings.csv', importable: true, matched: 'by the words and the day' },
   { key: 'checkups', label: 'Your own checkups (private to you: only your own download holds them)', file: 'checkups.csv', importable: true, matched: 'by name' },
   { key: 'checkins', label: 'Your own daily check-ins (private to you: only your own download holds them)', file: 'check-ins.csv', importable: true, matched: 'by day' },
@@ -746,6 +748,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       WHERE r.owner_id = ? AND s.medicine_id IS NULL ORDER BY r.id, t.id, s.id, k.day`)).map((k) => [str(k.name), str(k.time_name), str(k.words), str(k.day), str(k.ticked_at), str(k.by_name), str(k.sets), str(k.reps), str(k.weight),
       str(k.weight_unit), str(k.minutes), str(k.distance), str(k.distance_unit)]));
 
+  out.csv('day-counts.csv', ['Name', 'Day', 'Just me'],
+    (await all('SELECT name, day, just_me FROM day_counters WHERE SHOWN(owner_id, just_me) ORDER BY day, id')).map((r) => [str(r.name), str(r.day), yes(r.just_me)]));
+
   // ---------- jottings: the person's own, never anyone else's ----------
   out.csv('jottings.csv', ['Jotting', 'Day', 'Checked off'],
     (await all('SELECT text, created_at, done FROM jottings WHERE owner_id = ? ORDER BY id')).map((j) => [str(j.text), str(String(j.created_at).slice(0, 10)), yes(j.done)]));
@@ -1263,6 +1268,7 @@ const FILE_ABOUT: [string, string][] = [
   ['checkout-history.csv', 'Who had each copy, from which day to which. One with no last day is still out.'],
   ['lists.csv', 'Your lists of titles (To watch, read or hear, and the ones you made): each title on each list, in order, and whether the list is shared. Titles you do not own yet are in collection.csv, marked Not owned yet.'],
   ['events.csv', 'Calendar events you wrote, with the minutes it takes to get there when you gave them.'],
+  ['day-counts.csv', 'Day counts: each name, its day, and whether it is just for you.'],
   ['jottings.csv', 'Your jottings, with the day of each and whether it is checked off. They are private to you, so only your own download holds them.'],
   ['projects.csv', 'Projects, and project-lines.csv, project-steps.csv, project-time.csv and project-costs.csv for what they use, their steps, the time spent and what they cost.'],
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it. plan-checks.csv has the thawing, cooking and recipe steps checked off on a plan.'],
@@ -2767,6 +2773,28 @@ ${made}`;
     return d;
   },
 
+  async daycounts(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'day-counts.csv');
+    if (!t) return d;
+    const seen = new Seen((await seenAll<{ name: string }>(c, 'SELECT name FROM day_counters WHERE SHOWN(owner_id, just_me)')).map((r) => labelKey(r.name)));
+    let have = (await c.tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM day_counters WHERE owner_id = ?', [c.owner]))?.n ?? 0;
+    for (const [at, row] of t.rows.entries()) {
+      const name = clean(cellOf(row, 'Name'), 100);
+      const day = dayOf(cellOf(row, 'Day'));
+      if (!name || !day) { skip(d, at, name ? 'its day is not a day' : 'it has no name'); continue; }
+      d.found += 1;
+      if (seen.take(labelKey(name))) { d.already += 1; continue; }
+      if (have >= MAX_DAY_COUNTERS) { skip(d, at, `Life Is keeps ${MAX_DAY_COUNTERS} day counts at most`); continue; }
+      have += 1;
+      // Shared only when the file says so: a file with no such column brings them in just for the person.
+      await c.tx.run('INSERT INTO day_counters (owner_id, name, day, just_me, created_at) VALUES (?, ?, ?, ?, ?)',
+        [c.owner, name, day, cellOf(row, 'Just me').trim().toLowerCase() === 'no' ? 0 : 1, c.at]);
+      d.fresh += 1;
+    }
+    return d;
+  },
+
   /** The person's own jottings. Brought into the person doing the bringing-in, and no one else. */
   async jottings(c) {
     const d = blank();
@@ -3980,7 +4008,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'daycounts', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;
