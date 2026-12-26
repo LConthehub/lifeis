@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
@@ -428,6 +428,9 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
     });
   };
   const askedAbout = kind?.safe_for && error ? useInMessage(error, safe, changed) : null;
+  // The message sits under the whole form: bring it into view so a newcomer who taps Save sees why nothing happened.
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [error]);
   const submit = async (e) => {
     e.preventDefault();
     if (!kind) { setError(t('Choose a kind of thing first.')); return; }
@@ -529,7 +532,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       </fieldset>
       <TagPicker value={tags} onChange={setTags} />
       {item.set_aside > 0 && <p className="text-xs text-life-600 dark:text-life-200">{t('{n} {unit} is set aside for projects, leaving {free} free.', { n: item.set_aside, unit: item.unit || '', free: item.free })}</p>}
-      {error && !askedAbout && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && !askedAbout && <p ref={errorRef} className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {item.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">{t('Remove')}</button>
           : <Link to="/things/kinds" className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">{t("Change this kind's fields")}</Link>}
