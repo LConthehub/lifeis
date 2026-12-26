@@ -310,8 +310,8 @@ export function MeterPage() {
         <Last meter={meter} />
         <LogForm meter={meter} onChanged={setMeter} />
       </section>
-      <section className={`${cardClass} space-y-2`} aria-label={t('Use a day')}>
-        <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Use a day, in {unit}', { unit })}</h2>
+      <section className={`${cardClass} space-y-2`} aria-label={t('Use per day')}>
+        <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Use per day, in {unit}', { unit })}</h2>
         {meter.bars.length === 0
           ? <p className="text-sm text-gray-700 dark:text-life-100">{meter.reading_count === 0 ? t('Your use shows here once there are two readings.') : t('One more reading on a later day shows your use.')}</p>
           : (

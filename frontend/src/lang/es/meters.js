@@ -47,8 +47,8 @@ export default {
   'The dial started over': 'El contador volvió a empezar',
 
   // Use over time
-  'Use a day': 'Uso al día',
-  'Use a day, in {unit}': 'Uso al día, en {unit}',
+  'Use per day': 'Uso al día',
+  'Use per day, in {unit}': 'Uso al día, en {unit}',
   '{n} {unit} a day': '{n} {unit} al día',
   '{use} in {days}, {per} a day': '{use} en {days}, {per} al día',
   '{use} more the same day': '{use} más el mismo día',
