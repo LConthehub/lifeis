@@ -207,6 +207,7 @@ export function household(db: Db, viewer: number) {
             const joined = [...new Set(keys.map((k) => (k === `m${drop}` ? `m${keep}` : k)))];
             await tx.run('UPDATE upkeep_jobs SET turns = ? WHERE id = ?', [joined.length >= 2 ? JSON.stringify(joined) : null, j.id]);
           }
+          await tx.run('UPDATE upkeep_done SET turn_of = ? WHERE turn_of = ?', [`m${keep}`, `m${drop}`]);
           // What each adult has marked as paid is kept by the child's number, in that adult's settings.
           for (const s of await tx.all<{ user_id: number; value: string | null }>("SELECT user_id, value FROM user_settings WHERE key = 'allowance_paid'")) {
             try {
