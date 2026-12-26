@@ -971,6 +971,45 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       });
     },
 
+    /**
+     * A place by the names along its path ("Bedroom", then "Desk"): it is made if it is missing, and so is any part above it.
+     * A part that is already there is used as it is, whatever its capitals ("dining room" is "Dining Room"), so no place is
+     * made twice. The first name may be a spot inside another place when only one place has that name. All of it is made, or
+     * none. `made` lists the whole paths that were new, in order; empty when the place was already there. For the AI connector.
+     */
+    addPlacePath(names: string[], note: string | null = null): Promise<{ path: string; made: string[] }> {
+      return atomic(db, async (tx) => {
+        if (names.length === 0) throw new Problem(400, 'Give the place a name');
+        const rows = await placeRows(tx);
+        const paths = placePaths(rows);
+        const called = (name: string, pool: PlaceRow[]) => pool.filter((row) => labelKey(row.name) === labelKey(name));
+        const made: string[] = [];
+        let parent: number | null = null;
+        let path = '';
+        for (const [at, name] of names.entries()) {
+          let found: PlaceRow[] = [];
+          if (made.length === 0) {
+            found = called(name, rows.filter((row) => row.parent_id === parent));
+            if (at === 0 && found.length === 0) found = called(name, rows);
+          }
+          if (found.length > 0) {
+            const fits = [...new Set(found.map((row) => paths.get(row.id)!))].sort((a, b) => inOrder(a.toLowerCase(), b.toLowerCase()));
+            if (fits.length > 1) throw new Problem(400, `More than one place fits "${name}": ${fits.slice(0, 8).join(', ')}. Give the whole place. Nothing was added.`);
+            // Two places with the very same name in the same spot: fine when that is the place asked for, but nothing can be put inside "it".
+            if (found.length > 1 && at < names.length - 1) throw new Problem(409, `Two places are called "${fits[0]}", so a new place cannot be put inside one of them. Rename one in Life Is first. Nothing was added.`);
+            parent = found[0]!.id;
+            path = fits[0]!;
+            continue;
+          }
+          const place = await checkedPlace(tx, { name, parent_id: parent, note });
+          parent = (await tx.run('INSERT INTO places (owner_id, parent_id, name, note, created_at) VALUES (?, ?, ?, ?, ?)', [owner, place.parent, place.name, place.note, now()])).lastId;
+          path = path ? `${path} › ${place.name}` : place.name;
+          made.push(path);
+        }
+        return { path, made };
+      });
+    },
+
     /** Every place with the code its sticker carries. A place that has none yet is given one, and keeps it. */
     stickers(): Promise<PlaceSticker[]> {
       return atomic(db, async (tx) => {

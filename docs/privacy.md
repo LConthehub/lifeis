@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 23 December 2026
+Last updated: 26 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -110,7 +110,7 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 
 **What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
 
-- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, places to keep things in, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
 - **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
 - **It may change pantry amounts:** set how much there is, or mark it used up.
 - **It may check off and remove grocery lines.**
