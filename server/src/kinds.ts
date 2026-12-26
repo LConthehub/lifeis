@@ -122,6 +122,7 @@ export const RULES: Record<string, Rule> = {
   'things/upkeep/sets': adults,
   'things/upkeep/people': adults,
   'things/upkeep/starters': adults,
+  'things/upkeep/turns': adults,
   'things/catalog': adults,
   'things/upkeep/scores': adults,
   'things/upkeep/chart': adults,

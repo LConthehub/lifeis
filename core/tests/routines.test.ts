@@ -530,6 +530,8 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('DROP TABLE house_wishes');
   await db.run('DROP TABLE project_templates');
   await db.run('ALTER TABLE projects DROP COLUMN job_id');
+  await db.run('ALTER TABLE upkeep_done DROP COLUMN turn_of');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turn_from');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 
@@ -785,6 +787,8 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('DROP TABLE house_wishes');
   await db.run('DROP TABLE project_templates');
   await db.run('ALTER TABLE projects DROP COLUMN job_id');
+  await db.run('ALTER TABLE upkeep_done DROP COLUMN turn_of');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turn_from');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 

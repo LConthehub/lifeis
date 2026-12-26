@@ -40,6 +40,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 - **Cleaning** in the ready-made upkeep sets: pick your rooms and jobs, and let people take turns.
 - **Nutrition** on a recipe: calories and more for a serving, worked out from its ingredients on your device with the
   USDA's food table, or typed from a label. The week shows calories and protein. (Migration 145.)
+- Chores that take turns: **Whose turn** on the chore's page picks who has it now, for when someone is away. The order stays.
+  Any adult can do it, also on someone else's chore, where they see only its name, whose it is, the order and whose turn it is.
+  **Who did it** names other adults and helpers in the turns too. (Migration 150.)
 - Upkeep jobs as projects: a project can do an upkeep job, its steps can carry a spec, **Finish the job** logs it with the
   reading, and a project can be saved as a template. (Migration 147.)
 - Cooking on an Android phone's Lock Screen, off until you turn it on in Settings.

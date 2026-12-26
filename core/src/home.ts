@@ -310,7 +310,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           && (!cleaning.has(j.id) || (j.due.state !== 'soon' && forMe(j)))).slice(0, 8)
           .map((j) => ({ id: j.id, name: j.name, kind: j.kind, state: j.due.state, days_left: j.due.days_left, next_day: j.due.next_day,
             reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit,
-            who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));
+            who: j.member?.name ?? (j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null) }));
       }
       if (shows('collection')) {
         const titles = await media(q, owner, clock).list();

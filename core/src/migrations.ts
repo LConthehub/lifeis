@@ -3336,6 +3336,15 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    number: 150,
+    name: 'chores that take turns: whose turn each time finished, and since when the turn is theirs',
+    statements: [
+      // Both are explained at the top of turnKeys.ts. Every time done before this gets '' (settled): it is not known whose turn it was.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turn_from TEXT`,
+      `ALTER TABLE upkeep_done ADD COLUMN turn_of TEXT DEFAULT ''`,
+    ],
+  },
+  {
     number: 151,
     name: 'day counts: how long since a day, or until one',
     statements: [

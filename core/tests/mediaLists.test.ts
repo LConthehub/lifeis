@@ -263,6 +263,8 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE house_wishes');
   await db.run('DROP TABLE project_templates');
   await db.run('ALTER TABLE projects DROP COLUMN job_id');
+  await db.run('ALTER TABLE upkeep_done DROP COLUMN turn_of');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turn_from');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN turns');
   await db.run('ALTER TABLE items DROP COLUMN battery_count');
 
