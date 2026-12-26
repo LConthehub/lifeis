@@ -3336,6 +3336,68 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    number: 150,
+    name: 'chores that take turns: whose turn each time finished, and since when the turn is theirs',
+    statements: [
+      // Both are explained at the top of turnKeys.ts. Every time done before this gets '' (settled): it is not known whose turn it was.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turn_from TEXT`,
+      `ALTER TABLE upkeep_done ADD COLUMN turn_of TEXT DEFAULT ''`,
+    ],
+  },
+  {
+    number: 151,
+    name: 'day counts: how long since a day, or until one',
+    statements: [
+      // A name and a day (dayCounters.ts). `just_me` starts at 1: only its maker sees it until they share it. `day_before` is the day
+      // it had before "Again today", kept for Undo.
+      `CREATE TABLE day_counters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        day TEXT NOT NULL,
+        day_before TEXT,
+        just_me INTEGER NOT NULL DEFAULT 1 CHECK(just_me IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_day_counters_owner ON day_counters(owner_id)`,
+    ],
+  },
+  {
+    number: 152,
+    name: 'meters: what the power, water and gas meters at home say',
+    statements: [
+      // Apart from Upkeep's `readings`, which belong to a car or a job. `unit` is a short key ("kwh", "gal"; meters.ts has the list).
+      `CREATE TABLE meters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_meters_owner ON meters(owner_id)`,
+      // Why a reading is lower than the one before: `restart` is "rolled" (the dial went past its highest number; `top` is one past that
+      // number) or "replaced" (a new meter). Null for every other reading. Use is worked out, never kept.
+      `CREATE TABLE meter_readings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        meter_id INTEGER NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        value REAL NOT NULL,
+        restart TEXT,
+        top REAL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_meter_readings_meter ON meter_readings(meter_id, day)`,
+      // The jump in use a person has said they've seen: the day of the newest reading when they said it.
+      `CREATE TABLE meter_seen (
+        meter_id INTEGER NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        seen_to TEXT NOT NULL,
+        PRIMARY KEY (meter_id, user_id)
+      )`,
+    ],
+  },
+  {
     number: 153,
     name: "the owner's manual picked for a thing, from the Internet Archive",
     statements: [

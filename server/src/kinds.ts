@@ -73,6 +73,8 @@ export const RULES: Record<string, Rule> = {
   'wishlist': adults,
   // The house wishlist: a kid sees it and adds; core (houseWishlist.ts) lets them change and remove only what they added, and never mark it bought.
   'house-wishlist': kidOwn,
+  // Day counts: a kid looks at the ones an adult shared (core/src/dayCounters.ts keeps the just-me ones to their maker).
+  'day-counters': kidOnly,
   'plans/trips': adults,
   'cooking': kidOwn,
   // A kid reads a recipe's steps with their amounts (GET only) and keeps their own place (cooking/places, under cooking). Fixing a step and adding a note change the recipe for everyone, so a kid cannot.
@@ -120,6 +122,7 @@ export const RULES: Record<string, Rule> = {
   'things/upkeep/sets': adults,
   'things/upkeep/people': adults,
   'things/upkeep/starters': adults,
+  'things/upkeep/turns': adults,
   'things/catalog': adults,
   'things/upkeep/scores': adults,
   'things/upkeep/chart': adults,
@@ -159,6 +162,8 @@ export const RULES: Record<string, Rule> = {
   'mail': adults,
   'measures': adults,
   'medicines': adults,
+  // The home's power, water and gas meters: every adult's, like the bills they belong with.
+  'meters': adults,
   'money': adults,
   'paused': adults,
   'photos': adults,

@@ -255,9 +255,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Routes: `server/src/makingRoutes.ts` (`/api/things/upkeep`)
 - Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done; the ready-made sets,
   among them Cleaning, made room by room by `cleaningJobs`; chores that take turns, kept as `upkeep_jobs.turns`,
-  migration 145, and passed on in `done`). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
-- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`
-- Walk-throughs: `upkeep`, `household`, `family`
+  migrations 146 and 150, with the rule in `core/src/turnKeys.ts`: passed on in `done`, given back in `undo`, set by hand in `setTurn` by any adult, who sees only the `TurnOnly` part of a chore that is not theirs). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
+- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`, `choreTurns.test.ts`
+- Walk-throughs: `upkeep`, `cleaning`, `chore-turns`, `household`, `family`
 
 ### Routines and measures
 
@@ -268,6 +268,18 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Tests: `core/tests/routines.test.ts`, `measures.test.ts`; `server/tests/routines.test.ts`, `measures.test.ts`
 - Walk-throughs: `routines`, `pet-routines`, `workouts`, `measures`
 - Android: Measures is held back there (see "The phone app"). Workouts stay.
+
+### Day counts
+
+- Page: `frontend/src/pages/DayCounts.jsx` at `/day-counts`, a chip on Routines. The card on Home is in `Home.jsx` (card key
+  `counters`, offered only once there is one to show). The words around the number: `frontend/src/dayCounts.js`
+- Routes: `server/src/dayCounterRoutes.ts` (`/api/day-counters`; `POST` and `DELETE /api/day-counters/:id/again` are Again today and its undo)
+- Core: `core/src/dayCounters.ts`. `howFar` works out the count and its unit from calendar days in the person's own time zone. `just_me` starts on; a shared
+  one is changed by any adult and looked at by a kid. No reminders, and no API key, webhook or AI app reaches it
+- Tables: `day_counters` (migration 151). In the download as `day-counts.csv`, brought back in by name. Deletes go to the trash
+- Part of the unlock, except Again today and its undo (`core/src/access.ts`)
+- Tests: `core/tests/dayCounters.test.ts`, `server/tests/dayCounters.test.ts`
+- Walk-throughs: `day-counts`
 
 ### Just the first step
 
@@ -434,13 +446,21 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### House manual
 
-- Pages: `frontend/src/pages/Manual.jsx`, `HomeServices.jsx`. Printing: `frontend/src/print/ManualSheets.jsx`,
+- Pages: `frontend/src/pages/Manual.jsx`, `HomeServices.jsx`, `Meters.jsx`. Printing: `frontend/src/print/ManualSheets.jsx`,
   `manualParts.js`
 - Routes: `server/src/everydayRoutes.ts` (`/api/manual`, `/api/home-services`). The shared link that needs no
   sign-in is served from `server/src/app.ts`.
 - Core: `core/src/manual.ts`, `core/src/homeServices.ts`
 - Tests: `core/tests/manual.test.ts`, `homeServices.test.ts`
-- Walk-throughs: `manual`, `home-services`, `printouts`
+- Walk-throughs: `manual`, `home-services`, `printouts`, `meters`
+- Meters (Dec 25, 2026, migration 152: `meters`, `meter_readings`, `meter_seen`): the home's power, water and gas readings, at
+  `/manual/meters`. All of it is `core/src/meters.ts`: use between two readings, a dial that rolled over or was replaced, and the
+  whole rule for a jump in one commented place (`lookAtUse`). Routes: `server/src/meterRoutes.ts` (`/api/meters`). A reading that
+  doesn't follow on is not saved: the answer is `{ saved: false, question }`, and the page sends it again with what happened. The chart
+  is `frontend/src/components/MeterChart.jsx`. A jump is a `meter-<id>` line in `core/src/dontForget.ts`; Done or Not now there
+  is the same as **Seen it**, for that person. Adults only (`server/src/kinds.ts`); no API key, webhook, AI app or search reaches it. In
+  Download everything as `meters.csv`, and importable. Not the same as `readings`, which is a car's or a job's own in `upkeep.ts`.
+  Tests: `core/tests/meters.test.ts`, `server/tests/meters.test.ts`
 
 ### Projects
 
@@ -925,6 +945,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The week's meals or the week's grocery list is off | `frontend/src/pages/Week.jsx`, `core/src/kitchen.ts`, `core/src/prep.ts` |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | A chore or upkeep job shows the wrong due date | `core/src/upkeep.ts`, `frontend/src/pages/Upkeep.jsx` |
+| A chore that takes turns is on the wrong person | `core/src/turnKeys.ts` (the rule), `turnFinished` and `takeBackTurn` in `core/src/upkeep.ts` |
 | The phone app will not open, or opens to the wrong screen | `frontend/src/device/main.jsx`, `Welcome.jsx`, `kept.js`, `frontend/android/app/src/main/AndroidManifest.xml` |
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |

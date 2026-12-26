@@ -88,6 +88,8 @@ export type { NextTripView, NextTripItem, NextSale } from './nextTrip.ts';
 export { wishlist } from './wishlist.ts';
 export { houseWishlist } from './houseWishlist.ts';
 export { whatsNew } from './whatsNew.ts';
+export { meters, METER_UNITS } from './meters.ts';
+export type { Meter, MeterPage } from './meters.ts';
 export type { HouseWish, HouseWishlistView } from './houseWishlist.ts';
 export type { WishlistView, WishPerson, WishItem, WishChange } from './wishlist.ts';
 export { coldOfAisle, COLD_LAST } from './coldLast.ts';
@@ -141,6 +143,8 @@ export type { CookingMode, FixInput, Place as CookingPlace, PlaceInput as Cookin
 export type { Reminders, ReminderSettings, ReminderTools, Digest, DigestLine, Single, Channel, PushSender, PushSubscription } from './reminders.ts';
 export { measures, MAX_MEASURES } from './measures.ts';
 export type { Measures, Measure, MeasureEntry, MeasureInput } from './measures.ts';
+export { dayCounters, howFar, MAX_DAY_COUNTERS } from './dayCounters.ts';
+export type { DayCounter, DayCounterInput, DayCounters, DayCountersView, HowFar } from './dayCounters.ts';
 export { jottings, MAX_JOTTINGS } from './jottings.ts';
 export type { Jottings, Jotting } from './jottings.ts';
 export { checkups, checkupDue, MAX_CHECKUPS, CHECKUP_UNITS } from './checkups.ts';

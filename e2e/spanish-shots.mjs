@@ -33,7 +33,7 @@ for (let i = 0; i < 100; i += 1) { try { if ((await fetch(`${base}/api/health`))
 
 const PAGES = ['/', '/calendar', '/routines', '/plans', '/plans/holidays', '/plans/trips', '/projects', '/projects/1', '/medicines', '/care', '/checkups', '/measures', '/incident-log', '/check-in',
   '/week', '/groceries', '/recipes', '/recipes/1', '/pantry', '/prices', '/manual', '/manual/services', '/things', '/things/1', '/things/kinds', '/things/upkeep', '/things/upkeep/1', '/things/upkeep/chart', '/things/places', '/things/places/1', '/things/places/1/map', '/things/places/1/fill', '/things/places/1/walk',
-  '/things/activities', '/things/packing', '/things/pets', '/things/pets/1', '/things/wishlist', '/things/licenses', '/things/renting', '/things/renting/print', '/things/report', '/things/stickers', '/things/guns/print', '/garden', '/tags',
+  '/things/activities', '/things/packing', '/things/pets', '/things/pets/1', '/things/wishlist', '/manual/meters', '/things/licenses', '/things/renting', '/things/renting/print', '/things/report', '/things/stickers', '/things/guns/print', '/garden', '/tags',
   '/money', '/money/income', '/money/goals', '/money/splits', '/money/year', '/media', '/media/1', '/media/books', '/media/ebooks', '/media/audiobooks', '/media/lists', '/media/print', '/media/connections', '/media/servers', '/jottings', '/mail', '/privacy-check', '/what-this-app-sends', ...(process.env.PAGES ?? '').split(',').filter(Boolean)];
 const SETTINGS = ['home', 'people', 'account', 'ai', 'tools', 'connections', 'data', 'reminders'];
 // Common English words that are not also Spanish ones. A line with two of them is worth a look; what the demo's people wrote is in there too.

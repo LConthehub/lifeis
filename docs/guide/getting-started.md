@@ -55,9 +55,9 @@ Life Is reads as a sentence: "Life is" and then a word. There are five words, an
 
 | Word | What is in it |
 |---|---|
-| **on track** | The calendar, routines (with measures, medicines and the private pages for checkups, a daily check-in and an incident log), caring for a parent, plans (with holidays and trips), projects and activities. See [Routines](routines.html), [Medicines and care](care.html), [Plans and projects](plans.html), [Holidays](holidays.html) and [Outdoor trips](trips.html). |
+| **on track** | The calendar, routines (with day counts, measures, medicines and the private pages for checkups, a daily check-in and an incident log), caring for a parent, plans (with holidays and trips), projects and activities. See [Routines](routines.html), [Medicines and care](care.html), [Plans and projects](plans.html), [Holidays](holidays.html) and [Outdoor trips](trips.html). |
 | **cooking** | The week, groceries, recipes, the pantry, prices. See [The kitchen](kitchen.html). |
-| **in order** | The House Manual (with the Home lab), upkeep, pets, places, things (with licenses and renting) and the garden. See [Your home](home.html), [Upkeep](upkeep.html), [Licenses and recalls](licenses.html) and [The garden](garden.html). |
+| **in order** | The House Manual (with the Home lab and meters), upkeep, pets, places, things (with licenses and renting) and the garden. See [Your home](home.html), [Upkeep](upkeep.html), [Licenses and recalls](licenses.html) and [The garden](garden.html). |
 | **budgeted** | Money: this month, income and bills, goals and savings pots, splits, and the year. See [Money and budget](money.html). |
 | **entertaining** | Your collection of books, films, shows, music and games, your lists, and your connections to servers. See [Films, music and books](collection.html). |
 
@@ -119,7 +119,7 @@ To add an adult, the admin uses **Someone else in the house** under **Settings �
 
 Under **Settings › People › Your household**, **Sign-ins for kids and helpers** makes smaller sign-ins:
 
-- **A kid sign-in** is for a child already in the household. It opens the family's everyday parts: the household calendar and plans, the grocery list, meals and recipes, the pets, the house manual, and that child's own chores and routines. A kid can add to the grocery list and check things off. A kid never sees money, things you keep private, anyone else's checkups or medicines, mail, the assistant or anything marked Just me. Anything that sends something outside stays off for a kid unless you turn that one look-up on.
+- **A kid sign-in** is for a child already in the household. It opens the family's everyday parts: the household calendar and plans, the grocery list, meals and recipes, the pets, the house manual, the day counts you share, and that child's own chores and routines. A kid can add to the grocery list and check things off. A kid never sees money, things you keep private, anyone else's checkups or medicines, mail, the assistant or anything marked Just me. Anything that sends something outside stays off for a kid unless you turn that one look-up on.
 - **A helper sign-in** is for someone like a sitter. Only a person in charge can make one. A helper sees only what an adult shares with them by name, and only until the last day you set. They can look and check things off, but not add, change or remove.
 
 A sign-in stays the kind it was made as. To change it, make a new one.
