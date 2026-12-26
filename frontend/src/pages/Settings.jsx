@@ -43,6 +43,7 @@ import ThemePicker from '../components/ThemePicker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
+import { TvScreenService } from '../components/TvScreen';
 import { CookLockService, WatchService } from '../components/WatchSwitch';
 import { LOOK_CHANGED } from '../device/watchCook';
 
@@ -74,6 +75,7 @@ const DRAWS = {
   'apple-watch': () => <Rowed><WatchService /></Rowed>,
   'cooking-lock-screen': () => <Rowed><CookLockService /></Rowed>,
   'messages-cards': () => <Rowed><ShareCardsService /></Rowed>,
+  'tv-screen': () => <Rowed><TvScreenService /></Rowed>,
   recalls: () => <Rowed><RecallAlertsService /></Rowed>,
   lookups: () => <Rowed><BookLookupService /></Rowed>,
   photos: () => <Rowed><PhotoLibraryService /></Rowed>,

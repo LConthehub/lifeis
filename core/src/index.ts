@@ -165,6 +165,8 @@ export { turnOffAdult, turnOnAdult, isTurnedOff } from './turnOff.ts';
 export { signins, sharedWith, kindOf, hasEnded, signInDay, childHasSignIn, servicesFor, householdAdult, sharedBy, choicesFor } from './signins.ts';
 export type { SignIn, SignInKind, NewSignIn } from './signins.ts';
 export { familyScreen, FAMILY_SCREEN_SETTING, FAMILY_WEATHER_SENDS, familySettings } from './familyScreen.ts';
+export { tvSnapshot, TV_SCREEN_SENDS } from './tvScreen.ts';
+export type { TvSnapshot } from './tvScreen.ts';
 export type { FamilyScreenSettings, FamilyLine, FamilyGrocery, FamilyFound, FamilyWeather } from './familyScreen.ts';
 export type { Adult as HouseholdAdult, Household, JoinOffer, Person as HouseholdPerson } from './household.ts';
 export { licenses, expiring, defaultLead, renewalName, LICENSE_CATEGORIES, LICENSE_STARTERS, SOON_DAYS } from './licenses.ts';

@@ -48,6 +48,8 @@ const kidOwn: Rule = { kid: true, kidOwn: true, helper: 'no' };
 export const RULES: Record<string, Rule> = {
   // ----- a family screen's own addresses (familyScreenRoutes.ts). Only a family screen reaches them. -----
   'family-screen': no,
+  // The TV screen's copy, locked and sent by the page to a paired TV (tvScreenRoutes.ts). Adults only.
+  'tv-screen': adults,
 
   // ----- the person's own sign-in -----
   'auth': { kid: true, kidOwn: true, helper: 'any' },
