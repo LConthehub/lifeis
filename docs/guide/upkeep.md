@@ -61,7 +61,18 @@ For the fridge, choose **Print a chore chart**. It makes a sheet for this week o
 
 ### Taking turns
 
-On a chore, check two or more people under **Take turns**, in the order they go. The chore shows whose turn it is ("Sam's turn"). It moves to the next person only when it is done, so a chore someone skipped stays theirs. Undo gives the turn back.
+On a chore, check two or more people under **Take turns**, in the order they go. The chore shows whose turn it is ("Sam's turn"). It moves to the next person only when it is done, so a chore someone skipped stays theirs, however many days go by.
+
+- If someone else does it, the history says who did it, and the turn goes to whoever comes after the person whose turn it was.
+- Two taps on Done in one day move the turn once. So does a day you forgot to log, if nobody has done the chore since. If somebody has, the turn stays where it is.
+- Undo gives the turn back to the person who had it.
+- When someone leaves the household or their sign-in is turned off, their turn goes to whoever comes after them.
+
+Is someone away? On the chore's page, pick who has it now under **Whose turn**. The order stays the same. Any adult in the household can do this. A kid or a helper can't. Changing the chore, its order or its people is still only for the person whose chore it is.
+
+Other people's chores that take turns are listed under **Other chores that take turns** on the Upkeep page. Until it is your turn, you see only the chore's name, whose chore it is, the people in order and whose turn it is. Its notes, steps, points, days and history stay out of view. A chore that includes someone in Caring for who isn't shared with you, or is about a gun or ammunition, isn't listed.
+
+On a printed chore chart, the days go around in order, starting with whose turn it is now.
 
 ## Cleaning
 

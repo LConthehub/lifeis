@@ -38,7 +38,7 @@ export default function SharedChores({ user }) {
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-medium text-gray-800 dark:text-life-50">{job.name}</p>
               <p className="text-xs text-gray-600 dark:text-life-200">
-                {[job.member ? t('For {name}', { name: job.member.name }) : null, whenWords(job.due), job.last_done ? t('Last done {when}', { when: shortDay(job.last_done.day) }) : null].filter(Boolean).join('. ')}
+                {[job.member ?? (job.turns && job.assigned_to) ? t('For {name}', { name: (job.member ?? job.assigned_to).name }) : null, whenWords(job.due), job.last_done ? t('Last done {when}', { when: shortDay(job.last_done.day) }) : null].filter(Boolean).join('. ')}
               </p>
             </div>
             {job.last_done?.day === todayHere()

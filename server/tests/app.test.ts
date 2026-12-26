@@ -789,6 +789,12 @@ it('the cleaning set is added for the rooms picked, with the Daily tidy routine 
   const done = await admin.post(`/api/things/upkeep/${job.id}/done`, {});
   expect(done.json.job.member.name).toBe('Ava');
   expect((await admin.put(`/api/things/upkeep/${job.id}`, { name: job.name, turns: 'Sam' })).status).toBe(422);
+  // Undo gives it back, and whose turn it is can be set, only to someone in the turns.
+  expect((await admin.delete(`/api/things/upkeep/done/${done.json.done[0].id}`)).json.member.name).toBe('Sam');
+  const set = await admin.put(`/api/things/upkeep/${job.id}/turn`, { who: `m${ava}` });
+  expect([set.status, set.json.member.name, set.json.turns.map((x: { name: string }) => x.name)]).toEqual([200, 'Ava', ['Sam', 'Ava']]);
+  expect((await admin.put(`/api/things/upkeep/${job.id}/turn`, { who: 'm99999' })).status).toBe(404);
+  expect((await admin.put(`/api/things/upkeep/${job.id}/turn`, {})).status).toBe(422);
 });
 
 it('upkeep ready-made sets are listed, added with the jobs the person kept, and added only once', async () => {
@@ -1489,6 +1495,8 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('ALTER TABLE upkeep_done DROP COLUMN turn_of');
+  await database.db.run('ALTER TABLE upkeep_jobs DROP COLUMN turn_from');
   await database.db.run('DROP TABLE house_wishes');
   await database.db.run('DROP TABLE project_templates');
   await database.db.run('ALTER TABLE projects DROP COLUMN job_id');
