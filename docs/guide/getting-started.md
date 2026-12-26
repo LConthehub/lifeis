@@ -79,7 +79,7 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep and plans. Type "holiday lights" and it says which shelf or box they are in. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
 
 **Settings are in there too.** Type "password", "dark mode" or "weather" and the setting is in the answers. Tap it to go straight to that part of Settings. **Settings** in the row of kinds shows only those.
 
