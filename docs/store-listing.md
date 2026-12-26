@@ -210,7 +210,9 @@ model there), and then check again what Play Billing alone sends.
 
 ## Health apps declaration
 
-- Answer: **Activity and Fitness** only (workouts are kept as routines).
+- Answer: **Activity and Fitness** (workouts are kept as routines). From 1.0.12 a recipe shows calories and more, so
+  **Nutrition and Weight Management** most likely needs a check too. It is in the same Health and fitness group on
+  Google's form (help page 14738291, read 2026-12-26), not under Medical. Not checked in Play Console.
 - Nothing under Medical. On a personal account a Medical item gets the release turned down (release 1.0 (1) was,
   on 2026-12-01). Medicines, Caring for, Checkups, Check-in and Measures are held back in the Android app.
 
