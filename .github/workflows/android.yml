@@ -26,6 +26,7 @@ on:
       - "frontend/package-lock.json"
       - "frontend/capacitor.config.json"
       - "scripts/android-look.sh"
+      - "scripts/android-watch-look.sh"
       - ".github/workflows/android.yml"
 
 permissions:
@@ -76,6 +77,10 @@ jobs:
         working-directory: frontend/android
         run: bash ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx5g bundleRelease assembleRelease
 
+      - name: The watch app's own tests
+        working-directory: frontend/android
+        run: bash ./gradlew --no-daemon :wear:testReleaseUnitTest
+
       - name: Google Play's three numbers
         run: |
           aab=$(ls frontend/android/app/build/outputs/bundle/release/*.aab)
@@ -96,6 +101,8 @@ jobs:
           keytool -genkeypair -keystore throwaway.jks -storepass throwaway -keypass throwaway -alias t -keyalg RSA -dname CN=throwaway
           "$tools/zipalign" -p 4 frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks throwaway.jks --ks-pass pass:throwaway --out look.apk aligned.apk
+          "$tools/zipalign" -p 4 frontend/android/wear/build/outputs/apk/release/wear-release-unsigned.apk aligned-watch.apk
+          "$tools/apksigner" sign --ks throwaway.jks --ks-pass pass:throwaway --out watch.apk aligned-watch.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -103,6 +110,7 @@ jobs:
           retention-days: 7
           path: |
             look.apk
+            watch.apk
             r8.json
             frontend/android/app/build/outputs/mapping/release/configuration.txt
             frontend/android/app/build/outputs/mapping/release/mapping.txt
@@ -126,3 +134,23 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
           path: android-look
+
+  # The watch app (frontend/android/wear) in a pretend round watch, with a made-up list. No phone is beside it.
+  pretend-watch:
+    needs: release-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+      - name: Open it in a pretend watch
+        run: bash scripts/android-watch-look.sh watch.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-watch-look
+          retention-days: 7
+          if-no-files-found: ignore
+          path: android-watch-look

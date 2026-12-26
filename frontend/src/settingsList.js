@@ -12,7 +12,7 @@ import { inApp, linkedServer, onDevice } from './where';
 import { language, t } from './lang.js';
 import { phoneVoiceOffered } from './device/phoneVoice';
 import { shareCardsOffered } from './device/shareCards';
-import { watchCould } from './device/watchCook';
+import { lockCould, watchCould, watchIsAndroid } from './device/watchCook';
 
 const server = () => !onDevice();
 export const GROUPS = [
@@ -61,8 +61,9 @@ export const GROUPS = [
       { id: 'mail', title: t('Email'), words: 'imap smtp inbox mail gmail icloud', es: 'correo electrónico bandeja gmail icloud' },
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, es: 'voz micrófono hablar dictado buscar google' },
-      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, es: 'reloj apple muñeca lista compras cocinar iphone' },
-      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: watchCould, es: 'pantalla bloqueada bloqueo cocinar paso temporizador iphone' },
+      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: lockCould, es: 'reloj apple muñeca lista compras cocinar iphone' },
+      { id: 'watch', title: t('Android watch'), words: 'android pixel galaxy wear os watch wrist grocery list steps cooking remote', when: () => watchCould() && watchIsAndroid(), es: 'reloj android pixel galaxy muñeca lista compras cocinar pasos' },
+      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: lockCould, es: 'pantalla bloqueada bloqueo cocinar paso temporizador iphone' },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, es: 'mensajes tarjetas compartir enviar lista receta evento cena votar' },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', es: 'carro auto vehículo retiro seguridad marca modelo año' },

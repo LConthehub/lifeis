@@ -1,6 +1,8 @@
 /**
- * The grocery list, today's meals and "add a grocery item" on the Apple Watch, from the pages' side. Only the iPhone
- * app has it (LifeIsWatch.swift talks to the watch app in frontend/ios/App/Watch). Everywhere else this does nothing.
+ * The grocery list, today's meals and "add a grocery item" on the Apple Watch, from the pages' side. The iPhone
+ * app has it (LifeIsWatch.swift talks to the watch app in frontend/ios/App/Watch). The Android app has a smaller one:
+ * an Android watch gets only the grocery list (groceryPicture), and nothing else below is even read for it. Everywhere
+ * else this does nothing.
  *
  * It starts only once the person turned "Apple Watch" on in Settings (watchCook.js, WATCH), which says what is copied.
  *
@@ -69,7 +71,7 @@
 import axios from 'axios';
 import { t } from '../lang.js';
 import { minutesWords } from '../components/CookTimers.jsx';
-import { LOOK_CHANGED, nothingCooking, onWatch, setWatchNames, showOnWatch, themeColors, watchLink, watchSteps } from './watchCook.js';
+import { LOOK_CHANGED, nothingCooking, onWatch, setWatchNames, showOnWatch, themeColors, watchIsAndroid, watchLink, watchSteps } from './watchCook.js';
 
 /** Background requests: no spinner, no "can't be reached" bar (reach.js). */
 const quietly = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ...(params ? { params } : {}) });
@@ -290,6 +292,14 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
   });
 }
 
+/** The picture for an Android watch: the same grocery lines, whose they are, and only the words and colors that watch shows. */
+export function groceryPicture(list, today, who = null) {
+  const { at, groceries, words: all, colors } = homePicture(list, [], today);
+  const { addTitle, checked, noGroceries } = all;
+  return { at, ...(who ? { who } : {}), groceries, words: { groceries: all.groceries, addTitle, checked, noGroceries, waiting: t('Saved. Your phone gets it when Life Is opens.') }, colors };
+}
+/** Nothing at all, for whichever watch this is. */
+const emptyPicture = (who = null) => (watchIsAndroid() ? groceryPicture([], '', who) : homePicture([], [], dayText(new Date()), [], who, null, []));
 
 /**
  * Starts the watch's home pictures and listens for what the watch sends. Call it once for a signed-in person; it gives
@@ -307,7 +317,7 @@ export function clearWatchHome() {
   showOnWatch(nothingCooking());   // a timer left running, or a step on the Lock Screen, was theirs too
   const link = watchLink();
   if (!link || typeof link.showHome !== 'function') return;
-  try { Promise.resolve(link.showHome({ home: JSON.stringify(homePicture([], [], dayText(new Date()), [], null, null, [])) })).catch(() => {}); } catch { /* no watch */ }
+  try { Promise.resolve(link.showHome({ home: JSON.stringify(emptyPicture()) })).catch(() => {}); } catch { /* no watch */ }
 }
 
 export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
@@ -350,7 +360,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     lastShown = same;
     try { await Promise.resolve(link.showHome({ home: JSON.stringify(picture) })); } catch { /* no watch */ }
   };
-  const empty = () => homePicture([], [], dayText(new Date()), [], who, null, []);
+  const empty = () => emptyPicture(who);
 
   /** Tonight's recipe with its steps, so the watch can start it with the iPhone locked. Read again when it changes, or now and then. */
   async function dinnerFor(meals, today) {
@@ -419,6 +429,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
       return;
     }
     const today = dayText(new Date());
+    if (watchIsAndroid()) { if (!stopped) await show(groceryPicture(list, today, who), force); return; }
     let meals = [];
     try { meals = (await axios.get('/api/kitchen/plan', quietly({ start: today, days: 1 }))).data; } catch { /* no plan to show */ }
     let pantry = [];
@@ -493,6 +504,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const heard = (message) => {
     if (stopped) return;
     if (!message || (message.kind !== 'grocery' && message.kind !== 'addGrocery' && message.kind !== 'outOf' && message.kind !== 'projectStep' && message.kind !== 'trip')) return;   // not ours
+    if (watchIsAndroid() && message.kind !== 'grocery' && message.kind !== 'addGrocery') return;
     if (typeof message.who !== 'string' || message.who !== who) return;   // queued for someone else, or by an older watch app
     const at = Number(message.at);
     if (!Number.isFinite(at) || Date.now() - at > DAY) return;   // too old to trust

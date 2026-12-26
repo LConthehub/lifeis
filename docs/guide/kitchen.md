@@ -78,6 +78,16 @@ The watch app and the Lock Screen use the colors of the theme you picked in Sett
 
 Other people can see your watch face, so it shows no names of recipes, stores or projects unless your reminders say what each thing is.
 
+### On an Android watch
+
+This works with a watch that runs Wear OS 3 or later, such as a Pixel Watch. Install Life Is on the watch, then in the Android app turn on **Android watch** in Settings.
+
+While you cook, the watch opens on your step, with **Next step**, **Back** and the step's timer. Scroll down to see what the step uses. If the watch goes back to its face, tap the small Life Is icon there to return. The face can show your step number and timer, never the recipe's name.
+
+Swipe right from the step for **Groceries**. Tap a thing to check it off. **Add a grocery item** is under the things left to buy. The list stays on the watch when your phone app is closed. What you check or add then is saved on the watch, and your phone gets it the next time Life Is opens near the watch. After a day it is let go.
+
+If you speak a grocery item, the watch's own voice typing may send the sound to Google. Life Is does not listen.
+
 ### Timers
 
 A step that names a time, like "simmer 12 minutes" or "bake 25 to 30 minutes", has a button such as **Start 12 min timer** (a range uses the longer time). It is put away while that timer runs. Any step also has a **Timer** button where you type the minutes. Several timers can run at once. One bar at the top of the cooking view holds them all, each with its dish, its step and a countdown, and **Stop** and **+1 min**. Tap a timer that has ended to go to that dish and step. A timer keeps running if you reload the page.

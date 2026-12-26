@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Every other word on the watch comes from the phone, in the app's language (frontend/src/device). -->
+    <string name="app_name" translatable="false">Life Is</string>
+    <string name="turn_on">On your phone, open Life Is, then Settings, and turn on Android watch.</string>
+</resources>

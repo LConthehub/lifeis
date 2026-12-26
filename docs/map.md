@@ -802,11 +802,19 @@ Other files for the phone app:
   (`HELD_ON_ANDROID`). Their chips, pages, links and morning reminder lines are held back on Android only; nothing
   is deleted, and a browser or a hosted Life Is shows them as before. Empty the list to bring them back. Workouts stay.
 - `frontend/capacitor.config.json`: Capacitor, the tool that wraps the pages as an Android app.
+- The Android watch app, in `frontend/android/wear/src/main/java/living/lifeis/watch`:
+  - `Kept.java`: what the watch knows and its rules (whose step is newer, checks waiting to be sent). Tested by `KeptTest.java`.
+  - `Link.java` and `FromPhone.java`: the link to the phone, and the copy saved on the watch. Both sides send only while the
+    two are directly connected, because Google's link can otherwise go through its servers.
+  - `GroceryActivity.java`, `CookActivity.java`, `Screen.java`: the two screens and what they share.
+  - `Glance.java`: the icon on the watch face that leads back to the step. It never names a dish.
+  - The pages' side is `watchCook.js` and `watchHome.js` in `frontend/src/device`. Walk-through: `android-watch`.
 - Android settings, in `frontend/android/app/src/main`:
   - `AndroidManifest.xml`: what the app may do (camera, internet, notifications) and the links it opens.
   - `java/living/lifeis/app/MainActivity.java`: starts Capacitor. `LifeIsBilling.java` talks to Google Play for the
     unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen. `LifeIsListen.java` hears the mic in search, on the phone.
     `LifeIsReview.java` asks Google Play for its rating box (Play In-App Review 2.0.2).
+    `LifeIsWatch.java` hands an Android watch the grocery list and the step being cooked, and hears back what was done there.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).
