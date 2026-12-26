@@ -7,6 +7,8 @@
  * UPCitemdb most other boxed things. None needs an account or a key, and the one thing ever sent is the
  * number. What comes back is offered to the person to check before anything is saved.
  *
+ * Owner's manuals are found by make and model instead (findManuals), at the Internet Archive itself.
+ *
  * `fetcher` asks a web address for its answer; it is handed in because that differs by where Life Is runs.
  */
 import type { Answer, Fetcher, Sealer } from './connections.ts';
@@ -53,6 +55,30 @@ export const FILM_SERVICE = {
 export const TMDB_API = 'https://api.themoviedb.org';
 export const TMDB_IMAGES = 'https://image.tmdb.org/t/p/';
 
+/**
+ * Owner's manuals, from the manuals collection of the Internet Archive (archive.org), the people behind Open Library.
+ * Its search is open to apps, with no account or key; it asks that the app says its name (the User-Agent below) and
+ * waits when told to. Only the words the person sees and sends go out. What comes back is a list to choose from, never
+ * a match: thingManual.ts keeps the one picked. See https://archive.org/developers/ and https://archive.org/about/terms.
+ */
+export const MANUAL_SERVICE = {
+  name: 'Internet Archive',
+  site: 'https://archive.org',
+  sends: "The words in the search box, sent to the Internet Archive (archive.org) each time you tap Search. They start as the thing's make and model, and you can change them first. Nothing else about the thing is sent. No account, no key.",
+};
+/** How many manuals are asked for and shown at a time. */
+const MANUALS_SHOWN = 10;
+
+/** One manual in the list to choose from. `id` is the Archive's own name for it, checked (manualId), and the link is made from that. */
+export type ManualMatch = { id: string; title: string; creator: string | null; year: number | null; language: string | null; pages: number | null; url: string };
+/** `total` is how many the Archive has for those words; the list holds the first few. */
+export type ManualMatches = { words: string; matches: ManualMatch[]; total: number };
+
+/** The Archive's name for one of its items (letters, digits, dots, dashes and underscores, 100 at most), or null for anything else. */
+export const manualId = (value: unknown): string | null => (typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(value) ? value : null);
+/** Where a manual opens: always on the Archive's own site, made from its checked name, never an address out of an answer. */
+export const manualLink = (id: string): string => `${MANUAL_SERVICE.site}/details/${id}`;
+
 /** A grocery product by its barcode: what it's called, who makes it, and the size on the packet. */
 export type FoundProduct = { barcode: string; name: string; brand: string | null; size: string | null };
 export type FoundBook = {
@@ -62,7 +88,7 @@ export type FoundBook = {
 /** A film, album or game by its barcode, with what it's on when the answer says. */
 export type FoundTitle = { barcode: string; type: 'film' | 'music' | 'game' | 'book' | 'other'; title: string; creator: string | null; year: number | null; format: string | null; from: string };
 /** `films` is TMDB being on; `film_key` is only whether a key is kept, never the key. */
-export type Lookups = { available: boolean; books: boolean; groceries: boolean; titles: boolean; films: boolean; film_key: boolean };
+export type Lookups = { available: boolean; books: boolean; groceries: boolean; titles: boolean; films: boolean; film_key: boolean; /** Owner's manuals, from the Internet Archive. */ manuals: boolean };
 
 /** One film or show in a list of matches: `kind` is TMDB's own word ('movie' or 'tv'). */
 export type FilmMatch = { kind: FilmKind; id: string; title: string; year: number | null; poster: string | null; overview: string | null };
@@ -74,6 +100,7 @@ export type FilmFound = FilmFields & { kind: FilmKind; id: string; poster: strin
 const SETTING = 'lookup_books';
 const GROCERIES = 'lookup_groceries';
 const TITLES = 'lookup_titles';
+const MANUALS = 'lookup_manuals';
 const FILMS = 'lookup_films';
 const FILMS_KEY = 'lookup_films_key';
 /** The path TMDB gives for a poster: a file name under its image address, nothing that could lead elsewhere. */
@@ -108,7 +135,7 @@ export function isbnOf(read: string): string | null {
 }
 
 /** What TMDB's own answers need to be asked from and kept by: a sealer for the key, and (for a stand-in in a test) the addresses. */
-export type FilmTools = { sealer?: Sealer; api?: string; images?: string; /** Film, music and game lookups are held back, whatever is saved: see TITLES_NOT_HERE. */ noTitles?: boolean };
+export type FilmTools = { sealer?: Sealer; api?: string; images?: string; /** Film, music and game lookups are held back, whatever is saved: see TITLES_NOT_HERE. */ noTitles?: boolean; /** Where the Internet Archive is asked, for a stand-in in a test. */ archive?: string };
 
 export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(), fetcher?: Fetcher, tools: FilmTools = {}) {
   const isOn = async (key: string) => (await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]))?.value === '1';
@@ -117,6 +144,7 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
   const status = async (): Promise<Lookups> => ({
     available: Boolean(fetcher), books: Boolean(fetcher) && await on(), groceries: Boolean(fetcher) && await isOn(GROCERIES), titles: Boolean(fetcher) && !tools.noTitles && await isOn(TITLES),
     films: Boolean(fetcher) && await isOn(FILMS) && await hasFilmKey(), film_key: await hasFilmKey(),
+    manuals: Boolean(fetcher) && await isOn(MANUALS),
   });
   const api = (tools.api ?? TMDB_API).replace(/\/+$/, '');
   const images = (tools.images ?? TMDB_IMAGES).replace(/\/*$/, '/');
@@ -192,6 +220,49 @@ export function lookups(db: Db, owner: number, _clock: Clock = () => new Date(),
 
     /** Turn looking groceries up on or off. Off, nothing is ever asked. */
     setGroceries: (wanted: boolean) => turn(GROCERIES, wanted),
+
+    /** Turn looking for owner's manuals on or off. Off, nothing is ever asked. */
+    setManuals: (wanted: boolean) => turn(MANUALS, wanted),
+
+    /**
+     * Manuals the Internet Archive has for these words, up to ten. The words are all that is sent. A thing's own rules
+     * (whose it is, and never a gun or ammunition) are checked in thingManual.ts, which is the only way here.
+     */
+    async findManuals(typed: string): Promise<ManualMatches> {
+      if (!fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside services");
+      if (!(await isOn(MANUALS))) throw new Problem(400, 'Looking for owner\'s manuals is turned off. Turn it on in Settings, under "Connections".');
+      const asked = clean(typed.replace(/\s+/g, ' '), 120) ?? '';
+      // Each word goes in quotes, so nothing typed is read as one of the search's own signs. Every word has to be there.
+      const terms = asked.replace(/["\\]/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+      if (terms.length === 0) throw new Problem(400, 'Type the make and model to look for');
+      const query = new URLSearchParams([['q', `${terms.map((w) => `"${w}"`).join(' AND ')} AND collection:manuals AND mediatype:texts`],
+        ...['identifier', 'title', 'creator', 'year', 'date', 'language', 'imagecount'].map((f) => ['fl[]', f]), ['rows', String(MANUALS_SHOWN)], ['page', '1'], ['output', 'json']]);
+      let answer: Answer;
+      try {
+        answer = await fetcher(`${(tools.archive ?? MANUAL_SERVICE.site).replace(/\/+$/, '')}/advancedsearch.php?${query}`, { Accept: 'application/json', 'User-Agent': 'LifeIs/0.1 (self-hosted household app)' });
+      } catch {
+        throw new Problem(400, "The Internet Archive couldn't be reached just now. Try again in a little while.");
+      }
+      if (answer.status === 429) throw new Problem(400, 'The Internet Archive asked Life Is to slow down. Try again in a few minutes.');
+      if (answer.status !== 200) throw new Problem(400, "The Internet Archive couldn't answer just now. Try again in a little while.");
+      let found: { response?: { docs?: unknown; numFound?: unknown } } | null;
+      try { found = await answer.json() as typeof found; } catch { found = null; }
+      if (!Array.isArray(found?.response?.docs)) throw new Problem(400, "The Internet Archive's answer couldn't be read. Try again in a little while.");
+      // Any detail may come as one value or as a list of them.
+      const first = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
+      const matches: ManualMatch[] = [];
+      for (const doc of found.response.docs) {
+        if (!doc || typeof doc !== 'object') continue;
+        const d = doc as Record<string, unknown>;
+        const [id, title, pages] = [manualId(d.identifier), words(first(d.title)), Number(first(d.imagecount))];
+        if (!id || !title || matches.some((m) => m.id === id)) continue;
+        matches.push({ id, title, creator: words(first(d.creator), 120), year: yearOf(String(first(d.year) ?? first(d.date) ?? '')), language: words(first(d.language), 40),
+          pages: Number.isInteger(pages) && pages > 0 ? pages : null, url: manualLink(id) });
+        if (matches.length === MANUALS_SHOWN) break;
+      }
+      const total = Number(found.response.numFound);
+      return { words: asked, matches, total: Number.isInteger(total) && total > matches.length ? total : matches.length };
+    },
 
     /** Turn looking films, music and games up on or off. Off, nothing is ever asked. */
     async setTitles(wanted: boolean): Promise<Lookups> {

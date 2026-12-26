@@ -259,6 +259,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE item_manuals');
   await db.run('DROP TABLE house_wishes');
   await db.run('DROP TABLE project_templates');
   await db.run('ALTER TABLE projects DROP COLUMN job_id');

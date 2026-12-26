@@ -32,6 +32,7 @@ import { stepKey } from './cookingMode.ts';
 import { readChoices } from './foodWords.ts';
 import { halvesOf } from './letterboxd.ts';
 import { BUILT_IN_NAMES, LIST_TYPES, TO_WATCH } from './mediaLists.ts';
+import { manualId, manualLink } from './lookups.ts';
 import { Problem } from './problem.ts';
 import { nearestMeal, prepAsText, prepFromText, type PrepRule } from './prep.ts';
 import { recipeKey } from './recipeFiles.ts';
@@ -354,6 +355,7 @@ const PLAIN_SETTINGS: Record<string, string> = {
   lookup_books: 'Look books up from a barcode',
   lookup_groceries: 'Look groceries up from a barcode',
   lookup_titles: 'Look films, music and games up from a barcode',
+  lookup_manuals: "Look for owner's manuals at the Internet Archive",
   shopping_currency: 'Money sign',
   shopping_store: 'Shop the grocery list is read by',
   cold_last: 'Cold and frozen food last on the grocery list (0 is off; no line means on)',
@@ -652,6 +654,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     ownRows.push([str(thing.name), where(thing.place_id), str(f.name), str(f.value)]);
   }
   out.csv('thing-own-fields.csv', ['Thing', 'Place', 'Field', 'Value'], ownRows);
+  out.csv('thing-manuals.csv', ['Thing', 'Place', 'Manual', 'Link'],
+    (await all('SELECT m.item_id, m.archive_id, m.title FROM item_manuals m JOIN items i ON i.id = m.item_id JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND k.guard IS NULL ORDER BY m.item_id'))
+      .filter((m) => manualId(m.archive_id)).map((m) => { const t = itemName.get(m.item_id as number)!; return [str(t.name), where(t.place_id), str(m.title), manualLink(str(m.archive_id))]; }));
   // "Safe for" answers. Only a yes or a no is kept: a use with no row is "not sure", and comes back that way.
   out.csv('thing-safe-for.csv', ['Thing', 'Place', 'Use', 'Answer', 'Highest temperature (F)', 'Stoves', 'Note'],
     (await all('SELECT s.item_id, s.use, s.answer, s.max_temp_f, s.stoves, s.note FROM item_safe_for s JOIN items i ON i.id = s.item_id WHERE i.owner_id = ? ORDER BY s.item_id, s.use'))
@@ -1235,6 +1240,7 @@ const FILE_ABOUT: [string, string][] = [
   ['kinds.csv', 'The kinds of thing you have (Fabric, Seeds) and the fields each has, with which ready-made kind it came from and whether it asks what a thing is safe for.'],
   ['things.csv', 'Everything you keep: where it is, how many, what it cost and is worth, model and serial number, warranty, asset number, whether it is insured, whether it has gone (sold, given away, thrown out or stolen), who a private thing is shared with, and a column for each field of its kind.'],
   ['thing-own-fields.csv', 'The fields you added to one thing yourself: a name and a value for each.'],
+  ['thing-manuals.csv', "The owner's manual you picked for a thing from the Internet Archive: its title and its link."],
   ['thing-safe-for.csv', 'What each kitchen thing is safe for (oven, microwave, stovetop, dishwasher, freezer, broiler). A use that is not here is not sure.'],
   ['thing-pieces.csv', 'The pieces some things list (a lid, a piercing pin): how many, where kept, whether each is here, missing or broken, how often it is replaced, and when the pieces were last checked.'],
   ['thing-links.csv', 'Which thing powers which (a charger and the phone it charges): both things by name and place, and the kind of link. Both things are in things.csv.'],
@@ -1766,6 +1772,15 @@ const importers: Record<string, Importer> = {
       have.add(labelKey(name));
       ownSeen.set(id, have);
       await c.tx.run('INSERT INTO item_fields (item_id, name, value, sort_order) VALUES (?, ?, ?, ?)', [id, name, value, have.size]);
+    }
+    // The owner's manual picked for a thing that came in now. Only a link to the Internet Archive's own site is kept, and never for a gun or ammunition.
+    for (const row of tableOf(c.files, 'thing-manuals.csv')?.rows ?? []) {
+      const id = fresh.get(`${labelKey(cellOf(row, 'Thing'))}\n${labelKey(book.normal(cellOf(row, 'Place')))}`);
+      const title = clean(cellOf(row, 'Manual'), 300);
+      const link = cellOf(row, 'Link');
+      const manual = manualId(link.slice(manualLink('').length));
+      if (id === undefined || !title || !manual || link !== manualLink(manual)) continue;
+      await c.tx.run('INSERT OR IGNORE INTO item_manuals (item_id, archive_id, title, created_at) SELECT i.id, ?, ?, ? FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.id = ? AND k.guard IS NULL', [manual, title, c.at, id]);
     }
     // What the things that came in now are safe for. A missing, unknown or doubtful answer is "not sure": no row, never a yes.
     const answered = new Set<string>();
