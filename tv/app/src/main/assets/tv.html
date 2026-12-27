@@ -85,6 +85,7 @@ footer .old{color:#8c3a14;opacity:1}
 #cookTitle{font-size:2.2rem;color:var(--text);opacity:.85;font-weight:800;margin-bottom:1.2rem}
 #cookStep{font-size:4.4rem;line-height:1.18;color:var(--title);overflow:hidden;flex:1}
 #cookStep.mid{font-size:3.6rem}#cookStep.long{font-size:3rem}
+#cookHint{font-size:1.5rem;opacity:.6;margin-top:.8rem}
 #cookUses{font-size:2.1rem;opacity:.8;margin-top:1rem;font-weight:700}
 #cookTimers{flex:none;width:28rem;display:flex;flex-direction:column;gap:1.2rem}
 .timer{border:.15rem solid var(--edge);border-radius:1.4rem;padding:1rem 1.6rem}
@@ -100,7 +101,7 @@ footer .old{color:#8c3a14;opacity:1}
   <main>
     <section class="card" id="mealCard"><h2>Meals this week</h2><div class="body" id="meals"></div></section>
     <section class="card photo" id="photoCard"><div class="body" id="photoBox"><img id="ph1" alt=""><img id="ph2" alt=""><div class="empty" id="photoEmpty"></div></div></section>
-    <section class="card" id="cookCard"><div class="body"><div id="cookMain"><div id="cookTitle"></div><div id="cookStep" class="disp"></div><div id="cookUses"></div></div><div id="cookTimers"></div></div></section>
+    <section class="card" id="cookCard"><div class="body"><div id="cookMain"><div id="cookTitle"></div><div id="cookStep" class="disp"></div><div id="cookUses"></div><div id="cookHint">Remote: right is next step, left is back, OK clears a finished timer.</div></div><div id="cookTimers"></div></div></section>
     <section class="card" id="weekCard"><h2>This week</h2><div class="body" id="week"><div id="days"></div></div></section>
     <section class="card" id="grocCard"><h2>Groceries</h2><div class="body"><ul id="groceries"></ul><div class="more" id="more"></div></div></section>
   </main>

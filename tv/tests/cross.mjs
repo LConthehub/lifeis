@@ -15,7 +15,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.window = { dispatchEvent() {}, addEventListener() {}, location: { href: 'http://localhost/' } };
 globalThis.document = { addEventListener() {}, visibilityState: 'visible' };
 globalThis.Event = class {};
-const { lock, parseTvQr, pairBody, readPairAnswer } = await import('../../frontend/src/tvLock.js');
+const { lock, unlock, parseTvQr, pairBody, readPairAnswer } = await import('../../frontend/src/tvLock.js');
 
 const code = 'ABCD2345';
 const port = 18765;
@@ -53,6 +53,8 @@ check('an older copy is turned away (409)', (await post('/update', await lock(ke
 check('a newer copy is taken (200)', (await post('/update', await lock(key, copy, 2000))).status === 200);
 check('the pairing code does not open updates (403)', (await post('/update', await lock(Buffer.from(code.padEnd(32, '0')).toString('base64'), copy, 3000))).status === 403);
 check('rubbish is refused (400)', (await post('/update', { iv: 'AAAA', ct: 'AAAA' })).status === 400);
+check('buttons: the phone gets what was pressed', JSON.stringify(await unlock(key, await (await post('/buttons', await lock(key, { poll: 1 }, 5000))).json())) === '["next","ok"]');
+check('buttons: no key, no answer (403)', (await post('/buttons', await lock(Buffer.alloc(32, 7).toString('base64'), { poll: 1 }, 6000))).status === 403);
 const second = await post('/pair', await pairBody(code));
 check('a second phone gets the same long key', second.status === 200 && (await readPairAnswer(code, await second.json())) === key);
 

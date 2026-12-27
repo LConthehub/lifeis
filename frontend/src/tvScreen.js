@@ -12,7 +12,7 @@
 import axios from 'axios';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { t } from './lang.js';
-import { lock, pairBody, readPairAnswer } from './tvLock.js';
+import { lock, unlock, pairBody, readPairAnswer } from './tvLock.js';
 import { THEME_LIST } from './themeList.js';
 
 const KEY = 'lifeis.tv.screen';
@@ -159,6 +159,25 @@ export function pushCooking(cooking) {
       await ask(cleanAddress(config.address), 'POST', '/update', body);
     } catch { /* the 5 minute copy and the next change try again */ }
   }, cooking ? 400 : 0);
+}
+
+/**
+ * While a dish is open: asks the TV about once a second which remote buttons were pressed ("next", "back", "ok") and hands each to
+ * `onButton`. The TV can't call the phone, so the phone asks. Returns a function that stops it.
+ */
+export function listenToTvButtons(onButton) {
+  let alive = true;
+  let busy = false;
+  const timer = setInterval(async () => {
+    const config = tvConfig();
+    if (!alive || busy || !config.on || !config.key || !config.address) return;
+    busy = true;
+    try {
+      const got = await ask(cleanAddress(config.address), 'POST', '/buttons', JSON.stringify(await lock(config.key, { poll: 1 })), 1500);
+      if (got.status === 200) for (const b of await unlock(config.key, JSON.parse(got.text))) if (alive) onButton(b);
+    } catch { /* the TV is not there just now: ask again */ } finally { busy = false; }
+  }, 1000);
+  return () => { alive = false; clearInterval(timer); };
 }
 
 /** A picture from the library, made smaller (1280 wide at most, JPEG) so a few fit in one copy for the TV. */

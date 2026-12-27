@@ -107,6 +107,7 @@ public class Main extends Activity implements Hub.Owner {
     if (e.getAction() == KeyEvent.ACTION_UP) {
       int k = e.getKeyCode();
       boolean hasKey = prefs.getString("key", null) != null;
+      if (!pairing && hasKey && cooking() && press(k)) return true;
       if (k == KeyEvent.KEYCODE_MENU) {
         if (pairing && hasKey) pairing = false; else openPairing();
         push(); return true;
@@ -135,6 +136,28 @@ public class Main extends Activity implements Hub.Owner {
     tries++;
     if (tries >= TRIES) openPairing(); // too many wrong tries: the code is gone and a new one is shown
     push();
+  }
+  // Remote buttons pressed while a dish is open: kept until the phone asks. The phone owns the dish, so the TV only passes them on.
+  private final java.util.ArrayList<String> buttons = new java.util.ArrayList<String>();
+  private boolean cooking() {
+    try {
+      String w = prefs.getString("words", null);
+      return w != null && new JSONObject(w).getJSONObject("data").optJSONObject("cooking") != null;
+    } catch (Exception e) { return false; }
+  }
+  @Override public synchronized String takeButtons() {
+    String out = new org.json.JSONArray(buttons).toString();
+    buttons.clear();
+    return out;
+  }
+  private synchronized boolean press(int k) {
+    String b = null;
+    if (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || k == KeyEvent.KEYCODE_MEDIA_NEXT) b = "next";
+    else if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_MEDIA_REWIND || k == KeyEvent.KEYCODE_MEDIA_PREVIOUS) b = "back";
+    else if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) b = "ok";
+    if (b == null) return false;
+    if (buttons.size() < 20) buttons.add(b);
+    return true;
   }
   @Override public String name() { return Build.MANUFACTURER + " " + Build.MODEL; }
   @Override public long lastSeq() { return prefs.getLong("seq", 0); }

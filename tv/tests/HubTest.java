@@ -24,6 +24,7 @@ public class HubTest {
       public long lastSeq() { return seq.get(); }
       public void got(String w, long s) { seq.set(s); System.out.println("GOT " + w); }
       public String name() { return "Test TV"; }
+      public String takeButtons() { return "[\"next\",\"ok\"]"; }
     });
     hub.start();
     System.out.println("READY");

@@ -35,6 +35,8 @@ final class Hub {
     void got(String words, long seq);
     /** What the phone shows in its list of TVs. */
     String name();
+    /** Remote buttons pressed while cooking since the phone last asked, as a JSON list like ["next","ok"]. Empties it. */
+    String takeButtons();
   }
 
   static final int MAX_BODY = 6 * 1024 * 1024;
@@ -96,11 +98,11 @@ final class Hub {
         status = 200;
         body = "{\"app\":\"lifeis-tv\",\"v\":2,\"name\":\"" + json(owner.name()) + "\",\"pairing\":" + (owner.pairingCode() != null) + ",\"paired\":" + (owner.key() != null) + "}";
       }
-      else if (method.equals("POST") && (path.equals("/update") || path.equals("/pair"))) {
+      else if (method.equals("POST") && (path.equals("/update") || path.equals("/pair") || path.equals("/buttons"))) {
         if (length <= 0 || length > MAX_BODY) { status = 413; body = "{\"error\":\"too big\"}"; }
         else {
           String text = new String(readBody(in, length), StandardCharsets.UTF_8);
-          String[] outcome = path.equals("/pair") ? pair(text) : update(text);
+          String[] outcome = path.equals("/pair") ? pair(text) : path.equals("/buttons") ? buttons(text) : update(text);
           status = Integer.parseInt(outcome[0]);
           body = status == 200 ? outcome[1] : "{\"error\":\"" + (status == 403 ? "wrong code" : status == 409 ? "old copy" : "bad copy") + "\"}";
           if (status == 403) Thread.sleep(400); // slows anyone guessing
@@ -131,6 +133,23 @@ final class Hub {
       byte[] iv2 = new byte[12]; random.nextBytes(iv2);
       String locked = Lock.base64(Lock.close(pk, iv2, Lock.base64(k)));
       owner.paired(k);
+      return new String[] { "200", "{\"iv\":\"" + Lock.base64(iv2) + "\",\"ct\":\"" + locked + "\"}" };
+    } catch (Exception e) { return new String[] { "400", "" }; }
+  }
+
+  /** The phone asks, locked with the long key, which remote buttons were pressed. The answer is locked the same way. */
+  private String[] buttons(String text) {
+    try {
+      byte[] k = owner.key();
+      if (k == null) return new String[] { "403", "" };
+      Matcher iv = IV.matcher(text); Matcher ct = CT.matcher(text);
+      if (!iv.find() || !ct.find()) return new String[] { "400", "" };
+      byte[] ivBytes = Lock.unbase64(iv.group(1));
+      if (ivBytes.length != 12) return new String[] { "400", "" };
+      javax.crypto.SecretKey key = Lock.fromBytes(k);
+      if (Lock.open(key, ivBytes, Lock.unbase64(ct.group(1))) == null) return new String[] { "403", "" };
+      byte[] iv2 = new byte[12]; random.nextBytes(iv2);
+      String locked = Lock.base64(Lock.close(key, iv2, owner.takeButtons()));
       return new String[] { "200", "{\"iv\":\"" + Lock.base64(iv2) + "\",\"ct\":\"" + locked + "\"}" };
     } catch (Exception e) { return new String[] { "400", "" }; }
   }

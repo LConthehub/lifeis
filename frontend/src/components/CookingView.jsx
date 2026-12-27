@@ -11,7 +11,7 @@ import { PaidNote } from './PaidGate';
 import { useAboveKeyboard } from '../keyboard.js';
 import { t } from '../lang.js';
 import { useCookShape, withoutNumber, saidUse } from '../cookShape';
-import { pushCooking } from '../tvScreen.js';
+import { listenToTvButtons, pushCooking } from '../tvScreen.js';
 import { askToStart } from '../trialStart';
 import { cookShown, nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
@@ -324,6 +324,12 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     } : null);
   }, [active, cook.timers, cook.done, signedOut]);
   useEffect(() => () => pushCooking(null), []);
+  // The TV's remote: right and left go to the next and the last step, OK clears a timer that has ended. Kept in a ref so the polling is not restarted at each step.
+  const remote = useRef(null);
+  useEffect(() => {
+    if (signedOut) return undefined;
+    return listenToTvButtons((b) => remote.current?.(b));
+  }, [signedOut]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) { if (askOff) setAskOff(null); else if (more) setMore(false); else onDone(); } };
@@ -388,6 +394,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     openMore: () => setMore(true),
     finish: () => { if (active) finishDish(active); },
   };
+  remote.current = (b) => { if (b === "next") act.next(); else if (b === "back") act.back(); else if (b === "ok" && cook.done[0]) cook.dismiss(cook.done[0].id); };
 
   const switchTo = (id) => { drop(); setShowIng(false); setActiveId(id); };
   const flip = () => { const next = layout === 'one' ? 'all' : 'one'; setLayout(next); setLayoutState(next); };
