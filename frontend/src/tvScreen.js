@@ -125,14 +125,40 @@ export async function pairWithTv(address, typedCode) {
   return setTvConfig({ address, key, name: one?.name ?? 'TV', on: true, error: '' });
 }
 
-/** The colors of the look this phone uses (classic or a theme, light or dark), so the TV can wear the same one. */
+/** "216 235 232" (how themes.css keeps a color) as #d8ebe8, or '' if there is none. */
+const hexOf = (triplet) => {
+  const p = String(triplet).trim().split(/\s+/).map(Number);
+  return p.length === 3 && p.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? `#${p.map((n) => n.toString(16).padStart(2, '0')).join('')}` : '';
+};
+/** The colors and fonts of the look this phone uses (classic or a theme, light or dark), so the TV can wear the same one. */
 export function currentLook() {
   const root = document.documentElement;
   const dark = root.classList.contains('dark');
   const theme = THEME_LIST.find((x) => x.id === root.getAttribute('data-theme'));
-  if (!theme) return dark ? { page: '#2a190d', box: '#3a2413', bar: '#1f1209', barText: '#fbf4e4', title: '#fbf4e4', text: '#f3e6c9' } : null;
+  const css = getComputedStyle(root);
+  const colors = { a1: hexOf(css.getPropertyValue('--c-honey-700')), a2: hexOf(css.getPropertyValue('--c-honey-500')), good: hexOf(css.getPropertyValue('--c-avocado-600')) };
+  if (!theme) return dark ? { page: '#2a190d', box: '#3a2413', bar: '#1f1209', barText: '#fbf4e4', title: '#fbf4e4', text: '#f3e6c9', ...colors } : null;
   const { page, box, bar, barText, title, text } = theme[dark ? 'dark' : 'light'];
-  return { page, box, bar, barText, title, text };
+  const face = (words) => String(words).replace('Fraunces Variable', 'Fraunces TV').replace('Nunito Variable', 'Nunito TV');
+  return { page, box, bar, barText, title, text, ...colors, fd: face(theme.display), fs: face(theme.sans) };
+}
+
+let pushing = null;
+/**
+ * Cooking mode, mirrored on the TV: the dish, the step, what it uses and the timers. Sent when the step or a timer changes (a small
+ * copy, a moment after), not on the 5 minute schedule. The phone keeps the timers and the alarm; the TV only shows and counts down.
+ * `cooking` is null when cooking ends.
+ */
+export function pushCooking(cooking) {
+  clearTimeout(pushing);
+  pushing = setTimeout(async () => {
+    const config = tvConfig();
+    if (!config.on || !config.key || !config.address) return;
+    try {
+      const body = JSON.stringify(await lock(config.key, { cooking: cooking && { ...cooking, phoneNow: Date.now() } }));
+      await ask(cleanAddress(config.address), 'POST', '/update', body);
+    } catch { /* the 5 minute copy and the next change try again */ }
+  }, cooking ? 400 : 0);
 }
 
 /** A picture from the library, made smaller (1280 wide at most, JPEG) so a few fit in one copy for the TV. */

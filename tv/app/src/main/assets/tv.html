@@ -5,12 +5,29 @@
 /* The look of Life Is: cream paper, chocolate bar, cards with a colored top. Fonts and the heart mark are the app's own files.
    The phone can send the colors of the look chosen in the app (state.look); these are the classic ones. Sizes scale with the screen. */
 @font-face{font-family:'Fraunces TV';src:url(fraunces.woff2) format('woff2');font-weight:100 900}
+/* The fonts of the Life Is themes (the same files as the app), picked by the look the phone sends. */
+@font-face { font-family: 'Inter Theme'; font-weight: 100 600; src: url('inter-500.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Theme'; font-weight: 700 900; src: url('inter-800.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono Theme'; font-weight: 100 600; src: url('space-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono Theme'; font-weight: 700 900; src: url('space-mono-700.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk Theme'; font-weight: 100 600; src: url('space-grotesk-500.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk Theme'; font-weight: 700 900; src: url('space-grotesk-700.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend Theme'; font-weight: 100 600; src: url('lexend-500.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend Theme'; font-weight: 700 900; src: url('lexend-800.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Theme'; font-weight: 100 600; src: url('atkinson-400.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Theme'; font-weight: 700 900; src: url('atkinson-700.woff2') format('woff2'); }
+@font-face { font-family: 'VT323 Theme'; font-weight: 100 900; src: url('vt323-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Mono Theme'; font-weight: 100 600; src: url('plex-mono-500.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Mono Theme'; font-weight: 700 900; src: url('plex-mono-700.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka Theme'; font-weight: 100 600; src: url('fredoka-500.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka Theme'; font-weight: 700 900; src: url('fredoka-700.woff2') format('woff2'); }
+@font-face { font-family: 'My Print Theme'; font-weight: 100 900; src: url('my-print-bold.ttf') format('truetype'); }
 @font-face{font-family:'Nunito TV';src:url(nunito.woff2) format('woff2');font-weight:200 1000}
 :root{--page:#f1e5c8;--box:#fbf3e0;--bar:#5f361b;--barText:#fbf3e0;--title:#422a17;--text:#422a17;--edge:rgba(66,42,23,.18)}
 html{font-size:min(1.05vw,1.87vh)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--text);font-family:'Nunito TV',Arial,sans-serif;font-weight:600;overflow:hidden;height:100vh}
-.disp{font-family:'Fraunces TV',Georgia,serif;font-weight:800}
+body{margin:0;background:var(--page);color:var(--text);font-family:var(--fs,'Nunito TV'),Arial,sans-serif;font-weight:600;overflow:hidden;height:100vh}
+.disp{font-family:var(--fd,'Fraunces TV'),Georgia,serif;font-weight:800}
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
 header{background:var(--bar);color:var(--barText);display:flex;justify-content:space-between;align-items:center;padding:1.2rem 5.5rem}
 header .who{display:flex;align-items:center;gap:2rem}
@@ -20,17 +37,17 @@ header img{width:5.2rem;height:5.2rem}
 #kitchen{font-size:2rem;border:.15rem solid var(--barText);border-radius:5rem;padding:.6rem 1.8rem;opacity:.9}
 main{display:grid;grid-template-columns:2fr 1fr;gap:2.4rem;padding:1.6rem 5.5rem .6rem;min-height:0}
 .card{background:var(--box);border:.12rem solid var(--edge);border-radius:2rem;overflow:hidden;display:flex;flex-direction:column;min-height:0}
-.card h2{margin:0;padding:.6rem 2rem;font-size:2.2rem;color:#fbf3e0;font-family:'Fraunces TV',Georgia,serif;font-weight:800}
-#weekCard h2{background:#8c3a14}
-#grocCard h2{background:#e7602b}
-#mealCard h2{background:#8c3a14}
+.card h2{margin:0;padding:.6rem 2rem;font-size:2.2rem;color:#fbf3e0;font-family:var(--fd,'Fraunces TV'),Georgia,serif;font-weight:800}
+#weekCard h2{background:var(--a1,#8c3a14)}
+#grocCard h2{background:var(--a2,#e7602b)}
+#mealCard h2{background:var(--a1,#8c3a14)}
 .body{padding:.8rem 2rem;flex:1;min-height:0;overflow:hidden}
 .day{margin-bottom:.7rem}
-.dayname{font-family:'Fraunces TV',Georgia,serif;font-weight:800;font-size:2rem;color:var(--title);margin-bottom:.1rem}
-.day.today .dayname{color:#e7602b}
+.dayname{font-family:var(--fd,'Fraunces TV'),Georgia,serif;font-weight:800;font-size:2rem;color:var(--title);margin-bottom:.1rem}
+.day.today .dayname{color:var(--a2,#e7602b)}
 .line{display:flex;gap:1rem;align-items:baseline;font-size:2.1rem;line-height:1.25;white-space:nowrap;font-weight:700}
 .dot{flex:none;width:1rem;height:1rem;border-radius:50%;background:#e7602b;position:relative;top:-.15rem}
-.dot.meal{background:#3a742f}.dot.plan{background:#60304f}.dot.chore,.dot.job{background:#eead3e}.dot.use_by{background:#8c3a14}
+.dot.meal{background:var(--good,#3a742f)}.dot.plan{background:#60304f}.dot.chore,.dot.job{background:#eead3e}.dot.use_by{background:#8c3a14}
 .time{flex:none;width:9.6rem}
 .title{overflow:hidden;text-overflow:ellipsis}
 .detail{opacity:.7;font-size:1.8rem;margin-left:.8rem;font-weight:600}
@@ -45,7 +62,7 @@ footer .old{color:#8c3a14;opacity:1}
 .empty{font-size:2.1rem;opacity:.8}
 #pair{position:fixed;left:0;top:0;right:0;bottom:0;background:var(--page);display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4rem 6rem}
 #pair.show{display:flex}
-#pair h1{font-size:2.8rem;margin:0 0 .4rem;color:#8c3a14}
+#pair h1{font-size:2.8rem;margin:0 0 .4rem;color:var(--a1,#8c3a14)}
 #pair p{font-size:1.9rem;margin:.25rem 0;max-width:70rem;line-height:1.4;font-weight:700}
 #pair .big{font-size:4.6rem;letter-spacing:.3rem;margin:.1rem 0;color:var(--title)}
 #pair .small{font-size:1.7rem;opacity:.8;font-weight:600}
@@ -61,6 +78,21 @@ footer .old{color:#8c3a14;opacity:1}
 #photoBox img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s}
 #photoBox img.on{opacity:1}
 #photoEmpty{position:absolute;left:0;right:0;top:45%;text-align:center;padding:0 2rem}
+#cookCard{display:none}
+.v-cook main{grid-template-columns:1fr}.v-cook #weekCard,.v-cook #grocCard,.v-cook #mealCard,.v-cook #photoCard{display:none}.v-cook #cookCard{display:flex}
+#cookCard .body{display:flex;gap:3rem;padding:2rem 2.6rem}
+#cookMain{flex:3;min-width:0;display:flex;flex-direction:column}
+#cookTitle{font-size:2.2rem;color:var(--text);opacity:.85;font-weight:800;margin-bottom:1.2rem}
+#cookStep{font-size:4.4rem;line-height:1.18;color:var(--title);overflow:hidden;flex:1}
+#cookStep.mid{font-size:3.6rem}#cookStep.long{font-size:3rem}
+#cookUses{font-size:2.1rem;opacity:.8;margin-top:1rem;font-weight:700}
+#cookTimers{flex:none;width:28rem;display:flex;flex-direction:column;gap:1.2rem}
+.timer{border:.15rem solid var(--edge);border-radius:1.4rem;padding:1rem 1.6rem}
+.timer .tl{font-size:1.8rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer .tn{font-size:3.8rem;white-space:nowrap;line-height:1.1;color:var(--title);font-weight:800}
+.timer.over{background:var(--a2,#e7602b)}.timer.over .tl,.timer.over .tn{color:#fff;opacity:1}
+.timer.over .tn{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
 </style></head>
 <body>
 <div id="app">
@@ -68,6 +100,7 @@ footer .old{color:#8c3a14;opacity:1}
   <main>
     <section class="card" id="mealCard"><h2>Meals this week</h2><div class="body" id="meals"></div></section>
     <section class="card photo" id="photoCard"><div class="body" id="photoBox"><img id="ph1" alt=""><img id="ph2" alt=""><div class="empty" id="photoEmpty"></div></div></section>
+    <section class="card" id="cookCard"><div class="body"><div id="cookMain"><div id="cookTitle"></div><div id="cookStep" class="disp"></div><div id="cookUses"></div></div><div id="cookTimers"></div></div></section>
     <section class="card" id="weekCard"><h2>This week</h2><div class="body" id="week"><div id="days"></div></div></section>
     <section class="card" id="grocCard"><h2>Groceries</h2><div class="body"><ul id="groceries"></ul><div class="more" id="more"></div></div></section>
   </main>
@@ -109,6 +142,35 @@ footer .old{color:#8c3a14;opacity:1}
   }
   function text(tag, cls, words) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = words; return e; }
 
+  var beeped = {};
+  function beep() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      for (var i = 0; i < 3; i++) { var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.3; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + i * 0.4); o.stop(ctx.currentTime + i * 0.4 + 0.25); }
+    } catch (e) { /* no sound: the screen still shows it */ }
+  }
+  function drawCook(cook) {
+    if (!cook) return;
+    $('cookTitle').textContent = cook.title + (cook.of ? ' \u00b7 Step ' + cook.n + ' of ' + cook.of : '');
+    var st = $('cookStep'); st.textContent = cook.step || '';
+    st.className = 'disp';
+    for (var fs = 4.4; fs >= 2.2; fs -= 0.2) { st.style.fontSize = fs + 'rem'; if (st.scrollHeight <= st.clientHeight + 1) break; }
+    $('cookUses').textContent = cook.uses && cook.uses.length ? cook.uses.join('  \u00b7  ') : '';
+    var box = $('cookTimers'); box.innerHTML = '';
+    var ts = cook.timers || [];
+    for (var i = 0; i < ts.length; i++) {
+      var left = Math.round((ts[i].endsAt - cook.phoneNow - (Date.now() - cook.rx)) / 1000);
+      var d = document.createElement('div'); d.className = 'timer' + (left <= 0 ? ' over' : '');
+      d.appendChild(text('div', 'tl', ts[i].label || 'Timer'));
+      d.appendChild(text('div', 'tn disp', left <= 0 ? 'Done' : clock(left)));
+      box.appendChild(d);
+      var id = cook.rx + ':' + i + ':' + ts[i].endsAt;
+      if (left <= 0 && !beeped[id]) { beeped[id] = 1; beep(); }
+    }
+    var dn = cook.done || [];
+    for (var j = 0; j < dn.length; j++) { var e = document.createElement('div'); e.className = 'timer over'; e.appendChild(text('div', 'tl', dn[j])); e.appendChild(text('div', 'tn disp', 'Done')); box.appendChild(e); }
+  }
+  function clock(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + ':' + two(m) + ':' + two(s % 60) : m + ':' + two(s % 60); }
   var photos = [], shown = -1, front = 1;
   function slide() {
     if (!photos.length) return;
@@ -124,9 +186,11 @@ footer .old{color:#8c3a14;opacity:1}
     try { QRCode.toCanvas($('pairQr'), words, { margin: 2, width: 420, errorCorrectionLevel: 'M', color: { dark: '#422a17', light: '#fbf3e0' } }, function () { var c = $('pairQr'); c.style.width = '14rem'; c.style.height = '14rem'; }); } catch (e) { /* the typed address still works */ }
   }
 
-  var LOOK = { page: '--page', box: '--box', bar: '--bar', barText: '--barText', title: '--title', text: '--text' };
+  var LOOK = { page: '--page', box: '--box', bar: '--bar', barText: '--barText', title: '--title', text: '--text', a1: '--a1', a2: '--a2', good: '--good' };
+  var FONTS = { fd: '--fd', fs: '--fs' };
   function applyLook(look) {
     var root = document.documentElement.style;
+    for (var f in FONTS) { if (look && /^[A-Za-z0-9 \",'-]{2,120}$/.test(look[f] || '')) root.setProperty(FONTS[f], look[f]); else root.removeProperty(FONTS[f]); }
     for (var k in LOOK) { if (look && /^#[0-9a-fA-F]{6}$/.test(look[k] || '')) root.setProperty(LOOK[k], look[k]); else root.removeProperty(LOOK[k]); }
   }
 
@@ -179,7 +243,11 @@ footer .old{color:#8c3a14;opacity:1}
       }
       if (g.length > max) $('more').textContent = '+ ' + (g.length - max) + ' more';
     }
-    var screen = (copy && copy.screen) || 'week';
+    var cook = copy && copy.cooking && copy.cooking.title ? copy.cooking : null;
+    if (cook && !cook.rx) cook.rx = Date.now();
+    if (cook && Date.now() - cook.rx > 4 * 3600000) cook = null; // the phone stopped talking: not still cooking
+    var screen = cook ? 'cook' : ((copy && copy.screen) || 'week');
+    drawCook(cook);
     $('app').className = 'v-' + screen;
     var ml = $('meals'); ml.innerHTML = '';
     if (copy) {
@@ -209,6 +277,7 @@ footer .old{color:#8c3a14;opacity:1}
     set: function (s) { state = s; if (!s.copy) state.copy = null; applyLook(s.copy && s.copy.look); draw(); }
   };
   setInterval(draw, 15000);
+  setInterval(function () { var c = state.copy && state.copy.cooking; if (c && c.title) drawCook(c); }, 1000);
   draw();
 }());
 </script>

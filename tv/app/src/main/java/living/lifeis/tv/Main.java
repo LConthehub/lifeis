@@ -50,6 +50,7 @@ public class Main extends Activity implements Hub.Owner {
     s.setJavaScriptEnabled(true);
     s.setBlockNetworkLoads(true); // the page is local and never calls out
     s.setAllowFileAccess(true);
+    s.setMediaPlaybackRequiresUserGesture(false); // lets the page beep when a timer ends
     web.setWebViewClient(new WebViewClient() {
       @Override public void onPageFinished(WebView view, String url) { ready = true; push(); }
     });
@@ -138,14 +139,19 @@ public class Main extends Activity implements Hub.Owner {
   @Override public String name() { return Build.MANUFACTURER + " " + Build.MODEL; }
   @Override public long lastSeq() { return prefs.getLong("seq", 0); }
   @Override public void got(String words, long seq) {
-    // A copy without photos keeps the photos the TV already has: the phone sends them only now and then.
+    // A partial copy (just the cooking step, or a copy without photos) keeps what the TV already has for the other parts.
     try {
       JSONObject now = new JSONObject(words);
+      JSONObject data = now.getJSONObject("data");
       String old = prefs.getString("words", null);
-      if (old != null && !now.getJSONObject("data").has("photos")) {
+      if (old != null) {
         JSONObject was = new JSONObject(old).getJSONObject("data");
-        if (was.has("photos")) { now.getJSONObject("data").put("photos", was.get("photos")); words = now.toString(); }
+        java.util.Iterator<String> keys = was.keys();
+        while (keys.hasNext()) { String k = keys.next(); if (!data.has(k)) data.put(k, was.get(k)); }
       }
+      JSONObject cooking = data.optJSONObject("cooking");
+      if (cooking != null && data.has("cooking") && cooking.optLong("rx", 0) == 0) cooking.put("rx", System.currentTimeMillis()); // the timers count from now on this TV's clock
+      words = now.toString();
     } catch (Exception e) { /* keep what came */ }
     prefs.edit().putString("words", words).putLong("seq", seq).putLong("at", System.currentTimeMillis()).apply();
     push();

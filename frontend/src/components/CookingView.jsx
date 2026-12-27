@@ -10,7 +10,8 @@ import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
 import { useAboveKeyboard } from '../keyboard.js';
 import { t } from '../lang.js';
-import { useCookShape } from '../cookShape';
+import { useCookShape, withoutNumber, saidUse } from '../cookShape';
+import { pushCooking } from '../tvScreen.js';
 import { askToStart } from '../trialStart';
 import { cookShown, nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
@@ -310,6 +311,19 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
 
   useEffect(() => { keepNow({ dishes, active: activeId, layout, timers: cook.timers, done: cook.done }); }, [dishes, activeId, layout, cook.timers, cook.done]);
   useEffect(() => () => leaveCooking(), []);
+  // The TV (if one is paired and on) shows the open step and the timers. The timers and the alarm stay on this phone.
+  useEffect(() => {
+    if (signedOut) return;
+    const info = active && !active.alone ? stepsOf(active) : null;
+    pushCooking(active ? {
+      title: active.title, n: info ? info.at + 1 : 0, of: info ? info.real.length : 0,
+      step: info?.cur ? withoutNumber(info.cur.text) : (active.note ?? ''),
+      uses: (info?.cur?.uses ?? []).map(saidUse).slice(0, 6),
+      timers: cook.timers.map((tm) => ({ label: tm.label, endsAt: tm.endsAt })),
+      done: cook.done.map((d) => d.label),
+    } : null);
+  }, [active, cook.timers, cook.done, signedOut]);
+  useEffect(() => () => pushCooking(null), []);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) { if (askOff) setAskOff(null); else if (more) setMore(false); else onDone(); } };
