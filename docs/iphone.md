@@ -100,6 +100,8 @@ iPhone and iPad the trial starts with a tap. On Android it still starts by itsel
 - Push a tag named `testflight-<anything>` (for example `testflight-1`) on the commit to send, or
 - once the file is on main: Actions, "iPhone to TestFlight", "Run workflow".
 
+A tag named `test-<version>` sends the Android test copy too. Sending the tried build on to App Review is `docs/release.md`.
+
 The version is the Android `versionName`, so both phones match. The build number is the run number. Signing uses
 Apple's cloud-managed distribution certificate through the API key, so nothing is stored but the four secrets.
 First upload: Dec 15, 2026, tag `testflight-1`, version 1.0.9 (1). Signing with the key alone worked, so the
