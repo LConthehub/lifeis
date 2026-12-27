@@ -68,7 +68,7 @@ intro: Life Is is built so that nobody else holds your household.
 
 ## price
 heading: One fair price
-intro: The kitchen by hand is free for good, up to 25 recipes. Cooking mode, belongings, upkeep, projects, calendar, money and more are free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
+intro: Recipes (up to 25), meal plans, groceries and your pantry are free for good. Cooking mode, belongings, upkeep, projects, calendar, money and more are free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Get started free
   - Your first 25 recipes, the week, groceries, the pantry, backups, and connecting to your own server: free for good
@@ -87,7 +87,7 @@ intro: The kitchen by hand is free for good, up to 25 recipes. Cooking mode, bel
      "open: yes" shows a button to the store. "open: no" shows the "soon" words and no button.
      Google Play: change "android open" to yes on the day the app is live for everyone, then rebuild. -->
 heading: Get Life Is
-intro: Get started free. The kitchen by hand stays free for good, with no ads and no subscription.
+intro: Get started free. Recipes, meal plans, groceries and your pantry are yours for good. No ads, no subscription.
 android: Android
 android soon: Coming soon to Google Play.
 android ready: Now available on Google Play.
