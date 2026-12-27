@@ -206,6 +206,12 @@ async function photosForTv(config) {
   }
 }
 
+/** Waits for a step, but not forever: a step that stalls says which one it was. */
+const within = (ms, label, work) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(t('Stopped while {step}. Try Send now again.', { step: label }))), ms);
+  Promise.resolve(work).then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+});
+
 let sending = null;
 /** Makes the copy, locks it and sends it. Records when, or what went wrong. Resolves true when the TV took it. */
 export function sendToTv() {
@@ -215,12 +221,12 @@ export function sendToTv() {
     try {
       const address = cleanAddress(config.address);
       if (!config.key) throw new Error(t('Pair with the TV first.'));
-      const { data } = await axios.get('/api/tv-screen/snapshot', { headers: { 'X-Background': '1' } });
+      const { data } = await within(20_000, 'reading your week', axios.get('/api/tv-screen/snapshot', { headers: { 'X-Background': '1' } }));
       const { sends, ...copy } = data;
-      const photos = await photosForTv(config);
-      const body = JSON.stringify(await lock(config.key, { ...copy, look: currentLook(), screen: config.screen, ...(photos ? { photos } : {}) }));
+      const photos = await within(90_000, 'getting photos', photosForTv(config));
+      const body = JSON.stringify(await within(10_000, 'locking the copy', lock(config.key, { ...copy, look: currentLook(), screen: config.screen, ...(photos ? { photos } : {}) })));
       let got;
-      try { got = await ask(address, 'POST', '/update', body); } catch { throw new Error(t('Could not reach the TV. Is the Life Is TV app open, and is this phone on the same Wi-Fi?')); }
+      try { got = await within(20_000, 'sending to the TV', ask(address, 'POST', '/update', body)); } catch (err) { throw new Error(err?.message?.startsWith('Stopped') ? err.message : t('Could not reach the TV. Is the Life Is TV app open, and is this phone on the same Wi-Fi?')); }
       if (got.status === 403) throw new Error(t('The TV no longer knows this phone. Pair again.'));
       if (got.status !== 200) throw new Error(t('The TV did not take the copy. Try again.'));
       setTvConfig({ sentAt: Date.now(), error: '' });
