@@ -156,14 +156,14 @@ flyers' QR codes, shows the same cards. `docs/social/README.md` has the steps.
 
 ### The public Docker image (for other people's servers)
 
-Push a version tag such as `v0.4.0`. GitHub's "Release image" job (`.github/workflows/release.yml`) builds the image
-for Intel and ARM and publishes it as `ghcr.io/lconthehub/lifeis`. People pulling `latest` get the newest tag's
-version until another tag is pushed. The tag's number is the `version` in the three `package.json` files, `VERSION` in
-`server/src/connectorRoutes.ts` and the top heading in `CHANGELOG.md`; raise them together before tagging.
+A release that goes out with the phone apps does this from "Go live" (see "Every version at once" above): it builds
+the image for Intel and ARM, publishes it as `ghcr.io/lconthehub/lifeis`, makes the tag and the GitHub release. Pushing a
+version tag such as `v0.4.0` by hand still starts the same job, "Release image" (`.github/workflows/release.yml`).
+People pulling `latest` get the newest tag's version until another one is out. The number is the `version` in the three
+`package.json` files, `VERSION` in `server/src/connectorRoutes.ts`, `version` in `custom_components/lifeis/manifest.json`
+and the top heading in `CHANGELOG.md`; `node scripts/release/start.mjs` raises them together.
 
-The same tag is what the Home Assistant store (HACS) offers: it reads the repository's GitHub releases, so make a
-release from the tag (Releases, "Draft a new release") and keep `version` in `custom_components/lifeis/manifest.json`
-the same number.
+The Home Assistant store (HACS) offers what the GitHub release holds, so the add-on's number is the release's number.
 
 ### The Android app
 
