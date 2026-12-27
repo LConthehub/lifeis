@@ -75,6 +75,7 @@ const DRAWS = {
   'cooking-lock-screen': () => <Rowed><CookLockService /></Rowed>,
   'messages-cards': () => <Rowed><ShareCardsService /></Rowed>,
   recalls: () => <Rowed><RecallAlertsService /></Rowed>,
+  'manual-lookup': () => <Rowed><ManualLookupService /></Rowed>,
   lookups: () => <Rowed><BookLookupService /></Rowed>,
   photos: () => <Rowed><PhotoLibraryService /></Rowed>,
   media: () => <MediaServers />,
@@ -1062,6 +1063,24 @@ function OtherCalendarsService() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Owner's manuals from the Internet Archive, looked for on a thing's own page (components/ThingManual.jsx). Left out of the phone app keeping everything on the phone. */
+function ManualLookupService() {
+  const [l, setL] = useState(null);
+  useEffect(() => { axios.get('/api/lookups').then(({ data }) => setL(data)).catch(() => {}); }, []);
+  if (onDevice() || !l?.manual_service) return null;
+  const turn = async (manuals) => { const { data } = await axios.put('/api/lookups', { manuals }); setL(data); };
+  return (
+    <ServiceRow icon="book" title={t("Owner's manual lookups")} line={t("Finds the owner's manual for a thing from its make and model.")} on={l.manuals} anchors={['manual-lookup']}>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
+        {rich(t('Open a thing that has a model, tap "Find the manual", and pick from what the {service} has.'), { service: <a href={l.manual_service.site} target="_blank" rel="noreferrer" className="underline">{l.manual_service.name}</a> })}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.manual_service.sends)} {t('Guns and ammunition are never looked up.')}
+      </p>
+      {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
+        : <OnOffBox name="lookup-manuals" label={t("Turn on owner's manual lookups")} checked={l.manuals} onChange={turn} />}
+    </ServiceRow>
   );
 }
 

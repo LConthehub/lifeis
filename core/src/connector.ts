@@ -50,7 +50,7 @@ import { kitchen } from './kitchen.ts';
 import { mediaLists } from './mediaLists.ts';
 import { money } from './money.ts';
 import { Problem } from './problem.ts';
-import { MAX_STEPS, projects, type CostInput, type LineInput } from './projects.ts';
+import { MAX_STEPS, projects, type CostInput, type LineInput, type StepInput } from './projects.ts';
 import { addDays, clean, dayNumber, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
 import { matchesSearch, readSearch } from './searchQuery.ts';
@@ -313,7 +313,10 @@ async function tick(db: Db, clock: Clock, live: Live, args: Args, done: boolean)
 
 /** What a project can be given in one call, shared by add_project and add_to_project (checked in partsOf). */
 const PART_LISTS = {
-  steps: { type: 'array', items: { type: 'string' }, maxItems: 60, description: 'What to do, in order, one step to an entry, each 300 characters at most. Put a size, an amount or a torque in its step only when it is known, never a guess' },
+  steps: {
+    type: 'array', maxItems: 60, description: 'What to do, in order. Give a "spec" only where one matters and is known, never a guess; the person checks each one before the job',
+    items: object({ text: { type: 'string', description: 'What to do, such as "Loosen the drain plug", 300 characters at most' }, spec: { type: 'string', description: 'A torque, an amount or a size, such as "25 ft-lb" or "5 qt 0W-20"' } }, ['text']),
+  },
   uses: {
     type: 'array', maxItems: 40, description: 'The tools, parts and supplies it needs. Each has a "thing_id" (something they own) or a "name" (something they still have to get), never both',
     items: object({
@@ -456,6 +459,8 @@ const TOOLS: ToolDef[] = [
           uses: whole.lines.filter((l) => mayName(never, l))
             .map((l) => ({ what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.short ? { short_by: l.short_text } : {}), ...(l.used_on ? { used: true } : {}) })),
           ...(whole.costs.length ? { budget: { planned_cents: whole.budget.planned, spent_cents: whole.budget.spent, left_cents: whole.budget.left } } : {}),
+          ...(whole.steps.length ? { steps: whole.steps.slice(0, 200).map((x) => ({ text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.done_on ? { done: true } : {}) })) } : {}),
+          ...(whole.job ? { for_upkeep_job: whole.job.name } : {}),
           // Only each picture's caption and whether it is an idea or the person's own work. The pictures themselves never leave.
           ...(whole.pictures.length ? { pictures: whole.pictures.slice(0, 40).map((x) => ({ kind: x.kind === 'idea' ? 'Idea' : 'Mine', ...(x.caption ? { caption: x.caption } : {}) })) } : {}),
         };
@@ -477,12 +482,13 @@ const TOOLS: ToolDef[] = [
         id: p.id, name: p.name, status: p.status, ...(p.activity ? { activity: p.activity } : {}), ...(p.due_on ? { wanted_by: p.due_on } : {}),
         ...(p.started_on ? { started_on: p.started_on } : {}), ...(p.finished_on ? { finished_on: p.finished_on } : {}),
         ...(p.notes ? { notes: p.notes.slice(0, NOTES_LIMIT) } : {}), ...((p.notes?.length ?? 0) > NOTES_LIMIT ? { notes_cut_short: true } : {}),
-        steps: p.steps.map((x) => ({ id: x.id, text: x.text, ...(x.done_on ? { done_on: x.done_on } : {}) })),
+        steps: p.steps.map((x) => ({ id: x.id, text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.done_on ? { done_on: x.done_on } : {}) })),
         uses: p.lines.filter((l) => mayName(never, l)).map((l) => ({
           id: l.id, what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.item_id === null && !l.used_on ? { to_get: true } : {}), ...(l.short ? { short_by: l.short_text } : {}),
           ...(things && l.item_id !== null ? { thing_id: l.item_id, ...(l.have ? { have: l.have } : {}), ...(l.place ? { where: l.place } : {}) } : {}),
           ...(l.used_on ? { used_on: l.used_on } : {}), ...(l.note ? { note: l.note } : {}),
         })),
+        ...(p.job ? { for_upkeep_job: p.job.name } : {}),
         costs: p.costs.map((c) => ({
           id: c.id, what: c.label, ...(c.planned_cents !== null ? { planned_cents: c.planned_cents } : {}),
           ...(c.paid_on ? { paid_on: c.paid_on, paid_cents: c.actual_cents ?? 0 } : {}), ...(c.note ? { note: c.note } : {}),
@@ -1278,19 +1284,20 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'change_project_step', section: 'projects', add: false, edit: true, title: 'Change or check off a project step', annotations: ADD,
-    description: 'Change one step of a project, by its id from get_project: check it off (done: true) or put it back (done: false), change its words, or move it to a place in the list, counted from 1. Check a step off only when the person says it is done.',
+    description: 'Change one step of a project, by its id from get_project: check it off (done: true) or put it back (done: false), change its words or its spec (null clears it), or move it to a place in the list, counted from 1. Check a step off only when the person says it is done.',
     inputSchema: object({
-      id: { type: 'integer', description: 'The step id from get_project' }, text: { type: 'string', description: 'The new words' }, done: { type: 'boolean' },
+      id: { type: 'integer', description: 'The step id from get_project' }, text: { type: 'string', description: 'The new words' }, spec: { type: ['string', 'null'], description: 'A torque, an amount or a size, such as "25 ft-lb"' }, done: { type: 'boolean' },
       place: { type: 'integer', minimum: 1, description: 'Where in the list it goes: 1 is first' },
     }, ['id']),
     async run({ db, clock, live }, args) {
       const { id } = await ownPart(db, live, 'project_steps', idOf(args, 'id', 'get_project'));
       if (args.done !== undefined && typeof args.done !== 'boolean') throw new Problem(400, '"done" is true or false');
-      if (args.text === undefined && args.done === undefined && args.place === undefined) throw new Problem(400, 'Say what to change: text, done or place');
+      if (['text', 'spec', 'done', 'place'].every((k) => args[k] === undefined)) throw new Problem(400, 'Say what to change: text, spec, done or place');
       const words = args.text === undefined ? null : upTo(text(args, 'text', LONG, true)!, 'text', 300);
+      const spec = args.spec === undefined ? undefined : upTo(text(args, 'spec', LONG) ?? '', 'spec', 120);
       const place = args.place === undefined ? null : whole(args, 'place', 1, 1, MAX_STEPS);
       const making = projects(db, live.owner, clock);
-      if (words !== null) await making.renameStep(id, words);
+      if (words !== null || spec !== undefined) await making.renameStep(id, words ?? (await making.getProjectOfStep(id)).steps.find((x) => x.id === id)!.text, spec);
       if (place !== null) await making.placeStep(id, place);
       if (args.done !== undefined) await making.checkStep(id, args.done as boolean);
       const after = (await making.getProjectOfStep(id)).steps.find((x) => x.id === id)!;
@@ -1585,7 +1592,7 @@ async function ownPart(db: Db, live: Live, table: PartTable, id: number): Promis
  * or, by name, something they still have to get. A name that is exactly one of their things is sent back with its id, so
  * what they own is linked and not bought again. `mark` goes on the note of each use and cost.
  */
-async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null): Promise<{ steps: string[]; lines: LineInput[]; costs: CostInput[] }> {
+async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null): Promise<{ steps: StepInput[]; lines: LineInput[]; costs: CostInput[] }> {
   const listOf = (key: string, most: number): unknown[] => {
     const given = args[key];
     if (given === undefined || given === null) return [];
@@ -1601,9 +1608,12 @@ async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null
   const noted = (one: Args) => [text(one, 'note', 900), mark].filter(Boolean).join('. ') || null;
 
   const steps = listOf('steps', 60).map((x, at) => {
-    const words = typeof x === 'string' ? clean(x, LONG) : null;
+    // Each is its words and a spec; just the words will do.
+    const one: Args = typeof x === 'string' ? { text: x } : x !== null && typeof x === 'object' && !Array.isArray(x) ? x as Args : {};
+    const words = typeof one.text === 'string' ? clean(one.text, LONG) : null;
     if (!words) throw new Problem(400, `Step ${at + 1} has no words. Nothing was added.`);
-    return upTo(words, 'steps', 300);
+    const spec = text(one, 'spec', LONG);
+    return { text: upTo(words, 'steps', 300), spec: spec === null ? null : upTo(spec, 'spec', 120) };
   });
 
   const lines: LineInput[] = [];

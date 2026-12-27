@@ -26,6 +26,7 @@ import { clockWords, timesInWords } from '../clock';
 import { entryDetail, entryTitle, saidColdWater, saidNext, saidStepWords, saidWhen } from '../saidLines.js';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
+import { countDay, countWords } from '../dayCounts.js';
 import { rich } from '../components/Rich';
 import { saidAmount, saidUnit } from '../saidThings.js';
 
@@ -287,6 +288,18 @@ export default function Home({ user }) {
         </Card>
       ),
     coming: shows('coming') && (s.coming.lines.length > 0 || s.coming.holidays.length > 0 || s.coming.upkeep.length > 0) && <ComingUp coming={s.coming} today={today} onChange={load} className={size('coming')} />,
+    counters: shows('counters') && s.counters?.length > 0 && (
+        <Card title={t('Day counts')} to="/day-counts" className={size('counters')}>
+          <ul className="space-y-1.5 text-sm" data-day-counts-card>
+            <Few>{s.counters.map((c) => (
+              <li key={c.id} className="flex items-baseline gap-3">
+                <span className="min-w-0 flex-1 break-words text-gray-800 dark:text-life-50">{countWords(c)}</span>
+                <span className="flex-none text-xs text-gray-500 dark:text-life-300">{countDay(c.day)}</span>
+              </li>
+            ))}</Few>
+          </ul>
+        </Card>
+      ),
     kitchen: shows('kitchen') && (
         <Card title={t('Cooking')} to="/week" link={t('The week')} lead={s.first === 'kitchen'} className={size('kitchen')}>
           {s.kitchen.meals.length === 0 ? <Quiet>{t('No meals planned for today.')}</Quiet> : (

@@ -53,6 +53,9 @@
 
         </activity>
 
+        <!-- The cooking card (CookCard.java): a timer on it ended, or it was swiped away. Only this app and Android can reach it. -->
+        <receiver android:name=".CookCard$Heard" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -69,4 +72,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The morning reminders the app makes on the phone (Android 13 and later asks the person first). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Cooking on the Lock Screen, off until turned on in Settings: lets Android 16 and later show its timer at the top of the screen. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 </manifest>

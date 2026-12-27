@@ -245,6 +245,10 @@ export const ROUTINE_STARTERS: Starter[] = [
     { words: 'Clear out the fridge', rule: 'weekdays', weekdays: [7] }, { words: 'Take out the trash and recycling', rule: 'weekdays', weekdays: [7] },
     { words: 'Look at the week ahead', rule: 'weekdays', weekdays: [7] },
   ] }] },
+  { slug: 'daily-tidy', name: 'Daily tidy', about: 'A few minutes a day, so the weekly cleaning stays small.', cycle_length: null, times: [{ name: 'Daily tidy', steps: [
+    everyDay('Dishes washed or in the dishwasher'), everyDay('Wipe the kitchen counters and table'), everyDay('Ten-minute pickup'),
+    everyDay("Take out the trash if it's full"),
+  ] }] },
   { slug: 'skincare', name: 'Skincare', about: 'A morning and an evening.', cycle_length: null, times: [
     { name: 'Morning', steps: [everyDay('Wash your face'), everyDay('Moisturizer'), everyDay('Sunscreen')] },
     { name: 'Evening', steps: [everyDay('Wash your face'), everyDay('Moisturizer')] },

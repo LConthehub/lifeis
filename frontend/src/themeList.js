@@ -116,6 +116,121 @@ export const THEME_LIST = [
   }
  },
  {
+  "id": "cape",
+  "name": "Cape Fine",
+  "free": false,
+  "display": "\"Righteous Theme\"",
+  "sans": "\"Nunito Variable\"",
+  "light": {
+   "page": "#dcebf6",
+   "box": "#fcf3e0",
+   "bar": "#e9dcc0",
+   "barText": "#4a2463",
+   "title": "#4a2463",
+   "text": "#1c1430"
+  },
+  "dark": {
+   "page": "#1c1430",
+   "box": "#2e1f40",
+   "bar": "#5b3f63",
+   "barText": "#f7eee6",
+   "title": "#ffcb7a",
+   "text": "#f7eee6"
+  }
+ },
+ {
+  "id": "ship",
+  "name": "Rust bucket",
+  "free": false,
+  "display": "\"Orbitron Theme\"",
+  "sans": "\"Space Grotesk Theme\"",
+  "light": {
+   "page": "#e9e6de",
+   "box": "#efece4",
+   "bar": "#8a1c12",
+   "barText": "#fff3e4",
+   "title": "#8a1c12",
+   "text": "#231f1d"
+  },
+  "dark": {
+   "page": "#151110",
+   "box": "#231c1a",
+   "bar": "#5e110b",
+   "barText": "#ffe9d6",
+   "title": "#ff6a4d",
+   "text": "#f3e8df"
+  }
+ },
+ {
+  "id": "motel",
+  "name": "Motel dusk",
+  "free": false,
+  "display": "\"Bodoni Theme\"",
+  "sans": "\"Jost Theme\"",
+  "light": {
+   "page": "#fbf1dc",
+   "box": "#fffaf0",
+   "bar": "#1d2f74",
+   "barText": "#fbf1dc",
+   "title": "#1d2f74",
+   "text": "#2b1838"
+  },
+  "dark": {
+   "page": "#1c1430",
+   "box": "#261a3d",
+   "bar": "#17286b",
+   "barText": "#fbf1dc",
+   "title": "#ffe1ad",
+   "text": "#fbf1dc"
+  }
+ },
+ {
+  "id": "frog",
+  "name": "Frog pond",
+  "free": false,
+  "display": "\"Grandstander Theme\"",
+  "sans": "\"Nunito Variable\"",
+  "light": {
+   "page": "#e3f1cf",
+   "box": "#fbfff3",
+   "bar": "#23602b",
+   "barText": "#f4ffe6",
+   "title": "#23602b",
+   "text": "#1c2b1a"
+  },
+  "dark": {
+   "page": "#0c1f1a",
+   "box": "#14302a",
+   "bar": "#07140f",
+   "barText": "#dff7c8",
+   "title": "#9be84f",
+   "text": "#eaf6e0"
+  }
+ },
+ {
+  "id": "island",
+  "name": "Dream island",
+  "free": false,
+  "display": "\"Pixelify Theme\"",
+  "sans": "\"Figtree Theme\"",
+  "light": {
+   "page": "#f6e7b8",
+   "box": "#fffbe9",
+   "bar": "#1b6480",
+   "barText": "#fffbe9",
+   "title": "#2a6336",
+   "text": "#2b2a1c"
+  },
+  "dark": {
+   "page": "#0f380f",
+   "box": "#0f380f",
+   "bar": "#8bac0f",
+   "barText": "#0f380f",
+   "title": "#9bbc0f",
+   "text": "#9bbc0f"
+  }
+ },
+ {
   "id": "azalea",
   "name": "Azalea Swamp Princess",
   "free": false,

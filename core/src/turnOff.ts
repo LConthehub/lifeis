@@ -17,6 +17,8 @@
 import { atomic, type Db, type Queries } from './db.ts';
 import { shown } from './displayName.ts';
 import { Problem } from './problem.ts';
+import { todayOf } from './small.ts';
+import { leaveTurns } from './turnKeys.ts';
 
 type Clock = () => Date;
 const stamp = (at: Date) => at.toISOString().slice(0, 19) + '+00:00';
@@ -43,6 +45,8 @@ export async function turnOffAdult(db: Db, by: number, who: number, clock: Clock
       const others = await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND turned_off_at IS NULL AND id != ?', [who]);
       if (!others || others.n < 1) throw new Problem(400, "That is the last admin. Make someone else an admin first, or leave things as they are.");
     }
+    // A chore that is their turn passes to whoever comes after them. They keep their place in the order for if they come back.
+    await leaveTurns(tx, `u${who}`, todayOf(clock));
     await endWaysIn(tx, who, stamp(clock()));
     const made = await tx.all<{ name: string }>(`SELECT ${shown('u')} AS name FROM users u WHERE u.made_by = ? AND u.kind IN ('kid', 'helper', 'family') ORDER BY u.id`, [who]);
     return { change_passwords: made.map((m) => m.name) };

@@ -26,6 +26,9 @@
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
  * window.lifeisTryWatch (with show and addListener).
  *
+ * On Android there is no watch part. The same picture becomes a card on that phone's Lock Screen (cookCard.js), with the same
+ * two choices in Settings.
+ *
  * Each picture also carries `colors`, a few dark colors of the theme picked in Settings (watchColors.js), for the watch app,
  * the Lock Screen and the Smart Stack. The pieces on the watch face keep the face's own colors.
  *
@@ -34,6 +37,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { withoutNumber } from '../cookShape.js';
 import { t } from '../lang.js';
+import { cookCard, reachCard, showCard } from './cookCard.js';
 import { WATCH_COLORS } from './watchColors.js';
 
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryWatch : undefined);
@@ -94,8 +98,10 @@ const watch = () => (watchOn() ? reachWatch() : null);
 export const watchCould = () => Boolean(reachWatch());
 /** Whether there is a watch to hand things to: the iPhone app, with the switch on. */
 export const watchOffered = () => Boolean(watch());
+/** Whether this phone can show cooking on its Lock Screen: the iPhone app or the Android app. */
+export const lockCould = () => Boolean(reachWatch() || reachCard());
 /** Whether cooking shows anywhere outside cooking mode: on the watch, or on the Lock Screen. */
-export const cookShown = () => Boolean(reachWatch()) && (watchOn() || cookLockOn());
+export const cookShown = () => (Boolean(reachWatch()) && (watchOn() || cookLockOn())) || (Boolean(reachCard()) && cookLockOn());
 
 /** The plugin (or the test stand-in) that talks to the watch, or null. Used by watchHome.js too. */
 export const watchLink = watch;
@@ -123,6 +129,7 @@ const words = () => ({
   noTimers: t('No timers running.'),
   cooking: t('Cooking'),
   notCooking: t('Nothing cooking.'),
+  channel: t('Cooking on the Lock Screen'),
 });
 
 /** The colors of the theme showing on this device (public/theme.js puts it on the page), or the classic ones. */
@@ -208,6 +215,11 @@ const OLD_WAIT = 10_000;
 
 /** `watch` and `lock` say where it may go: with `watch` false nothing is sent to the watch, with `lock` false the Lock Screen is cleared. */
 function hand(picture) {
+  if (reachCard()) {
+    lastCook = picture;
+    showCard(cookLockOn() ? cookCard(picture, cookLockNames(), themeColors().button) : null);
+    return;
+  }
   const w = reachWatch();
   if (!w) return;
   lastCook = picture;

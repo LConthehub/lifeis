@@ -1,6 +1,6 @@
 ---
 title: Routines and the chore chart
-blurb: Checklists for parts of the day, workouts with numbers, your own measures, and a printed chore chart for the fridge.
+blurb: Checklists for parts of the day, workouts with numbers, day counts, your own measures, and a printed chore chart for the fridge.
 ---
 # Routines and the chore chart
 
@@ -54,6 +54,24 @@ Each step can have sets and reps, a weight, minutes or a distance. Fill in only 
 On the front page, each numbered step says **Last time**, such as "Last time: 3 x 10 at 25 lb, Mon". The boxes start as last time was. Change a number with a tap before you check the step off, and the numbers you checked off with are kept.
 
 Choose **Look back** on a workout to see "5 of the last 7 days", a month of dots, and the last few times of each numbered step. Life Is keeps no streaks, points or badges, and never says you missed a day.
+
+## Day counts
+
+The **Day counts** chip at the top of Routines keeps small counters: "Haircut, 6 weeks ago", or "12 days until Beach trip".
+
+1. Choose **+ Add**, give it a name, and pick a day, past or ahead.
+2. A past day shows how long ago it was. A day ahead shows how long is left. The date is under each one.
+3. When it happens again, choose **Again today**. **Undo** puts the earlier day back, until the end of that day. For any other day, choose **Change**.
+
+When a day ahead passes, it starts counting how long ago it was. It stays until you remove it, and then waits in the trash for 30 days.
+
+A day less than two months ahead is counted in exact days. After that it is months, then years. Past days turn into weeks after 13 days, then months, then years. Only whole ones are counted, so 6 weeks and 5 days reads as 6 weeks.
+
+A day count is just for you. Uncheck **Just me** to share it: everyone in the household sees it, any adult can change it, and a kid can look at it. Once there is one, a **Day counts** card shows on the front page. You can hide or move the card with **Customize**.
+
+Day counts never remind you. For something that comes due again, like a filter, use [Upkeep](upkeep.html). A plan or a calendar event has its own day, and shows under **Coming up** on the front page.
+
+In the phone app, adding and changing day counts is part of the unlock. **Again today** keeps working after the free trial ends.
 
 ## Measures
 
