@@ -9,8 +9,8 @@
   }
   // The theme (Settings > Look > Theme): none means the classic look. A theme being tried without the unlock is kept for
   // this visit only (sessionStorage); a kept one is in localStorage. Shapes each theme needs are set here as well.
-  var THEMES = { plain: 'line', cyber: 'glow', school: 'line', term: 'line', cute: 'none', azalea: 'line' };
-  var WIDE = { cyber: 1, term: 1 };
+  var THEMES = { plain: 'line', cyber: 'glow', school: 'line', term: 'line', cute: 'none', cape: 'none', ship: 'line', motel: 'line', frog: 'none', island: 'line', azalea: 'line' };
+  var WIDE = { cyber: 1, term: 1, ship: 1, island: 1 };
   function theme() {
     var t = null;
     try { t = window.sessionStorage.getItem('lifeis.look.try') || window.localStorage.getItem('lifeis.look'); } catch (e) { /* storage is blocked: classic */ }

@@ -60,6 +60,7 @@ A private home organizer. `MAP.md` says where everything is and how it is built.
 cd core && npx tsc --noEmit -p . && npx vitest run
 cd server && npx tsc --noEmit -p . && npx vitest run   # "fetch failed"/dropped socket under load: rerun that file alone
 cd frontend && npx vite build
+node --test scripts/release/release.test.mjs             # the release programs, against pretend stores
 node docs/build-site.mjs && node e2e/site.mjs          # every line PASS
 node e2e/run.mjs <names>                               # browser walk-throughs; no names = all; add --slow for screen-sizes
 ```
@@ -79,6 +80,9 @@ bash scripts/deploy.sh --quick    # skips the tests; only when they already pass
 **One path for every release** (owner, Dec 8, 2026): merge into `main`, deploy the self-hosted Life Is, then build the
 Android app from that same `main` commit. Never build the Android app from a side branch or a worktree, so the
 self-hosted app and the phone app always run the same code. Changes made for the phone app go through `main` first.
+
+Sending a version to the stores and to people's servers is `docs/release.md`. Never push a `test-`, `testflight-` or `v` tag, or
+start "Ship to the stores" or "Go live", without the owner's yes for that step.
 
 The script builds the image before stopping anything, and puts the previous version back if the new one does not
 start. Never run the steps by hand unless the script fails. After a good deploy the script keeps the 5 newest

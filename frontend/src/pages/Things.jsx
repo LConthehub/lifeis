@@ -94,6 +94,7 @@ export default function Things() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Things')}</h1>
+          <Link to="/things/wishlist" className={quietButtonClass}>{t('House wishlist')}</Link>
           <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">{t('Manage kinds')}</Link>
           <button type="button" onClick={() => setEditing({ kind_id: null })} className={buttonClass}>{t('+ Add')}</button>
         </div>
@@ -199,6 +200,7 @@ export default function Things() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Things')}</h1>
+        <Link to="/things/wishlist" className={quietButtonClass}>{t('House wishlist')}</Link>
         <button type="button" onClick={() => setEditing({ kind_id: chosenKind })} className={buttonClass}>{t('+ Add')}</button>
       </div>
       <SharedWithYou shared={shared} />

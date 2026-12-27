@@ -12,7 +12,7 @@ import { inApp, linkedServer, onDevice } from './where';
 import { language, t } from './lang.js';
 import { phoneVoiceOffered } from './device/phoneVoice';
 import { shareCardsOffered } from './device/shareCards';
-import { watchCould } from './device/watchCook';
+import { lockCould, watchCould } from './device/watchCook';
 
 const server = () => !onDevice();
 export const GROUPS = [
@@ -26,7 +26,7 @@ export const GROUPS = [
       { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', es: 'snap ebt cupones alimentos comida beneficios compras' },
       { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', es: 'alergia alergias alérgeno leche huevos cacahuates nueces trigo soya pescado mariscos ajonjolí sustituir' },
       { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', es: 'correo bandeja cartas mensajes leer' },
-      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language plain cyberpunk schoolroom terminal cutesy font ticker moving line scroll', es: 'tema temas modo oscuro claro noche día color colores apariencia letra idioma español inglés cinta' },
+      { id: 'look', title: t('Look'), words: 'theme themes dark mode light night day colour color appearance device system brown cream mushroom language plain cyberpunk schoolroom terminal cutesy cape fine rust bucket motel dusk frog pond dream island font ticker moving line scroll', es: 'tema temas modo oscuro claro noche día color colores apariencia letra idioma español inglés cinta cacharro atardecer estanque ranas isla' },
     ],
   },
   {
@@ -62,10 +62,12 @@ export const GROUPS = [
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, es: 'voz micrófono hablar dictado buscar google' },
       { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, es: 'reloj apple muñeca lista compras cocinar iphone' },
-      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: watchCould, es: 'pantalla bloqueada bloqueo cocinar paso temporizador iphone' },
+      { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack live update notification cooking step timer iphone android', when: lockCould, es: 'pantalla bloqueada bloqueo cocinar paso temporizador notificación iphone android' },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, es: 'mensajes tarjetas compartir enviar lista receta evento cena votar' },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', es: 'carro auto vehículo retiro seguridad marca modelo año' },
+      // Not in the phone app keeping things on the phone (device/answer.js), like film, music and game lookups.
+      { id: 'manual-lookup', title: t("Owner's manual lookups"), words: 'owners manual instructions guide pdf make model appliance internet archive archive.org find', when: server, es: 'manual del fabricante instrucciones guía marca modelo aparato buscar' },
       { id: 'lookups', under: t('Scanning'), title: t('Barcode and title lookups'), words: onDevice() ? 'isbn book grocery scan open library food facts' : 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', es: 'código de barras libro escanear comida película música juego disco' },
       { id: 'photos', under: t('Your own servers'), title: t('Photos from Immich'), words: 'immich pictures plans memories', es: 'fotos imágenes recuerdos immich' },
       { id: 'media', title: t('Jellyfin or Emby'), words: 'media server films shows music jellyfin emby', es: 'servidor películas series música jellyfin emby' },

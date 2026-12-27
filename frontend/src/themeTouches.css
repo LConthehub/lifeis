@@ -20,6 +20,16 @@
 @font-face { font-family: 'Plex Mono Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/plex-mono-700.woff2') format('woff2'); }
 @font-face { font-family: 'Fredoka Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/fredoka-500.woff2') format('woff2'); }
 @font-face { font-family: 'Fredoka Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/fredoka-700.woff2') format('woff2'); }
+@font-face { font-family: 'Righteous Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/righteous-400.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/orbitron-700.woff2') format('woff2'); }
+@font-face { font-family: 'Bodoni Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/bodoni-moda-700.woff2') format('woff2'); }
+@font-face { font-family: 'Great Vibes Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/great-vibes-400.woff2') format('woff2'); }
+@font-face { font-family: 'Jost Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/jost-500.woff2') format('woff2'); }
+@font-face { font-family: 'Jost Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/jost-700.woff2') format('woff2'); }
+@font-face { font-family: 'Grandstander Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/grandstander-800.woff2') format('woff2'); }
+@font-face { font-family: 'Pixelify Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/pixelify-sans-600.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/figtree-500.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/figtree-800.woff2') format('woff2'); }
 /* Schoolroom's headings: the owner's own printing (their file, Dec 12, 2026). It has no accented letters, so those come from Lexend. */
 @font-face { font-family: 'My Print Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/my-print-bold.ttf') format('truetype'); }
 /* Hearts drawn in a theme's own lettering: one outline heart (U+2661) each, made to match the font. */
@@ -46,10 +56,10 @@
   html[data-theme][data-edge='none'] [data-look] .app-box { box-shadow: none; }
   html[data-theme] .rounded-2xl.app-box, html[data-theme] .app-box.rounded-3xl { border-radius: var(--look-corner); }
   /* Long names in the wide fonts: a little smaller so they still fit a phone. */
-  html[data-theme][data-wide] [data-look] h1:not(.text-sm):not(.pf *) { font-size: 1.3rem; }
+  html[data-theme][data-wide] [data-look] h1:not(.text-sm) { font-size: 1.3rem; }
   html[data-theme][data-wide] nav.bg-life-bar a { letter-spacing: -0.03em; }
   /* Terminal's VT323 runs small: headings a size up. */
-  html[data-theme='term'] [data-look] h1:not(.text-sm):not(.pf *) { font-size: 1.75rem; }
+  html[data-theme='term'] [data-look] h1:not(.text-sm) { font-size: 1.75rem; }
   html[data-theme='term'] [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { font-size: 1.25rem; }
   html[data-theme='term'] header .font-display { font-size: 1.3rem; }
 
@@ -112,12 +122,12 @@
     background: radial-gradient(70% 40% at 75% 30%, rgba(255, 255, 255, 0.05), transparent), radial-gradient(60% 30% at 20% 85%, rgba(255, 255, 255, 0.04), transparent), var(--look-box);
   }
   /* The handwriting runs small: headings a size up, as on the desk. */
-  html[data-theme='school'] [data-look] h1:not(.text-sm):not(.pf *) { font-size: 1.9rem; line-height: 1.2; }
+  html[data-theme='school'] [data-look] h1:not(.text-sm) { font-size: 1.9rem; line-height: 1.2; }
   html[data-theme='school'] [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { font-size: 1.4rem; }
   html[data-theme='school'] header .font-display { font-size: 1.3rem; }
   html[data-theme='school'] header { border-bottom: 5px solid color-mix(in srgb, var(--t-bar), #000 25%); }
   /* Heart: a teacher's mark beside the page heading. */
-  html[data-theme='school'] [data-look] h1:not(.text-sm):not(.pf *)::after {
+  html[data-theme='school'] [data-look] h1:not(.text-sm)::after {
     content: '\2661'; content: '\2661' / ''; display: inline-block; margin-left: 8px; font-size: 1.4rem; line-height: 1; font-weight: 400;
     color: var(--t-heart); transform: rotate(12deg); text-shadow: none; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;
   }
@@ -128,7 +138,7 @@
     background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.04) 2px 4px);
   }
   html[data-theme='term'].dark body::after { background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.22) 2px 4px); }
-  html[data-theme='term'] [data-look] h1:not(.text-sm):not(.pf *)::after {
+  html[data-theme='term'] [data-look] h1:not(.text-sm)::after {
     content: ''; display: inline-block; width: 0.45em; height: 0.8em; margin-left: 0.2em; vertical-align: -0.05em;
     background: var(--t-title); animation: theme-blink 1.2s steps(1) infinite;
   }
@@ -146,6 +156,40 @@
   html[data-theme='cute'] main button[class*='rounded-full'][class*='from-life-500']:active { transform: scale(1.06, 0.9); }
   /* Heart: after "Life is ..." (Fredoka has none, so a plain outline heart). */
   html[data-theme='cute'] header [data-life-sentence]::after { content: '\2661'; content: '\2661' / ''; margin-left: 2px; font: 400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; color: rgb(var(--t-bar-text)); }
+
+  /* ---------- Five more (owner, Dec 23, 2026), each with one touch and one heart ---------- */
+  /* Cape Fine: the sky fades toward sunset, a small heart going down behind the menu */
+  html[data-theme='cape'] body{background:linear-gradient(rgb(var(--c-paper)) 0 40%,#fdf5e4) #fdf5e4}
+  html[data-theme='cape'].dark body{background:linear-gradient(rgb(var(--c-night)) 0 40%,#3f2446) #3f2446}
+  html[data-theme='cape'] header [data-life-sentence]::after{content:'\2661';content:'\2661' / '';margin-left:4px;font:400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;color:#d9572b}
+  html[data-theme='cape'].dark header [data-life-sentence]::after{color:#ffcb7a}
+  /* Rust bucket: riveted panels, warning tape, a red lamp in the corner; one rivet is a heart */
+  html[data-theme='ship'] [data-look] .app-box{--rv:color-mix(in srgb,var(--t-line),#000 25%);background:radial-gradient(circle,var(--rv) 2.5px,transparent 3px) 4px 4px/12px 12px no-repeat,radial-gradient(circle,var(--rv) 2.5px,transparent 3px) 4px calc(100% - 4px)/12px 12px no-repeat,radial-gradient(circle,var(--rv) 2.5px,transparent 3px) calc(100% - 4px) calc(100% - 4px)/12px 12px no-repeat,rgb(var(--c-card))}
+  html[data-theme='ship'].dark [data-look] .app-box{--rv:#8f776d;background-color:var(--look-box)}
+  html[data-theme='ship'] header{border-bottom:8px solid;border-image:repeating-linear-gradient(135deg,#f2b632 0 10px,#1a1614 10px 20px) 8}
+  html[data-theme='ship'] body{background:radial-gradient(420px 380px at 100% 0,rgba(255,60,30,.17),transparent),rgb(var(--c-paper))}
+  html[data-theme='ship'].dark body{background:radial-gradient(420px 380px at 100% 0,rgba(255,60,30,.22),transparent),rgb(var(--c-night))}
+  html[data-theme='ship'] header [data-life-sentence]::after{content:'\2661';content:'\2661' / '';margin-left:4px;font:400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;color:var(--t-mark)}
+  /* Motel dusk: velvet folds in the bar, dusk sky, script page heading, lamp light on each box */
+  html[data-theme='motel'] header{background:repeating-linear-gradient(90deg,rgba(0,0,0,.42) 0,rgba(0,0,0,0) 9px,rgba(255,255,255,.07) 14px,rgba(0,0,0,0) 19px,rgba(0,0,0,.42) 28px),var(--t-bar)}
+  html[data-theme='motel'] body{background:linear-gradient(rgb(var(--c-paper)) 0 40%,#fde9c8) #fde9c8}
+  html[data-theme='motel'].dark body{background:linear-gradient(rgb(var(--c-night)) 0 40%,#3f2446) #3f2446}
+  html[data-theme='motel'] [data-look] h1:not(.text-sm){font:400 2.5rem/1.15 'Great Vibes Theme',cursive}
+  html[data-theme='motel'] [data-look] .app-box{background:radial-gradient(80% 64px at 50% 0,rgba(255,203,122,.2),transparent),rgb(var(--c-card))}
+  html[data-theme='motel'].dark [data-look] .app-box{background:radial-gradient(80% 64px at 50% 0,rgba(255,203,122,.13),transparent),var(--look-box)}
+  html[data-theme='motel'] header [data-life-sentence]::after{content:'\2661';content:'\2661' / '';margin-left:4px;font:400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;color:var(--t-mark);text-shadow:0 0 6px var(--t-mark)}
+  /* Frog pond: still rings on the water, round buttons, a heart in the bar */
+  html[data-theme='frog'] body{--rg:color-mix(in srgb,var(--t-title) 20%,transparent);--rh:color-mix(in srgb,var(--t-title) 11%,transparent);background:radial-gradient(circle at 64% 102px,transparent 0 11px,var(--rg) 12px 14px,transparent 15px 23px,var(--rh) 24px 26px,transparent 27px),radial-gradient(circle at 12% 980px,transparent 0 30px,var(--rg) 31px 33px,transparent 34px 62px,var(--rh) 63px 65px,transparent 66px),rgb(var(--c-paper))}
+  html[data-theme='frog'].dark body{background-color:rgb(var(--c-night))}
+  html[data-theme='frog'] header [data-life-sentence]::after{content:'\2661';content:'\2661' / '';margin-left:4px;font:400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;color:var(--t-mark)}
+  /* Dream island: chunky pixel edges, a flat banded shoreline by day, a faint screen grid at night */
+  html[data-theme='island'][data-edge] [data-look] .app-box{--pe:#857a4e;border-radius:0;box-shadow:0 -3px 0 var(--pe),0 3px 0 var(--pe),-3px 0 0 var(--pe),3px 0 0 var(--pe)}
+  html[data-theme='island'][data-edge].dark [data-look] .app-box{--pe:#4f7a1c}
+  html[data-theme='island'] main button{border-radius:0}
+  html[data-theme='island']:not(.dark) header{box-shadow:0 6px 0 #5fb3c4,0 11px 0 #8fd0d3,0 15px 0 #c6e6d6,0 18px 0 #fff6d6}
+  html[data-theme='island']:not(.dark) main{padding-top:26px}
+  html[data-theme='island'].dark body{background:repeating-linear-gradient(0deg,rgba(48,98,48,.28) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(48,98,48,.28) 0 1px,transparent 1px 4px),rgb(var(--c-night))}
+  html[data-theme='island'] header [data-life-sentence]::after{content:'\2661\2661';content:'\2661\2661' / '';margin-left:6px;letter-spacing:2px;font:400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;color:rgb(var(--t-bar-text))}
 }
 
 @property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }

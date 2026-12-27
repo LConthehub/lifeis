@@ -10,6 +10,7 @@ import RecipeFile from '../components/RecipeFile';
 import MealBoardPaste from '../components/MealBoardPaste';
 import RecipeBook from '../components/RecipeBook';
 import RecipeCooked from '../components/RecipeCooked';
+import NutritionBox from '../components/NutritionBox';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { RecipePrep } from '../components/PrepSteps';
@@ -578,6 +579,7 @@ export function RecipePage() {
       </div>
       <RecipeCooked recipe={r} servings={servings === '' ? r.servings : Number(servings)} onChanged={load} />
       <RecipePrep recipeId={r.id} />
+      <NutritionBox recipe={r} adult={adult} />
       {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Nutrition')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
       {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={r.notes} /></p></section>}
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">

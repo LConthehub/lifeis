@@ -10,9 +10,9 @@ This works on a Life Is you run yourself, in a browser or in the phone app signe
 
 ## What it sends
 
-Life Is signs in to your mail provider from your own computer, with the address and password you give it. It reads your inbox as you look. Nothing goes anywhere else. Life Is does not keep your mail: each message is read from your provider when you open it.
+Life Is signs in to your mail provider from your own server, with the address and password you give it. It reads your inbox as you look. Nothing goes anywhere else. Life Is does not keep your mail: each message is read from your provider when you open it.
 
-The password is stored locked on your computer. If you remove the account, Life Is forgets the password.
+The password is stored locked on your server. If you remove the account, Life Is forgets the password.
 
 ## Add an account
 

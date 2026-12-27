@@ -3241,6 +3241,175 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
     ],
   },
+  {
+    number: 145,
+    name: 'nutrition from ingredients: which USDA food, label or recipe each of your foods is, and foods left out of a recipe',
+    statements: [
+      // The person's own match for one of their foods, used by every recipe: a food in the USDA table that ships with
+      // Life Is (nutrition.ts); numbers typed from its label (label, JSON: one serving and its numbers); one of the
+      // household's recipes (recipe_id, with how much the whole recipe makes); or none (all empty: "none of these",
+      // the food is not counted). Foods with no row use a recipe of the same name, the checked list or a guess.
+      // One row per food.
+      `CREATE TABLE food_nutrition (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL UNIQUE REFERENCES ingredients(id) ON DELETE CASCADE,
+        usda_id INTEGER,
+        recipe_id INTEGER REFERENCES recipes(id) ON DELETE CASCADE,
+        label TEXT,
+        makes_quantity REAL,
+        makes_unit TEXT,
+        updated_at TEXT NOT NULL
+      )`,
+      // A food left out of one recipe's numbers: frying oil, a brine, a marinade that mostly stays in the bowl.
+      `CREATE TABLE recipe_nutrition_skips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        UNIQUE (recipe_id, ingredient_id)
+      )`,
+    ],
+  },
+  {
+    number: 146,
+    name: 'chores that take turns',
+    statements: [
+      // The people a chore goes round, in order, as JSON: ["m3", "u5"] (m = a household member, u = a sign-in). Null: no turns.
+      // Whose turn it is now is the job's own assigned_member or assigned_to; it moves to the next one only when the chore is done.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turns TEXT`,
+    ],
+  },
+  {
+    number: 147,
+    name: 'job planner: a spec on a project step, the upkeep job a project is done for, and saved job templates',
+    statements: [
+      // A step's spec, kept beside its words: "25 ft-lb", "5 qt 0W-20", "1/4 in gap". Null: none.
+      `ALTER TABLE project_steps ADD COLUMN spec TEXT`,
+      // The upkeep job this project does (an oil change on the car). Finishing the job logs it there and sets when it is
+      // due again. Null: a project for its own sake. A plain number, not a foreign key, so the upgrade tests can take the
+      // column off again; a job that is gone simply reads as none (projects.ts joins it with the owner's own jobs).
+      `ALTER TABLE projects ADD COLUMN job_id INTEGER`,
+      // A job saved to do again: its steps (JSON: [{ "text", "spec" }]) and what it uses (JSON: [{ "label", "quantity",
+      // "unit", "note" }]), by name only, so a template never points at a thing that may be gone.
+      `CREATE TABLE project_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        activity TEXT,
+        steps TEXT NOT NULL,
+        uses TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_project_templates_owner ON project_templates(owner_id)`,
+    ],
+  },
+  {
+    number: 148,
+    name: 'the house wishlist: what the household wants for the house',
+    statements: [
+      // Its own table, apart from gift wishes (wishlist_items), so a hidden gift can never show here. `added_by` is who put it
+      // on (a kid's go in as the adult's who made their sign-in, `owner_id`). `item_id` is the thing it became once bought.
+      // Both are plain numbers: one that is gone simply reads as none.
+      `CREATE TABLE house_wishes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        added_by INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        cents INTEGER,
+        store TEXT,
+        link TEXT,
+        note TEXT,
+        bought_on TEXT,
+        item_id INTEGER,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_house_wishes_owner ON house_wishes(owner_id)`,
+    ],
+  },
+  {
+    number: 149,
+    name: "what's new: everyone already here has not seen the first note",
+    statements: [
+      // No new table: one of the person's settings (whatsNew.ts). A sign-in made after this has none, and so counts as new.
+      `INSERT OR IGNORE INTO user_settings (user_id, key, value) SELECT id, 'whats_new', 'before' FROM users`,
+    ],
+  },
+  {
+    number: 150,
+    name: 'chores that take turns: whose turn each time finished, and since when the turn is theirs',
+    statements: [
+      // Both are explained at the top of turnKeys.ts. Every time done before this gets '' (settled): it is not known whose turn it was.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turn_from TEXT`,
+      `ALTER TABLE upkeep_done ADD COLUMN turn_of TEXT DEFAULT ''`,
+    ],
+  },
+  {
+    number: 151,
+    name: 'day counts: how long since a day, or until one',
+    statements: [
+      // A name and a day (dayCounters.ts). `just_me` starts at 1: only its maker sees it until they share it. `day_before` is the day
+      // it had before "Again today", kept for Undo.
+      `CREATE TABLE day_counters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        day TEXT NOT NULL,
+        day_before TEXT,
+        just_me INTEGER NOT NULL DEFAULT 1 CHECK(just_me IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_day_counters_owner ON day_counters(owner_id)`,
+    ],
+  },
+  {
+    number: 152,
+    name: 'meters: what the power, water and gas meters at home say',
+    statements: [
+      // Apart from Upkeep's `readings`, which belong to a car or a job. `unit` is a short key ("kwh", "gal"; meters.ts has the list).
+      `CREATE TABLE meters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_meters_owner ON meters(owner_id)`,
+      // Why a reading is lower than the one before: `restart` is "rolled" (the dial went past its highest number; `top` is one past that
+      // number) or "replaced" (a new meter). Null for every other reading. Use is worked out, never kept.
+      `CREATE TABLE meter_readings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        meter_id INTEGER NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        value REAL NOT NULL,
+        restart TEXT,
+        top REAL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_meter_readings_meter ON meter_readings(meter_id, day)`,
+      // The jump in use a person has said they've seen: the day of the newest reading when they said it.
+      `CREATE TABLE meter_seen (
+        meter_id INTEGER NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        seen_to TEXT NOT NULL,
+        PRIMARY KEY (meter_id, user_id)
+      )`,
+    ],
+  },
+  {
+    number: 153,
+    name: "the owner's manual picked for a thing, from the Internet Archive",
+    statements: [
+      // One link for each thing: the Archive's own name for the manual (the address is made from it, thingManual.ts) and its title.
+      `CREATE TABLE item_manuals (
+        item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+        archive_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

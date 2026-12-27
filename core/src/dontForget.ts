@@ -2,13 +2,14 @@
  * "Don't forget": at most three quiet things on the front page for one person.
  *
  * Nothing about the things themselves is kept here. Each line is read from where it lives (the pantry, projects,
- * bills and chores) and links back there. All that is saved is what the person pushed away: "Later" hides a line
+ * bills, chores and meters) and links back there. All that is saved is what the person pushed away: "Later" hides a line
  * for a week, "Not now" hides it until the thing changes (or 30 days). The card never counts what is late and
  * says nothing when nothing qualifies.
  */
 import type { Db } from './db.ts';
 import { kitchen } from './kitchen.ts';
 import { shown as shownName } from './displayName.ts';
+import { meterJumps, meters, roundUse, UNIT_WORDS } from './meters.ts';
 import { Problem } from './problem.ts';
 import { addDays, dayNumber, todayOf, type Clock } from './small.ts';
 import { upkeep, type EveryUnit } from './upkeep.ts';
@@ -20,7 +21,7 @@ const AI_REMOVED_DAYS = 7;
 const GAP_DAYS: Record<EveryUnit, number> = { day: 1, week: 7, month: 30, year: 365 };
 
 export type Line = {
-  /** pantry-12, project-3, job-5, bill-8: what the person's Later and Not now are kept against. */
+  /** pantry-12, project-3, job-5, bill-8, meter-2: what the person's Later and Not now are kept against. */
   key: string;
   text: string;
   /** The same words in two parts, for showing the name over what there is to say about it. */
@@ -44,6 +45,11 @@ export function span(days: number): string {
   if (days < 60) return `${Math.floor(days / 7)} weeks`;
   return `${Math.floor(days / 30)} months`;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec 3", with the year only when it is not this one. */
+const shortDay = (day: string, today: string) =>
+  `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}${day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${day.slice(0, 4)}`}`;
 
 export function dontForget(db: Db, owner: number, clock: Clock = () => new Date()) {
   const today = () => todayOf(clock);
@@ -74,6 +80,12 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
       const left = item.days_left;
       const when = left < 0 ? 'past its use-by date' : left === 0 ? 'use by today' : left === 1 ? 'use by tomorrow' : `use within ${left} days`;
       found.push({ key: `pantry-${item.id}`, name: item.name, note: when, to: '/pantry', job_id: null, score: left, sig: item.expires_on ?? '', on: pantryCards });
+    }
+
+    // A meter whose use has jumped (the rule is in meters.ts). One question, however many meters there are.
+    for (const { id, name, unit, jump } of await meterJumps(db, owner, day)) {
+      const note = `about ${roundUse(jump.per_day)} ${UNIT_WORDS[unit]} a day since ${shortDay(jump.since, day)}, usually ${roundUse(jump.usual)}`;
+      found.push({ key: `meter-${id}`, name, note, to: `/manual/meters/${id}`, job_id: null, score: 1.5, sig: jump.since, on: [] });
     }
 
     // A project of theirs left alone for two weeks or more.
@@ -133,6 +145,11 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
       if (action !== 'later' && action !== 'notnow') throw new Problem(400, 'Choose Later or Not now');
       const found = (await candidates()).find((c) => c.key === key);
       if (!found) throw new Problem(404, "That reminder isn't here anymore. It may have been deleted.");
+      // A jump in use that was seen stays away for as long as it lasts, here and on the meter's page.
+      if (action === 'notnow' && key.startsWith('meter-')) {
+        await meters(db, owner, clock).seen(Number(key.slice('meter-'.length)));
+        return this.lines(shown);
+      }
       await db.run(
         `INSERT INTO dont_forget_hidden (user_id, key, until, sig) VALUES (?, ?, ?, ?)
          ON CONFLICT(user_id, key) DO UPDATE SET until = excluded.until, sig = excluded.sig`,

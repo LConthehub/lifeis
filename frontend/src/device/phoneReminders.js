@@ -10,7 +10,7 @@
  * Every notification this phone shows is made in this file, and every one takes its words from phoneWords.js, which
  * says only how many things are due unless the person chose "Say what each thing is" (settings.say.phone, off by
  * default). The ones made here: the morning (this one and seven ahead), prep steps, routine times and cooking
- * timers. Nothing else on the phone schedules a notification. The Android channel is the plugin's own, named "Default".
+ * timers. The one other notice is the cooking card on an Android Lock Screen (cookCard.js), which has its own switch. The Android channel is the plugin's own, named "Default".
  *
  * Every one but a cooking timer carries one button, "Later" (action type LATER_TYPE): pressing it, on the lock screen or
  * on a paired watch, shows the same words again an hour on. The button briefly opens the app (the "foreground" option),
@@ -189,6 +189,13 @@ export function followReminderTaps(go) {
     else go(notification.extra?.url || '/');
   });
   registerButtons();
+}
+
+/** Whether the phone lets Life Is show notices. With `ask`, the phone asks the person first if it has not yet. */
+export async function mayNotify(ask = false) {
+  let allowed = (await LocalNotifications.checkPermissions()).display;
+  if (ask && allowed !== 'granted') allowed = (await LocalNotifications.requestPermissions()).display;
+  return allowed === 'granted';
 }
 
 // A cooking timer on a phone that keeps everything on the phone: its end is handed to the phone to show, so it goes
