@@ -90,13 +90,13 @@ heading: Get Life Is
 intro: Free to try. The kitchen by hand stays free for good, with no ads and no subscription.
 android: Android
 android soon: Coming soon to Google Play.
-android ready: Free to try on Google Play.
+android ready: Now available on Google Play.
 android button: Get it on Google Play
 android address: https://play.google.com/store/apps/details?id=living.lifeis.app
 android open: yes
 iphone: iPhone and iPad
 iphone soon: Coming to the App Store.
-iphone ready: Free to try on the App Store.
+iphone ready: Now available on the App Store.
 iphone button: Get it on the App Store
 iphone address: https://apps.apple.com/us/app/life-is-home-family/id6847880093
 iphone open: yes
