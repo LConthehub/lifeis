@@ -96,13 +96,17 @@ export default function Search({ user }) {
   }, [open]);
   return (
     <>
+      {/* The button is 44px to tap. On a phone its pill stays 36px wide and the button reaches 4px into the gap on each side,
+          so the bar keeps room for the longest section word at 320px. */}
       <button type="button" onClick={() => setOpen(true)} aria-label={t('Search everything in Life Is')}
-        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
-          <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
-        </svg>
-        <span className="hidden lg:inline">{t('Search…')}</span>
-        <kbd className="hidden rounded bg-white/10 px-1.5 font-sans text-[11px] text-white lg:inline">/</kbd>
+        className="group -mx-1 flex min-h-11 min-w-11 items-center justify-center text-left text-sm text-white/90 sm:mx-0">
+        <span className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 group-hover:bg-white/20 sm:px-3">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
+          </svg>
+          <span className="hidden lg:inline">{t('Search…')}</span>
+          <kbd className="hidden rounded bg-white/10 px-1.5 font-sans text-[11px] text-white lg:inline">/</kbd>
+        </span>
       </button>
       {open && <SearchWindow user={user} onClose={() => setOpen(false)} />}
     </>
