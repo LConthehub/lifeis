@@ -111,7 +111,7 @@ await context.addInitScript(() => {
 });
 const card = () => page.evaluate(() => window.cards[window.cards.length - 1] ?? null);
 const lock = page.locator('input[name=cook-lock-on]');
-const openRows = async () => { await page.goto(base + '/settings/connections#watch'); await page.reload(); await wait(1500); if (!(await box.isVisible())) { await row.getByRole('button').first().click(); await wait(500); } };
+const openRows = async () => { await page.goto(base + '/settings/connections#watch'); await page.reload(); await wait(1500); if (!(await box.isVisible())) { await row.getByRole('button').first().click(); await wait(500); } if (!(await lock.isVisible())) { await page.locator('[data-cook-lock-setting]').getByRole('button').first().click(); await wait(500); } };
 const startSoup = async () => { await page.goto(`${base}/recipes/${soup.id}`); await wait(900); await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200); };
 await openRows();
 check('both rows are there, and neither says Apple or iPhone', (await page.locator('[data-cook-lock-setting]').count()) === 1 && !/apple|iphone/i.test(await row.innerText() + await page.locator('[data-cook-lock-setting]').innerText()));

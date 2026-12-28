@@ -194,7 +194,8 @@ owner's PC, and the cloud has no Android tools to try them*):
    the file, add a release name and notes, then Next, then Save and publish. The warnings about a missing
    "deobfuscation file" and "debug symbols" are only warnings.
 
-**Version numbers (Dec 26, 2026).** `main` says 1.0.12 (build 13). Google Play's live version is 1.0.9 (10), and
+**Version numbers (Dec 26, 2026).** 1.0.12 for everyone is build 13, from commit `fbabbe4`. This code says build 14: the same
+version with the Android watch link in it, for a test only (Dec 28, 2026). Google Play's live version is 1.0.9 (10), and
 builds 11 and 12 were named for versions that did not go out to everyone. Play refuses a build number it has seen, so
 check Play Console for the last number before you build. The iPhone app takes its version from the same line (see
 "Building the iPhone app"); the App Store's live version is 1.0.11.
