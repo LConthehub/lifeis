@@ -53,7 +53,12 @@ public class LifeIsListen extends Plugin {
     private String wordsSoFar = "";
 
     private boolean hasOwn() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+        try {
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+        } catch (RuntimeException problem) {
+            // A phone whose speech service misbehaves has no voice of its own as far as Life Is can tell. Never close the app over it.
+            return false;
+        }
     }
 
     private Intent asking(PluginCall call) {
@@ -76,7 +81,9 @@ public class LifeIsListen extends Plugin {
     public void hearAvailable(PluginCall call) {
         if (!hasOwn()) { say(call, "no", true); return; }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) { say(call, "yes", false); return; }
-        getBridge().executeOnMainThread(() -> lookUp(call));
+        getBridge().executeOnMainThread(() -> {
+            try { lookUp(call); } catch (RuntimeException problem) { say(call, "no", true); }
+        });
     }
 
     /** Android 13 on: which languages the phone has its voice file for, and which it could fetch. */
@@ -89,22 +96,26 @@ public class LifeIsListen extends Plugin {
             own.checkRecognitionSupport(asking(call), getContext().getMainExecutor(), new RecognitionSupportCallback() {
                 @Override
                 public void onSupportResult(@NonNull RecognitionSupport has) {
-                    own.destroy();
-                    if (holds(has.getInstalledOnDeviceLanguages(), language)) say(call, "yes", true);
-                    else if (holds(has.getSupportedOnDeviceLanguages(), language) || holds(has.getPendingOnDeviceLanguages(), language)) say(call, "download", true);
-                    else say(call, "no", true);
+                    try {
+                        own.destroy();
+                        if (holds(has.getInstalledOnDeviceLanguages(), language)) say(call, "yes", true);
+                        else if (holds(has.getSupportedOnDeviceLanguages(), language) || holds(has.getPendingOnDeviceLanguages(), language)) say(call, "download", true);
+                        else say(call, "no", true);
+                    } catch (RuntimeException problem) {
+                        say(call, "no", true);
+                    }
                 }
 
                 @Override
                 public void onError(int error) {
-                    own.destroy();
+                    try { own.destroy(); } catch (RuntimeException problem) { /* already gone */ }
                     // Some recognizers cannot be asked. The phone has one, so it is tried, as on Android 12.
                     if (error == SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT) say(call, "yes", false);
                     else say(call, "no", true);
                 }
             });
         } catch (RuntimeException problem) {
-            own.destroy();
+            try { own.destroy(); } catch (RuntimeException gone) { /* already gone */ }
             say(call, "no", true);
         }
     }
