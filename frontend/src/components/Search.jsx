@@ -97,7 +97,7 @@ export default function Search({ user }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={t('Search everything in Life Is')}
-        className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
         </svg>
@@ -115,6 +115,9 @@ function SearchWindow({ user, onClose }) {
   useDialogFocus(box);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
+  // The Home lab filter shows only once there is a Home lab link to find.
+  const [hasLab, setHasLab] = useState(false);
+  useEffect(() => { axios.get('/api/home-services').then(({ data }) => setHasLab((data?.services?.length ?? 0) > 0)).catch(() => {}); }, []);
   // The answers on screen are kept with the search they belong to, so "Nothing found" only ever shows for a
   // search that has finished.
   const [found, setFound] = useState({ key: '', results: [] });
@@ -252,7 +255,7 @@ function SearchWindow({ user, onClose }) {
         )}
         {voiceProblem && <p role="status" data-voice-problem className="border-b border-life-100 px-4 py-2 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">{voiceProblem}</p>}
         <div className="flex gap-1 overflow-x-auto border-b border-life-100 px-3 py-2 dark:border-life-700" role="group" aria-label={t('What to search')}>
-          {KINDS.map(([id, label]) => (
+          {KINDS.filter(([id]) => id !== 'service' || hasLab).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setKind(id)} aria-pressed={kind === id}
               className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm ${kind === id ? 'bg-life-600 text-white' : 'text-gray-500 hover:text-gray-800 dark:text-life-200'}`}>{t(label)}</button>
           ))}

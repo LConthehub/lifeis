@@ -227,7 +227,7 @@ export default function Week() {
                         <span className="min-w-0 flex-1 text-sm">
                           {m.recipe_id ? <Link to={`/recipes/${m.recipe_id}`} className="font-medium text-life-800 hover:underline dark:text-life-50">{m.recipe_title}</Link> : <span className="text-gray-800 dark:text-life-50">{m.title}</span>}
                           {m.servings && <span className="text-xs text-gray-500 dark:text-life-300"> · {t('{n} servings', { n: m.servings })}</span>}
-                          {m.recipe_id && numbers[m.recipe_id]?.kcal != null && <span className="block text-xs text-gray-500 dark:text-life-300" data-meal-numbers>{t('{kcal} calories, {protein} g protein a serving', { kcal: numbers[m.recipe_id].kcal, protein: Math.round(numbers[m.recipe_id].protein) })}</span>}
+                          {m.recipe_id && numbers[m.recipe_id]?.kcal != null && <span className="block text-xs text-gray-500 dark:text-life-300" data-meal-numbers>{t('{kcal} calories, {protein} g protein a serving', { kcal: Math.round(numbers[m.recipe_id].kcal).toLocaleString(), protein: Math.round(numbers[m.recipe_id].protein) })}</span>}
                           {m.leftover && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-leftover>· {t('Leftovers')}</span>}
                           {m.cooked_on && <span className="ml-1 text-xs text-life-600 dark:text-life-300">· {m.leftover_id ? t('eaten') : t('cooked')} ✓</span>}
                           {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note><NoteText of={m.note} /></span>}
