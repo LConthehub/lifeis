@@ -124,6 +124,7 @@ import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
+import { startTvSender } from './tvScreen.js';
 
 /** The phone app keeping its own data, and the demo that runs in a browser: no sign-in, so Hide now only covers the screen. */
 const deviceOnly = () => onDevice() || isBrowserDemo;
@@ -453,6 +454,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   useEffect(clearOldCooking, []);
   // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
   useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
+  // The TV screen: only an adult, only after they paired a TV and turned it on in Settings (tvScreen.js). Nothing happens otherwise.
+  useEffect(() => (watchKind === 'adult' ? startTvSender() : undefined), [user.id, watchKind]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.
   useEffect(() => {
     const name = () => {

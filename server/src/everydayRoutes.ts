@@ -29,6 +29,7 @@ import { assistantRoutes } from './assistantRoutes.ts';
 import { twoWeekRoutes } from './twoWeekRoutes.ts';
 import { pausedRoutes } from './pausedRoutes.ts';
 import { tickerRoutes } from './tickerRoutes.ts';
+import { tvScreenRoutes } from './tvScreenRoutes.ts';
 import { privacyRoutes } from './privacyRoutes.ts';
 import { firstStepRoutes } from './firstStepRoutes.ts';
 import { actionRoutes } from './actionRoutes.ts';
@@ -721,6 +722,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...twoWeekRoutes(db),
     ...pausedRoutes(db),
     ...tickerRoutes(db),
+    ...tvScreenRoutes(db),
     ...privacyRoutes(db),
     ...firstStepRoutes(db, options.assistant),
     ...actionRoutes(db),

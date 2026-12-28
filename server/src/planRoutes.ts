@@ -44,6 +44,11 @@ export function planRoutes(db: Db, tools?: PhotoTools): Route[] {
       for (const photo of plan.photos_list) if (photo.source === 'immich') { const p = await mine(c).photo(photo.id); if (p.source === 'immich') linked.add(p.asset_id); }
       return { json: (await library(c).taken(plan.start_day, plan.end_day)).map((photo) => ({ ...photo, linked: linked.has(photo.id) })) };
     }],
+    // Albums the person marks to show on the TV (needs the key's album.read), and a mix of their pictures. Only chosen albums are ever used.
+    ['GET', /^\/api\/photos\/albums$/, async (c) => ({ json: { albums: await library(c).albums(), chosen: await library(c).tvAlbums() } })],
+    ['PUT', /^\/api\/photos\/tv-albums$/, async (c) => ({ json: { chosen: await library(c).chooseTvAlbums(read.texts(c.body, 'ids')) } })],
+    ['GET', /^\/api\/tv-screen\/photos$/, async (c) => ({ json: { ids: await library(c).tvPhotos(10) } })],
+    ['GET', /^\/api\/photos\/preview$/, async (c) => picture(await library(c).picture(c.query.get('id') ?? '', 'preview'), 3_600)],
     ['GET', /^\/api\/photos\/thumb$/, async (c) => picture(await library(c).picture(c.query.get('id') ?? '', 'thumbnail'), 86_400)],
     ['POST', at('/:id/photos/linked'), async (c) => {
       const ids = read.texts(c.body, 'ids');
