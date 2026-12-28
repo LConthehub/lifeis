@@ -59,6 +59,8 @@ dependencies {
     implementation 'com.android.billingclient:billing:8.3.0'
     // Google Play's own rating box (LifeIsReview.java). Nothing else.
     implementation 'com.google.android.play:review:2.0.2'
+    // Google's link to a watch paired with this phone (LifeIsWatch.java; the watch app is in ../wear).
+    implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

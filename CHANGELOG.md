@@ -4,6 +4,11 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- An app for Android watches (Wear OS 3 and later, such as a Pixel Watch): the grocery list, and the step you are cooking with
+  **Next step**, **Back** and its timer. Off until **Android watch** is turned on in Settings.
+
 ## [0.4.0] - 2026-12-26
 
 The phone apps with these changes are version 1.0.12. The Home Assistant integration is version 0.4.0 too.

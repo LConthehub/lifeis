@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Watch" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/page</item>
+    </style>
+    <!-- The classic theme's, until the phone sends the colors of the one picked in Settings. -->
+    <color name="page">#2a190d</color>
+</resources>
