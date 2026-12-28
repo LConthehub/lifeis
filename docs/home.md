@@ -85,6 +85,7 @@ intro: Recipes (up to 25), meal plans, groceries and your pantry are free for go
 ## get
 <!-- Where to get the app. The same words are on lifeis.living/get, the page the flyers' QR codes open.
      "open: yes" shows a button to the store. "open: no" shows the "soon" words and no button.
+     To count App Store installs by place, add a line "iphone token: 123456" (digits only, the provider token from App Store Connect > Analytics > Campaigns). Until it is there, only Google Play is tagged.
      Google Play: change "android open" to yes on the day the app is live for everyone, then rebuild. -->
 heading: Get Life Is
 intro: Get started free. Recipes, meal plans, groceries and your pantry are yours for good. No ads, no subscription.
