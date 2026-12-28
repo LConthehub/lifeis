@@ -54,7 +54,9 @@ const box = page.locator('input[name=watch-on]');
 if (!(await box.isVisible())) { await row.getByRole('button').first().click(); await wait(500); }
 const says = await row.innerText();
 check('Settings calls it Android watch and says what is copied and how', /Turn on Android watch/.test(says) && /your grocery list, the recipe you are cooking/.test(says) && /Google's link/.test(says) && /Wear OS 3/.test(says), says);
-check('and says nothing of an iPhone, an Apple Watch or a Lock Screen', !/apple|iphone|lock screen/i.test(says) && (await page.locator('[data-cook-lock-setting]').count()) === 0, says);
+check('and says nothing of an iPhone, an Apple Watch or a Lock Screen', !/apple|iphone|lock screen/i.test(says), says);
+// The phone's own Lock Screen card is its own setting on Android now, apart from the watch.
+check('the Lock Screen is its own setting, not a part of the watch row', (await page.locator('[data-cook-lock-setting]').count()) === 1 && (await row.locator('[data-cook-lock-setting]').count()) === 0);
 check('the switch is off to begin with, and the row fits a phone', !(await box.isChecked()) && await page.evaluate(() => document.documentElement.scrollWidth <= 375));
 await page.screenshot({ path: `${shots}/android-watch-switch.png` });
 await box.click(); await wait(1500);
