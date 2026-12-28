@@ -45,8 +45,8 @@
     y.push('  lifeis:');
     y.push('    image: ' + IMAGE);
     y.push('    ports:');
-    // With a web address, only the small web server faces outward; Life Is itself answers this computer alone.
-    y.push('      - ' + q((reach === 'network' ? '' : '127.0.0.1:') + port + ':8008') + (reach === 'network' ? '        # any device on your home network' : '     # this computer only'));
+    // With a web address, only the small web server faces outward; Life Is itself answers the server alone.
+    y.push('      - ' + q((reach === 'network' ? '' : '127.0.0.1:') + port + ':8008') + (reach === 'network' ? '        # any device on your home network' : '     # this server only'));
     y.push('    volumes:');
     y.push('      - ' + (folders ? q(dataFolder + ':/data') : 'lifeis_data:/data') + '        # your records, encrypted');
     y.push('      - ' + (folders ? q(keysFolder + ':/keys') : 'lifeis_keys:/keys') + '        # the key that opens them, kept apart');
@@ -54,7 +54,7 @@
     y.push('      - SESSION_IDLE_MINUTES=' + idle + (idle === 0 ? '        # never signs out by itself' : '       # signs out after this long unused'));
     if (media) {
       y.push('    extra_hosts:');
-      y.push('      - "host.docker.internal:host-gateway"     # so a Jellyfin or Immich on this same computer can be reached');
+      y.push('      - "host.docker.internal:host-gateway"     # so a Jellyfin or Immich on this same server can be reached');
     }
     y.push('    restart: unless-stopped');
     if (web) {
@@ -83,8 +83,8 @@
     list.push('Save the file above as <code>docker-compose.yml</code> in your Life Is folder.');
     if (store === 'folders' && !folders) list.push('<strong>Fill in both folders above</strong>, or choose "Kept by Docker". Until then the file keeps your records with Docker.');
     list.push('Open a terminal in that folder and run <code class="cmd" data-what="command">docker compose up -d</code>. The first start downloads Life Is, which takes a few minutes.');
-    list.push('On this computer, open <a href="http://localhost:' + port + '">http://localhost:' + port + '</a> and make your account. The first account is the admin.');
-    if (reach === 'network') list.push('From a phone or tablet at home, open <code>http://</code> this computer\'s address <code>:' + port + '</code>. The camera will not scan there: browsers only allow it over https.');
+    list.push('On the server, open <a href="http://localhost:' + port + '">http://localhost:' + port + '</a> and make your account. The first account is the admin.');
+    if (reach === 'network') list.push('From a phone or tablet at home, open <code>http://</code> the server\'s address <code>:' + port + '</code>. The camera will not scan there: browsers only allow it over https.');
     if (web) list.push('Then open <a href="https://' + web + '">https://' + web + '</a> from anywhere. The first visit can take a minute while the certificate is fetched.');
     steps.innerHTML = list.map(function (s) { return '<li>' + s + '</li>'; }).join('');
     if (window.lifeisCopy) window.lifeisCopy.enhance(steps);
@@ -114,4 +114,6 @@
   var note = document.getElementById('no-script');
   if (note) note.hidden = true;
   build();
+  // This part's heading said "computer" until Dec 26, 2026. A link to its old address still opens it.
+  if (location.hash === '#run-it-on-your-own-computer') location.replace('#run-it-on-your-own-server');
 })();

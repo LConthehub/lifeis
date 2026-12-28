@@ -10,6 +10,7 @@ import RecipeFile from '../components/RecipeFile';
 import MealBoardPaste from '../components/MealBoardPaste';
 import RecipeBook from '../components/RecipeBook';
 import RecipeCooked from '../components/RecipeCooked';
+import NutritionBox from '../components/NutritionBox';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { RecipePrep } from '../components/PrepSteps';
@@ -100,7 +101,7 @@ export default function Recipes() {
       <BulkBar sel={sel} kind="recipe" list={(rows || []).map((r) => r.id)} noun="recipes" onDone={load} />
       {rows && rows.length === 0 ? (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          {starred && !q && !tag ? t('No starred recipes yet. Open a recipe and use Household or Mine to star it.') : q || tag || starred ? t('Nothing matches.') : t('No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.')}
+          {starred && !q && !tag ? t('No starred recipes yet. Open a recipe and use Go-to for the household or Star for me to star it.') : q || tag || starred ? t('Nothing matches.') : t('No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.')}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -578,6 +579,7 @@ export function RecipePage() {
       </div>
       <RecipeCooked recipe={r} servings={servings === '' ? r.servings : Number(servings)} onChanged={load} />
       <RecipePrep recipeId={r.id} />
+      <NutritionBox recipe={r} adult={adult} />
       {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Nutrition')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
       {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={r.notes} /></p></section>}
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">
@@ -616,8 +618,8 @@ function AddToWeek({ recipe, servings, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="grid grid-cols-3 gap-3">
-        <Field label={t('Day')}><input type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className={inputClass} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2"><Field label={t('Day')}><input type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className={inputClass} /></Field></div>
         <Field label={t('Meal')}>
           <select value={form.meal} onChange={(e) => setForm({ ...form, meal: e.target.value })} className={inputClass}>
             {['breakfast', 'lunch', 'dinner', 'snack'].map((m) => <option key={m} value={m}>{t(m[0].toUpperCase() + m.slice(1))}</option>)}

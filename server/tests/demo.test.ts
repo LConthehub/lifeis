@@ -1,5 +1,5 @@
 /** Demo mode: a made-up household anyone can sign in to, that can't be locked, grown or used to publish. */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -84,6 +84,26 @@ it('the sign-in page is handed the demo sign-in, which opens a household with so
   expect(trips.every((t: { years: unknown[] }) => t.years.length >= 1)).toBe(true);
   expect(trips.filter((t: { latest: { when: string } }) => t.latest.when === 'ahead')).toHaveLength(1);
   expect((await guest.get('/api/auth/status')).json.user).toMatchObject({ username: 'demo', is_admin: false });
+});
+
+it("the demo's kitchen has most of the week's food, each in its spot, and the website's search example is in a box", async () => {
+  const guest = visitor();
+  await guest.post('/api/auth/login', DEMO);
+  const pantry = (await guest.get('/api/kitchen/pantry')).json as { items: { name: string; place: string | null }[]; low: string[] };
+  expect(pantry.items.length).toBeGreaterThanOrEqual(30);
+  // Every food is in the fridge, the freezer or on the shelf, and all three are inside the one Kitchen.
+  expect(pantry.items.filter((p) => !/^Kitchen › (Fridge|Freezer|Pantry shelf)$/.test(p.place ?? ''))).toEqual([]);
+  expect((await guest.get('/api/things/places')).json.filter((p: { name: string }) => p.name === 'Kitchen')).toHaveLength(1);
+  expect(pantry.low).toEqual(expect.arrayContaining(["Duke's mayonnaise"]));
+  // Tonight's dinner is mostly in the house. What is missing is on the grocery list.
+  const recipes = (await guest.get('/api/kitchen/recipes')).json as { id: number; title: string }[];
+  const tacos = recipes.find((r) => r.title === 'Sheet-pan chicken tacos')!;
+  expect((await guest.get(`/api/kitchen/recipes/${tacos.id}/can-make`)).json).toMatchObject({ total: 6, have: 4, missing: ['tortillas', 'lime'] });
+  expect((await guest.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label)).toEqual(expect.arrayContaining(['Limes', 'Tortillas']));
+  // The website's front page tells people what to type in the search. The demo has to find it, in a box.
+  const said = /^intro: Type "([^"]+)"/m.exec(readFileSync(new URL('../../docs/home.md', import.meta.url), 'utf8'))![1]!;
+  const found = (await guest.get(`/api/search?q=${encodeURIComponent(said)}`)).json as { kind: string; place?: string }[];
+  expect(found[0]).toMatchObject({ kind: 'thing', place: expect.stringMatching(/Box/) });
 });
 
 it("the demo family's plans: a yearly dinner with a frozen turkey, Hank's birthday with a hidden gift, and a one-time memorial lunch", async () => {

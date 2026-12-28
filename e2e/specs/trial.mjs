@@ -49,10 +49,10 @@ await firstRun();
 await page.goto(base + '/recipes'); await wait(1200);
 say('the kitchen carries no note about paying', (await page.locator('[data-access]').count()) === 0);
 await page.goto(base + '/projects'); await wait(1200);
-say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /kitchen by hand stays free/.test(await text()) && /\$14\.99, once/.test(await text()));
-// A kitchen tool that is part of the unlock says "the rest of the kitchen", so its line is not read as taking in the tool itself.
+say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /your pantry are yours for good/.test(await text()) && /\$14\.99, once/.test(await text()));
+// A kitchen tool that is part of the unlock says "the kitchen basics", so its line is not read as taking in the tool itself.
 await page.goto(base + '/prices'); await wait(1200);
-say('Prices, a paid kitchen tool, says the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
+say('Prices, a paid kitchen tool, says the kitchen basics are yours for good', (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /kitchen basics are yours for good/.test(await text()) && !/your pantry are yours/.test(await text()));
 await page.goto(base + '/projects'); await wait(1200);
 
 // ---------- a project and its budget ----------
@@ -132,7 +132,7 @@ const moved = await page.evaluate(() => {
 });
 console.log('   (the trial is made to have begun 15 days ago: ' + moved + ')');
 await page.reload(); await wait(2500);
-say('after the trial the project is all still there to read: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'ended' && /Linen, 3 yd/.test(await text()) && /Buttons/.test(await text()) && /Finishing things still works/.test(await text()) && /kitchen by hand stays free/.test(await text()));
+say('after the trial the project is all still there to read: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'ended' && /Linen, 3 yd/.test(await text()) && /Buttons/.test(await text()) && /Finishing things still works/.test(await text()) && /your pantry are yours for good/.test(await text()));
 await page.screenshot({ path: shots + '/app-trial-ended.png', fullPage: true });
 // Finishing stays free: Mark paid on the other line works, and so does setting the project Finished.
 await budget.getByRole('button', { name: 'Mark paid' }).first().click(); await wait(300);
@@ -157,7 +157,7 @@ for (const free of ['/checkups', '/check-in', '/incident-log']) {
   say(free + ' carries no trial note', (await page.locator('[data-access]').count()) === 0 && !/free trial/i.test(await text()));
 }
 await page.goto(base + '/prices'); await wait(1200);
-say('after the trial, Prices says it has ended and the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'ended' && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
+say('after the trial, Prices says it has ended and the kitchen basics are yours for good', (await note().getAttribute('data-access')) === 'ended' && /kitchen basics are yours for good/.test(await text()) && !/your pantry are yours/.test(await text()));
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByRole('button', { name: '+ New' }).click(); await wait(400);
 form = page.getByRole('dialog');
@@ -170,7 +170,7 @@ say('the kitchen still works as before', /Still free soup/.test(await text()));
 // ---------- prep reminders after the trial: not changed, but never stuck on ----------
 await page.goto(chicken); await wait(1500);
 await prep.getByRole('button', { name: 'Change' }).click(); await wait(500);
-say('changing prep reminders after the trial opens the short note', /Setting prep reminders is part of the unlock/.test(await page.locator('[data-paid-note]').innerText()));
+say('changing prep reminders after the trial opens the short note', /Setting prep reminders is part of the unlock/.test(await page.locator('[role=dialog] [data-paid-note]').innerText()));
 await page.keyboard.press('Escape'); await wait(400);
 await page.screenshot({ path: shots + '/trial-prep-ended.png' });
 await page.locator('[data-prep-off]').click(); await wait(900);
@@ -183,7 +183,7 @@ await page.goto(base + '/recipes'); await wait(1200);
 await page.setViewportSize({ width: 375, height: 812 });
 await page.getByText('Still free soup').first().click(); await wait(1200);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
-const gate = page.locator('[data-paid-note]');
+const gate = page.locator('[role=dialog] [data-paid-note]');
 say('cooking mode after the trial opens a short note, not the cooking screen', (await gate.isVisible()) && (await page.locator('[data-cooking]').count()) === 0);
 say('the note says it is part of the unlock, the trial has ended, and nothing is lost', /Cooking mode is part of the unlock\. Your trial has ended\. Everything you entered is still here\./.test(await gate.innerText()) && (await gate.locator('[data-unlock-buttons]').count()) === 1);
 await page.screenshot({ path: shots + '/trial-cooking-note.png' });
@@ -200,17 +200,35 @@ await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('[data-access]').filter({ hasText: 'Unlock' }).first();
 say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /You can still read what you added/.test(await card.innerText()) && /free for good/i.test(await card.innerText()));
 say('and a backup can still be made', await page.getByRole('button', { name: 'Make a backup' }).isVisible());
-// ---------- unlocking from the note itself: cooking mode then opens ----------
+// ---------- what's new after an update, on the phone: a note with a new name is the next release ----------
 await page.setViewportSize({ width: 375, height: 812 });
+await page.goto(base + '/'); await wait(1800);
+say("someone new was never shown what's new", (await page.locator('[data-whats-new]').count()) === 0);
+let renamed = 0;
+await page.route('**/assets/*.js', async (route) => {
+  const answer = await route.fetch(); const code = await answer.text();
+  if (/2027-01/.test(code)) renamed += 1;
+  await route.fulfill({ response: answer, body: code.replaceAll('2027-01', '2099-01') });
+});
+await page.goto(base + '/'); await wait(2500);
+const fresh = page.locator('[data-whats-new]');
+say("after an update what's new shows, and says these are part of the unlock", renamed > 0 && await fresh.isVisible() && /part of the unlock/.test(await fresh.innerText()));
+await page.screenshot({ path: `${shots}/whats-new-phone.png` });
+await fresh.getByRole('button', { name: 'Got it' }).click(); await wait();
+await page.goto(base + '/'); await wait(2000);
+say('and only once', (await fresh.count()) === 0);
+await page.unroute('**/assets/*.js');
+
+// ---------- unlocking from the note itself: cooking mode then opens ----------
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByText('Still free soup').first().click(); await wait(1200);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
-await page.locator('[data-paid-note]').getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(2000);
+await page.locator('[role=dialog] [data-paid-note]').getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(2000);
 say('buying from the note says it went through', /Your purchase went through/.test(await page.locator('[data-unlocked-said]').innerText()));
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByText('Still free soup').first().click(); await wait(1200);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
-say('after Unlock, cooking mode opens', await page.locator('[data-cooking]').isVisible() && (await page.locator('[data-paid-note]').count()) === 0);
+say('after Unlock, cooking mode opens', await page.locator('[data-cooking]').isVisible() && (await page.locator('[role=dialog] [data-paid-note]').count()) === 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();
 /** Now-and-then tools sit behind More: open it (once) before using one. */

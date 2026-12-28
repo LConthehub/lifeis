@@ -60,6 +60,9 @@ check('first open is ready within 10 seconds', opened < 10000, `${(opened / 1000
 check('no sign-in, no setup questions', !(await page.getByRole('dialog').isVisible().catch(() => false)) && !/Sign in|Set up Life Is/.test(home));
 const note = (await page.locator('[data-demo-banner]').innerText()).replace(/\s+/g, ' ');
 check('the demo note says it is made up, in this browser, and how long it lasts', /made up/.test(note) && /your own browser/.test(note) && /goes nowhere/.test(note) && /Start over/.test(note) && /clear your browser/.test(note), note.slice(0, 120));
+const get = page.locator('[data-demo-get]');
+const getBox = await get.boundingBox();
+check('the demo note leads back to the page to get the app, and the button is 44px tall', (await get.getAttribute('href')) === 'https://lifeis.living/get' && getBox.height >= 43.5 && getBox.y + getBox.height < 812, JSON.stringify(getBox));
 check('no trial or unlock note', (await page.locator('[data-access]').count()) === 0 && !/Unlock|trial|Windows code/i.test(home));
 check('the first page does not scroll sideways', (await sideways()) <= 0);
 await page.screenshot({ path: `${shots}/browser-demo-home-375.png` });
@@ -69,9 +72,20 @@ for (const [where, text, shot] of [['#/recipes', 'Leek and potato soup', 'recipe
   await page.goto(demo + where); await wait(1600);
   const body = await main();
   check(`${where} opens with data`, body.includes(text), body.slice(0, 80));
+  check(`${where} has the button to get the app`, await page.locator('[data-demo-get]').isVisible());
   check(`${where} does not scroll sideways`, (await sideways()) <= 0, String(await sideways()));
   await page.screenshot({ path: `${shots}/browser-demo-${shot}-375.png` });
 }
+
+// ---- the pantry is stocked, each food in its spot ----
+await page.goto(demo + '#/pantry'); await wait(1600);
+const spots = await page.locator('[data-spot]').evaluateAll((els) => els.map((el) => el.getAttribute('data-spot')));
+check('the pantry has food in the fridge, the freezer and on the shelf, and none without a spot', spots.length === 3 && ['Fridge', 'Freezer', 'Pantry shelf'].every((s) => spots.includes(s)), spots.join(', '));
+check('the pantry does not scroll sideways', (await sideways()) <= 0, String(await sideways()));
+await page.screenshot({ path: `${shots}/browser-demo-pantry-375.png`, fullPage: true });
+await page.goto(demo + '#/week'); await wait(1600);
+check('the week does not scroll sideways', (await sideways()) <= 0, String(await sideways()));
+await page.screenshot({ path: `${shots}/browser-demo-week-375.png`, fullPage: true });
 
 // ---- a grocery line survives a refresh ----
 await page.goto(demo + '#/groceries'); await wait(1400);
@@ -114,6 +128,16 @@ await page.goto(demo + '#/settings'); await wait(1600);
 const settings = await main();
 check('settings open, with no Unlock or Windows-code screen', settings.length > 100 && !/Unlock Life Is|PC number|Windows code/i.test(settings));
 check('settings do not scroll sideways', (await sideways()) <= 0);
+
+// ---- the search example on the website's front page is found in the demo, in a box ----
+const example = /^intro: Type "([^"]+)"/m.exec(readFileSync(new URL('../../docs/home.md', import.meta.url), 'utf8'))[1];
+await page.goto(demo); await wait(1600);
+await page.getByRole('button', { name: 'Search everything in Life Is' }).click(); await wait(300);
+await page.getByLabel('Search everything', { exact: true }).fill(example); await wait(1500);
+const found = (await page.getByRole('dialog', { name: 'Search' }).innerText()).replace(/\s+/g, ' ');
+check(`the website's search example, "${example}", is found in a box`, found.toLowerCase().includes(example.toLowerCase()) && /Box \d/.test(found), found.slice(0, 200));
+await page.screenshot({ path: `${shots}/browser-demo-search-375.png` });
+await page.keyboard.press('Escape'); await wait(300);
 
 // ---- reaching nowhere ----
 const own = new URL(origin).host;

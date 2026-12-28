@@ -85,8 +85,8 @@ export function saidDate(english) {
   return `${named}, ${words}`;
 }
 
-// A reading with its unit in a sentence the core wrote ("300 miles", "5,000 miles", "12 hours"), the unit said in the chosen language.
-const READING = /^(-?[\d,.]+) (miles?|hours?|cycles?)$/i;
+// A reading with its unit in a sentence the core wrote ("300 miles", "5,000 miles", "12 hours", "320 gallons"), the unit said in the chosen language.
+const READING = /^(-?[\d,.]+) (miles?|hours?|cycles?|gallons|cubic feet|cubic meters|liters|therms)$/i;
 function saidReading(text) {
   const m = typeof text === 'string' ? READING.exec(text) : null;
   if (!m) return text;

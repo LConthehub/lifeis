@@ -31,10 +31,10 @@ await send('POST', '/api/things/upkeep/members', { name: 'Hank' });
 await send('POST', '/api/kitchen/grocery', { label: 'bread' });
 await page.goto(base + '/groceries'); await wait(1500);
 
-// With one person in the household besides me, the sheet offers three places.
+// With one person in the household besides me, the sheet offers four places.
 await page.locator('[data-tag-new]').click(); await wait(600);
 const options = await dialog.locator('[data-tag-where-option]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tag-where-option')));
-say('the sheet offers the buggy, the next trip and a wishlist: ' + JSON.stringify(options), options.join() === 'buggy,next,wish');
+say('the sheet offers the buggy, the next trip, a wishlist and the house wishlist: ' + JSON.stringify(options), options.join() === 'buggy,next,wish,house');
 say('the wishlist choice names the person', /On the wishlist for Hank/.test(await dialog.innerText()));
 await dialog.locator('[data-tag-item]').fill('olive oil');
 await dialog.locator('[data-tag-where-option=next]').click();

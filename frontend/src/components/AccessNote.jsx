@@ -25,22 +25,23 @@ export default function AccessNote({ show, pathname, kitchen = false }) {
   if (!onDevice() || !show || !access || access.state === 'unlocked') return null;
   const days = access.days_left;
   // One 14-day trial for the whole of Life Is, from the first thing added in any covered part. On one of the kitchen's own paid tools,
-  // "the kitchen by hand stays free" was read as taking in that tool too, so there it says "the rest of the kitchen".
+  // the line that names recipes, the week, groceries and the pantry could be read as taking in that tool too, so there it says "the kitchen basics".
+  // The words "the kitchen by hand" and a second "free" in one line are gone (owner, Dec 27, 2026).
   const text = kitchen
     ? (access.state === 'ended'
-      ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The rest of the kitchen stays free.')
+      ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen basics are yours for good.')
       : access.state === 'trial'
-        ? plural(days, 'Free trial: {n} day left. The rest of the kitchen stays free.', 'Free trial: {n} days left. The rest of the kitchen stays free.')
+        ? plural(days, 'Free trial: {n} day left. The kitchen basics are yours for good.', 'Free trial: {n} days left. The kitchen basics are yours for good.')
         : access.asks_first
-          ? t('Free to try for {n} days, once you start the trial. The rest of the kitchen stays free.', { n: access.trial_days })
-          : t('Free to try for {n} days, starting when you first add something. The rest of the kitchen stays free.', { n: access.trial_days }))
+          ? t('Free to try for {n} days, once you start the trial. The kitchen basics are yours for good.', { n: access.trial_days })
+          : t('Free to try for {n} days, starting when you first add something. The kitchen basics are yours for good.', { n: access.trial_days }))
     : access.state === 'ended'
-      ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.')
+      ? t('Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. Recipes, the week, groceries and your pantry are yours for good.')
       : access.state === 'trial'
-        ? plural(days, 'Free trial: {n} day left. The kitchen by hand stays free.', 'Free trial: {n} days left. The kitchen by hand stays free.')
+        ? plural(days, 'Free trial: {n} day left. Recipes, the week, groceries and your pantry are yours for good.', 'Free trial: {n} days left. Recipes, the week, groceries and your pantry are yours for good.')
         : access.asks_first
-          ? t('Free to try for {n} days, once you start the trial. The kitchen by hand stays free.', { n: access.trial_days })
-          : t('Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.', { n: access.trial_days });
+          ? t('Free to try for {n} days, once you start the trial. Recipes, the week, groceries and your pantry are yours for good.', { n: access.trial_days })
+          : t('Free to try for {n} days, starting when you first add something. Recipes, the week, groceries and your pantry are yours for good.', { n: access.trial_days });
   // Only on the screen: on paper it sat on top of every sheet, and pushed a whole-page sheet onto a second page.
   return (
     <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm print:hidden ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>

@@ -12,7 +12,7 @@ import { rich } from './Rich';
 
 // Reading bank accounts through SimpleFIN is offered only on a Life Is the person hosts themselves: in a browser,
 // or in the phone app signed in to it. Never in the phone app keeping everything on the phone. The private
-// address SimpleFIN gives is kept locked on the computer that runs Life Is, and a phone keeping its own data has
+// address SimpleFIN gives is kept locked on the server that runs Life Is, and a phone keeping its own data has
 // no such place; the CSV statement import (under Spending) works there instead.
 const touch = 'min-h-[44px]';
 const dollars = (cents, currency) => (cents == null ? '' : `${(cents / 100).toLocaleString(dateLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`);
@@ -44,8 +44,8 @@ export function BankReadingService() {
       <div className="py-3" data-bank>
         <h3 className="font-medium text-gray-800 dark:text-life-50"><Icon of="bank" /> {t('Read your bank accounts (SimpleFIN)')}</h3>
         <p className="mt-1 text-sm text-gray-600 dark:text-life-100" data-bank-why>
-          {t('This is not offered in the app while it keeps everything on this phone. The private address that SimpleFIN gives you is kept locked on the computer that runs Life Is, and a phone keeping its own data has no such place to hold it.')}
-          {' '}{t('To use it, run Life Is on a computer of your own and sign in to it from this app. Meanwhile, you can still bring in the statement file your bank offers, under Spending.')}
+          {t('This is not offered in the app while it keeps everything on this phone. The private address that SimpleFIN gives you is kept locked on the server that runs Life Is, and a phone keeping its own data has no such place to hold it.')}
+          {' '}{t('To use it, run Life Is on a server of your own and sign in to it from this app. Meanwhile, you can still bring in the statement file your bank offers, under Spending.')}
         </p>
       </div>
     );
@@ -110,7 +110,7 @@ export function BankReadingService() {
         {rich(t("Bring what you spent into Life Is straight from your bank accounts, so you don't type it or download a file. It is read only. It goes through {site}, a service you sign up for yourself at {bridge}; see those pages for what it costs and which banks it reaches."), { site: <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">SimpleFIN</a>, bridge: <a href={s.service.bridge} target="_blank" rel="noreferrer" className="underline">{t('the SimpleFIN Bridge')}</a> })}
         {' '}<span className="font-medium">{t("What it's sent:")}</span> <span data-bank-sends>{sayIt(s.service.sends)}</span>
       </p>
-      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('The private access address SimpleFIN gives is kept locked on this computer. It is never shown again, to you or to this page, and it is not in your downloads.')}</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('The private access address SimpleFIN gives is kept locked on this server. It is never shown again, to you or to this page, and it is not in your downloads.')}</p>
       {!s.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>
       <OnOffBox name="bank-on" label={t('Turn on bank reading')} checked={s.on} disabled={busy} onChange={turn} />
       {!s.on && c && <p className="text-sm text-gray-700 dark:text-life-100" data-bank-kept>{t('Your connection to {host} is kept for later, and nothing is read.', { host: c.host })} <ForgetIt onForget={disconnect} /></p>}

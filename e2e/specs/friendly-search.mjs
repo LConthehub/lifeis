@@ -15,7 +15,7 @@ await page.getByRole('textbox').first().fill('ana');
 await page.locator('input[type=password]').fill(PASS);
 await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await page.waitForTimeout(2000);
 const first = page.getByRole('dialog');
-if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await page.waitForTimeout(1500); }
+if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Skip, show me everything' }).click(); await page.waitForTimeout(1500); }
 
 await page.evaluate(async () => {
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());

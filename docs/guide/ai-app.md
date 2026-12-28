@@ -44,13 +44,28 @@ The page tells you what will be sent, and to whom, before you choose.
 
 The [Meal plan prompt builder](../meal-prompt) writes the request for you. Tap the days, the meals, how many people each meal is for, how much time you have and any food needs. Copy the prompt and paste it into Claude. It needs the meals, recipes and pantry sections checked, and **It may add things** to put the plan on your calendar.
 
+## Add the weekly meal planner to Claude
+
+This is optional. A skill is a page of instructions Claude follows, so you don't have to paste a long request each time. With this one, you can say "plan our dinners this week" and Claude looks at your pantry, your recipes and what is already planned. Then it shows you a plan and a shopping list. It is told to add them only after you say yes.
+
+It needs Kitchen and **It may add things** checked. With Calendar checked too, it can plan something quick for a busy night.
+
+1. Download [the meal planner skill](../skills/life-is-plan-the-week.zip). Leave it as a zip file.
+2. On a computer, open Claude on the web. In its settings, turn on **Create and edit files**. Claude needs that on to use any skill.
+3. In Claude, open **Customize**, then **Skills**, and choose to upload a skill. Pick the zip file. Claude moves its menus around, so it may be under **Plugins** instead.
+4. Start a new chat and ask it to plan your week.
+
+**Tell it about allergies every time.** Your allergy settings in Life Is are not shared with an AI app. Check the labels yourself.
+
+The file holds only instructions, and nothing about you. It gives Claude no more reach than the boxes you checked. To stop using it, remove it in Claude.
+
 ## What it can read
 
 Only the sections you check for that connection, and only what you can see yourself:
 
 - **Kitchen:** the grocery list, the week's meals, the pantry, and recipes. A recipe the household starred as a go-to says so, and the app can list just those, so it can find your staple meals. Your own personal stars are never shown.
 - **Calendar:** events and plans coming up. Meals, chores and project dates show there only when their own section is checked too.
-- **Things:** what you own and where it is.
+- **Things:** what you own and where it is, and the places you keep things in.
 - **Projects:** your projects, with their steps, notes, what they use, what they cost, and the captions of their pictures. Never the pictures. If Things is checked too, it also sees where each thing a project uses is kept.
 - **Lists:** your lists of films, shows, books and music.
 - **Money:** your spending, a month at a time, and your budget for each category. This one carries its own warning on the page.
@@ -70,6 +85,7 @@ Only when you check **It may add things** and also check the section it belongs 
 - A meal on the meal plan (Kitchen). It names the day and the meal (breakfast, lunch, dinner, a snack, any time, or one of your own meal names), and either one of your saved recipes or plain words, like "Tacos". The same meal already planned that day is left alone. Nothing is cooked, and your pantry and grocery list stay as they are.
 - A new recipe (Kitchen), with its ingredients, steps, servings, times, tags and the web address it came from, if it knows them. A recipe with the same name already saved is left alone.
 - A thing you own, with where it is (Things).
+- A place to keep things in (Things): a room, or a spot inside one, such as "Bedroom" and then "Desk". A place you already have is never added twice, whatever its capitals. A thing can only go in a place that exists, so your AI app adds a missing place first. You rename, move or remove a place yourself, in the list of places.
 - A project (Projects), with its steps, what it uses and what it should cost, or more of these on a project you already have. See **Set up a repair** below.
 - A jotting (Jottings).
 - Spending, with the amount, day and what it was for (Money).

@@ -129,7 +129,7 @@ export function AssistantService() {
       {!a.enabled && !form ? null : !form ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
           {a.enabled && (a.source === 'phone'
-            ? <span className="mr-auto">{rich(t("Using this device's own {name}. Nothing leaves the device."), { name: <span className="font-medium">{a.phone?.name}</span> })}</span>
+            ? <span className="mr-auto">{rich(t("Using this device's own {name}. What you ask and what it answers stay on the device."), { name: <span className="font-medium">{a.phone?.name}</span> })}</span>
             : <span className="mr-auto break-all">{a.photo_model
               ? rich(t('Using {model} at {url}; photos read by {photo}'), { model: <span className="font-medium">{a.model || t('the default model')}</span>, url: a.url, photo: <span className="font-medium">{a.photo_model}</span> })
               : rich(t('Using {model} at {url}'), { model: <span className="font-medium">{a.model || t('the default model')}</span>, url: a.url })}</span>)}
@@ -154,7 +154,7 @@ export function AssistantService() {
               <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Where answers come from')}</legend>
               <label className="flex items-start gap-2 text-sm text-gray-800 dark:text-life-50">
                 <input type="radio" name="source" checked={onPhone} onChange={() => setForm({ ...form, source: 'phone' })} className="mt-1" />
-                <span>{t("This device's own {name}", { name: a.phone.name })} <span className="text-xs text-gray-500 dark:text-life-300">{t('- built in, and nothing leaves the device. It is small, so it is given less to look at and keeps its answers simple.')}</span></span>
+                <span>{t("This device's own {name}", { name: a.phone.name })} <span className="text-xs text-gray-500 dark:text-life-300">{t('- built in. What you ask and what it answers stay on the device. It is small, so it is given less to look at and keeps its answers simple.')}</span></span>
               </label>
               <label className="flex items-start gap-2 text-sm text-gray-800 dark:text-life-50">
                 <input type="radio" name="source" checked={!onPhone} onChange={() => setForm({ ...form, source: 'address' })} className="mt-1" />
@@ -427,7 +427,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
   const show = a?.show || 'home';
   if (!a?.enabled || show === 'nowhere' || show === 'hidden') return null;
   const frame = bare ? className : `${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`;
-  const sentNote = a.source === 'phone' ? t("Answered by this device's own {name}; nothing leaves the device.", { name: a.phone?.name }) : a.local ? t('Answered by your own model; nothing leaves home.') : t('Answered by a cloud AI at {host}: what it looks at leaves this computer.', { host: new URL(a.url).hostname });
+  const sentNote = a.source === 'phone' ? t("Answered by this device's own {name}. What you asked and the answer stayed on the device.", { name: a.phone?.name }) : a.local ? t('Answered by your own model; nothing leaves home.') : t('Answered by a cloud AI at {host}: what it looks at leaves this computer.', { host: new URL(a.url).hostname });
   if (a.chat) {
     // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {

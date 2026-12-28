@@ -87,6 +87,8 @@ export default {
   "That place isn't there to put it in": 'Ese lugar no existe para ponerlo ahí.',
   "A place can't be inside itself": 'Un lugar no puede estar dentro de sí mismo.',
   "Places can be {1} deep at most": 'Los lugares pueden tener {1} niveles de profundidad como máximo.',
+  "More than one place fits \"{1}\": {2}. Give the whole place. Nothing was added.": 'Más de un lugar coincide con "{1}": {2}. Escribe el lugar completo. No se agregó nada.',
+  "Two places are called \"{1}\", so a new place cannot be put inside one of them. Rename one in Life Is first. Nothing was added.": 'Dos lugares se llaman "{1}", así que no se puede poner un lugar nuevo dentro de uno de ellos. Primero cambia el nombre de uno en Life Is. No se agregó nada.',
   "One of those fields isn't part of this kind of thing": 'Uno de esos campos no es parte de este tipo de cosa.',
   "That place isn't there anymore": 'Ese lugar ya no existe.',
   "Pick the day it was bought": 'Elige el día en que se compró.',

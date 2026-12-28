@@ -43,7 +43,7 @@ const MARKS = {
 };
 
 /** The few words the server puts beside a line: "dinner", "Was due Nov 17", "Was due Nov 17 · Sam". A name is left as it is. */
-const detailWords = (l) => (l.kind === 'meal' ? t(l.detail) : l.detail.split(' · ').map((part) => (/^(Was due|Past its) /.test(part) ? said(part) : part)).join(' · '));
+const detailWords = (l) => (l.kind === 'meal' ? t(l.detail) : l.detail.split(' · ').map((part) => (/^(Was due|Past its) /.test(part) || part === 'Not done yet' ? said(part) : part)).join(' · '));
 
 /** Flat 70s arcs: four bands, plum to orange, drawn with plain circles. Decoration only. */
 function Arcs({ className = '' }) {

@@ -66,6 +66,48 @@ export const THEMES = {
     dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',
       hue: { life: ['#e67eb6', 0.6], honey: ['#fc4c9c', 0.7], plum: ['#e67eb6', 1], avocado: ['#4b86a6', 0.8], gray: ['#b9a7b8', 1] } },
   },
+  // Five more (owner, Dec 23, 2026), from the same desk. Small words sit right on the page in the app, so Cape Fine and Rust bucket
+  // have a paler light page than on the first sketch.
+  cape: {
+    name: 'Cape Fine', free: false,
+    fonts: { display: '"Righteous Theme"', sans: '"Nunito Variable"' }, corner: 16, shadow: 'none', edge: 'none',
+    light: { page: '#dcebf6', box: '#fcf3e0', line: '#e0d2b4', bar: '#e9dcc0', barText: '#4a2463', mark: '#4a2463', title: '#4a2463', titleShade: '#fbf1dc', head: '#4a2463', headShade: '#e9dcc0', text: '#1c1430', quiet: '#3a2c44', link: '#4a2463', glow: '#ffd38a',
+      hue: { life: ['#4a2463', 0.8], honey: ['#d9572b', 0.8], plum: ['#4a2463', 1], avocado: ['#2f6f9e', 0.8], gray: ['#3a2c44', 1] } },
+    dark: { page: '#1c1430', box: '#2e1f40', line: '#5b3f63', bar: '#5b3f63', barText: '#f7eee6', mark: '#ffcb7a', title: '#ffcb7a', titleShade: '#5b3f63', head: '#ffcb7a', headShade: '#5b3f63', text: '#f7eee6', quiet: '#c7b6c9', link: '#7bafd4', glow: '#ffb15c',
+      hue: { life: ['#5b8fc0', 0.55], honey: ['#ffcb7a', 0.8], plum: ['#c58ad6', 0.8], avocado: ['#7bafd4', 0.8], gray: ['#c7b6c9', 1] } },
+  },
+  ship: {
+    name: 'Rust bucket', free: false,
+    fonts: { display: '"Orbitron Theme"', sans: '"Space Grotesk Theme"' }, corner: 5, shadow: 'none', edge: 'line', wide: true,
+    light: { page: '#e9e6de', box: '#efece4', line: '#b3ab9d', bar: '#8a1c12', barText: '#fff3e4', mark: '#f2b632', title: '#8a1c12', titleShade: '#c9b9a8', head: '#3b3835', headShade: '#c9b9a8', text: '#231f1d', quiet: '#4d4540', link: '#8a1c12', glow: '#e0432a',
+      hue: { life: ['#a3240f', 0.75], honey: ['#c98a1a', 0.9], plum: ['#8a1c12', 0.8], avocado: ['#5a6b3a', 0.7], gray: ['#4d4540', 1] } },
+    dark: { page: '#151110', box: '#231c1a', line: '#4a3a35', bar: '#5e110b', barText: '#ffe9d6', mark: '#f2b632', title: '#ff6a4d', titleShade: '#5e110b', head: '#f2b632', headShade: '#5e110b', text: '#f3e8df', quiet: '#b8a69b', link: '#ffb38a', glow: '#ff5a3c',
+      hue: { life: ['#ea4e33', 0.35], honey: ['#f2b632', 0.9], plum: ['#ff6a4d', 0.8], avocado: ['#a8b860', 0.7], gray: ['#b8a69b', 1] } },
+  },
+  motel: {
+    name: 'Motel dusk', free: false,
+    fonts: { display: '"Bodoni Theme"', sans: '"Jost Theme"' }, corner: 16, shadow: 'glow', edge: 'line',
+    light: { page: '#fbf1dc', box: '#fffaf0', line: '#ead9b6', bar: '#1d2f74', barText: '#fbf1dc', mark: '#ffcb7a', title: '#1d2f74', titleShade: '#ffcb7a', head: '#2b1838', headShade: '#ead9b6', text: '#2b1838', quiet: '#62506d', link: '#4a2463', glow: '#ffcb7a',
+      hue: { life: ['#4a2463', 0.75], honey: ['#b5762a', 0.8], plum: ['#5b3f63', 1], avocado: ['#1d2f74', 0.8], gray: ['#62506d', 1] } },
+    dark: { page: '#1c1430', box: '#261a3d', line: '#3e2e5c', bar: '#17286b', barText: '#fbf1dc', mark: '#ffcb7a', title: '#ffe1ad', titleShade: '#8a4a52', head: '#ffcb7a', headShade: '#5b3f63', text: '#fbf1dc', quiet: '#c9b8d6', link: '#a9cdea', glow: '#ffcb7a',
+      hue: { life: ['#8a5fb0', 0.6], honey: ['#ffcb7a', 0.8], plum: ['#c58ad6', 0.8], avocado: ['#7bafd4', 0.8], gray: ['#c9b8d6', 1] } },
+  },
+  frog: {
+    name: 'Frog pond', free: false,
+    fonts: { display: '"Grandstander Theme"', sans: '"Nunito Variable"' }, corner: 20, shadow: 'none', edge: 'none',
+    light: { page: '#e3f1cf', box: '#fbfff3', line: '#c4dca6', bar: '#23602b', barText: '#f4ffe6', mark: '#ffd447', title: '#23602b', titleShade: '#bfe08f', head: '#1d5f78', headShade: '#c4dca6', text: '#1c2b1a', quiet: '#3d5038', link: '#17506a', glow: '#8fdc4a',
+      hue: { life: ['#23602b', 0.8], honey: ['#c43e0a', 0.9], plum: ['#1d5f78', 0.9], avocado: ['#23602b', 0.9], gray: ['#3d5038', 1] } },
+    dark: { page: '#0c1f1a', box: '#14302a', line: '#2a5145', bar: '#07140f', barText: '#dff7c8', mark: '#8fdc4a', title: '#9be84f', titleShade: '#1f5a2a', head: '#7fd3e6', headShade: '#1f5a2a', text: '#eaf6e0', quiet: '#a5c2a8', link: '#7fd3e6', glow: '#8fdc4a',
+      hue: { life: ['#4fae5a', 0.6], honey: ['#ff8a3c', 0.9], plum: ['#7fd3e6', 0.8], avocado: ['#8fdc4a', 0.9], gray: ['#a5c2a8', 1] } },
+  },
+  island: {
+    name: 'Dream island', free: false,
+    fonts: { display: '"Pixelify Theme"', sans: '"Figtree Theme"' }, corner: 0, shadow: 'none', edge: 'line', wide: true,
+    light: { page: '#f6e7b8', box: '#fffbe9', line: '#dccb94', bar: '#1b6480', barText: '#fffbe9', mark: '#ffe08a', title: '#2a6336', titleShade: '#f2d07e', head: '#1b5a74', headShade: '#dccb94', text: '#2b2a1c', quiet: '#5a5333', link: '#1b5a74', glow: '#f2b84b',
+      hue: { life: ['#1b5a74', 0.75], honey: ['#c98a1a', 0.8], plum: ['#2a6336', 0.9], avocado: ['#2f6b3c', 0.9], gray: ['#5a5333', 1] } },
+    dark: { page: '#0f380f', box: '#0f380f', line: '#306230', bar: '#8bac0f', barText: '#0f380f', mark: '#0f380f', title: '#9bbc0f', titleShade: '#306230', head: '#9bbc0f', headShade: '#306230', text: '#9bbc0f', quiet: '#8bac0f', link: '#9bbc0f', glow: '#8bac0f',
+      hue: { life: ['#5f9a3a', 0.7], honey: ['#9bbc0f', 1], plum: ['#9bbc0f', 0.8], avocado: ['#8bac0f', 0.9], gray: ['#8bac0f', 1] } },
+  },
   // The owner's Southern swamp colors (Dec 16, 2026): magnolia, azalea, blush, Spanish moss, cypress and blackwater by
   // day; swamp night, azalea, dusk, moss, cypress and firefly after dark. Colors only, in the classic fonts and shapes.
   // Where each one goes is chosen for reading: white or blackwater on light azalea is under 4.5 to 1, so light buttons
@@ -151,7 +193,7 @@ function darkBox(theme, p) {
 // ---- The reading check: the pairs the app uses most, on the colors a theme changes outright ----
 export function check(theme) {
   const bad = [], all = [];
-  const say = (mode, what, fg, bg, min, was = Infinity) => { const r = contrast(fg, bg); all.push([mode, what, r]); if (r < min && r < was - 0.05) bad.push(`${theme} ${mode}: ${what} ${fg} on ${bg} is ${r.toFixed(2)} (needs ${min})`); };
+  const say = (mode, what, fg, bg, min, was = Infinity) => { const r = contrast(fg, bg), ok = r >= min || r >= was - 0.05; all.push([mode, what, r, min, was, ok]); if (!ok) bad.push(`${theme} ${mode}: ${what} ${fg} on ${bg} is ${r.toFixed(2)} (needs ${min})`); };
   const L = palette(theme, 'light'), D = palette(theme, 'dark'), t = THEMES[theme];
   // The classic look's own value for the same pair: a pair that was already under the line there is not this theme's doing.
   const K = { paper: CLASSIC.paper, card: CLASSIC.card, night: CLASSIC.night, box: '#4a301b' };

@@ -243,6 +243,10 @@ export async function bringBack(db: Db, person: number, id: number): Promise<{ t
     for (const u of unset) {
       await tx.run(`UPDATE "${u.t}" SET "${u.col}" = ? WHERE rowid = ? AND "${u.col}" IS NULL`, [linkValue(rows, u, now, shapes), u.r]);
     }
+    // A household member who comes back does not take back a chore's turn that has gone on to someone with a sign-in (turnKeys.ts).
+    if (unset.some((u) => u.t === 'upkeep_jobs' && u.col === 'assigned_member')) {
+      await tx.run('UPDATE upkeep_jobs SET assigned_member = NULL WHERE turns IS NOT NULL AND assigned_member IS NOT NULL AND assigned_to IS NOT NULL');
+    }
     for (const t of new Set([...rows.map((k) => k.t), ...unset.map((u) => u.t)])) {
       if ((await tx.all(`PRAGMA foreign_key_check("${t}")`)).length > 0) {
         throw new CannotBringBack(`"${entry.label}" can't come back yet: something it belongs to was deleted too. Bring that back first.`);

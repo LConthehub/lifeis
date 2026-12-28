@@ -546,7 +546,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     try {
       answer = await need()(k.url + path, headers, send ? { method: 'POST', body: send } : undefined);
     } catch {
-      throw new Problem(400, `Couldn't reach ${k.url}. Is the model running? If it's on the computer that runs Life Is in Docker, use host.docker.internal instead of localhost.`);
+      throw new Problem(400, `Couldn't reach ${k.url}. Is the model running? If it's on the server that runs Life Is in Docker, use host.docker.internal instead of localhost.`);
     }
     if (answer.status === 401 || answer.status === 403) throw new Problem(400, "The model's server didn't accept the key");
     if (answer.status >= 400) {

@@ -13,7 +13,8 @@
 import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { LATEST, MIGRATIONS, currentVersion } from './migrations.ts';
 import { Problem } from './problem.ts';
-import { stamp } from './small.ts';
+import { stamp, todayOf } from './small.ts';
+import { leaveTurns } from './turnKeys.ts';
 import { endWaysIn } from './turnOff.ts';
 import { snapshotAccess, endStaleAccess } from './afterRestore.ts';
 
@@ -170,6 +171,7 @@ export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknow
       for (const was of turnedOff) {
         const them = await tx.get<{ id: number }>('SELECT id FROM users WHERE lower(username) = lower(?)', [was.username]);
         if (!them) continue;
+        await leaveTurns(tx, `u${them.id}`, todayOf(clock));
         await endWaysIn(tx, them.id, was.turned_off_at);
         const link = links.find((l) => l.username === was.username);
         if (link) await tx.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'sso_link', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value", [them.id, link.value]);

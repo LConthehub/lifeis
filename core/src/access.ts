@@ -1,7 +1,7 @@
 /**
  * What is free and what the one-time unlock covers, when Life Is keeps everything on the device.
  *
- * Free for good: the kitchen by hand (recipes, up to FREE_RECIPES of them, the week, groceries, the pantry, the allergy check,
+ * Free for good: the everyday kitchen (recipes, up to FREE_RECIPES of them, the week, groceries, the pantry, the allergy check,
  * SNAP tags) and backups. The kitchen's time and money savers (PAID_KITCHEN below) are covered by the unlock, with the same
  * 14 days to try them (owner, Dec 12 and Dec 17, 2026). The recipe limit is not lifted by the trial; recipeLimit.ts keeps it.
  * Covered by the unlock: everything else kept on the device (the house manual, home lab, shopping, cooking, keys and recalls included, shared costs and savings pots too, and routines: making and changing them. Ticking a
@@ -26,7 +26,7 @@ import { ACTION_LIST } from './actions.ts';
 export const TRIAL_DAYS = 14;
 export const PRICE = '$14.99';
 /** The first part of an address (/api/<this>/…) for each part the unlock covers. */
-export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots', 'family-screen'] as const;
+export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots', 'family-screen', 'house-wishlist', 'day-counters', 'meters'] as const;
 
 /**
  * The kitchen's time and money savers, by address: what adds or changes something with them. Finishing with what is already there
@@ -41,6 +41,7 @@ const PAID_KITCHEN: readonly RegExp[] = [
   /^\/api\/kitchen\/pantry\/scan$/,                                             // scan to add
   /^\/api\/kitchen\/pantry\/preserving(\/[0-9]+(\/(seal|next-year))?|\/supplies)?$/, // canning and preserving
   /^\/api\/prep\//,                                                             // prep and thaw reminders
+  /^\/api\/kitchen\/nutrition\//,                                               // nutrition from ingredients
 ];
 const ID = '[0-9]{1,15}';
 const at = (tail: string) => new RegExp(`^/api/${tail.replace(/:id/g, ID)}$`);
@@ -54,8 +55,13 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   // Upkeep jobs, chores, bills and pet care: Done, and taking it back; an allowance marked paid, and taken back.
   { method: 'POST', path: at('things/upkeep/:id/done') },
   { method: 'DELETE', path: at('things/upkeep/done/:id') },
+  // A reading noted without doing the job (the car's miles, a machine's hours): free, as it is only keeping a count (owner, Dec 26, 2026).
+  { method: 'POST', path: at('things/upkeep/:id/reading') },
   { method: 'POST', path: at('things/upkeep/allowance/paid') },
   { method: 'DELETE', path: at('things/upkeep/allowance/paid/:id') },
+  // A day count that happened again today, and taking it back.
+  { method: 'POST', path: at('day-counters/:id/again') },
+  { method: 'DELETE', path: at('day-counters/:id/again') },
   // A landlord's repair marked fixed.
   { method: 'POST', path: at('things/renting/jobs/:id/fixed') },
   // A thing on the donate pile dropped off, and that taken back.
@@ -71,6 +77,8 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   { method: 'POST', path: at('projects/costs/:id/unpay') },
   // A project's step checked off, and unchecked.
   { method: 'PUT', path: at('projects/steps/:id'), only: ['done'] },
+  // A job done for its upkeep job (the job planner): logged there, and the project finished.
+  { method: 'POST', path: at('projects/:id/finish-job') },
   // A book, film or game put back on the shelf, and that taken back.
   { method: 'POST', path: at('media/copies/:id/check-in') },
   { method: 'POST', path: at('media/turns/:id/undo') },
@@ -79,6 +87,8 @@ const FINISHING: readonly { method: string; path: RegExp; only?: readonly string
   // A recall seen to, and taken back.
   { method: 'POST', path: at('recalls/:id/dismiss') },
   { method: 'POST', path: at('recalls/:id/restore') },
+  // A jump in a meter's use, seen.
+  { method: 'POST', path: at('meters/:id/seen') },
   // A coupon used.
   { method: 'POST', path: at('shopping/coupons/:id/use') },
   // The family screen's grocery list: ticking a line.
@@ -180,7 +190,7 @@ export function isPaidPath(path: string): boolean {
   return (PAID_PARTS as readonly string[]).includes(part ?? '');
 }
 
-export const ENDED_MESSAGE = `Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock (${PRICE}, once). The kitchen by hand stays free. Already bought it? Tap "Restore my purchase" in Settings.`;
+export const ENDED_MESSAGE = `Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock (${PRICE}, once). Recipes, the week, groceries and your pantry are yours for good. Already bought it? Tap "Restore my purchase" in Settings.`;
 
 /**
  * What to do with one request: 'go', 'start' (go, and the trial begins now), 'ask' (nothing yet: the person has to

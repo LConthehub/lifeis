@@ -4,6 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { ART } from '../frontend/src/art.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +37,25 @@ copyFileSync(path.join(here, 'site-src', 'lucide-ISC.txt'), path.join(out, 'luci
 copyFileSync(path.join(here, 'site-src', 'meal-prompt.html'), path.join(out, 'meal-prompt.html'));
 // lifeis.living/things-to-ask: requests to copy into an AI app connected to Life Is, each with the boxes it needs.
 copyFileSync(path.join(here, 'site-src', 'things-to-ask.html'), path.join(out, 'things-to-ask.html'));
+// lifeis.living/skills/<name>.zip: each skill in docs/skills, for people who add it to Claude (owner, Dec 23, 2026). Claude wants a
+// zip holding one folder, named like the skill, with SKILL.md in it. Written here plainly (nothing squeezed, a fixed date), so the
+// same words always make the same file.
+const zipOf = (name, data) => {
+  const file = Buffer.from(name), crc = crc32(data), DAY = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  const about = Buffer.alloc(26); // the part both headers share: version, flags, method, time, day, check sum, sizes, name length, extra
+  about.writeUInt16LE(20, 0); about.writeUInt16LE(DAY, 8); about.writeUInt32LE(crc, 10);
+  about.writeUInt32LE(data.length, 14); about.writeUInt32LE(data.length, 18); about.writeUInt16LE(file.length, 22);
+  const local = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), about, file, data]);
+  const central = Buffer.concat([Buffer.from('PK\x01\x02\x14\x00', 'latin1'), about, Buffer.alloc(14), file]);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1'); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(central.length, 12); end.writeUInt32LE(local.length, 16);
+  return Buffer.concat([local, central, end]);
+};
+mkdirSync(path.join(out, 'skills'), { recursive: true });
+for (const name of readdirSync(path.join(here, 'skills'))) {
+  const words = readFileSync(path.join(here, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  writeFileSync(path.join(out, 'skills', `${name}.zip`), zipOf(`${name}/SKILL.md`, Buffer.from(words)));
+}
 
 const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // What a link to a page shows when someone shares it (in a text, on Reddit, in a chat): the page's title, one line
@@ -166,7 +186,7 @@ ${body}
 `;
 
 const policy = readFileSync(path.join(here, 'privacy.md'), 'utf8');
-writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', 'Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself.', 'privacy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
+writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', 'Life Is does not collect anything about you. What you put into it stays on your own device, or on a server you run yourself.', 'privacy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
 // A plain page that sets Life Is next to other apps, each line checked against that app's own site (docs/compare.md).
 const compare = readFileSync(path.join(here, 'compare.md'), 'utf8');
 writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', 'Life Is next to HomeBox, Grocy, Mealie, Cozi, Paprika and others: where the data lives, what each one costs, and who should pick which.', 'compare', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
@@ -220,7 +240,7 @@ const shots = SHOTS.filter(([file]) => {
 });
 const YOURS = cardsOf('yours', 2).map((c) => c.cells);
 const PRICES = cardsOf('price', 2);
-// Where to get the app (## get in home.md): one card each for Android, iPhone and your own computer. A store's button shows
+// Where to get the app (## get in home.md): one card each for Android, iPhone and your own server. A store's button shows
 // only once its "open:" line says yes and its address is a real one; until then the card says it is coming.
 const maybe = (name, key) => homePart(name).keys[key] ?? '';
 const STORES = ['android', 'iphone', 'own'].map((k) => {
@@ -282,7 +302,10 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .bar a { color: #fff; text-decoration: none; font-size: .95rem; opacity: .9; }
   .pill, .button { display: inline-block; border-radius: 999px; text-decoration: none; font-weight: 600; }
   .pill { background: rgba(255,255,255,.2); padding: .3rem .9rem; }
-  .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: 3rem 0 1rem; max-width: 22ch; }
+  /* The first screen: the small tagline, then the dinner line as the big one (owner's words, Dec 23, 2026).
+     Both break into even lines, and the name "Life Is" in the headline never splits over two lines. */
+  .hero .tag { ${DISPLAY} font-size: 1.05rem; font-style: italic; color: #f2ce47; opacity: 1; margin: 2.6rem 0 0; max-width: none; text-wrap: balance; }
+  .hero h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: .5rem 0 1rem; max-width: 24ch; text-wrap: balance; }
   .hero p { font-size: 1.15rem; max-width: 46ch; margin: 0 0 1.6rem; opacity: .95; }
   .button { background: #f6ead0; color: #422a17; padding: .7rem 1.4rem; margin: 0 .5rem .5rem 0; }
   .button.quiet { background: rgba(255,255,255,.18); color: #fff; }
@@ -319,7 +342,8 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
     .bar { flex-wrap: nowrap; gap: 1.1rem; } .bar strong { white-space: nowrap; }
     .bar a { display: inline-flex; align-items: center; min-height: 44px; }
     .bar .wide-only { display: none; }
-    .hero h1 { margin: 1.6rem 0 .8rem; font-size: 2.1rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
+    .hero .tag { margin: 1.3rem 0 0; font-size: 1rem; }
+    .hero h1 { margin: .4rem 0 .8rem; font-size: 1.9rem; } .hero p { font-size: 1.08rem; margin-bottom: 1.3rem; }
     .hero .act { flex-direction: column; } .hero .act .button { text-align: center; }
     .shot.phone { width: min(80%, 20rem); border-radius: 1.6rem; }
   }
@@ -343,7 +367,8 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
     <a class="pill wide-only" href="${DEMO}">${words(say('menu', 'demo'))}</a>
   </div>
   <div class="wrap" style="padding:0">
-    <h1>${words(say('hero', 'heading'))}</h1>
+    <p class="tag">${words(say('hero', 'tagline'))}</p>
+    <h1>${words(say('hero', 'heading')).replace(/Life Is/g, 'Life&nbsp;Is')}</h1>
     <p>${words(say('hero', 'text'))}</p>
     <div class="act">
 ${HERO_STORES.map((st) => `      <a class="button store-${st.key}" href="${st.address}">${safe(st.button)}</a>`).join('\n')}
@@ -413,7 +438,7 @@ ${FOLLOW.length ? `<h2>${words(say('follow', 'heading'))}</h2>\n<p>${words(say('
 
 // ---------- the guides ----------
 
-/** Whether Life Is for your own computer can be downloaded yet. Until it can, the Get started page says so. */
+/** Whether Life Is for your own server can be downloaded yet. Until it can, the Get started page says so. */
 const RELEASED = true;
 const IMAGE = 'ghcr.io/lconthehub/lifeis:latest';
 // The order the guides are listed in.
@@ -422,7 +447,7 @@ const GUIDES = ['getting-started', 'home', 'upkeep', 'licenses', 'garden', 'kitc
 // listed so people who want it find it (owner, Dec 17, 2026). AI still stays off the app's everyday pages.
 const QUIET = [];
 // Pages that were folded into another guide. Each old address stays, as a small page that sends the reader on.
-const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'], install: ['getting-started', 'run-it-on-your-own-computer'] };
+const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'], install: ['getting-started', 'run-it-on-your-own-server'] };
 
 const guideDir = path.join(here, 'guide');
 const guides = GUIDES.filter((slug) => existsSync(path.join(guideDir, `${slug}.md`))).map((slug) => {
@@ -447,17 +472,17 @@ const BUILDER = `<p id="no-script" class="note">This builder needs JavaScript. W
     </div>
   </fieldset>
   <fieldset><legend>Who can open it</legend>
-    <label><input type="radio" name="reach" value="computer" checked> This computer only</label>
+    <label><input type="radio" name="reach" value="computer" checked> This server only</label>
     <label><input type="radio" name="reach" value="network"> Other devices on my home network</label>
     <label><input type="radio" name="reach" value="web"> A web address of its own (https)</label>
     <div data-when="reach=web" hidden>
-      <label class="field">The address, already pointing at this computer <input name="web_address" placeholder="home.example.com" autocomplete="off" inputmode="url"></label>
+      <label class="field">The address, already pointing at your server <input name="web_address" placeholder="home.example.com" autocomplete="off" inputmode="url"></label>
     </div>
   </fieldset>
   <fieldset><legend>The rest</legend>
-    <label class="field">Port on this computer <input name="port" type="number" min="1" max="65535" value="8020"></label>
+    <label class="field">Port on the server <input name="port" type="number" min="1" max="65535" value="8020"></label>
     <label class="field">Sign out after this many minutes unused (0: never) <input name="idle" type="number" min="0" max="1440" value="15"></label>
-    <label><input type="checkbox" name="media"> I run Jellyfin, Emby or Immich on this same computer</label>
+    <label><input type="checkbox" name="media"> I run Jellyfin, Emby or Immich on this same server</label>
   </fieldset>
 </form>
 <h3>Your setup file</h3>
@@ -469,7 +494,7 @@ services:
   lifeis:
     image: ${IMAGE}
     ports:
-      - "127.0.0.1:8020:8008"     # this computer only
+      - "127.0.0.1:8020:8008"     # this server only
     volumes:
       - lifeis_data:/data        # your records, encrypted
       - lifeis_keys:/keys        # the key that opens them, kept apart
@@ -483,8 +508,8 @@ volumes:
 </textarea>
   <p><button type="button" class="copy" id="copy-compose" aria-label="Copy the setup file" hidden>Copy</button> <button type="button" id="download-compose">Download docker-compose.yml</button></p>
 </div>`;
-const STEPS = `<ol id="steps"><li>Save the file above as <code>docker-compose.yml</code> in your Life Is folder.</li><li>Open a terminal in that folder and run <code class="cmd" data-what="command">docker compose up -d</code>.</li><li>On this computer, open <a href="http://localhost:8020">http://localhost:8020</a> and make your account.</li></ol>`;
-const NOT_YET = RELEASED ? '' : `<p class="note"><strong>Not released yet.</strong> Life Is for your own computer comes out with the app. This page already makes the file you will use, so you can see what is involved; it will not start until then. Meanwhile, <a href="${DEMO}">try the demo</a>.</p>`;
+const STEPS = `<ol id="steps"><li>Save the file above as <code>docker-compose.yml</code> in your Life Is folder.</li><li>Open a terminal in that folder and run <code class="cmd" data-what="command">docker compose up -d</code>.</li><li>On the server, open <a href="http://localhost:8020">http://localhost:8020</a> and make your account.</li></ol>`;
+const NOT_YET = RELEASED ? '' : `<p class="note"><strong>Not released yet.</strong> Life Is for your own server comes out with the app. This page already makes the file you will use, so you can see what is involved; it will not start until then. Meanwhile, <a href="${DEMO}">try the demo</a>.</p>`;
 
 const docPage = (guide) => `<!doctype html>
 <html lang="en">
