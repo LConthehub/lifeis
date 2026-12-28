@@ -232,7 +232,8 @@ export function sendToTv() {
       setTvConfig({ sentAt: Date.now(), error: '' });
       return true;
     } catch (err) {
-      setTvConfig({ error: err?.message ?? String(err) });
+      const status = err?.response?.status;
+      setTvConfig({ error: status === 404 ? t('The Life Is server you use does not have the TV screen yet. It needs an update. Phone-only Life Is has it already.') : status === 401 || status === 403 ? t('Sign in to Life Is again, then tap Send now.') : (err?.message ?? String(err)) });
       return false;
     } finally { sending = null; }
   })();
