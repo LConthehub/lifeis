@@ -153,7 +153,9 @@ Pushing to `main` does this by itself. GitHub's "Website" job (`.github/workflow
 
 The store and social links are words in `docs/home.md` (`## get` and `## follow`). The Google Play button stays hidden
 until `android open: yes`; a follow line shows only once it has an https address. lifeis.living/get, the page for
-flyers' QR codes, shows the same cards. `docs/social/README.md` has the steps.
+flyers' QR codes, shows the same cards. A `?from=<place>` on /get is passed to the store buttons as a source tag (a small script, `SOURCE_SCRIPT` in
+`docs/build-site.mjs`): Google Play gets a referrer; the App Store gets a campaign name once `iphone token:` is in `## get`. The site counts nothing.
+`docs/social/README.md` has the steps.
 
 ### The public Docker image (for other people's servers)
 

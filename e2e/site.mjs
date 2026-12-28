@@ -112,6 +112,10 @@ check('the Compare page does not scroll sideways at 375px', await page.evaluate(
 await page.goto(at('get.html')); await page.waitForTimeout(150);
 check('the flyers\' page has the same cards and fits a phone', (await getCards()) === 3 && JSON.stringify(await storeButtons()) === JSON.stringify(homeButtons) && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
 await page.screenshot({ path: path.join(shots, 'site-get-375.png'), fullPage: true });
+// A printed code names its place (?from=sticker): Google Play gets it as a referrer. Missing, odd or too long: no change.
+const playHref = async (q) => { await page.goto(at('get.html') + q); await page.waitForTimeout(100); return page.locator('a[data-store="android"]').getAttribute('href'); };
+const playPlain = await playHref('');
+check('the flyers\' page tags Google Play with the place and leaves the link alone without one', (await playHref('?from=Sticker')).endsWith('&referrer=utm_source%3Dqr%26utm_campaign%3Dsticker') && (await playHref('?from=a%20b%3Cx')) === playPlain && (await playHref('?from=' + 'a'.repeat(41))) === playPlain && (await playHref('?x=1')) === playPlain && !playPlain.includes('referrer'));
 // The skill people add to Claude: the guide links it, and it is a zip with one folder and its SKILL.md.
 await page.goto(at('docs/ai-app.html')); await page.waitForTimeout(150);
 const skillLink = await page.locator('a[href$="life-is-plan-the-week.zip"]').getAttribute('href');
