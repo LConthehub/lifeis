@@ -246,7 +246,8 @@ const maybe = (name, key) => homePart(name).keys[key] ?? '';
 const STORES = ['android', 'iphone', 'own'].map((k) => {
   const address = maybe('get', `${k} address`);
   const live = k === 'own' || (/^yes$/i.test(maybe('get', `${k} open`)) && /^https:\/\/\S+$/.test(address));
-  return { key: k, title: say('get', k), text: live ? say('get', `${k} ready`) : say('get', `${k} soon`), button: live ? say('get', `${k} button`) : '', address: live ? address : '' };
+  const token = (maybe('get', `${k} token`).match(/^\d{1,12}$/) || [''])[0];
+  return { key: k, token, title: say('get', k), text: live ? say('get', `${k} ready`) : say('get', `${k} soon`), button: live ? say('get', `${k} button`) : '', address: live ? address : '' };
 });
 // The store buttons at the top of the front page: only the stores that are open.
 const HERO_STORES = STORES.filter((st) => st.key !== 'own' && st.address);
@@ -254,9 +255,19 @@ const HERO_STORES = STORES.filter((st) => st.key !== 'own' && st.address);
 const PHONE_SHOT = HOME.pictures?.keys['phone picture'];
 // Places to follow Life Is (## follow): only the ones with a real address are shown. The rest wait in home.md.
 const FOLLOW = cardsOf('follow', 3).map((c) => c.cells).filter(([, , address]) => /^https:\/\/\S+$/.test(address));
+// lifeis.living/get?from=sticker: the QR codes name the place they were put. This tags the store buttons with that
+// word so the stores can count installs by place. The site counts nothing and sends nothing: the word travels only
+// if the person taps a store button, and only the store sees it. A missing, odd or too long word changes nothing.
+// Google Play takes it as a referrer; the App Store takes it as a campaign name, with the provider token from home.md.
+const SOURCE_SCRIPT = `<script>
+  (() => { const m = /[?&]from=([a-z0-9_-]{1,40})(?:&|$)/i.exec(location.search); if (!m) return; const from = m[1].toLowerCase();
+    for (const a of document.querySelectorAll('a[data-store]')) {
+      if (a.dataset.store === 'android') a.href += '&referrer=' + encodeURIComponent('utm_source=qr&utm_campaign=' + from);
+      else if (a.dataset.store === 'iphone' && a.dataset.token) a.href += '?pt=' + a.dataset.token + '&ct=' + from + '&mt=8'; } })();
+</script>`;
 /** The cards that say where to get Life Is. `up` leads back to the site's top from a page in a folder. */
 const storeCards = (up = '') => `<div class="stores">
-${STORES.map((st) => `  <div class="card"><h3>${safe(st.title)}</h3><p>${words(st.text)}</p>${st.address ? `<p class="act"><a class="button" href="${/^https:/.test(st.address) ? st.address : up + st.address}">${safe(st.button)}</a></p>` : ''}</div>`).join('\n')}
+${STORES.map((st) => `  <div class="card"><h3>${safe(st.title)}</h3><p>${words(st.text)}</p>${st.address ? `<p class="act"><a class="button"${/^https:/.test(st.address) && st.key !== 'own' ? ` data-store="${st.key}"${st.token ? ` data-token="${st.token}"` : ''}` : ''} href="${/^https:/.test(st.address) ? st.address : up + st.address}">${safe(st.button)}</a></p>` : ''}</div>`).join('\n')}
 </div>`;
 const followList = () => (FOLLOW.length ? `<div class="card list">
 ${FOLLOW.map(([name, text, address]) => `  <p><b><a href="${address}">${safe(name)}</a>.</b> ${words(text)}</p>`).join('\n')}
@@ -425,6 +436,7 @@ writeFileSync(path.join(out, 'get.html'), page(`${say('get', 'heading')}: Meals 
 <h1 class="with-mark"><img src="icon.png" alt="" width="56" height="56"> ${words(say('get', 'heading'))}</h1>
 <p>${words(say('get', 'intro'))}</p>
 ${storeCards()}
+${SOURCE_SCRIPT}
 <p><a href="${DEMO}">${words(say('demo', 'button'))}</a>: ${words(say('demo', 'note'))}</p>
 ${FOLLOW.length ? `<h2>${words(say('follow', 'heading'))}</h2>\n<p>${words(say('follow', 'intro'))}</p>\n${followList()}` : ''}
 <footer><a href="./">Life Is</a> · <a href="docs/">Guides</a> · <a href="privacy">Privacy policy</a> · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>`,

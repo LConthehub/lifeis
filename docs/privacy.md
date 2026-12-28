@@ -186,7 +186,7 @@ Measures, the numbers a person keeps over time, are seen only by that person: th
 
 ## This website
 
-The website at lifeis.living is plain pages. It sets no cookies, has no trackers or ads, and loads nothing from any other site. It is hosted by GitHub Pages. Like any host, GitHub receives the internet address of each visitor and keeps its own records, under GitHub's privacy statement. We do not see those records and do not count visitors.
+The website at lifeis.living is plain pages. It sets no cookies, has no trackers or ads, and loads nothing from any other site. It is hosted by GitHub Pages. Like any host, GitHub receives the internet address of each visitor and keeps its own records, under GitHub's privacy statement. We do not see those records and do not count visitors. Our printed codes open lifeis.living/get with a word for the place, such as "poster". If you tap a store button there, that word goes to the store with your tap, and the store counts installs by place. The site itself sends and keeps nothing.
 
 ## Changes to this policy
 
