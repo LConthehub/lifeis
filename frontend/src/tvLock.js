@@ -44,7 +44,7 @@ export async function unlock(key, body) {
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
-/** What the TV's pairing picture says: "lifeis-tv:192.168.0.244/QEND2BN6". The address and the code, or null if it is something else. */
+/** What the TV's pairing picture says: "lifeis-tv:192.168.0.20/ABCD2345". The address and the code, or null if it is something else. */
 export function parseTvQr(text) {
   const m = /^lifeis-tv:(\d{1,3}(?:\.\d{1,3}){3})\/([A-Z0-9]{8})$/.exec(String(text ?? '').trim());
   return m ? { address: m[1], code: m[2] } : null;

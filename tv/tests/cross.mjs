@@ -66,7 +66,7 @@ check('hello says pairing is closed', (await (await fetch(url('/hello'))).json()
 const options = await fetch(url('/update'), { method: 'OPTIONS' });
 check('a browser check (OPTIONS) is answered with CORS', options.status === 204 && options.headers.get('access-control-allow-origin') === '*');
 check('another address shows nothing (404)', (await fetch(url('/state'))).status === 404);
-check('the TV picture is read', JSON.stringify(parseTvQr('lifeis-tv:192.168.0.244/QEND2BN6')) === JSON.stringify({ address: '192.168.0.244', code: 'QEND2BN6' }));
+check('the TV picture is read', JSON.stringify(parseTvQr('lifeis-tv:192.168.0.20/ABCD2345')) === JSON.stringify({ address: '192.168.0.20', code: 'ABCD2345' }));
 check('another picture is not taken', parseTvQr('https://example.com') === null && parseTvQr('lifeis-tv:8.8.8.8/short') === null);
 java.kill();
 
