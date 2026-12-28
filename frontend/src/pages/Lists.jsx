@@ -132,7 +132,7 @@ export function ListPage() {
       const left = data.left_out ? ` ${plural(data.left_out, '{n} other title was left out: only films go to Letterboxd.', '{n} other titles were left out: only films go to Letterboxd.')}` : '';
       if (data.films === 0) { setFiled(`${t('There is no film on this list, so there is nothing to put in a file for Letterboxd.')}${left}`); return; }
       const { handOver } = await import('../device/handOver.js');
-      await handOver(new TextEncoder().encode(data.csv), data.file_name);
+      if (!(await handOver(new TextEncoder().encode(data.csv), data.file_name))) return;
       setFiled(`${plural(data.films, 'Saved {n} film as {file}.', 'Saved {n} films as {file}.', { file: data.file_name })}${left} ${t('On Letterboxd, use its Import your data page and choose the file.')}`);
     } catch (err) { setError(errorMessage(err, t("That file couldn't be made. Try again."))); }
   };

@@ -60,9 +60,10 @@ export default function AutoBackup() {
     const bytes = await (await auto()).makeAutoBackup();
     const { handOver } = await import('../device/handOver.js');
     const name = dayName(new Date());
-    await handOver(bytes, name);
-    setSaid(t('Made {name}. Keep it wherever you like; without the passphrase it is unreadable.', { name }));
-    await noteCopyMade();
+    if (await handOver(bytes, name)) {
+      setSaid(t('Made {name}. Keep it wherever you like; without the passphrase it is unreadable.', { name }));
+      await noteCopyMade();
+    }
     await load();
   });
   const carry = (on) => run('carry', async () => {

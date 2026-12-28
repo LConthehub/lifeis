@@ -507,10 +507,11 @@ function DeviceBackup() {
       const now = new Date(); // the day it is here, not in Greenwich
       const name = `life-is-backup-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}.lifeis`;
       const { handOver } = await import('../device/handOver.js');
-      await handOver(new Uint8Array(data), name);
-      setDoing(null);
-      setSaid(t('Made {name}. Keep it wherever you like; without the passphrase it is unreadable.', { name }));
-      await noteCopyMade();
+      if (await handOver(new Uint8Array(data), name)) {
+        setDoing(null);
+        setSaid(t('Made {name}. Keep it wherever you like; without the passphrase it is unreadable.', { name }));
+        await noteCopyMade();
+      }
     } catch (err) { setError(errorMessage(err, t("Couldn't make the backup"))); }
     setBusy(false);
   };

@@ -89,6 +89,10 @@ for (const state of ['downloadable', 'unavailable']) {
     v.start = async () => { v.started += 1; return { matches: ['duct tape'] }; };
     v.stop = async () => {};
     window.lifeisTryPhoneVoice = v;
+    // A web view that offers the browser's voice typing. Asking it whether it can run on the device closed the Android app,
+    // so inside the phone apps it is never asked.
+    window.webAsked = 0;
+    window.SpeechRecognition = class { static available() { window.webAsked += 1; return Promise.resolve('available'); } start() {} stop() {} abort() {} };
   });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => check('no page errors in the phone app', false, e.message));
@@ -103,6 +107,7 @@ for (const state of ['downloadable', 'unavailable']) {
   const openSearch = async () => { await p.getByRole('button', { name: 'Search everything in Life Is' }).click(); await p.waitForTimeout(500); };
   await openSearch();
   const mic = p.getByRole('button', { name: 'Search by voice' });
+  check('phone app: opening search never asks the web view about its own voice typing', (await p.evaluate(() => window.webAsked)) === 0);
   check('phone app: the mic shows where the phone has voice typing', await mic.count() === 1);
   check('phone app: no note before it is turned on', await p.locator('[data-voice-note]').count() === 0);
   await mic.click(); await p.waitForTimeout(400);
