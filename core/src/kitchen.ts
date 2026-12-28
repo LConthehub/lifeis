@@ -3100,23 +3100,33 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     },
 
     /** Put each line on the list as if typed, skipping what's on it already. All of them, or none. */
-    async addGroceries(texts: string[]): Promise<{ items: GroceryItem[]; added: number; already: number }> {
+    async addGroceries(texts: string[]): Promise<{ items: GroceryItem[]; added: number; already: number; already_ids: number[] }> {
       if (texts.length > MAX_PASTED_GROCERIES) throw new Problem(400, `That's more than ${MAX_PASTED_GROCERIES} things. Add it in two parts.`);
       const lines = texts.filter((text) => text.trim()).map((text) => groceryLine({ label: text }));
       return atomic(db, async (tx) => {
         const onList = await openOnList(tx);
+        // The line each food is on now, so a caller can tell which lines were already there.
+        const lineOf = new Map((await tx.all<{ id: number; ingredient_id: number }>(
+          `SELECT id, ingredient_id FROM grocery WHERE ${mine()} AND done = 0 AND ingredient_id IS NOT NULL ORDER BY id DESC`)).map((r) => [r.ingredient_id, r.id]));
         let added = 0;
         let already = 0;
         const made: number[] = [];
+        const alreadyIds: number[] = [];
         for (const line of lines) {
           const ingredient = await ingredientId(tx, line.food);
-          if (ingredient !== null && onList.has(ingredient)) { already += 1; continue; }
-          made.push(await putOnList(tx, line, ingredient));
-          if (ingredient !== null) onList.add(ingredient);
+          if (ingredient !== null && onList.has(ingredient)) {
+            already += 1;
+            const there = lineOf.get(ingredient);
+            if (there !== undefined) alreadyIds.push(there);
+            continue;
+          }
+          const id = await putOnList(tx, line, ingredient);
+          made.push(id);
+          if (ingredient !== null) { onList.add(ingredient); lineOf.set(ingredient, id); }
           added += 1;
         }
         await markForMeals(tx, made);
-        return { items: await groceryRows(tx), added, already };
+        return { items: await groceryRows(tx), added, already, already_ids: alreadyIds };
       });
     },
 

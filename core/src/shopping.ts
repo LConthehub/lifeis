@@ -707,6 +707,15 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       return summary();
     },
 
+    /** Move several lines to one store for this trip, in one go. The store joins your list when it is new. */
+    async moveLines(groceryIds: number[], store: string): Promise<void> {
+      const name = clean(store, 100);
+      if (!name) throw new Problem(400, 'Give the store a name');
+      await joinStores(name);
+      const listed = await storeNamed(db, name);
+      for (const id of groceryIds) await db.run(`UPDATE grocery SET store = ? WHERE id = ? AND ${mine()}`, [listed?.name ?? name, id]);
+    },
+
     // ---------- stores ----------
 
     /** Your stores, with how many prices were seen at each. */
