@@ -23,6 +23,8 @@ it('keeps the kitchen and backups free, whatever the trial says', () => {
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   expect(decide(ended, 'POST', '/api/kitchen/recipes')).toBe('go');
   expect(decide(ended, 'POST', '/api/device/backup')).toBe('go');
+  // Noting a reading (miles, hours) stays free after the trial.
+  expect(decide(ended, 'POST', '/api/things/upkeep/4/reading')).toBe('go');
 });
 
 it('keeps tagging recipes free, and covers tagging the rest', () => {

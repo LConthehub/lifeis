@@ -11,7 +11,7 @@ import { mustBeInCharge } from './household.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, pictureType, stamp, todayOf, type Clock } from './small.ts';
-import { upkeep, type EveryUnit, type Job, type JobKind } from './upkeep.ts';
+import { neverDone, upkeep, type EveryUnit, type Job, type JobKind } from './upkeep.ts';
 
 export type PetInput = {
   name: string; species?: string | null; breed?: string | null; born_on?: string | null; microchip?: string | null;
@@ -23,7 +23,7 @@ export type PetSummary = {
   /** Its care that's late, due or coming up soon. */
   care_due: number;
   /** The most pressing of its care: "Vaccinations", and how it stands. */
-  next: { id: number; name: string; kind: Job['kind']; state: Job['due']['state']; days_left: number | null; next_day: string | null } | null;
+  next: { id: number; name: string; kind: Job['kind']; state: Job['due']['state']; days_left: number | null; next_day: string | null; never_done?: boolean } | null;
   tag_list: TagRef[];
 };
 export type Pet = PetSummary & {
@@ -80,7 +80,7 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
     return {
       id: r.id, name: r.name, species: r.species, breed: r.breed, born_on: r.born_on, photo: Boolean(r.photo),
       care_due: mine.filter((j) => PRESSING.includes(j.due.state)).length,
-      next: first && first.due.state !== 'unscheduled' ? { id: first.id, name: careName(first.name, r.name), kind: first.kind, state: first.due.state, days_left: first.due.days_left, next_day: first.due.next_day } : null,
+      next: first && first.due.state !== 'unscheduled' ? { id: first.id, name: careName(first.name, r.name), kind: first.kind, state: first.due.state, days_left: first.due.days_left, next_day: first.due.next_day, never_done: neverDone(first) } : null,
       tag_list: [],
     };
   }

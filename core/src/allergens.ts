@@ -36,7 +36,8 @@ export const ALLERGENS: Allergen[] = [
     key: 'dairy', label: 'Dairy',
     words: ['milk', 'dairy', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curd', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'milkfat', 'butterfat', 'butteroil', 'milkpowder', 'yogurt', 'yoghurt', 'kefir',
       'sour cream', 'half and half', 'ice cream', 'gelato', 'custard', 'ricotta', 'mozzarella', 'parmesan', 'cheddar', 'mascarpone', 'paneer', 'creme fraiche', 'milk powder', 'evaporated milk', 'condensed milk',
-      'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids', 'quark', 'skyr', 'asiago'],
+      'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids', 'quark', 'skyr', 'asiago',
+      'goldfish', 'pancake mix'],
     except: ['peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'seed butter', 'sunflower seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut butter', 'butter beans', 'butter bean',
       'butter lettuce', 'butter bean', 'coconut milk', 'almond milk', 'oat milk', 'soy milk', 'rice milk', 'cashew milk', 'hemp milk', 'pea milk', 'coconut cream', 'cream of coconut', 'cream of tartar',
       'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'dairy free', 'non dairy', 'dairy farm', 'dairy farmer', 'bean curd', 'nut milk', 'oat cream'],
@@ -62,7 +63,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'eggs', label: 'Eggs',
-    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder', 'eggwhite', 'eggyolk', 'livetin', 'vitellin'],
+    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder', 'eggwhite', 'eggyolk', 'livetin', 'vitellin', 'pancake mix'],
     except: ['egg free', 'egg replacer', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
     swaps: {
       'egg': 'for baking, 1 tbsp ground flax stirred into 3 tbsp water for each egg, or 1/4 cup applesauce',
@@ -109,7 +110,8 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'wheat', label: 'Wheat',
-    words: ['wheat', 'wheatflour', 'wheatgerm', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan', 'wheatstarch', 'triticale', 'emmer', 'barley', 'rye'],
+    words: ['wheat', 'wheatflour', 'wheatgerm', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan', 'wheatstarch', 'triticale', 'emmer', 'barley', 'rye',
+      'bun', 'malt', 'beer', 'soy sauce', 'shoyu', 'oats', 'oatmeal'],
     except: ['almond flour', 'coconut flour', 'rice flour', 'corn flour', 'oat flour', 'chickpea flour', 'tapioca flour', 'potato flour', 'cassava flour', 'buckwheat flour', 'sorghum flour', 'gluten free flour',
       'gluten free bread', 'gluten free pasta', 'gluten free breadcrumbs', 'gluten free', 'rice noodle', 'rice noodles', 'corn tortilla', 'corn tortillas', 'rice pasta', 'corn pasta', 'rice cracker', 'rice crackers', 'oat bran', 'rice bran', 'sweet potato flour', 'nut flour', 'seed flour', 'bean flour'],
     swaps: {
@@ -159,7 +161,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'sesame', label: 'Sesame',
-    words: ['sesame', 'tahini', 'benne', 'gomasio', 'sesame oil', 'sesame seed', 'sesame paste', 'halvah', 'halva'],
+    words: ['sesame', 'tahini', 'benne', 'gomasio', 'sesame oil', 'sesame seed', 'sesame paste', 'halvah', 'halva', 'hummus', 'hummous', 'houmous', 'hommus'],
     except: ['sesame free'],
     swaps: {
       'tahini': 'sunflower seed butter, same amount',
