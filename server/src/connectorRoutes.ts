@@ -183,7 +183,7 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
   const { clock } = tools;
   const json = (value: unknown, status = 200): Reply => ({ status, json: value });
 
-  async function mcp(req: IncomingMessage, ip: string): Promise<Reply> {
+  async function mcp(req: IncomingMessage, ip: string, origin: string): Promise<Reply> {
     if (req.method !== 'POST') return { status: 405, headers: { Allow: 'POST' }, json: { detail: 'Method not allowed' } };
     const live = await sign.useToken(db, sign.bearerToken(req.headers.authorization), ip, clock);
     let message: unknown;
@@ -205,7 +205,9 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
       case 'initialize': {
         const asked = typeof given.protocolVersion === 'string' ? given.protocolVersion : '';
         return ok({ protocolVersion: PROTOCOLS.includes(asked) ? asked : '2025-06-18', capabilities: { tools: {} },
-          serverInfo: { name: 'Life Is', version: VERSION }, instructions: connectorInstructions(live) });
+          serverInfo: { name: 'Life Is', version: VERSION, title: 'Life Is', websiteUrl: 'https://lifeis.living',
+            // The app's own icon, served by this same address (the pages folder is public). AI apps that read it show it.
+            icons: origin ? [{ src: `${origin}/icon-192.png`, mimeType: 'image/png', sizes: ['192x192'] }, { src: `${origin}/icon-512.png`, mimeType: 'image/png', sizes: ['512x512'] }] : [] }, instructions: connectorInstructions(live) });
       }
       case 'ping': return ok({});
       case 'tools/list': return ok({ tools: connectionTools(live) });
@@ -231,7 +233,7 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
   async function answerOne(req: IncomingMessage, path: string, where: { ip: string; origin: string | undefined }): Promise<Reply> {
     const method = req.method ?? 'GET';
     const origin = where.origin ?? '';
-    if (path === '/mcp') return mcp(req, where.ip);
+    if (path === '/mcp') return mcp(req, where.ip, where.origin ?? '');
     // The page where the person says yes is /connect; an app that goes to /authorize is sent there with what it asked.
     if (path === '/authorize') {
       if (method !== 'GET' && method !== 'HEAD') return { status: 405, json: { detail: 'Method not allowed' } };
