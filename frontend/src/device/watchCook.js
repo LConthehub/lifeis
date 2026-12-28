@@ -80,9 +80,10 @@ export function setWatchOn(on) {
 
 /** Whether cooking shows on this iPhone's Lock Screen. The person's own choice, or the same as Apple Watch until they make one. */
 export function cookLockOn() {
-  if (watchIsAndroid()) return false;
   let kept = null;
   try { kept = localStorage.getItem(LOCK_KEY); } catch { /* storage closed: as the watch */ }
+  // On Android the Lock Screen is its own choice: it never follows the watch switch, so a first try asks for notices only when asked.
+  if (watchIsAndroid()) return kept === 'on';
   return kept === 'on' || (kept !== 'off' && watchOn());
 }
 export function setCookLock(on) {
@@ -109,8 +110,6 @@ const watch = () => (watchOn() ? reachWatch() : null);
 
 /** Whether this is the iPhone or Android app (or a test with a stand-in), where the switch is shown. */
 export const watchCould = () => Boolean(reachWatch());
-/** Whether cooking can show on this phone's Lock Screen: the iPhone app only. */
-export const lockCould = () => watchCould() && !watchIsAndroid();
 /** What the watch is called here, and what is copied to it. */
 export const watchKind = () => (watchIsAndroid() ? WATCH_ANDROID : WATCH);
 /** Whether there is a watch to hand things to: the phone app, with the switch on. */

@@ -4,7 +4,7 @@ import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
-import { LOCK, WATCH, WATCH_ANDROID, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
+import { LOCK, WATCH, WATCH_ANDROID, cookLockOn, lockCould, watchCould, watchIsAndroid, watchOn } from '../device/watchCook';
 import { LOCK_ANDROID } from '../device/cookCard';
 import { hideNowOn } from '../screenGuard';
 import { googleCode, googleCodeHere } from '../device/googleCode';
@@ -66,15 +66,12 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (assistant) add('assistant', t('AI assistant'), Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
   // The Android app only, kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn(), PHONE_VOICE.sends, '/settings/connections#voice-search');
-  // The iPhone app only: what Apple's own link copies to a watch, and what shows on the Lock Screen (device/watchCook.js).
-  if (lockCould()) {
-    add('apple-watch', t('Apple Watch'), watchOn(), WATCH.sends, '/settings/connections#apple-watch');
-    add('cooking-lock-screen', t('Cooking on the Lock Screen'), cookLockOn(), LOCK.sends, '/settings/connections#cooking-lock-screen');
-  } else if (watchCould()) {
-    // The Android app only: what Google's own link copies to a watch.
-    add('watch', t('Android watch'), watchOn(), WATCH_ANDROID.sends, '/settings/connections#watch');
+  // The phone apps: what Apple's or Google's own link copies to a watch (device/watchCook.js), and what shows on the Lock Screen.
+  if (watchCould()) {
+    if (watchIsAndroid()) add('watch', t('Android watch'), watchOn(), WATCH_ANDROID.sends, '/settings/connections#watch');
+    else add('apple-watch', t('Apple Watch'), watchOn(), WATCH.sends, '/settings/connections#apple-watch');
   }
-
+  if (lockCould()) add('cooking-lock-screen', t('Cooking on the Lock Screen'), cookLockOn(), watchCould() && !watchIsAndroid() ? LOCK.sends : LOCK_ANDROID.sends, '/settings/connections#cooking-lock-screen');
   if (connector && connector.available !== false) add('ai-apps', t('Use Life Is from your AI app'), Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }

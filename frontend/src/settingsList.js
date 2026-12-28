@@ -61,7 +61,7 @@ export const GROUPS = [
       { id: 'mail', title: t('Email'), words: 'imap smtp inbox mail gmail icloud', es: 'correo electrónico bandeja gmail icloud' },
       // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, es: 'voz micrófono hablar dictado buscar google' },
-      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: lockCould, es: 'reloj apple muñeca lista compras cocinar iphone' },
+      { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: () => watchCould() && !watchIsAndroid(), es: 'reloj apple muñeca lista compras cocinar iphone' },
       { id: 'watch', title: t('Android watch'), words: 'android pixel galaxy wear os watch wrist grocery list steps cooking remote', when: () => watchCould() && watchIsAndroid(), es: 'reloj android pixel galaxy muñeca lista compras cocinar pasos' },
       { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack cooking step timer iphone', when: lockCould, es: 'pantalla bloqueada bloqueo cocinar paso temporizador iphone' },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
