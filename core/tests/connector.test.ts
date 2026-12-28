@@ -10,6 +10,7 @@ import { goals } from '../src/goals.ts';
 import { holidays } from '../src/holidays.ts';
 import { inventory } from '../src/inventory.ts';
 import { kitchen } from '../src/kitchen.ts';
+import { shopping } from '../src/shopping.ts';
 import { LATEST, migrate } from '../src/migrations.ts';
 import { measures } from '../src/measures.ts';
 import { mediaLists } from '../src/mediaLists.ts';
@@ -230,6 +231,11 @@ it('adds groceries for a store: sets new lines, fills an empty store on old ones
   expect(again).toMatch(/adapter was already set to Ace, so it was left there/);
   expect([await storeOf('adapter'), await storeOf('eggs')]).toEqual(['Ace', 'Costco']);
   expect(await call(live, 'get_grocery_list')).toMatch(/"store": ?"Ace"/);
+  // What the Shop page reads: a non-food line shows under the store, as if moved there by hand.
+  await call(live, 'add_groceries', { items: ['brass hose adapter'], store: 'Ace' });
+  const adapterId = (await db.get<{ id: number }>('SELECT id FROM grocery WHERE owner_id = ? AND label = ?', [ana, 'brass hose adapter']))!.id;
+  const line = (await shopping(db, ana, clock).summary()).lines.find((l) => l.id === adapterId)!;
+  expect([line.store, line.moved_to]).toEqual(['Ace', 'Ace']);
   // Without a store, nothing about stores changes.
   await call(live, 'add_groceries', { items: ['bread'] });
   expect(await storeOf('bread')).toBeNull();
