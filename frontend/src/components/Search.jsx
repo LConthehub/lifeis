@@ -11,6 +11,7 @@ import { usePhotoSearch } from './PhotoSearch';
 import { useAi } from './useAi';
 import { getVoiceFile, listenCan, listenHere, stopListeningHere } from '../device/listenHere';
 import { searchSettings } from '../findSetting.js';
+import { inApp } from '../where';
 import { PHONE_VOICE, phoneListen, phoneStopListening, phoneVoiceCan, phoneVoiceOn, setPhoneVoiceOn } from '../device/phoneVoice';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
@@ -28,7 +29,9 @@ function useLocalVoice() {
   const [ok, setOk] = useState(false);
   useEffect(() => {
     let gone = false;
-    if (Recognition && typeof Recognition.available === 'function') {
+    // Not inside the phone apps: their web views have no voice typing, the phone itself listens (below), and asking a web
+    // view about on-device voice typing is what closed the Android app when search opened.
+    if (!inApp() && Recognition && typeof Recognition.available === 'function') {
       Promise.resolve(Recognition.available({ langs: [dateLocale()], processLocally: true })).then((state) => { if (!gone && state === 'available') setOk(true); }).catch(() => {});
     }
     return () => { gone = true; };

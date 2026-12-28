@@ -56,9 +56,10 @@ function useDownloadEverything() {
       const bytes = new Uint8Array(data);
       const name = nameFromHeader(headers) ?? `lifeis-everything-${today()}.zip`;
       const { handOver } = await import('../device/handOver.js');
-      await handOver(bytes, name);
-      setSaid(t('Made {name} ({size}). It was made here and sent nowhere. Open README.txt inside it first.', { name, size: megabytes(bytes.length) }));
-      await noteCopyMade();
+      if (await handOver(bytes, name)) {
+        setSaid(t('Made {name} ({size}). It was made here and sent nowhere. Open README.txt inside it first.', { name, size: megabytes(bytes.length) }));
+        await noteCopyMade();
+      }
     } catch (err) { setError(whyNot(err, t("Couldn't make the download"))); }
     setBusy(false);
   };
