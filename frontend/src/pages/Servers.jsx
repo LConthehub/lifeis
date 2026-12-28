@@ -125,7 +125,7 @@ function ServerForm({ server, onDone }) {
       )}
       <Field label={t('Its address *')}><input required autoFocus={!server.id} type="url" value={form.url} onChange={set('url')} placeholder="http://192.168.1.20:8096" className={inputClass} /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">
-        {t('If {product} is on the same computer as Life Is, and Life Is runs in Docker, use the address below: inside Docker, "localhost" means Life Is itself.', { product })}
+        {t('If {product} is on the same server as Life Is, and Life Is runs in Docker, use the address below: inside Docker, "localhost" means Life Is itself.', { product })}
       </p>
       <CopyLine text="http://host.docker.internal:8096" what={t('the Docker address')} />
       <Field label={server.id ? t('A new key (empty: keep the saved one)') : t('A key *')}>

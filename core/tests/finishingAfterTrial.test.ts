@@ -125,6 +125,6 @@ it('words the end of the trial as one trial for Life Is, with finishing free and
   expect(ENDED_MESSAGE).toMatch(/14-day free trial of Life Is has ended/);
   expect(ENDED_MESSAGE).toMatch(/Finishing what is already here still works/);
   expect(ENDED_MESSAGE).toMatch(/Adding or changing needs the unlock \(\$14\.99, once\)/);
-  expect(ENDED_MESSAGE).toMatch(/kitchen by hand stays free/);
+  expect(ENDED_MESSAGE).toMatch(/your pantry are yours for good/);
   expect(ENDED_MESSAGE).not.toMatch(/this part/);
 });

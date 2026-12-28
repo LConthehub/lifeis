@@ -1,7 +1,7 @@
 /**
  * What is free and what the one-time unlock covers, when Life Is keeps everything on the device.
  *
- * Free for good: the kitchen by hand (recipes, up to FREE_RECIPES of them, the week, groceries, the pantry, the allergy check,
+ * Free for good: the everyday kitchen (recipes, up to FREE_RECIPES of them, the week, groceries, the pantry, the allergy check,
  * SNAP tags) and backups. The kitchen's time and money savers (PAID_KITCHEN below) are covered by the unlock, with the same
  * 14 days to try them (owner, Dec 12 and Dec 17, 2026). The recipe limit is not lifted by the trial; recipeLimit.ts keeps it.
  * Covered by the unlock: everything else kept on the device (the house manual, home lab, shopping, cooking, keys and recalls included, shared costs and savings pots too, and routines: making and changing them. Ticking a
@@ -190,7 +190,7 @@ export function isPaidPath(path: string): boolean {
   return (PAID_PARTS as readonly string[]).includes(part ?? '');
 }
 
-export const ENDED_MESSAGE = `Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock (${PRICE}, once). The kitchen by hand stays free. Already bought it? Tap "Restore my purchase" in Settings.`;
+export const ENDED_MESSAGE = `Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock (${PRICE}, once). Recipes, the week, groceries and your pantry are yours for good. Already bought it? Tap "Restore my purchase" in Settings.`;
 
 /**
  * What to do with one request: 'go', 'start' (go, and the trial begins now), 'ask' (nothing yet: the person has to

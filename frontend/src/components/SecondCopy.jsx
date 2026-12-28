@@ -57,7 +57,7 @@ export default function SecondCopy() {
       {s.folder_offered && (
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium text-gray-800 dark:text-life-50">{t('Where the copy goes')}</legend>
-          {[['webdav', t('A WebDAV folder (Nextcloud, for example)')], ['folder', t('A folder on a second drive of this computer')]].map(([value, label]) => (
+          {[['webdav', t('A WebDAV folder (Nextcloud, for example)')], ['folder', t('A folder on a second drive of this server')]].map(([value, label]) => (
             <label key={value} className={`flex items-center gap-3 text-sm text-gray-800 dark:text-life-50 ${touch}`}>
               <input type="radio" name="copy-place" checked={form.place === value} onChange={() => set({ place: value })} className="h-5 w-5 accent-life-600" />{label}
             </label>
@@ -88,13 +88,13 @@ export default function SecondCopy() {
         <h3 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('A second backup copy')}</h3>
         <span className={`rounded px-1.5 text-[11px] ${s.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`} data-copy-state>{s.on ? t('On') : t('Off')}</span>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100">{t('A copy of everything, kept somewhere other than this computer, so a broken drive does not take it all. Off until you turn it on. Only the person in charge can change it.')}</p>
+      <p className="text-sm text-gray-600 dark:text-life-100">{t('A copy of everything, kept somewhere other than this server, so a broken drive does not take it all. Off until you turn it on. Only the person in charge can change it.')}</p>
       <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">{t('What it sends:')}</span> <span data-copy-sends>{sayIt(s.sends)}</span></p>
 
       {!s.on && form_}
       {s.on && !editing && (
         <div className="space-y-2" data-copy-on>
-          <p className="text-sm text-gray-700 dark:text-life-100" data-copy-where>{s.place === 'webdav' ? t('Goes to {where}. User name: {username}. The app password and the passphrase are saved, locked, and are not shown again.', { where: s.address, username: s.username }) : s.place === 'folder' ? t('Goes to a folder on a second drive of this computer. The passphrase is saved, locked, and is not shown again.') : t('Goes to {where}. The passphrase is saved, locked, and is not shown again.', { where: s.address })}</p>
+          <p className="text-sm text-gray-700 dark:text-life-100" data-copy-where>{s.place === 'webdav' ? t('Goes to {where}. User name: {username}. The app password and the passphrase are saved, locked, and are not shown again.', { where: s.address, username: s.username }) : s.place === 'folder' ? t('Goes to a folder on a second drive of this server. The passphrase is saved, locked, and is not shown again.') : t('Goes to {where}. The passphrase is saved, locked, and is not shown again.', { where: s.address })}</p>
           <p className="text-sm text-gray-700 dark:text-life-100" data-copy-last>
             {!s.last_at ? t('No copy has been sent yet.') : s.last_ok ? t('The last copy went {when}. {note}', { when: stamped(s.last_at), note: sayIt(s.last_note ?? '') }) : t('The last try, {when}, did not work: {note}', { when: stamped(s.last_at), note: sayIt(s.last_note) ?? t('It did not work.') })}
           </p>

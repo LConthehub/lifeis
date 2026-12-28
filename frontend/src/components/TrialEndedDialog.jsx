@@ -59,7 +59,7 @@ export default function TrialEndedDialog() {
     <Modal title={t('Your free trial has ended')} onClose={close}>
       <div data-trial-ended className="space-y-2">
         <p className="text-sm text-gray-800 dark:text-life-50">{t('Everything you entered is still here. Finishing things still works. Adding or changing needs the unlock.')}</p>
-        <p className="text-sm text-gray-800 dark:text-life-50">{t('The kitchen by hand stays free.')}</p>
+        <p className="text-sm text-gray-800 dark:text-life-50">{t('Recipes, the week, groceries and your pantry are yours for good.')}</p>
         <UnlockButtons price={access?.price} />
         <div className="pt-1"><button type="button" onClick={close} className={quietButtonClass}>{t('Close')}</button></div>
       </div>

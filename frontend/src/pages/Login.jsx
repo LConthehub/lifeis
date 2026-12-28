@@ -153,7 +153,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={submit} className={wrapper}>
-        {heading(setupRequired ? t('Make your account. It stays on this computer.') : t('Sign in to your home.'))}
+        {heading(setupRequired ? t('Make your account. It stays on this server.') : t('Sign in to your home.'))}
         <div role="group" aria-label={t('Language')} className="flex gap-2" data-language-choice>
           {LANGUAGES.slice(0, 2).map(([code, name]) => (
             <button key={code} type="button" lang={code} aria-pressed={language === code} onClick={() => { if (language !== code) setLanguage(code); else { try { window.localStorage.setItem('lifeis.language', code); } catch { /* blocked */ } } }} className={`min-h-[44px] flex-1 rounded-full px-4 text-sm font-medium ${language === code ? 'bg-life-600 text-white dark:ring-1 dark:ring-life-400' : 'border border-life-300 text-life-700 hover:bg-life-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800'}`}>{name}</button>

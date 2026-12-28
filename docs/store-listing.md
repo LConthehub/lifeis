@@ -107,7 +107,7 @@ Checked against the app on 2026-12-04:
   hosts, which is why they sit under Run your own.
 - Cooking mode is in the app (`frontend/src/components/CookingView.jsx`), so the line names it.
 - Checked 2026-12-26, One fair price, line by line:
-  - Free for good: `core/src/access.ts` (the kitchen by hand, the allergy check and backups) and `FREE_RECIPES = 25` in
+  - Free for good: `core/src/access.ts` (recipes, the week, groceries, the pantry, the allergy check and backups) and `FREE_RECIPES = 25` in
     `core/src/recipeLimit.ts`. The same list is in the app, in `frontend/src/components/UnlockWords.jsx`.
   - Free to try: `PAID_PARTS` and `PAID_KITCHEN` in `access.ts` (store prices are under `/api/shopping`, which is covered),
     and the features gated in the pages (`PaidGate.jsx`: printing, cooking mode). `TRIAL_DAYS = 14`. On Android the days

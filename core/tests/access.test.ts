@@ -128,7 +128,7 @@ it('lets prep reminders be taken off after the trial, and nothing else about the
   }
 });
 
-it('keeps the kitchen by hand free, and covers its time and money savers with the same trial', () => {
+it('keeps the everyday kitchen free, and covers its time and money savers with the same trial', () => {
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   const fresh = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));
   const free: [string, string][] = [

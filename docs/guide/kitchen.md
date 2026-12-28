@@ -170,7 +170,7 @@ Note what something cost and where. Life Is shows how the price has moved and ro
 On the grocery list you can add:
 
 - **Coupons.** Give a coupon a dollar or percent amount. The list shows which thing it is for, and checking one to use on today's trip takes it off the total. Until you have one, there is just a **+ Add a coupon** row.
-- **A store's savings book.** Type in a store's monthly savings, a line to a thing: `Coffee 4.00` or `Cereal 20%`. The list then says which things on it have a saving now. Nothing is used by itself. Until you have typed one in, there is just a **+ Type in a book** row.
+- **A store's savings book.** Type in a store's monthly savings, a line to a thing: `Coffee 4.00` or `Cereal 20%`. The list then says which things on it have a saving now. Nothing is used by itself. Until you have typed one in, there is just a **+ Type in a savings book** row.
 
 Coupons about to run out appear on the front page.
 

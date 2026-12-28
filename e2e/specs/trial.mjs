@@ -49,10 +49,10 @@ await firstRun();
 await page.goto(base + '/recipes'); await wait(1200);
 say('the kitchen carries no note about paying', (await page.locator('[data-access]').count()) === 0);
 await page.goto(base + '/projects'); await wait(1200);
-say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /kitchen by hand stays free/.test(await text()) && /\$14\.99, once/.test(await text()));
-// A kitchen tool that is part of the unlock says "the rest of the kitchen", so its line is not read as taking in the tool itself.
+say('projects say they are free to try, from the first thing added: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /your pantry are yours for good/.test(await text()) && /\$14\.99, once/.test(await text()));
+// A kitchen tool that is part of the unlock says "the kitchen basics", so its line is not read as taking in the tool itself.
 await page.goto(base + '/prices'); await wait(1200);
-say('Prices, a paid kitchen tool, says the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
+say('Prices, a paid kitchen tool, says the kitchen basics are yours for good', (await note().getAttribute('data-access')) === 'unstarted' && /free to try for 14 days/i.test(await text()) && /kitchen basics are yours for good/.test(await text()) && !/your pantry are yours/.test(await text()));
 await page.goto(base + '/projects'); await wait(1200);
 
 // ---------- a project and its budget ----------
@@ -132,7 +132,7 @@ const moved = await page.evaluate(() => {
 });
 console.log('   (the trial is made to have begun 15 days ago: ' + moved + ')');
 await page.reload(); await wait(2500);
-say('after the trial the project is all still there to read: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'ended' && /Linen, 3 yd/.test(await text()) && /Buttons/.test(await text()) && /Finishing things still works/.test(await text()) && /kitchen by hand stays free/.test(await text()));
+say('after the trial the project is all still there to read: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'ended' && /Linen, 3 yd/.test(await text()) && /Buttons/.test(await text()) && /Finishing things still works/.test(await text()) && /your pantry are yours for good/.test(await text()));
 await page.screenshot({ path: shots + '/app-trial-ended.png', fullPage: true });
 // Finishing stays free: Mark paid on the other line works, and so does setting the project Finished.
 await budget.getByRole('button', { name: 'Mark paid' }).first().click(); await wait(300);
@@ -157,7 +157,7 @@ for (const free of ['/checkups', '/check-in', '/incident-log']) {
   say(free + ' carries no trial note', (await page.locator('[data-access]').count()) === 0 && !/free trial/i.test(await text()));
 }
 await page.goto(base + '/prices'); await wait(1200);
-say('after the trial, Prices says it has ended and the rest of the kitchen stays free', (await note().getAttribute('data-access')) === 'ended' && /rest of the kitchen stays free/.test(await text()) && !/kitchen by hand/.test(await text()));
+say('after the trial, Prices says it has ended and the kitchen basics are yours for good', (await note().getAttribute('data-access')) === 'ended' && /kitchen basics are yours for good/.test(await text()) && !/your pantry are yours/.test(await text()));
 await page.goto(base + '/recipes'); await wait(1200);
 await page.getByRole('button', { name: '+ New' }).click(); await wait(400);
 form = page.getByRole('dialog');

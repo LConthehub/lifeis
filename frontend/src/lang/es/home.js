@@ -194,7 +194,7 @@ export default {
   'Use a code from my app instead': 'Mejor usar un código de mi app',
   'Use a recovery code instead': 'Mejor usar un código de recuperación',
   'Use a passkey instead': 'Mejor usar una llave de acceso',
-  'Make your account. It stays on this computer.': 'Crea tu cuenta. Se queda en esta computadora.',
+  'Make your account. It stays on this server.': 'Crea tu cuenta. Se queda en este servidor.',
   'Sign in to your home.': 'Inicia sesión en tu hogar.',
   'One moment. Life Is is finishing the sign-out before anyone signs in.': 'Un momento. Life Is está terminando de cerrar la sesión antes de que alguien inicie otra.',
   'Nobody has signed up yet. The first account can only be made from your home network.': 'Nadie se ha registrado todavía. La primera cuenta solo se puede crear desde la red de tu casa.',
