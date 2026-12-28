@@ -107,6 +107,9 @@ export default function Groceries() {
   const [justHere, setJustHere] = useState(() => { try { return window.localStorage.getItem('grocery-just-here') === '1'; } catch { return false; } });
   const onlyHere = (on) => { setJustHere(on); try { window.localStorage.setItem('grocery-just-here', on ? '1' : '0'); } catch { /* remembered for this visit only */ } };
   const layOut = (how) => { setBy(how); try { window.localStorage.setItem('grocery-by', how); } catch { /* remembered for this visit only */ } };
+  // While shopping, prices and the running total stay out of the way until asked for (remembered on this device).
+  const [showPrices, setShowPrices] = useState(() => { try { return window.localStorage.getItem('shop-prices') === '1'; } catch { return false; } });
+  const togglePrices = () => { const on = !showPrices; setShowPrices(on); try { window.localStorage.setItem('shop-prices', on ? '1' : '0'); } catch { /* remembered for this visit only */ } };
   const [modal, setSheet] = useState(null);
   // In the phone app after the trial: the list, checking off and SNAP stay free. What opens one of these sheets gets the
   // short note about the unlock instead. Adding to a trip or a price then would be refused, so nothing is typed in vain.
@@ -323,14 +326,17 @@ export default function Groceries() {
         <input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={t('Got {name}', { name: g.label })} className="h-7 w-7 shrink-0 accent-life-600" />
         <span className="min-w-0 flex-1 break-words text-base text-gray-800 dark:text-life-50">{g.label}
           {(g.amount || l.usual_size) && <span className="ml-2 text-sm text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
-          {(finding || !narrowed) && l.likely_store && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{l.likely_store}</span>}
           {l.coupons.length > 0 && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700"><Icon of="coupon" size={14} /> {t('coupon')}</span>}
           {shop.snap_on && <SnapTag snap={l.snap} />}
           {g.note && <span className="block text-xs text-gray-500 dark:text-life-300">{sayIt(g.note)}</span>}
         </span>
       </label>
+      {g.ingredient_id && (!l.likely_store || finding || !narrowed) && (
+        <button type="button" onClick={() => setModal({ usual: g })} data-set-store aria-label={l.likely_store ? t('{name}: change the store', { name: g.label }) : t('{name}: set the store', { name: g.label })}
+          className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3 text-xs ${l.likely_store ? 'bg-life-50 text-life-700 dark:bg-life-700 dark:text-life-100' : 'text-life-700 underline dark:text-life-200'}`}>{l.likely_store || t('Set store')}</button>
+      )}
       {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
-      {!gate.ended && <input inputMode="decimal" value={typed[g.id] ?? (l.price_cents !== null && !l.assumed ? (l.price_cents / 100).toFixed(2) : '')} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} onBlur={() => keepTyped(g)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      {!gate.ended && (showPrices || l.price_cents !== null) && <input inputMode="decimal" value={typed[g.id] ?? (l.price_cents !== null && !l.assumed ? (l.price_cents / 100).toFixed(2) : '')} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} onBlur={() => keepTyped(g)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
         placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')} aria-label={t('Price of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 shrink-0 !px-2 text-right`} />}
     </li>
   );
@@ -343,7 +349,7 @@ export default function Groceries() {
                     <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={t('Got {name}', { name: g.label })} className="h-5 w-5 accent-life-600" /></label>
                     <span className="min-w-[8rem] flex-1 basis-[calc(100%-2rem)] pl-2 text-sm sm:basis-0">
                       {g.ingredient_id
-                        ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={t('{name}: where and what size', { name: g.label })} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
+                        ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={t('{name}: where and what size', { name: g.label })} className="py-3 text-left text-gray-800 underline decoration-dotted underline-offset-4 hover:underline dark:text-life-50">{g.label}</button>
                         : <span className="inline-block py-3 text-gray-800 dark:text-life-50">{g.label}</span>}
                       {(g.amount || l.usual_size) && <span className="ml-2 text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
                       {by !== 'shop' && coldRank(aisle) > 0 && g.aisle && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{t(g.aisle)}</span>}
@@ -419,7 +425,7 @@ export default function Groceries() {
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
 
       {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
-      {items.length > 0 && (
+      {items.length > 0 && (!shopping || showPrices || done.length > 0) && (
         <div data-buggy-bar className="sticky top-[calc(var(--header-height,6rem)+0.5rem)] z-20 rounded-2xl bg-life-700 px-4 py-3 text-white shadow-lg" aria-live="polite">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <p className="mr-auto"><span className="text-xs font-medium text-white/70">{t('In the buggy')}</span> <span className="text-2xl font-semibold" data-total="trolley">{money(sums.trolley_cents, sign)}</span></p>
@@ -471,7 +477,7 @@ export default function Groceries() {
         </div>
       )}
       {shopping && here && open.length > 0 && hereLines.length === 0 && !finding && (
-        <p className="text-sm text-gray-600 dark:text-life-200" data-nothing-here>{t('Nothing left is set to {store}, so this is the whole list.', { store: shop.store })}</p>
+        <p className="text-sm text-gray-600 dark:text-life-200" data-nothing-here>{t('Nothing is set to {store} yet, so this is the whole list. Tap Set store on a line to add it.', { store: shop.store })}</p>
       )}
 
       {(!shopping || open.length === 0) && <form onSubmit={add} className="flex w-full min-w-0 gap-2">
@@ -480,7 +486,7 @@ export default function Groceries() {
         <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>{t('Add')}</button>
       </form>}
 
-      {(items.length > (shopping ? 0 : 1) || next.items.length > 0 || finding) && (
+      {(items.length > (shopping ? 8 : 1) || (!shopping && next.items.length > 0) || finding) && (
         <div className="relative" data-find-box>
           <Icon of="search" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-life-300" />
           <input type="search" enterKeyHint="search" value={find} onChange={(e) => lookFor(e.target.value)} placeholder={t('Find on this list')} aria-label={t('Find on this list')} className={`${inputClass} min-h-[44px] !pl-10 !pr-12 [&::-webkit-search-cancel-button]:hidden`} />
@@ -765,6 +771,7 @@ export default function Groceries() {
         <div className="flex flex-wrap gap-2" data-shopping-tools>
           <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px] flex-1`}><Icon of="receipt" /> {t('Price tag')}</button>
           <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px] flex-1`}><Icon of="scan" /> {t('Scan')}</button>
+          <button type="button" onClick={togglePrices} aria-pressed={showPrices} data-prices-toggle className={`${quietButtonClass} min-h-[44px] flex-1`}>{showPrices ? t('Hide prices') : t('Prices')}</button>
           {stops.filter((s) => s.done > 0).map((s) => (
             <button key={s.store || 'none'} type="button" onClick={() => setModal({ trip: s.store || '' })} className={`${buttonClass} min-h-[44px] basis-full`} data-done-at={s.store || ''}>{s.store ? t('Done at {store}', { store: s.store }) : t('Done at this store')}</button>
           ))}
