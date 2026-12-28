@@ -9,7 +9,7 @@ Nobody else holds your household. There is no Life Is account and no Life Is clo
 ## Where it is kept
 
 - **In the phone app:** in an encrypted database on the phone. The key that opens it is kept in the phone's own secure storage.
-- **On a computer you run:** in an encrypted database in the folder you chose, with the key kept apart from it.
+- **On a server you run:** in an encrypted database in the folder you chose, with the key kept apart from it.
 
 A stolen disk shows only scrambled data.
 
@@ -22,6 +22,7 @@ The things that can reach outside:
 | What | Sends |
 |---|---|
 | Barcode look-ups | The number under the barcode, and nothing else |
+| Owner's manual look-ups (on a Life Is you run) | The words in the search box, which start as the thing's make and model, to the Internet Archive. Nothing else about the thing. See [Find the owner's manual](home.html#find-the-owners-manual) |
 | The weather (on a Life Is you run) | The town you type, then the place you pick, rounded to about half a mile |
 | A recipe from a website | A request for that one page |
 | Car recall checks | The make, model and year of each car, to the U.S. traffic safety agency (NHTSA) |
@@ -37,13 +38,15 @@ The things that can reach outside:
 | Single sign-on (on a Life Is you run) | Only while someone signs in with it: the one-time code from that sign-in, Life Is's client ID and secret, and its web address, to the sign-in provider the admin chose. See [Get started](getting-started.html#single-sign-on) |
 | Reading your bank | Only on a Life Is you run, and only when you press Read now. Your setup token once, then a read-only request for the accounts you chose. Nothing of yours is sent. See [Reading your bank](bank-reading.html) |
 
-All of them are in **Settings**, under **Connections**, **AI** and **Your own tools**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
+One more thing reaches outside in the Android app, and it is not Life Is's doing. The app from Google Play is built with Google's own code for the purchase and for the phone's built-in AI. That code tells Google how it is running, by itself, and there is no switch for it. Your records are not part of what it sends. The [privacy policy](../privacy) says what it sends. A Life Is you run has none of that code.
+
+All the others are in **Settings**, under **Connections**, **AI** and **Your own tools**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
 
 ## What this app sends
 
 **What this app sends** lists every outside connection Life Is can make, on or off, each with its own sentence and a link to its switch. It only reads. Open it from **Settings**, under **Connections**, from the privacy check-up below, or by searching Settings.
 
-At the bottom, **Check for yourself** says how to see for yourself, so you do not have to take the page's word for it. There is one version for a Life Is you run (look at the page's requests in your browser, at your router, or block the computer's outside access and see that what you wrote still works) and one for the phone app (look at what the app uses the network for in the phone's own settings, or try airplane mode).
+At the bottom, **Check for yourself** says how to see for yourself, so you do not have to take the page's word for it. There is one version for a Life Is you run (look at the page's requests in your browser, at your router, or block the server's outside access and see that what you wrote still works) and one for the phone app (look at what the app uses the network for in the phone's own settings, or try airplane mode).
 
 ## The privacy check-up
 
@@ -79,9 +82,9 @@ This lets an AI app you use, such as Claude, read the parts you check, and add, 
 
 **On an iPhone or iPad** there is no such checkbox. If iCloud Backup is on, or you back up to a computer, Apple's own backup takes everything Life Is keeps there, locked, and your weekly backups, which are kept in the app's own storage. A new device may not be able to open it from there, so don't count on that alone: keep your passphrase and save a copy somewhere else too. To leave Life Is out of iCloud, turn it off in the device's iCloud settings, under Backups. Life Is itself sends nothing.
 
-**A second copy, off the computer:** on a Life Is you run, the person in charge can turn on **A second backup copy** in **Settings › Your data**. It sends a copy of everything once a night, locked with a passphrase you choose, to a WebDAV folder you name (your own Nextcloud, say: an address, a user name and an app password) or to a folder on a second drive of the same computer, if whoever set the computer up allowed one. Choose **Turn on**, then **Send a copy now** to try it. The newest three copies are kept there and older ones are removed. The card says when the last one went, or that it did not work, and a failure is also in the person in charge's morning reminder. **Change it** edits the place or the passphrase, and **Turn it off** stops it. Nobody can open a copy without the passphrase, and nobody can recover it for you, so write it down. Whoever runs the folder can see that a file arrived, and how large it is.
+**A second copy, off the server:** on a Life Is you run, the person in charge can turn on **A second backup copy** in **Settings › Your data**. It sends a copy of everything once a night, locked with a passphrase you choose, to a WebDAV folder you name (your own Nextcloud, say: an address, a user name and an app password) or to a folder on a second drive of the same server, if whoever set the server up allowed one. Choose **Turn on**, then **Send a copy now** to try it. The newest three copies are kept there and older ones are removed. The card says when the last one went, or that it did not work, and a failure is also in the person in charge's morning reminder. **Change it** edits the place or the passphrase, and **Turn it off** stops it. Nobody can open a copy without the passphrase, and nobody can recover it for you, so write it down. Whoever runs the folder can see that a file arrived, and how large it is.
 
-**On a computer you run:** copy the data folder and the keys folder you chose when you [set it up](getting-started.html#run-it-on-your-own-computer). Keep both together: one is no use without the other. Life Is also saves a copy of the database by itself before every upgrade.
+**On a server you run:** copy the data folder and the keys folder you chose when you [set it up](getting-started.html#run-it-on-your-own-server). Keep both together: one is no use without the other. Life Is also saves a copy of the database by itself before every upgrade.
 
 ## Taking it with you
 

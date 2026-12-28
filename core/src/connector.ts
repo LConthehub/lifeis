@@ -10,7 +10,7 @@
  *
  * With "It may add things" ticked, and the part ticked too, it can add a grocery line, a calendar event, a
  * reminder, a title on one of the person's own lists, a meal on the meal plan, a new recipe, or more of something
- * in the pantry, or a thing, a project, a jotting or spending. It changes nothing
+ * in the pantry, or a thing, a place to keep things in, a project, a jotting or spending. It changes nothing
  * unless the person also ticks "It may change pantry amounts" (a separate tick, never implied by the first), and
  * then only a pantry amount: set it, or mark it used up (0, the item stays). Checking off, unchecking and removing
  * grocery lines is a third, separate tick ("It may check off and remove grocery lines"); a line is removed by id only.
@@ -50,8 +50,8 @@ import { kitchen } from './kitchen.ts';
 import { mediaLists } from './mediaLists.ts';
 import { money } from './money.ts';
 import { Problem } from './problem.ts';
-import { MAX_STEPS, projects, type CostInput, type LineInput } from './projects.ts';
-import { addDays, clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
+import { MAX_STEPS, projects, type CostInput, type LineInput, type StepInput } from './projects.ts';
+import { addDays, clean, dayNumber, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
 import { matchesSearch, readSearch } from './searchQuery.ts';
 import { wishlist, type WishChange, type WishlistTools } from './wishlist.ts';
@@ -61,7 +61,7 @@ export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists'
 export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
-    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, more of something in the pantry, a thing, a project, a jotting or spending. ' +
+    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, more of something in the pantry, a thing, a place to keep things in, a project, a jotting or spending. ' +
     'With "It may add things" checked, it can also move pantry items to your trash, unless you uncheck "It may move pantry items to the trash". ' +
     'With "It may change pantry amounts" checked, it can change a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or move one to your trash. ' +
     'With "Wishlist" and "It may add to and change the wishlist" checked, it can put a wish on someone\'s list, change a wish, and mark it got. It never reads or changes a wish meant as a gift for you, and it takes no wish off. ' +
@@ -91,13 +91,13 @@ export const EDIT_TICK = 'It may change things';
 export const REMOVE_TICK = 'It may remove things (to the trash)';
 
 export const CONNECTOR_NEVER = 'Never included, whatever you check: guns and ammunition, measures, checkups, daily check-ins, the incident log, gift ideas, any wish meant as a gift for you, and spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.';
-export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, pantry items, a thing, a project, a jotting or spending, and move pantry items to your trash.';
+export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, pantry items, a thing, a place, a project, a jotting or spending, and move pantry items to your trash.';
 /** The rest of what "It may add things" means, kept behind "How this works". */
 export const CONNECTOR_ADDS_MORE = [
   'A pantry item it removes waits in your trash for 30 days, where you can bring it back. Uncheck "It may move pantry items to the trash" to stop it removing anything from the pantry.',
   'Changing a pantry amount has its own box, "It may change pantry amounts".',
   'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
-  'It can also add a thing, a project, a jotting or spending.',
+  'It can also add a thing, a place to keep things in, a project, a jotting or spending.',
   'A project can come with its steps, what it uses and what it should cost. It never marks a cost paid.',
   'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things". That box covers pantry amounts and checking off grocery lines too.',
   'Removing has its own box too, "It may remove things (to the trash)". That box covers grocery lines and pantry items too. It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
@@ -116,6 +116,8 @@ const LOG_DAYS = 90;
 const LOG_SHOWN = 100;
 /** How much of a project's notes is read out, and the most a tool may write there: the two are the same, so changing notes that were read loses none of them. */
 const NOTES_LIMIT = 8000;
+/** The longest a place's name can be, as inventory.ts keeps it. A longer one is refused here, never cut short. */
+const PLACE_NAME = 80;
 const DAY_MS = 86_400_000;
 
 export type ConnectionInfo = {
@@ -311,7 +313,10 @@ async function tick(db: Db, clock: Clock, live: Live, args: Args, done: boolean)
 
 /** What a project can be given in one call, shared by add_project and add_to_project (checked in partsOf). */
 const PART_LISTS = {
-  steps: { type: 'array', items: { type: 'string' }, maxItems: 60, description: 'What to do, in order, one step to an entry, each 300 characters at most. Put a size, an amount or a torque in its step only when it is known, never a guess' },
+  steps: {
+    type: 'array', maxItems: 60, description: 'What to do, in order. Give a "spec" only where one matters and is known, never a guess; the person checks each one before the job',
+    items: object({ text: { type: 'string', description: 'What to do, such as "Loosen the drain plug", 300 characters at most' }, spec: { type: 'string', description: 'A torque, an amount or a size, such as "25 ft-lb" or "5 qt 0W-20"' } }, ['text']),
+  },
   uses: {
     type: 'array', maxItems: 40, description: 'The tools, parts and supplies it needs. Each has a "thing_id" (something they own) or a "name" (something they still have to get), never both',
     items: object({
@@ -418,7 +423,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'find_things', section: 'things', add: false, title: 'Find things you own', annotations: READ,
-    description: 'The things the person keeps, with the amount and where each is, and "to_donate" (the place) for one marked to donate but not yet dropped off. Give words to look for in a name or kind, or leave it out to list them all. Each thing has an id, which the tools that change one or take one away need, and "kinds" lists the kinds a new thing can be.',
+    description: 'The things the person keeps, with the amount and where each is, and "to_donate" (the place) for one marked to donate but not yet dropped off. Give words to look for in a name or kind, or leave it out to list them all. Each thing has an id, which the tools that change one or take one away need. "kinds" lists the kinds a new thing can be, and "places" lists every place one can be kept in.',
     inputSchema: object({ query: { type: 'string', description: 'Words to look for in a name or kind. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' } }),
     async run({ db, live, today }, args) {
       const query = text(args, 'query', 100);
@@ -434,7 +439,9 @@ const TOOLS: ToolDef[] = [
       const things = rows.filter(fits)
         .map((t) => ({ id: t.id, name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}), ...(t.donate_to ? { to_donate: t.donate_to } : {}) }));
       const kinds = (await db.all<{ name: string }>('SELECT name FROM kinds WHERE owner_id = ? AND guard IS NULL ORDER BY name', [live.owner])).map((k) => k.name);
-      return { text: answer(today, { things, kinds }), what: query ? `Looked through your things for "${query}"` : 'Looked through your things' };
+      // Every place, with or without something in it, so a new thing can be given one that is there.
+      const spots = [...places.values()].sort((a, b) => inOrder(a.toLowerCase(), b.toLowerCase()));
+      return { text: answer(today, { things, kinds, places: spots }), what: query ? `Looked through your things for "${query}"` : 'Looked through your things' };
     },
   },
   {
@@ -452,6 +459,8 @@ const TOOLS: ToolDef[] = [
           uses: whole.lines.filter((l) => mayName(never, l))
             .map((l) => ({ what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.short ? { short_by: l.short_text } : {}), ...(l.used_on ? { used: true } : {}) })),
           ...(whole.costs.length ? { budget: { planned_cents: whole.budget.planned, spent_cents: whole.budget.spent, left_cents: whole.budget.left } } : {}),
+          ...(whole.steps.length ? { steps: whole.steps.slice(0, 200).map((x) => ({ text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.done_on ? { done: true } : {}) })) } : {}),
+          ...(whole.job ? { for_upkeep_job: whole.job.name } : {}),
           // Only each picture's caption and whether it is an idea or the person's own work. The pictures themselves never leave.
           ...(whole.pictures.length ? { pictures: whole.pictures.slice(0, 40).map((x) => ({ kind: x.kind === 'idea' ? 'Idea' : 'Mine', ...(x.caption ? { caption: x.caption } : {}) })) } : {}),
         };
@@ -473,12 +482,13 @@ const TOOLS: ToolDef[] = [
         id: p.id, name: p.name, status: p.status, ...(p.activity ? { activity: p.activity } : {}), ...(p.due_on ? { wanted_by: p.due_on } : {}),
         ...(p.started_on ? { started_on: p.started_on } : {}), ...(p.finished_on ? { finished_on: p.finished_on } : {}),
         ...(p.notes ? { notes: p.notes.slice(0, NOTES_LIMIT) } : {}), ...((p.notes?.length ?? 0) > NOTES_LIMIT ? { notes_cut_short: true } : {}),
-        steps: p.steps.map((x) => ({ id: x.id, text: x.text, ...(x.done_on ? { done_on: x.done_on } : {}) })),
+        steps: p.steps.map((x) => ({ id: x.id, text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.done_on ? { done_on: x.done_on } : {}) })),
         uses: p.lines.filter((l) => mayName(never, l)).map((l) => ({
           id: l.id, what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.item_id === null && !l.used_on ? { to_get: true } : {}), ...(l.short ? { short_by: l.short_text } : {}),
           ...(things && l.item_id !== null ? { thing_id: l.item_id, ...(l.have ? { have: l.have } : {}), ...(l.place ? { where: l.place } : {}) } : {}),
           ...(l.used_on ? { used_on: l.used_on } : {}), ...(l.note ? { note: l.note } : {}),
         })),
+        ...(p.job ? { for_upkeep_job: p.job.name } : {}),
         costs: p.costs.map((c) => ({
           id: c.id, what: c.label, ...(c.planned_cents !== null ? { planned_cents: c.planned_cents } : {}),
           ...(c.paid_on ? { paid_on: c.paid_on, paid_cents: c.actual_cents ?? 0 } : {}), ...(c.note ? { note: c.note } : {}),
@@ -1128,8 +1138,28 @@ const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'add_place', section: 'things', add: true, title: 'Add a place', annotations: ADD,
+    description: 'Add a place to keep things in: a room, or a spot inside one, written the way find_things writes places, such as "Bedroom" or "Bedroom › Desk". A room that is not there yet is made too. ' +
+      'A place that is already there, in any capitals, is used and not made twice, so look at "places" in find_things first. Renaming, moving and removing a place are done in the app.',
+    inputSchema: object({ place: { type: 'string', description: 'The whole place, such as "Bedroom › Desk". A plain > works in place of ›' } }, ['place']),
+    async run({ db, clock, live }, args) {
+      const names = text(args, 'place', 900, true)!.split(/›|>/).map((part) => part.trim().replace(/\s+/g, ' '));
+      if (names.some((part) => !part)) throw new Problem(400, 'Write the place with a name in each part, such as "Bedroom › Desk". Nothing was added.');
+      const long = names.find((part) => part.length > PLACE_NAME);
+      if (long) throw new Problem(400, `A place name is ${PLACE_NAME} characters at most, and "${long.slice(0, 30)}..." is longer. Nothing was added.`);
+      // The note says who added it, as on a thing. A part that is already there is left as it is.
+      const { path, made } = await inventory(db, live.owner, clock).addPlacePath(names, marked(live.name));
+      if (made.length === 0) {
+        // A name alone can be a spot inside a room ("Desk" for "Office › Desk"): say how to add one more somewhere else.
+        const more = names.length === 1 && labelKey(path) !== labelKey(names[0]!) ? ' To add one more with that name somewhere else, give the whole place.' : '';
+        return { text: `${path} is already one of the places. Nothing was added.${more}`, what: `Tried to add a place: ${path} (already there)` };
+      }
+      return { text: `Added ${made.length === 1 ? 'the place' : 'the places'} ${joined(made)}.`, what: `Added a place: ${path}` };
+    },
+  },
+  {
     name: 'add_thing', section: 'things', add: true, title: 'Add a thing you own', annotations: ADD,
-    description: 'Add one thing the person keeps. "kind" is one of their kinds of things (find_things shows them); "place" is where it is kept, as find_things writes it (such as "Garage › Shelf 2"). Amount and unit are optional.',
+    description: 'Add one thing the person keeps. "kind" is one of their kinds of things (find_things shows them); "place" is where it is kept, as find_things writes it (such as "Garage › Shelf 2"). A place that is not there yet is refused: make it with add_place first. Amount and unit are optional.',
     inputSchema: object({
       name: { type: 'string' }, kind: { type: 'string', description: 'One of their kinds, such as "Tools" or "Fabric"' },
       amount: { type: 'number', description: 'How many or how much' }, unit: { type: 'string' }, place: { type: 'string', description: 'Where it is kept' }, note: { type: 'string' },
@@ -1142,7 +1172,7 @@ const TOOLS: ToolDef[] = [
       const kind = kinds.find((k) => labelKey(k.name) === wanted);
       if (!kind) throw new Problem(400, `There is no kind called "${args.kind}". Kinds: ${joined(kinds.map((k) => k.name))}.`);
       const amount = numberOf(args, 'amount');
-      const place_id = await placeOf(db, live.owner, text(args, 'place', 200));
+      const place_id = await placeOf(db, live, text(args, 'place', 200));
       const note = text(args, 'note', 400);
       const made = await stuff.createItem({ kind_id: kind.id, name, quantity: amount, unit: text(args, 'unit', 30), place_id, note: [note, marked(live.name)].filter(Boolean).join('. ') });
       return { text: `Added ${made.name} to ${kind.name}${made.place ? `, kept in ${made.place}` : ''}. Its id is ${made.id}.`, what: `Added a thing: ${made.name}` };
@@ -1165,7 +1195,7 @@ const TOOLS: ToolDef[] = [
         name: args.name === undefined ? before.name : text(args, 'name', 200, true)!,
         quantity: args.amount === undefined ? before.quantity : numberOf(args, 'amount'),
         unit: args.unit === undefined ? before.unit : text(args, 'unit', 30),
-        place_id: args.place === undefined ? before.place_id : await placeOf(db, live.owner, text(args, 'place', 200)),
+        place_id: args.place === undefined ? before.place_id : await placeOf(db, live, text(args, 'place', 200)),
         low_at: before.low_at, note: args.note === undefined ? before.note : text(args, 'note', 400),
       });
       return { text: `Changed ${after.name} (${changed.join(', ')}).`, what: `Changed a thing: ${after.name} (${changed.join(', ')})` };
@@ -1254,19 +1284,20 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'change_project_step', section: 'projects', add: false, edit: true, title: 'Change or check off a project step', annotations: ADD,
-    description: 'Change one step of a project, by its id from get_project: check it off (done: true) or put it back (done: false), change its words, or move it to a place in the list, counted from 1. Check a step off only when the person says it is done.',
+    description: 'Change one step of a project, by its id from get_project: check it off (done: true) or put it back (done: false), change its words or its spec (null clears it), or move it to a place in the list, counted from 1. Check a step off only when the person says it is done.',
     inputSchema: object({
-      id: { type: 'integer', description: 'The step id from get_project' }, text: { type: 'string', description: 'The new words' }, done: { type: 'boolean' },
+      id: { type: 'integer', description: 'The step id from get_project' }, text: { type: 'string', description: 'The new words' }, spec: { type: ['string', 'null'], description: 'A torque, an amount or a size, such as "25 ft-lb"' }, done: { type: 'boolean' },
       place: { type: 'integer', minimum: 1, description: 'Where in the list it goes: 1 is first' },
     }, ['id']),
     async run({ db, clock, live }, args) {
       const { id } = await ownPart(db, live, 'project_steps', idOf(args, 'id', 'get_project'));
       if (args.done !== undefined && typeof args.done !== 'boolean') throw new Problem(400, '"done" is true or false');
-      if (args.text === undefined && args.done === undefined && args.place === undefined) throw new Problem(400, 'Say what to change: text, done or place');
+      if (['text', 'spec', 'done', 'place'].every((k) => args[k] === undefined)) throw new Problem(400, 'Say what to change: text, spec, done or place');
       const words = args.text === undefined ? null : upTo(text(args, 'text', LONG, true)!, 'text', 300);
+      const spec = args.spec === undefined ? undefined : upTo(text(args, 'spec', LONG) ?? '', 'spec', 120);
       const place = args.place === undefined ? null : whole(args, 'place', 1, 1, MAX_STEPS);
       const making = projects(db, live.owner, clock);
-      if (words !== null) await making.renameStep(id, words);
+      if (words !== null || spec !== undefined) await making.renameStep(id, words ?? (await making.getProjectOfStep(id)).steps.find((x) => x.id === id)!.text, spec);
       if (place !== null) await making.placeStep(id, place);
       if (args.done !== undefined) await making.checkStep(id, args.done as boolean);
       const after = (await making.getProjectOfStep(id)).steps.find((x) => x.id === id)!;
@@ -1561,7 +1592,7 @@ async function ownPart(db: Db, live: Live, table: PartTable, id: number): Promis
  * or, by name, something they still have to get. A name that is exactly one of their things is sent back with its id, so
  * what they own is linked and not bought again. `mark` goes on the note of each use and cost.
  */
-async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null): Promise<{ steps: string[]; lines: LineInput[]; costs: CostInput[] }> {
+async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null): Promise<{ steps: StepInput[]; lines: LineInput[]; costs: CostInput[] }> {
   const listOf = (key: string, most: number): unknown[] => {
     const given = args[key];
     if (given === undefined || given === null) return [];
@@ -1577,9 +1608,12 @@ async function partsOf({ db, live }: Ctx, args: Args, mark: string | null = null
   const noted = (one: Args) => [text(one, 'note', 900), mark].filter(Boolean).join('. ') || null;
 
   const steps = listOf('steps', 60).map((x, at) => {
-    const words = typeof x === 'string' ? clean(x, LONG) : null;
+    // Each is its words and a spec; just the words will do.
+    const one: Args = typeof x === 'string' ? { text: x } : x !== null && typeof x === 'object' && !Array.isArray(x) ? x as Args : {};
+    const words = typeof one.text === 'string' ? clean(one.text, LONG) : null;
     if (!words) throw new Problem(400, `Step ${at + 1} has no words. Nothing was added.`);
-    return upTo(words, 'steps', 300);
+    const spec = text(one, 'spec', LONG);
+    return { text: upTo(words, 'steps', 300), spec: spec === null ? null : upTo(spec, 'spec', 120) };
   });
 
   const lines: LineInput[] = [];
@@ -1630,16 +1664,20 @@ async function categoryOf(books: ReturnType<typeof money>, day: string, name: st
   if (!found) throw new Problem(400, `There is no spending category called "${name}". Categories: ${joined(all.map((c) => c.name))}.`);
   return found.id;
 }
-/** One of the person's places, by the name find_things shows ("Garage › Shelf 2"), or the last part of it when only one place has that name. */
-async function placeOf(db: Db, owner: number, name: string | null): Promise<number | null> {
+/**
+ * One of the person's places, by the name find_things shows ("Garage › Shelf 2"), or the last part of it when only one place has that name.
+ * A place that is not there is never made here, so a slip in a name cannot make a new place: the refusal names add_place when this connection has it.
+ */
+async function placeOf(db: Db, live: Live, name: string | null): Promise<number | null> {
   if (!name) return null;
-  const paths = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
+  const paths = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [live.owner]));
   const key = labelKey(name.replace(/\s*(›|>)\s*/g, ' › '));
   const exact = [...paths].filter(([, path]) => labelKey(path) === key);
   const ends = exact.length ? exact : [...paths].filter(([, path]) => labelKey(path.split(' › ').pop()!) === key);
   if (ends.length === 1) return ends[0]![0];
   if (ends.length > 1) throw new Problem(400, `More than one place fits "${name}": ${joined(ends.slice(0, 8).map(([, p]) => p))}. Give the whole place.`);
-  throw new Problem(400, `There is no place called "${name}". Places: ${joined([...paths.values()].slice(0, 40))}.`);
+  const make = TOOLS.some((t) => t.name === 'add_place' && refused(t, live) === null) ? ' To make it, use add_place first, then try again.' : '';
+  throw new Problem(400, `There is no place called "${name}". Places: ${joined([...paths.values()].slice(0, 40))}.${make}`);
 }
 
 /** One event or reminder, unless the same one is already there. The note says who added it. */
@@ -1695,7 +1733,7 @@ export function connectorInstructions(live: Ticks): string {
     'Ask for what matters and is not known, such as the make, model and year.',
     `Use add_project once, with the steps in order, what it uses and what it should cost.${has('find_things') ? ' Link what they own with its thing_id.' : ''} Name only what they still have to get, and give a cost only for that.`,
     'Never guess a size, an amount or a torque. Take it from the maker\'s manual or from the person, and say in the notes where it came from.',
-    ...(has('add_thing') ? ['When they say they own something Life Is does not have, offer to add it with add_thing and the place it is kept, then link it.'] : []),
+    ...(has('add_thing') ? ['When they say they own something Life Is does not have, offer to add it with add_thing and the place it is kept, then link it. If that place is not in Life Is yet, make it with add_place first.'] : []),
     `Read get_project before adding more${has('change_project_step') ? ', and check a step off with change_project_step when they say it is done' : ''}.`,
   ];
   return `${about}\n\nTo set up a repair (a car, an appliance, a faucet) or any other project:\n${steps.map((s, at) => `${at + 1}. ${s}`).join('\n')}`;

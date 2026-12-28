@@ -128,7 +128,7 @@ here stays turned off, with their keys and links ended. Keys, AI connections, we
 file work only if the very same ones were working here just before; the rest are switched off and made again (on a new Life Is,
 that is all of them). A backup from the phone app has one person, `me`, with no real password: the first admin in it gets the
 password you just typed, and the screen says which name to use. Every sign-in is ended, so everyone, you included, signs in
-again with a name that is in the file. A backup does not hold this computer's key file (`keys/settings.key`), which locks
+again with a name that is in the file. A backup does not hold this server's key file (`keys/settings.key`), which locks
 saved keys and passwords for mail, single sign-on, media servers and similar services. On the same computer they open as
 before. On a different one they show as not saved and each is entered again (copy the `keys` folder across first to keep
 them), and a two-step code from an app can't be checked there, so use a recovery code. Nothing crashes. If Life Is will not start at all, use the `.tgz` steps above instead.

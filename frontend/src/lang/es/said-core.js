@@ -151,7 +151,7 @@ export default {
   "Couldn't be read": 'No se pudo leer',
 
   // ---- After a free trial ----
-  'Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock ({1}, once). The kitchen by hand stays free. Already bought it? Tap "Restore my purchase" in Settings.': 'Tu prueba gratis de 14 días de Life Is terminó. Todo lo que ingresaste sigue aquí para leerlo y respaldarlo. Terminar lo que ya está aquí sigue funcionando. Agregar o cambiar necesita el desbloqueo ({1}, una sola vez). La cocina a mano sigue siendo gratis. ¿Ya lo compraste? Toca "Recuperar mi compra" en Ajustes.',
+  'Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock ({1}, once). Recipes, the week, groceries and your pantry are yours for good. Already bought it? Tap "Restore my purchase" in Settings.': 'Tu prueba gratis de 14 días de Life Is terminó. Todo lo que ingresaste sigue aquí para leerlo y respaldarlo. Terminar lo que ya está aquí sigue funcionando. Agregar o cambiar necesita el desbloqueo ({1}, una sola vez). Las recetas, la semana, las compras y tu despensa son tuyas para siempre. ¿Ya lo compraste? Toca "Recuperar mi compra" en Ajustes.',
 
   // ---- A grocery line's note ----
   'you have {1}, in other units': 'tienes {1}, en otras unidades',
@@ -204,6 +204,14 @@ export default {
   'What you checked off in the ingredients|field': 'Lo que marcaste en los ingredientes',
   'What you checked off in the steps|field': 'Lo que marcaste en los pasos',
   'How many one dose uses|field': 'Cuántos usa una dosis',
+
+  // ---- The job planner on a project (projects.ts) ----
+  "That upkeep job isn't here anymore. It may have been deleted.": 'Ese trabajo de mantenimiento ya no está aquí. Puede que se haya borrado.',
+  'Pick the upkeep job this project is for first': 'Primero elige el trabajo de mantenimiento al que corresponde este proyecto',
+  'This job is already finished': 'Este trabajo ya está terminado',
+  'The reading is a number, 0 or more': 'La lectura es un número, 0 o más',
+  'Add a step or something it uses before saving it as a template': 'Agrega un paso o algo que use antes de guardarlo como plantilla',
+  'You can keep {1} templates at most': 'Puedes guardar {1} plantillas como máximo',
 
   // ---- end ----
 };

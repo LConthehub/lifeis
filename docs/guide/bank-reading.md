@@ -6,7 +6,7 @@ blurb: Bring spending in from your bank accounts through SimpleFIN, read only, o
 
 Life Is can read what you spent from your bank accounts, so you do not have to type it or download a statement file. It does this through SimpleFIN. It only reads. It cannot move money.
 
-This is offered only on a Life Is you run yourself, in a browser or in the phone app signed in to it. It is not offered in the phone app while it keeps everything on the phone, because the private address SimpleFIN gives you needs a computer of your own to be kept locked on. If you use the app on its own, you can still bring in the statement file your bank offers: see [Your data](your-data.html).
+This is offered only on a Life Is you run yourself, in a browser or in the phone app signed in to it. It is not offered in the phone app while it keeps everything on the phone, because the private address SimpleFIN gives you needs a server of your own to be kept locked on. If you use the app on its own, you can still bring in the statement file your bank offers: see [Your data](your-data.html).
 
 ## What SimpleFIN is
 
@@ -20,7 +20,7 @@ It is off until you turn it on, and the screen says this before you do.
 - After that, only when you press **Read now**, Life Is asks that same server for your accounts and their transactions for the dates you choose, using the access address.
 - **Nothing from Life Is is sent to it.** Not your entries, your categories or your notes.
 
-The access address is kept locked on your own computer. Life Is never shows it again, not to you and not to the page. It is not in your downloads and not in the log. The screen shows only the name of the bank's server and when you connected.
+The access address is kept locked on your own server. Life Is never shows it again, not to you and not to the page. It is not in your downloads and not in the log. The screen shows only the name of the bank's server and when you connected.
 
 ## Get a setup token
 
@@ -36,7 +36,7 @@ The access address is kept locked on your own computer. Life Is never shows it a
 
 If SimpleFIN does not accept the token, Life Is says so and keeps nothing. That means the token was used already, or it is wrong. Make a new one and try again.
 
-Life Is refuses any token that is not an https address, or that points at your own computer or network.
+Life Is refuses any token that is not an https address, or that points at your own server or network.
 
 ## Choose accounts
 

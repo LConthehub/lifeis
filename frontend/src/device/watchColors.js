@@ -48,6 +48,46 @@ export const WATCH_COLORS = {
   "mark": "#fc9cbf",
   "row": "#4a2138"
  },
+ "cape": {
+  "page": "#1c1430",
+  "text": "#ecf6ff",
+  "soft": "#b8d5f0",
+  "button": "#4e6881",
+  "mark": "#dbb275",
+  "row": "#1e3142"
+ },
+ "ship": {
+  "page": "#151110",
+  "text": "#fff2ef",
+  "soft": "#fcc4b8",
+  "button": "#8b584e",
+  "mark": "#e6b142",
+  "row": "#49261e"
+ },
+ "motel": {
+  "page": "#1c1430",
+  "text": "#f8f2ff",
+  "soft": "#e1c7fa",
+  "button": "#735b8a",
+  "mark": "#dbb275",
+  "row": "#3a2849"
+ },
+ "frog": {
+  "page": "#0c1f1a",
+  "text": "#e0fce0",
+  "soft": "#aadead",
+  "button": "#3e7143",
+  "mark": "#fea46e",
+  "row": "#103615"
+ },
+ "island": {
+  "page": "#0f380f",
+  "text": "#e4fcd9",
+  "soft": "#b3dd9d",
+  "button": "#497032",
+  "mark": "#a4c625",
+  "row": "#1a3606"
+ },
  "azalea": {
   "page": "#18231D",
   "text": "#fef1f6",

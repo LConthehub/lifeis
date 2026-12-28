@@ -6,9 +6,9 @@ blurb: When something does not open, scan or arrive.
 
 ## Life Is does not open
 
-- **On a computer you run:** is Docker running? Open a terminal in the folder with your `docker-compose.yml` and run `docker compose ps`. Start it with `docker compose up -d`.
-- **After a restart of the computer:** Docker Desktop may need opening before Life Is comes back.
-- **From another device:** a Life Is set to answer "this computer only" will not answer your phone. See [Get started](getting-started.html#run-it-on-your-own-computer).
+- **On a server you run:** is Docker running? Open a terminal in the folder with your `docker-compose.yml` and run `docker compose ps`. Start it with `docker compose up -d`.
+- **After a restart of the server:** Docker Desktop may need opening before Life Is comes back.
+- **From another device:** a Life Is set to answer "this server only" will not answer your phone. See [Get started](getting-started.html#run-it-on-your-own-server).
 
 ## The phone app says it couldn't open what's kept on the phone
 
@@ -16,7 +16,7 @@ Choose **Try again**. If it still will not open, **Start fresh on this phone** m
 
 ## I cannot make the first account
 
-The first account can only be made from your home network: on the computer Life Is runs on, at `http://localhost:8020` (or the port you chose), or from another computer at home. Not through a web address. That is deliberate: otherwise whoever found the address first could make themselves the admin.
+The first account can only be made from your home network: on the server Life Is runs on, at `http://localhost:8020` (or the port you chose), or from another computer at home. Not through a web address. That is deliberate: otherwise whoever found the address first could make themselves the admin.
 
 Behind a proxy of your own (Caddy, Nginx Proxy Manager), name it in the `TRUSTED_PROXY` setting, and a computer at home can make the first account through it.
 
@@ -26,7 +26,7 @@ Nobody can reset it for you. That is deliberate: there is no back door, for you 
 
 ## The camera will not scan
 
-- In a browser the camera works only over **https**, or on the computer itself.
+- In a browser the camera works only over **https**, or on the server itself.
 - Allow the camera for the site in your browser's settings.
 - Typing the number under the barcode always works.
 

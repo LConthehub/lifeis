@@ -32,11 +32,6 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   await k.addPlan({ day: day(1), meal: 'dinner', recipe_id: soup.id });
   await k.addPlan({ day: day(2), meal: 'breakfast', recipe_id: muffins.id });
   for (const item of ['1 gallon milk', '1 dozen eggs', 'Tortillas', 'Limes', 'Dish soap', 'Cheerwine']) await k.addGrocery({ label: item });
-  await k.savePantry({ name: 'Flour', quantity: 3, unit: 'lb', low_at: 1 });
-  await k.savePantry({ name: 'Cream', quantity: 1, unit: 'cup', expires_on: day(2) });
-  await k.savePantry({ name: 'Vegetable broth', quantity: 2, unit: 'cup', low_at: 4 });
-  await k.savePantry({ name: "Duke's mayonnaise", quantity: 1, unit: 'jar', low_at: 1 });
-  await k.savePantry({ name: 'Texas Pete hot sauce', quantity: 2, unit: 'bottle' });
 
   // ---- keeping: places, things with their records ----
   const things = inventory(db, me, clock);
@@ -54,6 +49,29 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   const basement = await place('Basement');
   const kidsRoom = await place("Hank's room");
   const bookshelf = await place('Bookshelf', kidsRoom);
+
+  // ---- the pantry: a believable kitchen, so the Week, the pantry and the grocery list show how they connect ----
+  // Filled after the rooms, so the fridge and the freezer go inside the Kitchen above and no second Kitchen is made.
+  // It has most of tonight's tacos (tortillas and limes are on the list), most of tomorrow's soup (no leeks, broth
+  // running low), and all of the muffins but the milk (milk and eggs are on the list). Later dinners lack a thing or two.
+  const pantryShelf = await place('Pantry shelf', kitchenRoom);
+  const food = async (where: 'fridge' | 'freezer' | 'shelf', lines: [name: string, quantity: number, unit: string | null, more?: { low_at?: number; expires_on?: string; frozen_on?: string }][]) => {
+    for (const [name, quantity, unit, more] of lines) await k.savePantry({ name, quantity, unit, ...(where === 'shelf' ? { place_id: pantryShelf } : { location: where }), ...more });
+  };
+  await food('fridge', [
+    ['Chicken thighs', 2, 'lb', { expires_on: day(1) }], ['Heavy cream', 1, 'cup', { expires_on: day(2) }], ['Bell peppers', 3, null], ['Eggs', 2, null, { low_at: 6 }],
+    ['Butter', 1, 'lb'], ['Shredded cheese', 2, 'cup'], ['Bacon', 1, 'lb', { expires_on: day(6) }], ["Duke's mayonnaise", 1, 'jar', { low_at: 1 }], ['Texas Pete hot sauce', 2, 'bottle'],
+  ]);
+  await food('freezer', [
+    ['Chicken breast', 2, 'lb', { frozen_on: day(-20) }], ['Ground beef', 2, 'lb', { frozen_on: day(-34) }], ['Sausage', 1, 'lb', { frozen_on: day(-12) }],
+    ['Blueberries', 3, 'cup', { frozen_on: day(-150) }], ['Frozen peas', 1, 'bag'],
+  ]);
+  await food('shelf', [
+    ['Flour', 3, 'lb', { low_at: 1 }], ['Sugar', 4, 'lb'], ['Baking powder', 1, 'can'], ['Oil', 1, 'bottle'], ['Olive oil', 1, 'bottle'],
+    ['Rice', 5, 'lb', { low_at: 1 }], ['Grits', 2, 'lb'], ['Spaghetti', 2, 'lb'], ['Marinara', 1, 'jar'], ['Black beans', 3, 'can'], ['Diced tomatoes', 2, 'can'],
+    ['Cream of mushroom soup', 1, 'can'], ['Vegetable broth', 2, 'cup', { low_at: 4 }], ['Soy sauce', 1, 'bottle'], ['Cornstarch', 1, 'box'], ['Taco seasoning', 2, 'packet'],
+    ['Potatoes', 5, 'lb'], ['Onions', 3, null], ['Red onion', 2, null], ['Garlic', 1, 'head'], ['Peanut butter', 1, 'jar'], ['Coffee', 1, 'bag', { low_at: 1 }],
+  ]);
 
   const tv = await things.createItem({ kind_id: household, name: 'Television', place_id: living, insured: true, batteries: { size: 'AAA', count: 2 }, own_fields: [{ name: 'Remote', value: 'In the drawer' }], records: { bought_on: day(-400), bought_at: 'Costco', price_cents: 79900, value_cents: 55000, model: 'QN55', serial: 'SN-48213-A', warranty_until: day(30) } });
   await things.createItem({ kind_id: household, name: 'Stand mixer', place_id: kitchenRoom, records: { bought_on: day(-900), price_cents: 32900, serial: 'KM-77120' }, activities: ['Baking'] });
@@ -320,6 +338,7 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   await yard.water(tomatoes.id, { day: day(-3) });
   await yard.howItDid(tomatoes.id, 'Too crowded last year. Give each plant more room.');
   await yard.harvest(collards.id, { day: day(-2), amount: 1.5, unit: 'lb', note: 'First big pick', pantry: true });
+  await k.savePantry({ name: 'Collards', quantity: 1.5, unit: 'lb', location: 'fridge' }); // the pick goes in the fridge with the rest
   await yard.addSeeds({ name: 'Okra seeds', place_id: garage, quantity: 1 });
   await fillYear({ db, me, today: todayIs, clock, hankUser, hank, loretta, george: george.id, pepper: pepper.id, comingTrip: season,
     places: { garage, living, kitchen: kitchenRoom, basement, bookshelf, sewing, backBed, porch, sideYard, kidsRoom } });

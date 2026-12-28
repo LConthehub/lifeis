@@ -248,7 +248,7 @@ async function fetched(tools: Tools, url: string, zone: string, show: Show, toda
     text = new TextDecoder().decode(bytes);
   } catch (problem) {
     if (problem instanceof Problem) throw problem;
-    throw new Problem(400, "Couldn't reach that link. If the calendar is on the same computer as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.");
+    throw new Problem(400, "Couldn't reach that link. If the calendar is on the same server as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.");
   }
   return readCalendar(text, zone, addDays(today, -DAYS_BACK), addDays(today, DAYS_AHEAD), show === 'titles');
 }

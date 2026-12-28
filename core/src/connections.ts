@@ -101,7 +101,7 @@ async function ask(fetcher: Fetcher, kind: ServerKind, url: string, headers: Rec
   try {
     answer = await fetcher(url, { Accept: 'application/json', ...headers });
   } catch {
-    throw new Problem(400, `Couldn't reach ${NAMES[kind]} at that address. If it's on the same computer as Life Is, and Life Is runs in Docker, ` +
+    throw new Problem(400, `Couldn't reach ${NAMES[kind]} at that address. If it's on the same server as Life Is, and Life Is runs in Docker, ` +
       'use http://host.docker.internal and its port instead of localhost.');
   }
   if (answer.status === 401 || answer.status === 403) throw new Problem(400, `${NAMES[kind]} didn't accept that key`);

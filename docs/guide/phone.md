@@ -12,7 +12,7 @@ When the app first opens it offers three things:
 
 - **Start on this phone.** Everything is kept on the phone, encrypted. No server, and nothing to set up. This is what most people want.
 - **I have a backup.** Choose the backup file from your other phone and type its passphrase. Everything comes back as it was.
-- **I host my own Life Is.** The app is a window onto the Life Is on your own computer.
+- **I host my own Life Is.** The app is a window onto the Life Is on your own server.
 
 You can change your mind later. Nothing held in either place is touched.
 
@@ -24,7 +24,7 @@ The phone app has a free trial, then one payment. The first screen says so befor
 
 | | |
 |---|---|
-| **Free for good** | The kitchen by hand (your first 25 recipes, the week, groceries, the pantry), check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
+| **Free for good** | Your first 25 recipes, the week, groceries, the pantry, check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
 | **Free to try for 14 days** | The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks, leftovers, preserving), belongings, upkeep, projects, calendar, money, shared costs, savings pots and the other parts that are in Life Is today. The trial does not lift the 25 recipes or keep a color theme |
 | **Unlock Life Is: $14.99, once** | Keeps the parts you tried, as they are in Life Is today, and adds more recipes and color themes, on that phone, for good. It is bought through Google Play or the App Store. No subscription |
 
@@ -34,7 +34,7 @@ The 14 days start when you first add something in a part that is not free. That 
 
 On an iPhone or iPad, the 14 days start only when you tap **Start free trial**. Life Is asks the first time you add something in one of those parts, or open cooking mode, and says what the trial covers and what comes after. What you typed waits while you choose. The button is also in **Settings**, **Your data**, under **Unlocking Life Is**. The App Store handles it, for $0. After a reinstall, the trial keeps its first day.
 
-**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Finishing what is already there stays free: a routine or chore checked off, a bill marked paid, a medicine taken, a donation dropped off, a box packed or unpacked. The kitchen by hand stays free too.
+**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Finishing what is already there stays free: a routine or chore checked off, a bill marked paid, a medicine taken, a donation dropped off, a box packed or unpacked. Recipes, meal plans, groceries and the pantry stay free too.
 
 ### Unlock the phone
 
@@ -50,16 +50,16 @@ When weekly backups are on, Life Is makes one more copy before an app update cha
 
 ## Reaching a Life Is at home
 
-A Life Is on your home computer answers only that computer unless you say otherwise ([Get started](getting-started.html#run-it-on-your-own-computer) shows how). Two good ways to reach it from your phone:
+A Life Is on your home server answers only that server unless you say otherwise ([Get started](getting-started.html#run-it-on-your-own-server) shows how). Two good ways to reach it from your phone:
 
-- **On your home network.** Let it answer other devices on your network, and open it at your computer's address while you are at home.
-- **From anywhere, privately.** A private network such as Tailscale joins your phone and your computer so the phone can reach it wherever you are, without opening it to the internet.
+- **On your home network.** Let it answer other devices on your network, and open it at your server's address while you are at home.
+- **From anywhere, privately.** A private network such as Tailscale joins your phone and your server so the phone can reach it wherever you are, without opening it to the internet.
 
 A web address of its own works too, but then Life Is is on the public internet, behind your password.
 
 ## The camera
 
-Scanning barcodes and stickers uses the camera. The picture is read on the device and goes nowhere. In a browser, the camera only works over https or on the computer itself.
+Scanning barcodes and stickers uses the camera. The picture is read on the device and goes nowhere. In a browser, the camera only works over https or on the server itself.
 
 ## Short requests
 

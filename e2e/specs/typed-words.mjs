@@ -61,22 +61,18 @@ let couch = (await items()).find((i) => i.name === 'Sectional couch');
 check('a typed place that exists is used', couch?.place_id === setup.living, couch?.place);
 check('and the form closed', !(await page.getByRole('dialog').isVisible().catch(() => false)));
 
-// 2. A typed place that is not there is never dropped silently.
+// 2. A typed place that is not there is never dropped silently: on Things it is made when the thing is saved.
 await page.getByRole('button', { name: '+ Add' }).first().click(); await page.waitForTimeout(500);
 form = page.getByRole('dialog');
 await pickKind(page, form, 'Furniture');
 await form.getByLabel('What *').fill('Floor lamp');
 await form.getByLabel('Where', { exact: true }).fill('Attic nook');
-await form.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(1000);
-check('an unknown place keeps the form open', await form.isVisible());
-check('and says what to do', await form.getByText('is not a spot yet').first().isVisible());
-check('and nothing was saved', !(await items()).some((i) => i.name === 'Floor lamp'));
 await shot('2-unknown-place');
 await noSideScroll('the unknown place form');
-await form.getByRole('button', { name: /Add a new spot called "Attic nook"/ }).click(); await page.waitForTimeout(1000);
-await form.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(1200);
+await form.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(1500);
 const lamp = (await items()).find((i) => i.name === 'Floor lamp');
-check('adding the new spot, then saving, puts the thing there', lamp?.place === 'Attic nook', lamp?.place);
+check('a new place typed under Where is made on Save, and the thing is put there', lamp?.place === 'Attic nook', lamp?.place);
+check('and the form closed', !(await page.getByRole('dialog').isVisible().catch(() => false)));
 
 // 3. Fill: a name you already have is moved here, not copied.
 await page.goto(`${base}/things/places/${setup.living}/fill`); await page.waitForTimeout(1200);

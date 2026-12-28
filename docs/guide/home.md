@@ -4,7 +4,7 @@ blurb: Places, things, records for your insurer, filling a shelf by scanning, pe
 ---
 # Your home
 
-The **in order** section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your [licenses](licenses.html) and a House Manual for a sitter. Jobs that come round again are in [Upkeep](upkeep.html). Its tabs are House Manual, Upkeep, Pets, Places and Things, and Garden if you look after one (see [The garden](garden.html)). Home lab is a chip at the top of the House Manual. Licenses and Renting are chips on Things.
+The **in order** section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your [licenses](licenses.html) and a House Manual for a sitter. Jobs that come round again are in [Upkeep](upkeep.html). Its tabs are House Manual, Upkeep, Pets, Places and Things, and Garden if you look after one (see [The garden](garden.html)). Home lab and Meters are chips at the top of the House Manual. House wishlist, Licenses and Renting are chips on Things.
 
 ## Places
 
@@ -90,6 +90,16 @@ Your films, records, printed books and cartridges live in your [Collection](coll
 
 If you keep your things in HomeBox, export its inventory as a CSV file. Go to **Settings**, then **Your data**, choose **Bring in from HomeBox**, and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
 
+## House wishlist
+
+**House wishlist** is a button at the top of **Things**. It holds what you want for the house, like a lamp or a rug, in one list everyone at home shares. Tap **+ Add** and type what it is. The price, store, link and note are optional.
+
+Tap **Bought** when you get it. Then **Add to Things** saves it with your things, where you can say what place it is in. To take something off, tap **Change**, then **Remove**. It stays in the trash for 30 days.
+
+Kids see the list too. They can add to it, and change or remove what they added until it is bought. They don't see prices, and only an adult marks something bought.
+
+Gifts for a person go on their own wishlist instead. See [The kitchen](kitchen.html).
+
 ## Renting
 
 If you rent, **Renting** (a chip on Things) keeps what a renter needs, only for you. Life Is sends nothing to your landlord. You send any note yourself.
@@ -154,6 +164,22 @@ Search finds a thing by its serial or model number, which is what a repair shop 
 
 If a thing is a car, Life Is can also look for safety recalls on it. See [Licenses and recalls](licenses.html#recall-alerts).
 
+### Find the owner's manual
+
+Life Is can look for a thing's manual at the [Internet Archive](https://archive.org), a free online library. This is **off until you turn it on**, and only on a Life Is you run, not in the phone app while it keeps everything on the phone.
+
+1. Open **Settings**, then **Connections**, open **Owner's manual lookups** and check the box.
+2. Open the thing. It needs a **Model**, in its Records or in its own details.
+3. Under its papers, tap **Find the manual**. The box starts as the make and model. Change the words if you like.
+4. Tap **Search**. Those words go to the Internet Archive, and nothing else about the thing.
+5. Look at a manual before you pick it: it may not be your exact model. Then tap **Keep this one**.
+
+The link stays on the thing, and opens on archive.org. Tap **Find another** to change it, or **Remove** to take it off. Life Is keeps the link, not the manual itself. A link brought into the phone app still shows there. To keep a copy of your own, add the PDF to the thing's papers.
+
+If nothing is found, try only the model number. The maker's own website may have it too. Life Is never looks up guns or ammunition.
+
+This is not the **House Manual**, which is the one you write about your home.
+
 ### The home inventory
 
 On the Things page, choose **More**, then **Home inventory**. It lists everything room by room, with what each is worth, its serial number, and whether there is a photo and a receipt to show for it. It says how many things still have no value, so you know what is left to do.
@@ -206,3 +232,22 @@ Life Is only opens an address when you tap it. It does not look up logos or chec
 Mark a link **Show to guests** and it is on the shared House Manual too, with only the address that works away from home. A link that only has a home address says it only works at home. On the shared page, guests see these under **Links**. Home lab links are in the download, and come back with **Bring it in** (the person in charge does that).
 
 A server you have connected under Connections (Jellyfin, Emby, Audiobookshelf, Calibre-Web and the other book servers) has an **Add it to Home lab** button, for the person in charge. It opens the add form with the server's name, an icon and its address filled in. Change the address before you save if your browser needs a different one: an address like `http://jellyfin:8096` works only inside Docker. Once the link is there, the button says **In Home lab**. The server's key or password is never part of the link, and nothing is sent anywhere.
+
+## Meters
+
+**Meters** is a chip at the top of the House Manual. It keeps what your power, water and gas meters say, shows how much you use a day, and points out when use jumps.
+
+- **Add a meter:** choose power, water or gas, give it a name (a home can have two), and pick the unit on the dial: kWh, gallons, CCF, cubic feet, cubic meters, liters or therms.
+- **Log a reading:** type the number on the dial and choose **Save**. Today is filled in, and your last reading is right above. Forgot to log one? Pick the day you read it.
+- **Your use:** open a meter to see its chart. Use is the difference between two readings, shared out over the days between them, so you can read the meter whenever you like. **The same numbers as a list** has every figure on the chart.
+- **A wrong reading:** choose **Change** beside it. You can fix it or remove it, and the use on both sides follows.
+
+When a number is lower than the one before, Life Is asks what happened: a typo, a dial that passed its highest number and started over, or a new meter. Use never goes below zero. When a meter was replaced, the days between the old meter's last reading and the new one's first stay blank. To lose nothing, log the old meter's last number and the new one's first number on the same day.
+
+**When use jumps.** The meter's page says how much you use a day now, how much is usual, and since when. One line shows under **Don't forget** on Home too. Choose **Seen it**, or **Done** on Home, and it goes away for you. It also goes away when use settles. A steady jump in water can be a leak worth checking.
+
+- **Usual** is the middle of your last three months. It needs at least five weeks and five readings. When Life Is has the same weeks from last year, the higher of the two counts, so a cold month is not a surprise every winter.
+- A jump is use that is at least half again the usual, over a week or more. Very small amounts are left out.
+- After about six weeks at a new level, that level is the usual.
+
+Every adult in your home sees the same meters and can change them. Kids and helpers don't see them. A deleted meter or reading stays in the trash for 30 days. Your readings are in **Download everything** and come back with **Bring it in**. Meters are part of the unlock on a phone.

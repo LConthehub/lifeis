@@ -129,7 +129,7 @@ async function get(fetcher: Fetcher, who: string, url: string, headers: Record<s
   try {
     answer = await fetcher(url, headers);
   } catch {
-    throw new Problem(400, `Couldn't reach ${who} at that address. If it's on the same computer as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.`);
+    throw new Problem(400, `Couldn't reach ${who} at that address. If it's on the same server as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.`);
   }
   if (answer.status === 401 || answer.status === 403) throw new Problem(400, `${who} didn't accept that sign-in`);
   if (answer.status === 404) throw new Problem(400, `${who} has nothing at that address. Check the address, and that its catalog is turned on.`);

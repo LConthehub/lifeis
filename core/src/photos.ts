@@ -66,7 +66,7 @@ export function photoLibrary(db: Db, owner: number, _clock: Clock = () => new Da
     try {
       answer = await need().fetcher(url, { 'x-api-key': key, Accept: send ? 'application/json' : '*/*', ...(send ? { 'Content-Type': 'application/json' } : {}) }, send);
     } catch {
-      throw new Problem(400, "Couldn't reach Immich at that address. If it's on the same computer as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.");
+      throw new Problem(400, "Couldn't reach Immich at that address. If it's on the same server as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.");
     }
     if (answer.status === 401) throw new Problem(400, "Immich didn't accept that key");
     if (answer.status === 403) throw new Problem(400, 'That key isn\'t allowed to do this. It needs the permissions ' + needs + '.');

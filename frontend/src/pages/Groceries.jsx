@@ -355,7 +355,7 @@ export default function Groceries() {
                       {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
                       {g.note && <span className="block text-xs text-gray-400"><NoteText of={sayIt(g.note)} /></span>}
                       {needOf(g)?.meals.length > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-needed-for={g.label}>{forMeals(needOf(g).meals)}</span>}
-                      {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Next trip')}</button>}
+                      {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Save for later')}</button>}
                       {atHome(g) && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
                           {homeNote(atHome(g).note)}
@@ -526,7 +526,7 @@ export default function Groceries() {
           {bare && adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
           {bare && !next.unavailable && <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px]`} data-next-trip-open>{t('Add for next trip')}</button>}
           {bare && <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px]`} data-coupon-add>{t('+ Add a coupon')}</button>}
-          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a book')}</button>}
+          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a savings book')}</button>}
           {bare && <div className="basis-full">{putAwayBox}{coldLastBox}</div>}
           <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>{t("Add what's running low")}</button>
           {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Share the list')}</button>}
@@ -660,7 +660,7 @@ export default function Groceries() {
         <section className={cardClass} data-next-trip aria-label={t('The next-trip list')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Next trip')}{next.items.length > 0 ? ` (${next.items.length})` : ''}</h2>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Kept off today's list. They join the list once this trip is done.")}</p>
-          {next.items.length === 0 ? <p className="mt-2 text-sm text-gray-400 dark:text-life-400">{t('Nothing yet. Tap "Next trip" on a line, or type something below.')}</p> : (
+          {next.items.length === 0 ? <p className="mt-2 text-sm text-gray-400 dark:text-life-400">{t('Nothing yet. Tap "Save for later" on a line, or type something below.')}</p> : (
             <ul className="mt-1 divide-y divide-life-50 dark:divide-life-700">
               {next.items.map((it) => {
                 const sale = it.sale || shop.next_deals?.[it.id] || null;
@@ -801,12 +801,12 @@ export default function Groceries() {
       </div>}
 
       {!shopping && shop.book.length === 0 && !bare && (
-        <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a book')}</button>
+        <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a savings book')}</button>
       )}
       {!shopping && shop.book.length > 0 && <div className={cardClass} data-book>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Savings book')}</h2>
-          <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>{t('+ Type in a book')}</button>
+          <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>{t('+ Type in a savings book')}</button>
         </div>
         {(
           <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -842,12 +842,12 @@ export default function Groceries() {
       )}
       {modal?.tagNew && (
         <Modal title={t('Price tag')} onClose={() => setModal(null)}>
-          <PriceTag line={null} lines={open} shop={shop} sign={sign} putAway={putAway} people={wish.unavailable ? [] : wish.people} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
+          <PriceTag line={null} lines={open} shop={shop} sign={sign} putAway={putAway} people={wish.unavailable ? [] : wish.people} house={!wish.unavailable} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
         </Modal>
       )}
       {modal?.tag && (
         <Modal title={t('Price tag: {name}', { name: modal.tag.label })} onClose={() => setModal(null)}>
-          <PriceTag line={modal.tag} lines={open} shop={shop} sign={sign} putAway={putAway} people={wish.unavailable ? [] : wish.people} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
+          <PriceTag line={modal.tag} lines={open} shop={shop} sign={sign} putAway={putAway} people={wish.unavailable ? [] : wish.people} house={!wish.unavailable} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
         </Modal>
       )}
       {modal?.money && (
@@ -1554,7 +1554,7 @@ function LineScan({ line, sign, putAway, onChanged, onClose }) {
  * tag is for a line on the list the person names, or for a new item, which is added to the list and put in the buggy. Sold by the
  * pound: the price per pound is kept and the person types the weight.
  */
-function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
+function PriceTag({ line, lines, shop, sign, putAway, people = [], house = false, onSaved }) {
   const shopLine = (line && shop.lines.find((l) => l.id === line.id)) || { last: null, usual_size: '', price_cents: null, taxable: false, per_lb_cents: null };
   const trip = shop.trip;
   const [progress, setProgress] = useState(null);
@@ -1567,7 +1567,7 @@ function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
   const [byPound, setByPound] = useState(false);
   const [perLbText, setPerLbText] = useState('');
   const [weightText, setWeightText] = useState('');
-  const [where, setWhere] = useState('buggy');          // where the tag goes: 'buggy' (today), 'next' (next-trip list) or 'wish' (a person's wishlist)
+  const [where, setWhere] = useState('buggy');          // where the tag goes: 'buggy' (today), 'next' (next-trip list), 'wish' (a person's wishlist) or 'house' (the house wishlist)
   const [person, setPerson] = useState(people[0]?.key || '');
   const [storeText, setStoreText] = useState(shop.store || '');
   const [saleDay, setSaleDay] = useState('');
@@ -1626,6 +1626,9 @@ function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
           const same = line || lines.find((g) => g.label.toLowerCase() === name.toLowerCase());
           await axios.post('/api/kitchen/next-trip', { ...(same ? { grocery_id: same.id } : { label: name }), sale_until: saleDay || null });
           onSaved(saleDay ? t('{name} is on the next-trip list, with the sale ending {day}.', { name, day: shortDay(saleDay) }) : t('{name} is on the next-trip list.', { name }), null, name);
+        } else if (where === 'house') {
+          await axios.post('/api/house-wishlist', { label: name, cents, store: storeText.trim() || null });
+          onSaved(t('{name} is on the house wishlist.', { name }), null, name);
         } else {
           const who = people.find((p) => p.key === person);
           if (!who) return;
@@ -1695,7 +1698,7 @@ function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
       )}
       <div role="radiogroup" aria-label={t('Put it')} className="space-y-1" data-tag-where>
         <p className="text-sm font-medium text-gray-800 dark:text-life-50">{t('Put it')}</p>
-        {[['buggy', t('In the buggy')], ['next', t('On the next trip')], ...(chosen ? [['wish', t('On the wishlist for {person}', { person: chosen.name })]] : [])].map(([key, words]) => (
+        {[['buggy', t('In the buggy')], ['next', t('On the next trip')], ...(chosen ? [['wish', t('On the wishlist for {person}', { person: chosen.name })]] : []), ...(house ? [['house', t('On the house wishlist')]] : [])].map(([key, words]) => (
           <button key={key} type="button" role="radio" aria-checked={where === key} onClick={() => setWhere(key)}
             className={`flex min-h-[44px] w-full items-center rounded-xl border px-3 text-left text-sm ${where === key ? 'border-life-700 bg-life-100 font-medium text-life-800 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-gray-800 dark:border-life-600 dark:text-life-50'}`} data-tag-where-option={key}>{words}</button>
         ))}
@@ -1706,9 +1709,9 @@ function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
       </div>
       {where !== 'buggy' && (
         <div className="grid grid-cols-1 gap-3">
-          {where === 'wish' && <Field label={t('Store')}><input value={storeText} onChange={(e) => setStoreText(e.target.value)} list="my-shops" placeholder={t('which store')} className={inputClass} data-tag-store /></Field>}
-          <Field label={t('Sale ends (optional)')}><input type="date" value={saleDay} onChange={(e) => setSaleDay(e.target.value)} className={inputClass} data-tag-sale /></Field>
-          <p className="text-xs text-gray-500 dark:text-life-300">{where === 'next' ? t('Life Is reminds you before the sale ends.') : t('Life Is reminds you before the sale ends. The price is optional.')}</p>
+          {(where === 'wish' || where === 'house') && <Field label={t('Store')}><input value={storeText} onChange={(e) => setStoreText(e.target.value)} list="my-shops" placeholder={t('which store')} className={inputClass} data-tag-store /></Field>}
+          {where !== 'house' && <Field label={t('Sale ends (optional)')}><input type="date" value={saleDay} onChange={(e) => setSaleDay(e.target.value)} className={inputClass} data-tag-sale /></Field>}
+          {where !== 'house' && <p className="text-xs text-gray-500 dark:text-life-300">{where === 'next' ? t('Life Is reminds you before the sale ends.') : t('Life Is reminds you before the sale ends. The price is optional.')}</p>}
         </div>
       )}
       {where === 'buggy' && <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
@@ -1740,7 +1743,7 @@ function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
           {budgetAfter >= 0 ? t('{amount} left of the trip budget after this.', { amount: money(budgetAfter, sign) }) : t('That puts the buggy {amount} over the trip budget. It can still go in.', { amount: money(-budgetAfter, sign) })}
         </p>
       )}
-      <div className="text-right"><button type="submit" disabled={!name || (where === 'buggy' && cents === null)} className={`${buttonClass} min-h-[44px]`} data-tag-save>{where === 'next' ? t('Keep for next trip') : where === 'wish' ? t('Put on the wishlist') : line?.done ? t('Save the price') : t('Put it in the buggy')}</button></div>
+      <div className="text-right"><button type="submit" disabled={!name || (where === 'buggy' && cents === null)} className={`${buttonClass} min-h-[44px]`} data-tag-save>{where === 'next' ? t('Keep for next trip') : where === 'wish' || where === 'house' ? t('Put on the wishlist') : line?.done ? t('Save the price') : t('Put it in the buggy')}</button></div>
     </form>
   );
 }

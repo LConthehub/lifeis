@@ -4,19 +4,42 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 23 December 2026
+Last updated: 26 December 2026
 
-**The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
+**The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a server you run yourself. We never see it.**
 
-This policy covers the Life Is app for phones and tablets, and the free Life Is software you can run on your own computer.
+One thing to know about the Android app: it is built with code that Google wrote, for the purchase and for the phone's built-in AI. That code contacts Google by itself. What it sends is under "Google's and Apple's own code in the phone app" below.
+
+This policy covers the Life Is app for phones and tablets, and the free Life Is software you can run on your own server.
 
 ## What we collect
 
 Nothing.
 
-- You never sign up with us for anything. A Life Is you run at home has its own sign-ins, and those are kept on your computer.
-- The app contains no advertising, no analytics, no tracking and no crash reporting that sends anything to us or to anyone else.
+- You never sign up with us for anything. A Life Is you run at home has its own sign-ins, and those are kept on your server.
+- Life Is has no advertising, and no analytics, tracking or crash reporting of its own. Nothing about you, or about how you use it, is sent to us.
+- The phone app is built with some code from Google (on Android) or Apple (on an iPhone or iPad). On Android, Google's code sends Google technical details about how that code is running. The next part says what.
 - We run no server that your recipes, lists, belongings, plans, spending or anything else passes through. We could not look at them if we wanted to.
+
+## Google's and Apple's own code in the phone app
+
+The phone app uses a few pieces of code that Google or Apple wrote. We did not write them and cannot change what they do. Life Is gives the purchase code none of your records. The built-in model gets your question, and the parts you check, only when you ask it something.
+
+**On Android.** The app from Google Play is built with this code from Google:
+
+| Google's code | What Life Is uses it for | What it sends to Google |
+| --- | --- | --- |
+| Google Play Billing | The one-time unlock, and checking whether your Google account already has it | It asks Google Play, through the Play Store on your phone, whether your Google account has the unlock. It also sends Google a log of its own work. Google says the log covers whether its calls worked and connection problems |
+| ML Kit | The assistant's built-in model (Gemini Nano), on phones that have one | What Google calls diagnostics and usage analytics. Google lists the phone's make, model and Android version, the app's name and version, an identifier, how long things took, how large a question and its answer were, and error codes. Google says the question and the answer themselves stay on the phone |
+| Google Play's rating box | Asking for a rating now and then | See Ratings, below |
+
+Google's code does this by itself. It can start when the app opens, whether or not you buy anything or use the assistant, and Life Is has no switch for it. In a test on December 23, 2026, the Android app contacted Google's logging address soon after it opened, with every connection off. Google's own privacy policy covers what Google does with what it gets. None of it comes to us.
+
+The same package brings two more pieces of Google's code for running other AI models (MediaPipe and LiteRT-LM). Life Is never starts them.
+
+**On an iPhone or iPad.** The purchase, the free trial, the rating box, the voice features and the built-in model (Apple Intelligence) all use parts of iOS itself. Buying goes through Apple's App Store with your Apple account, and Apple's own privacy policy covers it. We put no analytics or advertising code in the app. The app does carry one piece of Google's code (LiteRT-LM), which came with the package for the built-in model. Life Is never starts it.
+
+**On a Life Is you host yourself.** None of this code is there. With every connection off, it contacts no one.
 
 ## Where your information is kept
 
@@ -26,9 +49,9 @@ You choose one of two places the first time you open the app.
 
 On an iPhone or iPad, Apple's own backup works differently. If you have it on (iCloud Backup, or a backup to a computer), it can include the locked database and your weekly backup files. Depending on how the backup is made, it may also carry what is in the Keychain, under Apple's own protection. That copy is yours, kept with Apple or on your computer. We never receive it. You can turn it off for Life Is in the device's iCloud settings.
 
-Two iPhone features keep a small copy outside the locked database, still on your own devices. "Messages cards", off until you turn it on, keeps a plain copy of a few lists, meals, events and recipes on the iPhone, so the Messages app can show them. Turning it off deletes that copy. While it is on, Apple's own backup can include that copy too, and it is not locked with your Life Is key. A card goes to someone only when you send it, through Apple's Messages. On Android, **Send a card** makes a picture on the phone and hands it, with its words, to the app you pick. The phone keeps that one picture in the app's temporary folder until you send another, sign out or open Life Is again. "Apple Watch", also off until you turn it on, copies these from your iPhone to your own watch: your grocery list and stores, today's meals, the names of your pantry foods, your things and where they are (not guns or ammunition), your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off, and Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. The watch keeps what you have open there, and lines you added that your iPhone has not taken yet. On the watch face, events, recipes, steps, stores and projects have no names unless your reminders say what each thing is. Turning it off, or signing out, empties the watch the next time it hears from your iPhone. "Cooking on the Lock Screen" is a switch of its own, so it also works with no watch. It is off until you turn it on or turn on Apple Watch. Apple also shows what is on the Lock Screen on an Apple Watch paired with your iPhone. Turning it off, or signing out, clears it.
+Two iPhone features keep a small copy outside the locked database, still on your own devices. "Messages cards", off until you turn it on, keeps a plain copy of a few lists, meals, events and recipes on the iPhone, so the Messages app can show them. Turning it off deletes that copy. While it is on, Apple's own backup can include that copy too, and it is not locked with your Life Is key. A card goes to someone only when you send it, through Apple's Messages. On Android, **Send a card** makes a picture on the phone and hands it, with its words, to the app you pick. The phone keeps that one picture in the app's temporary folder until you send another, sign out or open Life Is again. "Apple Watch", also off until you turn it on, copies these from your iPhone to your own watch: your grocery list and stores, today's meals, the names of your pantry foods, your things and where they are (not guns or ammunition), your open projects with their next steps, your next events (not ones marked just me), the recipe you are cooking and your theme's colors. While you cook, your step and timers also show on your iPhone's Lock Screen, unless you turn that off, and Apple may show them on a Mac or car screen you linked to your iPhone. The Lock Screen names the dish and the step, unless you hide them there. The watch keeps what you have open there, and lines you added that your iPhone has not taken yet. On the watch face, events, recipes, steps, stores and projects have no names unless your reminders say what each thing is. Turning it off, or signing out, empties the watch the next time it hears from your iPhone. "Cooking on the Lock Screen" is a switch of its own, so it also works with no watch. It is off until you turn it on or turn on Apple Watch. Apple also shows what is on the Lock Screen on an Apple Watch paired with your iPhone. Turning it off, or signing out, clears it. In the Android app the same switch, also off until you turn it on, shows the dish, your step and your timers in a notification on the phone's Lock Screen and at the top of the screen. You can hide the dish and step. Android may also show it on a watch paired with that phone.
 
-**On a Life Is you host yourself.** If you run the free Life Is software on your own computer, the app can sign in to it. Your information is then kept on that computer, under your control. The app stores only that computer's address and your sign-in, in the device's secure key storage, and talks to that address and no other.
+**On a Life Is you host yourself.** If you run the free Life Is software on your own server, the app can sign in to it. Your information is then kept on that server, under your control. The app stores only that server's address and your sign-in, in the device's secure key storage, and talks to that address and no other.
 
 ## Backups
 
@@ -48,15 +71,16 @@ These work in the phone app, and on a Life Is you host too.
 | Scan a book's barcode | Open Library | The number under the barcode |
 | Scan a grocery's barcode | Open Food Facts | The number under the barcode |
 | Scan the barcode of a film, album or game (a Life Is you host, never the phone app keeping things on the phone) | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
+| Tap **Find the manual** on a thing, then **Search** (a Life Is you host, never the phone app keeping things on the phone) | The Internet Archive (archive.org) | The words in the search box. They start as the thing's make and model, and you can change them first. Nothing else about the thing. Never for guns or ammunition |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
 | Tap **Get the voice file** under the mic in search (Android app only, on a phone that needs it) | The place your phone gets its voice files from, usually Google | Your phone asks for the voice file for your language. Nothing you say is sent |
 | Turn on voice search and tap the mic in search (Android app only, on a phone that can't turn speech into words by itself) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
-| Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. A model built into the phone keeps everything on the phone |
+| Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. With a model built into the phone, the question and the answer stay on the phone. On Android, Google's code for that model still tells Google that it ran (see "Google's and Apple's own code in the phone app") |
 
 One more way to use an AI sends nothing from Life Is itself. **Dinners from my AI app** and **List what's on a shelf** write a request on your device and let you read every word of it. A dinner request holds the days with no dinner. It holds your pantry and your recipe names only if you check them, and anything you type. A shelf request holds nothing from your Life Is. Nothing goes anywhere until you share or copy the request to an AI app yourself. Then it goes to the app you pick and the company that makes it, which may keep it, and that company's own privacy policy covers it. You paste the answer back, and it is read on your own Life Is.
 
-The assistant, the weather, barcode look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
+The assistant, the weather, barcode look-ups, owner's manual look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
 
 ### Connections offered only on a Life Is you host
 
@@ -64,7 +88,7 @@ These are not offered while the app keeps everything on your phone.
 
 | When you | The app contacts | And sends |
 | --- | --- | --- |
-| Connect to a Life Is you host | Your own computer | Your sign-in, and what you do in the app |
+| Connect to a Life Is you host | Your own server | Your sign-in, and what you do in the app |
 | Look up a film or show by title (TMDB) | themoviedb.org, and image.tmdb.org for posters | The title you type (and the year), or a title's TMDB number, with your own key. Posters are fetched through your own Life Is, so your browser never asks TMDB for anything |
 | Get the morning reminder by ntfy | The ntfy server you choose | The reminder. Unless you say otherwise, only how many things there are, not what they are. Anyone who knows your topic name can read it, so it is long and random |
 | Get the morning reminder by browser push | Your browser maker's push service (Google, Apple or Mozilla) | The reminder, locked so only your browser can read it. They see that a message went, not what it says |
@@ -73,7 +97,7 @@ These are not offered while the app keeps everything on your phone.
 | Follow a calendar link | Each calendar link you give | A request for its calendar, about once an hour, and nothing else. A calendar followed "busy only" keeps just the times |
 | Link photos from Immich | The Immich address you give | Your key, a question about which photos were taken on a plan's days, and a request for the ones a plan shows. Nothing in Immich is changed |
 | Connect a media or book server (Jellyfin, Emby, Audiobookshelf, Calibre, Calibre-Web, Kavita or another OPDS catalog) | The server you name | Your key or sign-in, and requests to read its list and covers. Life Is only reads. Nothing on the server is changed |
-| Turn on a second backup copy (only on a Life Is you host) | The WebDAV folder you name, or a folder on a second drive of the computer Life Is runs on | Everything Life Is holds, as one backup file locked with your passphrase, so only the passphrase opens it. It goes once a night, and when you press Send a copy now, to the one place you chose. The newest three copies are kept there and older ones are removed. Whoever runs a WebDAV folder can see that a file arrived, and how large it is |
+| Turn on a second backup copy (only on a Life Is you host) | The WebDAV folder you name, or a folder on a second drive of the server Life Is runs on | Everything Life Is holds, as one backup file locked with your passphrase, so only the passphrase opens it. It goes once a night, and when you press Send a copy now, to the one place you chose. The newest three copies are kept there and older ones are removed. Whoever runs a WebDAV folder can see that a file arrived, and how large it is |
 | Sign in with single sign-on (only on a Life Is you host, after the admin turns it on) | The sign-in provider the admin chose (such as Authentik, Authelia or Pocket ID) | Only while someone signs in that way: the one-time code from that sign-in, this Life Is's client ID and secret, and its own web address to send the person back to. The provider answers with the person's ID there, name, username and email. Your browser goes to the provider's own sign-in page, so the provider also sees that visit |
 | Turn on bank reading through SimpleFIN (only on a Life Is you host) | The SimpleFIN server your setup token names | Your setup token, once, to claim a private access address. After that, only when you press "Read now": a request for the accounts you chose and their transactions for the dates you picked, signed in with that access address. Nothing from Life Is is sent. |
 
@@ -110,7 +134,7 @@ This lets an AI app you already use, such as Claude, read the parts of your Life
 
 **What it can add, change and remove.** Each kind has its own box, and works only in the parts you checked. All of these boxes are off until you check them, except the one for pantry items.
 
-- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
+- **It may add things:** grocery lines, events, reminders, titles on your lists, planned meals, recipes, pantry items, things you own, places to keep things in, projects with their steps, what they use and planned costs, jottings and spending. It never marks a cost paid.
 - **It may move pantry items to the trash:** this sits under "It may add things", and is checked unless you uncheck it.
 - **It may change pantry amounts:** set how much there is, or mark it used up.
 - **It may check off and remove grocery lines.**
@@ -124,7 +148,7 @@ What it removes waits in your trash for 30 days, where you can bring it back. Af
 
 **What you can see and stop.** Settings lists what each connection read, added, changed and removed, for 90 days. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either takes effect at once. A connection nobody uses for 90 days ends by itself.
 
-Each connection in the second table is off until you turn it on, says what it sends, and connects your computer directly to the service you name. Settings lists them all, under Connections, AI and Your own tools.
+Each connection in the second table is off until you turn it on, says what it sends, and connects your server directly to the service you name. Settings lists them all, under Connections, AI and Your own tools.
 
 The phone app can also show its own morning reminders as notifications made on the device. Nothing is sent for those.
 
@@ -146,7 +170,7 @@ On an iPhone or iPad, cooking mode can listen for "Next step" and "Go back", onl
 
 ## Payments
 
-The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment. We do not receive your card details. A Life Is you host yourself is free.
+The phone app has a free trial. On an iPhone or iPad you start it yourself, and Apple's App Store records it as a $0 purchase on your Apple account. Unlocking it is a one-time payment made through the store you got the app from: Google Play, or Apple's App Store. That store's own terms and privacy policy cover the payment, and the store knows which account paid. The app asks the store whether the unlock is yours when it opens, when you come back to it, and when you tap **Restore my purchase**. We do not receive your name, your email or your card details. Each store sends us sales reports. Google Play's lists each purchase with its date, the phone's model, and the buyer's state, postal code and country. A Life Is you host yourself is free.
 
 ## Ratings
 
