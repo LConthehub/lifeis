@@ -59,6 +59,31 @@ let cardThemes: [String: CardTheme] = [
         display: ["fredoka-700"], sans: "nunito-600", bold: "nunito-800",
         light: CardColors(page: 0xfff0f7, box: 0xffffff, line: 0xffd9eb, bar: 0x922b69, barText: 0xffffff, title: 0xa73178, shade: 0xfbb3d5, head: 0x542b5c, text: 0x3a1e40, button: 0x893064),
         dark: CardColors(page: 0x1b141e, box: 0x221a26, line: 0x3a2a3e, bar: 0x33182f, barText: 0xf2e7ee, title: 0xf08cc3, shade: 0x5a2140, head: 0xe67eb6, text: 0xf2e7ee, button: 0x8d5472)),
+    "cape": CardTheme(
+        corner: 16, shadow: "none", bigger: 1,
+        display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",
+        light: CardColors(page: 0xdcebf6, box: 0xfcf3e0, line: 0xe0d2b4, bar: 0xe9dcc0, barText: 0x4a2463, title: 0x4a2463, shade: 0xfbf1dc, head: 0x4a2463, text: 0x1c1430, button: 0x634579),
+        dark: CardColors(page: 0x1c1430, box: 0x2e1f40, line: 0x5b3f63, bar: 0x5b3f63, barText: 0xf7eee6, title: 0xffcb7a, shade: 0x5b3f63, head: 0xffcb7a, text: 0xf7eee6, button: 0x4e6881)),
+    "ship": CardTheme(
+        corner: 5, shadow: "none", bigger: 1,
+        display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",
+        light: CardColors(page: 0xe9e6de, box: 0xefece4, line: 0xb3ab9d, bar: 0x8a1c12, barText: 0xfff3e4, title: 0x8a1c12, shade: 0xc9b9a8, head: 0x3b3835, text: 0x231f1d, button: 0x8e3425),
+        dark: CardColors(page: 0x151110, box: 0x231c1a, line: 0x4a3a35, bar: 0x5e110b, barText: 0xffe9d6, title: 0xff6a4d, shade: 0x5e110b, head: 0xf2b632, text: 0xf3e8df, button: 0x8b584e)),
+    "motel": CardTheme(
+        corner: 16, shadow: "glow", bigger: 1,
+        display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",
+        light: CardColors(page: 0xfbf1dc, box: 0xfffaf0, line: 0xead9b6, bar: 0x1d2f74, barText: 0xfbf1dc, title: 0x1d2f74, shade: 0xffcb7a, head: 0x2b1838, text: 0x2b1838, button: 0x624677),
+        dark: CardColors(page: 0x1c1430, box: 0x261a3d, line: 0x3e2e5c, bar: 0x17286b, barText: 0xfbf1dc, title: 0xffe1ad, shade: 0x8a4a52, head: 0xffcb7a, text: 0xfbf1dc, button: 0x735b8a)),
+    "frog": CardTheme(
+        corner: 20, shadow: "none", bigger: 1,
+        display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",
+        light: CardColors(page: 0xe3f1cf, box: 0xfbfff3, line: 0xc4dca6, bar: 0x23602b, barText: 0xf4ffe6, title: 0x23602b, shade: 0xbfe08f, head: 0x1d5f78, text: 0x1c2b1a, button: 0x2e5c32),
+        dark: CardColors(page: 0x0c1f1a, box: 0x14302a, line: 0x2a5145, bar: 0x07140f, barText: 0xdff7c8, title: 0x9be84f, shade: 0x1f5a2a, head: 0x7fd3e6, text: 0xeaf6e0, button: 0x3e7143)),
+    "island": CardTheme(
+        corner: 0, shadow: "none", bigger: 1,
+        display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",
+        light: CardColors(page: 0xf6e7b8, box: 0xfffbe9, line: 0xdccb94, bar: 0x1b6480, barText: 0xfffbe9, title: 0x2a6336, shade: 0xf2d07e, head: 0x1b5a74, text: 0x2b2a1c, button: 0x2d566a),
+        dark: CardColors(page: 0x0f380f, box: 0x0f380f, line: 0x306230, bar: 0x8bac0f, barText: 0x0f380f, title: 0x9bbc0f, shade: 0x306230, head: 0x9bbc0f, text: 0x9bbc0f, button: 0x497032)),
     "azalea": CardTheme(
         corner: 20, shadow: "offset", bigger: 1,
         display: ["fraunces-600"], sans: "nunito-600", bold: "nunito-800",

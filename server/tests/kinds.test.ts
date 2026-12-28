@@ -656,6 +656,50 @@ it('a kid sign-in sees the collection and checks a copy out to themselves, but n
 });
 
 // ---------- helpers see only what is given to them ----------
+it('a chore that takes turns: a kid and a helper each pass it on once, an adult takes it back, and any adult sets whose turn it is, but no kid, helper or family screen', async () => {
+  const { owner, hank, charlie, helperId } = await household();
+  const chore = (await owner.post('/api/things/upkeep', { name: 'Feed the cat', kind: 'chore', every_n: 1, every_unit: 'day', turns: [`m${charlie.id}`, `u${helperId}`] })).json.id as number;
+  expect((await owner.put(`/api/household/signins/${helperId}`, { parts: ['things/upkeep'] })).status).toBe(200);
+  await giveAll(owner, helperId);
+  const kid = await signedIn('charlie');
+  const loretta = await signedIn('loretta');
+  const whose = async () => { const j = (await owner.get(`/api/things/upkeep/${chore}`)).json; return j.member?.name ?? j.assigned_to?.name; };
+  expect(await whose()).toBe('Charlie');
+  expect((await owner.post('/api/household/signins', { kind: 'family', username: 'kitchen', password: PASSWORD })).status).toBe(201);
+  const screen = await signedIn('kitchen');
+  for (const v of [kid, loretta, screen]) {
+    expect((await v.put(`/api/things/upkeep/${chore}/turn`, { who: `u${helperId}` })).status).toBe(403);
+    expect((await v.get('/api/things/upkeep/turns')).status).toBe(403);
+  }
+  expect(await whose()).toBe('Charlie');
+  // Hank is an adult who is not in the turns and does not see the chore otherwise: the turn alone, and it can be moved.
+  const only = ['assigned_to', 'id', 'member', 'name', 'owner', 'turn_only', 'turns'];
+  const listed = (await hank.get('/api/things/upkeep/turns')).json;
+  expect([listed.length, Object.keys(listed[0]).sort()]).toEqual([1, only]);
+  expect((await hank.get('/api/things/upkeep')).json).toEqual([]);
+  expect(Object.keys((await hank.get(`/api/things/upkeep/${chore}`)).json).sort()).toEqual(only);
+  const moved = await hank.put(`/api/things/upkeep/${chore}/turn`, { who: `u${helperId}` });
+  expect([moved.status, moved.json.assigned_to.name, Object.keys(moved.json).sort()]).toEqual([200, 'Loretta', only]);
+  expect((await hank.put(`/api/things/upkeep/${chore}/turn`, { who: `m${charlie.id}` })).status).toBe(200);
+  expect((await hank.put(`/api/things/upkeep/${chore}`, { name: 'Mine' })).status).toBe(404);
+  expect(await whose()).toBe('Charlie');
+
+  const first = await kid.post(`/api/things/upkeep/${chore}/done`, {});
+  expect([first.status, await whose()]).toEqual([201, 'Loretta']);
+  expect((await kid.post(`/api/things/upkeep/${chore}/done`, {})).status).toBeLessThan(300); // a second tap: already done
+  expect(await whose()).toBe('Loretta');
+  expect((await owner.delete(`/api/things/upkeep/done/${first.json.done[0].id}`)).status).toBe(200);
+  expect(await whose()).toBe('Charlie');
+
+  // The helper does it on Charlie's turn: the history says who did it, and it goes on from Charlie.
+  expect((await loretta.post(`/api/things/upkeep/${chore}/done`, {})).status).toBe(201);
+  expect(await whose()).toBe('Loretta');
+  expect((await owner.get(`/api/things/upkeep/${chore}`)).json.done[0].by).toBe('Loretta');
+  // Their sign-in is ended: the turn passes on, and one person is left.
+  expect((await owner.put(`/api/household/signins/${helperId}`, { ends_on: '2020-01-01' })).status).toBe(200);
+  expect(await whose()).toBe('Charlie');
+});
+
 it('a helper sees only the chores and lists an adult gave them, in every address, search and Home included', async () => {
   const { owner, helperId } = await household();
   const dishes = (await owner.post('/api/things/upkeep', { name: 'Wash the dishes', kind: 'chore' })).json.id as number;

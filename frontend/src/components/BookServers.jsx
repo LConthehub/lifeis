@@ -123,7 +123,7 @@ function BookServerForm({ server, onDone }) {
       )}
       <Field label={t('Its address *')}><input required autoFocus={!server.id} type="url" value={form.url} onChange={set('url')} placeholder={needs.address} className={inputClass} /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">
-        {rich(t('If it is on the same computer as Life Is, and Life Is runs in Docker, use {address} and its port: inside Docker, "localhost" means Life Is itself.'), { address: <code>http://host.docker.internal</code> })}
+        {rich(t('If it is on the same server as Life Is, and Life Is runs in Docker, use {address} and its port: inside Docker, "localhost" means Life Is itself.'), { address: <code>http://host.docker.internal</code> })}
       </p>
       <CopyLine text="http://host.docker.internal" what={t('the Docker address')} />
       {needs.key ? (

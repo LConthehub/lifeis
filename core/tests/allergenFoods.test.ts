@@ -61,3 +61,21 @@ it('flags grocery lines for the new words', async () => {
   const ids = await db.all<{ id: number }>('SELECT id FROM grocery ORDER BY id');
   expect((await a.status()).grocery_ids).toEqual(ids.map((r) => r.id));
 });
+
+// ---- the leftover misses from the tester study ----
+const found = (text: string, key: string) => hits(text, key);
+it.each(['hamburger buns', 'hot dog bun', 'Buns', 'malt vinegar', 'malted barley', 'beer', 'beer battered fish', 'soy sauce', 'rolled oats', 'oats', 'oatmeal'])(
+  'wheat is found in "%s"', (text) => { expect(found(text, 'wheat')).toBe(true); });
+it.each(['Goldfish crackers', 'goldfish', 'pancake mix'])('dairy is found in "%s"', (text) => { expect(found(text, 'dairy')).toBe(true); });
+it('eggs are found in pancake mix', () => { expect(found('pancake mix', 'eggs')).toBe(true); });
+it.each(['hummus', 'Hummus dip', 'roasted garlic houmous'])('sesame is found in "%s"', (text) => { expect(found(text, 'sesame')).toBe(true); });
+it('does not flag foods that only look close', () => {
+  expect(found('bunch of cilantro', 'wheat')).toBe(false);
+  expect(found('rice, beans, tomato', 'wheat')).toBe(false);
+  expect(found('boat and goat cheese', 'wheat')).toBe(false);
+  expect(found('oat milk', 'wheat')).toBe(false);
+  expect(found('chickpeas, lemon, garlic', 'sesame')).toBe(false);
+  expect(found('plain pancakes with syrup', 'eggs')).toBe(false);
+  expect(found('goldfish bowl', 'wheat')).toBe(false);
+  expect(found('salt, pepper, olive oil', 'dairy')).toBe(false);
+});

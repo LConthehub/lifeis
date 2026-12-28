@@ -6,6 +6,7 @@ import { inApp, linkedServer, onApple, onDevice, storeName, unlockTools } from '
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { LOCK, WATCH, WATCH_ANDROID, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
+import { LOCK_ANDROID } from '../device/cookCard';
 import { googleCode, googleCodeHere } from '../device/googleCode';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
@@ -33,6 +34,7 @@ function connectionsFrom(d) {
   // Not in the phone app keeping things on the phone either.
   if (!onDevice()) add('lookups', t('Film, music and game lookups'), !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
   if (!l || l.film_service) add('lookups', t('TMDB film lookups'), !l ? 'missing' : l.films ? 'on' : 'off', l?.film_service?.sends, '/settings/connections#lookups');
+  if (!onDevice()) add('manual-lookup', t("Owner's manual lookups"), !l ? 'missing' : l.manuals ? 'on' : 'off', l?.manual_service?.sends, '/settings/connections#manual-lookup');
   const p = d.photos;
   add('photos', t('Photos from Immich'), !p ? 'missing' : p.connected && !paused.photos ? 'on' : 'off', p?.service?.sends, '/settings/connections#photos');
   add('media', t('Jellyfin or Emby'), !Array.isArray(d.servers) ? 'missing' : d.servers.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });
@@ -79,6 +81,7 @@ function connectionsFrom(d) {
     // The Android app only: what Google's own link copies to a watch.
     add('watch', t('Android watch'), watchOn() ? 'on' : 'off', WATCH_ANDROID.sends, '/settings/connections#watch');
   }
+
   if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through {store}', { store: t(storeName()) }), 'ask', null, '/settings/data#unlock', { says: onApple() ? `${PLAY_WORDS} ${t('The free trial starts there too, for $0.')}` : PLAY_WORDS });
   return rows;
 }
@@ -127,11 +130,11 @@ function CheckForYourself() {
         </ol>
       ) : (
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-gray-700 dark:text-life-100" data-check="server">
-          {linked && <li>{t('This app is signed in to a Life Is on another computer. The outside connections are made by that computer, not by this phone.')}</li>}
+          {linked && <li>{t('This app is signed in to a Life Is on a server. The outside connections are made by that server, not by this phone.')}</li>}
           <li>{t('Start with the switches above. A connection that is off asks nothing. One that is on sends what its sentence says.')}</li>
           <li>{t("The pages of Life Is load from your own Life Is address and have no outside addresses in them. To see it, open your browser's developer tools (often the F12 key), choose Network, and use Life Is: the requests go to your Life Is only.")}</li>
-          <li>{t("The outside requests are made by the computer that runs Life Is, not by your browser. Life Is does not keep a list of them. To see them, use a tool of your own on your network: your router's or firewall's list of connections or name lookups for that computer, or a filter such as Pi-hole. With every connection above off, Life Is itself should ask for nothing.")}</li>
-          <li>{t("To be sure, block that computer's outside access at your firewall. What you wrote stays on your computer and keeps working. A connection that is on will say it cannot reach its service.")}</li>
+          <li>{t("The outside requests are made by the server that runs Life Is, not by your browser. Life Is does not keep a list of them. To see them, use a tool of your own on your network: your router's or firewall's list of connections or name lookups for that server, or a filter such as Pi-hole. With every connection above off, Life Is itself should ask for nothing.")}</li>
+          <li>{t("To be sure, block that server's outside access at your firewall. What you wrote stays on your server and keeps working. A connection that is on will say it cannot reach its service.")}</li>
         </ol>
       )}
     </section>

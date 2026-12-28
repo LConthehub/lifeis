@@ -4,8 +4,33 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+The phone apps with these changes are version 1.0.12. The Home Assistant integration is version 0.4.0 too.
+
 ### Changed
 
+- The allergy check knows more foods. Wheat: buns, malt, beer, soy sauce, shoyu, oats and oatmeal. Dairy: Goldfish
+  crackers and pancake mix. Eggs: pancake mix. Sesame: hummus and its spellings.
+- On **Things**, a name alone saves. With no kind picked, the thing goes under a kind named **Other**. A new place typed
+  under **Where it is** is made when you save, and the Save message scrolls into view.
+- A chore or home job never done says **Not done yet**, not a day it was due. Bills and renewals keep **Past due since**.
+  A renewal renewed with no "How often" asks for its next date. Noting miles or hours stays free after the trial.
+- A bill's page and form leave out chore words (first step, what it needs, activity, done by) and say **Each time it was
+  paid**.
+- Recipe stars are named **Go-to for the household** and **Star for me**.
+- On **Groceries**, the link on a line says **Save for later**, and the button for a store's savings says **+ Type in a
+  savings book**.
+- The two-minute start has one list in step 2, with Projects, Media and Money to tick. Its **Finish setting up** card
+  goes away when Finish is pressed. The line about a server shows only in the phone app.
+- First-day fixes: the day is no longer cut off in **Add to the week** on a phone, each calendar day's **+ Add** and the
+  search button are 44px tall, calories on **The week** have a thousands comma, and the **Home lab** filter in search
+  shows only once there is a Home lab link.
+- The phone app's trial notes no longer say "the kitchen by hand". They say **Recipes, the week, groceries and your
+  pantry are yours for good.** The paid kitchen tools say **The kitchen basics are yours for good.**
+- Screens and messages say "server", not "computer", for a Life Is you run yourself: the first account, the second
+  backup copy, putting a backup back, bank accounts, personal keys, what Life Is sends, and the hints about Docker.
+  The README says it too.
 - The demo's kitchen is stocked: over 30 foods in the fridge, the freezer and on a pantry shelf, so the week, the pantry
   and the grocery list show how they connect. The website's search example is now one the demo finds ("holiday lights").
 - On **The week**, every meal still to cook has **Cook this meal**, not only planned recipes. A meal with no recipe opens
@@ -30,6 +55,35 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Home Assistant: your calendar's events and reminders show as a Home Assistant calendar, read only, with a **Today on
+  the calendar** sensor (version 0.4.0 of the integration). Events marked Only me are left out. The API key needs
+  **Calendar** set to **Read**. Guide: `docs/guide/home-assistant.md`.
+- **Day counts**, a chip on Routines: how long since a day ("Haircut, 6 weeks ago") or until one ("12 days until Beach trip").
+  **Again today** sets one to today, with undo. Just for you unless you share it. A small card shows on Home once you have
+  one. (Migration 151.)
+- **Find the manual**, on a thing that has a model: look for its owner's manual at the Internet Archive, pick one, and its
+  link stays on the thing. Off until you turn on **Owner's manual lookups** in Settings, Connections. It sends the words in
+  the search box, which start as the make and model, and nothing else. Never for guns or ammunition. Only on a Life Is you
+  host: the phone app keeping things on the phone has no search, and shows a link already kept. (Migration 153.)
+- **House wishlist**, under Things: one list of what the household wants for the house, with a price, a store and a note.
+  Kids add and change their own. A thing you bought can go straight into Things.
+- **Meters**, on House Manual: log what the power, water and gas meters say, see how much you use a day, and get a quiet
+  line when use jumps. A number lower than the last one gets a plain question, and use never shows below zero.
+  (Migration 152.)
+- **What's new**: after an update, a short note over Home says what is new, once for each adult. Someone new to Life Is
+  never sees it. (Migration 149.)
+- Five more themes in Settings, Look, Theme: Cape Fine, Rust bucket, Motel dusk, Frog pond and Dream island. They come
+  with the unlock on a phone.
+- **Cleaning** in the ready-made upkeep sets: pick your rooms and jobs, and let people take turns.
+- **Nutrition** on a recipe: calories and more for a serving, worked out from its ingredients on your device with the
+  USDA's food table, or typed from a label. The week shows calories and protein. (Migration 145.)
+- Chores that take turns: **Whose turn** on the chore's page picks who has it now, for when someone is away. The order stays.
+  Any adult can do it, also on someone else's chore, where they see only its name, whose it is, the order and whose turn it is.
+  **Who did it** names other adults and helpers in the turns too. (Migration 150.)
+- Upkeep jobs as projects: a project can do an upkeep job, its steps can carry a spec, **Finish the job** logs it with the
+  reading, and a project can be saved as a template. (Migration 147.)
+- Cooking on an Android phone's Lock Screen, off until you turn it on in Settings.
+- A skill people can add to Claude, which plans the week's meals through the AI app connection. Guide: `docs/guide/ai-app.md`.
 - **Send a card** on Android: the grocery list, one line of it ("Can you grab this?"), an event, a recipe or a dinner vote
   goes to a chat as a picture in your theme, with the same thing in words. Life Is hands it to the phone's share sheet and
   sends nothing itself.

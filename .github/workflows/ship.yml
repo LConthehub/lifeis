@@ -1,0 +1,137 @@
+name: Ship to the stores
+
+# What this does: sends the builds you already tried to Apple and Google for review. It makes no new build: Apple gets the
+# TestFlight build, and Google gets the bundle from the test track. "What's new" comes from docs/releases/<version>.md.
+# docs/release.md has the whole path from testing to live.
+#
+# It never runs by itself: Actions, "Ship to the stores", "Run workflow", on main. "Check only" is what it does unless you
+# pick "Send for review". A send first does every check, then stops and waits for the owner's OK on the run's page (the
+# "app-stores" environment). It refuses to go on if that stop is not set up.
+#
+# After approval each store holds the version, unless release.json says "by itself". On Google Play that hold is the
+# Managed publishing switch in Play Console, which no program can see or change.
+#
+# Settings it reads:
+#   secrets    ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the ones TestFlight uses)
+#   variables  GOOGLE_WORKLOAD_PROVIDER, GOOGLE_SERVICE_ACCOUNT (names, not secrets). Without them Android is by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 1.0.13"
+        required: true
+      what:
+        description: "What to do"
+        type: choice
+        options:
+          - "Check only"
+          - "Send for review"
+        default: "Check only"
+      iphone:
+        description: "iPhone, iPad and Apple Watch"
+        type: boolean
+        default: true
+      android:
+        description: "Android"
+        type: boolean
+        default: true
+      build:
+        description: "TestFlight build number (empty: the newest of this version)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stores
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  IPHONE: ${{ inputs.iphone }}
+  ANDROID: ${{ inputs.android }}
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: test-builds
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      code: ${{ steps.check.outputs.code }}
+      android: ${{ steps.check.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sign in to Google
+        id: google
+        if: inputs.android && vars.GOOGLE_WORKLOAD_PROVIDER != '' && vars.GOOGLE_SERVICE_ACCOUNT != ''
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+      - name: Look at everything, change nothing
+        id: check
+        env:
+          BUILD: ${{ inputs.build }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/run.mjs check-ship
+
+  send:
+    needs: check
+    if: inputs.what == 'Send for review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: app-stores
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Google first: it can say no to the whole thing at the last check, and then nothing has gone to Apple either.
+      - name: Sign in to Google
+        id: google
+        if: needs.check.outputs.android == 'true'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+      - name: Send Android to Google
+        if: needs.check.outputs.android == 'true'
+        env:
+          CODE: ${{ needs.check.outputs.code }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: node scripts/release/run.mjs ship-android
+
+      - name: Send iPhone to Apple
+        if: inputs.iphone
+        env:
+          BUILD: ${{ needs.check.outputs.build }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/release/run.mjs ship-iphone

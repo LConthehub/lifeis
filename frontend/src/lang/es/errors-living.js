@@ -253,7 +253,7 @@ export default {
   // photos
   "No photo library is connected. Connect Immich in Settings, under \"Connections\".": 'No hay ninguna biblioteca de fotos conectada. Conecta Immich en Ajustes, en "Conexiones".',
   "The photo library's key can't be opened any more. Enter it again in Settings.": 'La clave de la biblioteca de fotos ya no se puede abrir. Escríbela de nuevo en Ajustes.',
-  "Couldn't reach Immich at that address. If it's on the same computer as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.": 'No se pudo llegar a Immich en esa dirección. Si está en la misma computadora que Life Is, y Life Is corre en Docker, usa http://host.docker.internal y su puerto en lugar de localhost.',
+  "Couldn't reach Immich at that address. If it's on the same server as Life Is, and Life Is runs in Docker, use http://host.docker.internal and its port instead of localhost.": 'No se pudo llegar a Immich en esa dirección. Si está en el mismo servidor que Life Is, y Life Is corre en Docker, usa http://host.docker.internal y su puerto en lugar de localhost.',
   "Immich didn't accept that key": 'Immich no aceptó esa clave',
   "That key isn't allowed to do this. It needs the permissions asset.read and asset.view.": 'Esa clave no tiene permiso para hacer esto. Necesita los permisos asset.read y asset.view.',
   "Immich doesn't have that any more": 'Immich ya no tiene eso',

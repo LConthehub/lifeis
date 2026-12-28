@@ -1,0 +1,9 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'living.lifeis.tv'
+  compileSdk 34
+  defaultConfig { applicationId 'living.lifeis.tv'; minSdk 22; targetSdk 34; versionCode 1; versionName '0.1' }
+  // A private build for the owner: signed with the debug key. A store release needs its own key and review.
+  buildTypes { release { signingConfig signingConfigs.debug } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}

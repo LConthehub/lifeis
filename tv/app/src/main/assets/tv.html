@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Life Is TV</title>
+<style>
+/* The look of Life Is: cream paper, chocolate bar, cards with a colored top. Fonts and the heart mark are the app's own files.
+   The phone can send the colors of the look chosen in the app (state.look); these are the classic ones. Sizes scale with the screen. */
+@font-face{font-family:'Fraunces TV';src:url(fraunces.woff2) format('woff2');font-weight:100 900}
+/* The fonts of the Life Is themes (the same files as the app), picked by the look the phone sends. */
+@font-face { font-family: 'Inter Theme'; font-weight: 100 600; src: url('inter-500.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Theme'; font-weight: 700 900; src: url('inter-800.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono Theme'; font-weight: 100 600; src: url('space-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono Theme'; font-weight: 700 900; src: url('space-mono-700.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk Theme'; font-weight: 100 600; src: url('space-grotesk-500.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk Theme'; font-weight: 700 900; src: url('space-grotesk-700.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend Theme'; font-weight: 100 600; src: url('lexend-500.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend Theme'; font-weight: 700 900; src: url('lexend-800.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Theme'; font-weight: 100 600; src: url('atkinson-400.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Theme'; font-weight: 700 900; src: url('atkinson-700.woff2') format('woff2'); }
+@font-face { font-family: 'VT323 Theme'; font-weight: 100 900; src: url('vt323-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Mono Theme'; font-weight: 100 600; src: url('plex-mono-500.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Mono Theme'; font-weight: 700 900; src: url('plex-mono-700.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka Theme'; font-weight: 100 600; src: url('fredoka-500.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka Theme'; font-weight: 700 900; src: url('fredoka-700.woff2') format('woff2'); }
+@font-face { font-family: 'My Print Theme'; font-weight: 100 900; src: url('my-print-bold.ttf') format('truetype'); }
+@font-face{font-family:'Nunito TV';src:url(nunito.woff2) format('woff2');font-weight:200 1000}
+:root{--page:#f1e5c8;--box:#fbf3e0;--bar:#5f361b;--barText:#fbf3e0;--title:#422a17;--text:#422a17;--edge:rgba(66,42,23,.18)}
+html{font-size:min(1.05vw,1.87vh)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-family:var(--fs,'Nunito TV'),Arial,sans-serif;font-weight:600;overflow:hidden;height:100vh}
+.disp{font-family:var(--fd,'Fraunces TV'),Georgia,serif;font-weight:800}
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
+header{background:var(--bar);color:var(--barText);display:flex;justify-content:space-between;align-items:center;padding:1.2rem 5.5rem}
+header .who{display:flex;align-items:center;gap:2rem}
+header img{width:5.2rem;height:5.2rem}
+#clock{font-size:4.6rem;line-height:1}
+#date{font-size:2rem;opacity:.85;margin-top:.3rem}
+#kitchen{font-size:2rem;border:.15rem solid var(--barText);border-radius:5rem;padding:.6rem 1.8rem;opacity:.9}
+main{display:grid;grid-template-columns:2fr 1fr;gap:2.4rem;padding:1.6rem 5.5rem .6rem;min-height:0}
+.card{background:var(--box);border:.12rem solid var(--edge);border-radius:2rem;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.card h2{margin:0;padding:.6rem 2rem;font-size:2.2rem;color:#fbf3e0;font-family:var(--fd,'Fraunces TV'),Georgia,serif;font-weight:800}
+#weekCard h2{background:var(--a1,#8c3a14)}
+#grocCard h2{background:var(--a2,#e7602b)}
+#mealCard h2{background:var(--a1,#8c3a14)}
+.body{padding:.8rem 2rem;flex:1;min-height:0;overflow:hidden}
+.day{margin-bottom:.7rem}
+.dayname{font-family:var(--fd,'Fraunces TV'),Georgia,serif;font-weight:800;font-size:2rem;color:var(--title);margin-bottom:.1rem}
+.day.today .dayname{color:var(--a2,#e7602b)}
+.line{display:flex;gap:1rem;align-items:baseline;font-size:2.1rem;line-height:1.25;white-space:nowrap;font-weight:700}
+.dot{flex:none;width:1rem;height:1rem;border-radius:50%;background:#e7602b;position:relative;top:-.15rem}
+.dot.meal{background:var(--good,#3a742f)}.dot.plan{background:#60304f}.dot.chore,.dot.job{background:#eead3e}.dot.use_by{background:#8c3a14}
+.time{flex:none;width:9.6rem}
+.title{overflow:hidden;text-overflow:ellipsis}
+.detail{opacity:.7;font-size:1.8rem;margin-left:.8rem;font-weight:600}
+#groceries{margin:0;padding:0}
+#groceries li{list-style:none;font-size:2.1rem;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;display:flex;align-items:center;gap:1rem}
+#groceries li:before{content:"";flex:none;width:1.6rem;height:1.6rem;border:.18rem solid #c29a68;border-radius:.4rem}
+#groceries li.empty:before{display:none}
+#groceries .amount{opacity:.7;font-size:1.8rem;margin-left:.4rem;font-weight:600}
+.more{opacity:.7;font-size:1.8rem;margin-top:.4rem}
+footer{padding:.2rem 5.5rem 1.6rem;font-size:1.8rem;display:flex;justify-content:space-between;opacity:.8}
+footer .old{color:#8c3a14;opacity:1}
+.empty{font-size:2.1rem;opacity:.8}
+#pair{position:fixed;left:0;top:0;right:0;bottom:0;background:var(--page);display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4rem 6rem}
+#pair.show{display:flex}
+#pair h1{font-size:2.8rem;margin:0 0 .4rem;color:var(--a1,#8c3a14)}
+#pair p{font-size:1.9rem;margin:.25rem 0;max-width:70rem;line-height:1.4;font-weight:700}
+#pair .big{font-size:4.6rem;letter-spacing:.3rem;margin:.1rem 0;color:var(--title)}
+#pair .small{font-size:1.7rem;opacity:.8;font-weight:600}
+#pairQr{width:14rem;height:14rem;margin:.3rem 0;border-radius:1rem}
+#mealCard,#photoCard{display:none}
+.v-meals main{grid-template-columns:1fr}.v-meals #weekCard,.v-meals #grocCard{display:none}.v-meals #mealCard{display:flex}
+.v-photos main{grid-template-columns:1fr}.v-photos #weekCard,.v-photos #grocCard{display:none}.v-photos #photoCard{display:flex}
+.v-both main{grid-template-columns:1fr 2fr}.v-both #weekCard,.v-both #grocCard{display:none}.v-both #mealCard,.v-both #photoCard{display:flex}
+#meals .line{font-size:2.4rem}#meals .dayname{font-size:2.2rem}
+.v-both #meals .line{font-size:1.9rem;white-space:normal}.v-both #meals .dayname{font-size:1.7rem}.v-both #meals .day{margin-bottom:.4rem}
+.card.photo{background:transparent;border:.15rem dashed var(--edge)}
+.card.photo .body{position:relative;padding:0}
+#photoBox img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s}
+#photoBox img.on{opacity:1}
+#photoEmpty{position:absolute;left:0;right:0;top:45%;text-align:center;padding:0 2rem}
+#cookCard{display:none}
+.v-cook main{grid-template-columns:1fr}.v-cook #weekCard,.v-cook #grocCard,.v-cook #mealCard,.v-cook #photoCard{display:none}.v-cook #cookCard{display:flex}
+#cookCard .body{display:flex;gap:3rem;padding:2rem 2.6rem}
+#cookMain{flex:3;min-width:0;display:flex;flex-direction:column}
+#cookTitle{font-size:2.2rem;color:var(--text);opacity:.85;font-weight:800;margin-bottom:1.2rem}
+#cookStep{font-size:4.4rem;line-height:1.18;color:var(--title);overflow:hidden;flex:1}
+#cookStep.mid{font-size:3.6rem}#cookStep.long{font-size:3rem}
+#cookHint{font-size:1.5rem;opacity:.6;margin-top:.8rem}
+#cookUses{font-size:2.1rem;opacity:.8;margin-top:1rem;font-weight:700}
+#cookTimers{flex:none;width:28rem;display:flex;flex-direction:column;gap:1.2rem}
+.timer{border:.15rem solid var(--edge);border-radius:1.4rem;padding:1rem 1.6rem}
+.timer .tl{font-size:1.8rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer .tn{font-size:3.8rem;white-space:nowrap;line-height:1.1;color:var(--title);font-weight:800}
+.timer.over{background:var(--a2,#e7602b)}.timer.over .tl,.timer.over .tn{color:#fff;opacity:1}
+.timer.over .tn{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+</style></head>
+<body>
+<div id="app">
+  <header><div class="who"><img src="logo.png" alt=""><div><div id="clock" class="disp"></div><div id="date" class="disp"></div></div></div><div id="kitchen">Life Is</div></header>
+  <main>
+    <section class="card" id="mealCard"><h2>Meals this week</h2><div class="body" id="meals"></div></section>
+    <section class="card photo" id="photoCard"><div class="body" id="photoBox"><img id="ph1" alt=""><img id="ph2" alt=""><div class="empty" id="photoEmpty"></div></div></section>
+    <section class="card" id="cookCard"><div class="body"><div id="cookMain"><div id="cookTitle"></div><div id="cookStep" class="disp"></div><div id="cookUses"></div><div id="cookHint">Remote: right is next step, left is back, OK clears a finished timer.</div></div><div id="cookTimers"></div></div></section>
+    <section class="card" id="weekCard"><h2>This week</h2><div class="body" id="week"><div id="days"></div></div></section>
+    <section class="card" id="grocCard"><h2>Groceries</h2><div class="body"><ul id="groceries"></ul><div class="more" id="more"></div></div></section>
+  </main>
+  <footer><span id="age"></span><span>Menu: add a phone</span></footer>
+</div>
+<div id="pair">
+  <h1 class="disp">Life Is TV</h1>
+  <p>On your phone, open Life Is, then Settings, then TV screen. Tap Find my TV and type this code:</p>
+  <p class="big disp" id="pairCode"></p>
+  <p class="small">Or scan this picture:</p>
+  <canvas id="pairQr" width="420" height="420"></canvas>
+  <p class="small">Or type this address: <span id="pairAddress"></span></p>
+  <p class="small">Same Wi-Fi as this TV. The code lasts 10 minutes. OK: new code. Menu: close. Play: forget all phones.</p>
+</div>
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  var state = { copy: null, receivedAt: 0, address: '', code: '', pairing: false };
+  var KINDS = { event: '', plan: '', meal: '', chore: '', job: '', use_by: '' };
+  function $(id) { return document.getElementById(id); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function dayKey(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+  function clockWords(d) { var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ':' + two(m) + (h < 12 ? ' AM' : ' PM'); }
+  var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function timeWords(t) { if (!t) return ''; var p = t.split(':'), h = +p[0]; return (h % 12 || 12) + ':' + p[1] + (h < 12 ? ' AM' : ' PM'); }
+  function dayWords(key, today, tomorrow) {
+    if (key === today) return 'Today';
+    if (key === tomorrow) return 'Tomorrow';
+    var p = key.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2], 12);
+    return WEEKDAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
+  }
+  function ageWords(ms) {
+    var s = Math.floor(ms / 1000);
+    if (s < 90) return 'just now';
+    var m = Math.floor(s / 60); if (m < 60) return m + ' minutes ago';
+    var h = Math.floor(m / 60); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    var d = Math.floor(h / 24); return d + (d === 1 ? ' day ago' : ' days ago');
+  }
+  function text(tag, cls, words) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = words; return e; }
+
+  var beeped = {};
+  function beep() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      for (var i = 0; i < 3; i++) { var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.3; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + i * 0.4); o.stop(ctx.currentTime + i * 0.4 + 0.25); }
+    } catch (e) { /* no sound: the screen still shows it */ }
+  }
+  function drawCook(cook) {
+    if (!cook) return;
+    $('cookTitle').textContent = cook.title + (cook.of ? ' \u00b7 Step ' + cook.n + ' of ' + cook.of : '');
+    var st = $('cookStep'); st.textContent = cook.step || '';
+    st.className = 'disp';
+    for (var fs = 4.4; fs >= 2.2; fs -= 0.2) { st.style.fontSize = fs + 'rem'; if (st.scrollHeight <= st.clientHeight + 1) break; }
+    $('cookUses').textContent = cook.uses && cook.uses.length ? cook.uses.join('  \u00b7  ') : '';
+    var box = $('cookTimers'); box.innerHTML = '';
+    var ts = cook.timers || [];
+    for (var i = 0; i < ts.length; i++) {
+      var left = Math.round((ts[i].endsAt - cook.phoneNow - (Date.now() - cook.rx)) / 1000);
+      var d = document.createElement('div'); d.className = 'timer' + (left <= 0 ? ' over' : '');
+      d.appendChild(text('div', 'tl', ts[i].label || 'Timer'));
+      d.appendChild(text('div', 'tn disp', left <= 0 ? 'Done' : clock(left)));
+      box.appendChild(d);
+      var id = cook.rx + ':' + i + ':' + ts[i].endsAt;
+      if (left <= 0 && !beeped[id]) { beeped[id] = 1; beep(); }
+    }
+    var dn = cook.done || [];
+    for (var j = 0; j < dn.length; j++) { var e = document.createElement('div'); e.className = 'timer over'; e.appendChild(text('div', 'tl', dn[j])); e.appendChild(text('div', 'tn disp', 'Done')); box.appendChild(e); }
+  }
+  function clock(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + ':' + two(m) + ':' + two(s % 60) : m + ':' + two(s % 60); }
+  var photos = [], shown = -1, front = 1;
+  function slide() {
+    if (!photos.length) return;
+    shown = (shown + 1) % photos.length;
+    var a = $('ph' + front), b = $('ph' + (front === 1 ? 2 : 1));
+    b.src = photos[shown]; b.className = 'on'; a.className = ''; front = front === 1 ? 2 : 1;
+  }
+  setInterval(function () { if (/v-(photos|both)/.test($('app').className)) slide(); }, 20000);
+  var qrDrawn = '';
+  function drawQr(words) {
+    if (qrDrawn === words || !window.QRCode || !state.address) return;
+    qrDrawn = words;
+    try { QRCode.toCanvas($('pairQr'), words, { margin: 2, width: 420, errorCorrectionLevel: 'M', color: { dark: '#422a17', light: '#fbf3e0' } }, function () { var c = $('pairQr'); c.style.width = '14rem'; c.style.height = '14rem'; }); } catch (e) { /* the typed address still works */ }
+  }
+
+  var LOOK = { page: '--page', box: '--box', bar: '--bar', barText: '--barText', title: '--title', text: '--text', a1: '--a1', a2: '--a2', good: '--good' };
+  var FONTS = { fd: '--fd', fs: '--fs' };
+  function applyLook(look) {
+    var root = document.documentElement.style;
+    for (var f in FONTS) { if (look && /^[A-Za-z0-9 \",'-]{2,120}$/.test(look[f] || '')) root.setProperty(FONTS[f], look[f]); else root.removeProperty(FONTS[f]); }
+    for (var k in LOOK) { if (look && /^#[0-9a-fA-F]{6}$/.test(look[k] || '')) root.setProperty(LOOK[k], look[k]); else root.removeProperty(LOOK[k]); }
+  }
+
+  function draw() {
+    var now = new Date();
+    $('clock').textContent = clockWords(now);
+    $('date').textContent = WEEKDAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate();
+    var days = $('days'), list = $('groceries');
+    days.innerHTML = ''; list.innerHTML = ''; $('more').textContent = '';
+    var today = dayKey(now), t2 = new Date(now.getTime() + 86400000), tomorrow = dayKey(t2);
+    var copy = state.copy;
+    if (!copy) {
+      days.appendChild(text('div', 'empty', 'Waiting for your phone. Press Menu to add a phone.'));
+    } else {
+      var byDay = {}, order = [], hidden = 0, full = false, week = $('week');
+      for (var i = 0; i < copy.lines.length; i++) {
+        var l = copy.lines[i];
+        if (l.day < today) continue; // a copy from yesterday: do not show what is past
+        if (!byDay[l.day]) { byDay[l.day] = []; order.push(l.day); }
+        byDay[l.day].push(l);
+      }
+      if (!order.length) days.appendChild(text('div', 'empty', 'Nothing planned this week.'));
+      // Add lines until the column is full, then count the rest ("+ 3 more"), so nothing is cut off unseen.
+      for (var d = 0; d < order.length; d++) {
+        var rows = byDay[order[d]];
+        var box = document.createElement('div'); box.className = 'day';
+        if (order[d] === today) box.className = 'day today';
+        box.appendChild(text('div', 'dayname', dayWords(order[d], today, tomorrow)));
+        days.appendChild(box);
+        var added = 0;
+        for (var r = 0; r < rows.length; r++) {
+          if (full) { hidden++; continue; }
+          var x = rows[r], line = document.createElement('div'); line.className = 'line';
+          line.appendChild(text('span', 'dot ' + x.kind, ''));
+          line.appendChild(text('span', 'time', timeWords(x.time)));
+          var title = text('span', 'title', x.title);
+          if (x.detail) title.appendChild(text('span', 'detail', x.detail));
+          line.appendChild(title); box.appendChild(line);
+          if (week.scrollHeight > week.clientHeight + 1) { box.removeChild(line); full = true; hidden++; } else added++;
+        }
+        if (!added) days.removeChild(box);
+      }
+      if (hidden) days.appendChild(text('div', 'more', '+ ' + hidden + ' more'));
+      var g = copy.groceries || [], max = 13;
+      if (!g.length) list.appendChild(text('li', 'empty', 'The list is empty.'));
+      for (var k = 0; k < g.length && k < max; k++) {
+        var li = text('li', '', g[k].label);
+        if (g[k].amount) li.appendChild(text('span', 'amount', g[k].amount));
+        list.appendChild(li);
+      }
+      if (g.length > max) $('more').textContent = '+ ' + (g.length - max) + ' more';
+    }
+    var cook = copy && copy.cooking && copy.cooking.title ? copy.cooking : null;
+    if (cook && !cook.rx) cook.rx = Date.now();
+    if (cook && Date.now() - cook.rx > 4 * 3600000) cook = null; // the phone stopped talking: not still cooking
+    var screen = cook ? 'cook' : ((copy && copy.screen) || 'week');
+    drawCook(cook);
+    $('app').className = 'v-' + screen;
+    var ml = $('meals'); ml.innerHTML = '';
+    if (copy) {
+      var mealDays = {}, mealOrder = [];
+      for (var q = 0; q < copy.lines.length; q++) { var z = copy.lines[q]; if (z.kind !== 'meal' || z.day < today) continue; if (!mealDays[z.day]) { mealDays[z.day] = []; mealOrder.push(z.day); } mealDays[z.day].push(z); }
+      if (!mealOrder.length) ml.appendChild(text('div', 'empty', 'No meals planned this week.'));
+      for (var m = 0; m < mealOrder.length; m++) {
+        var mb = document.createElement('div'); mb.className = 'day' + (mealOrder[m] === today ? ' today' : '');
+        mb.appendChild(text('div', 'dayname', dayWords(mealOrder[m], today, tomorrow)));
+        for (var n = 0; n < mealDays[mealOrder[m]].length; n++) { var ln = document.createElement('div'); ln.className = 'line'; ln.appendChild(text('span', 'dot meal', '')); var tt = text('span', 'title', mealDays[mealOrder[m]][n].title); if (mealDays[mealOrder[m]][n].detail) tt.appendChild(text('span', 'detail', mealDays[mealOrder[m]][n].detail)); ln.appendChild(tt); mb.appendChild(ln); }
+        ml.appendChild(mb);
+      }
+    }
+    photos = (copy && copy.photos) || [];
+    if (photos.length && (shown < 0 || shown >= photos.length)) { shown = -1; slide(); }
+    $('photoEmpty').textContent = photos.length ? '' : (screen === 'photos' || screen === 'both' ? 'No photos yet. Pick albums to show in Life Is, under Settings, TV screen.' : '');
+    var age = $('age');
+    if (!state.receivedAt) { age.textContent = 'Waiting for your phone'; age.className = ''; }
+    else { var ms = now.getTime() - state.receivedAt; age.textContent = 'Updated ' + ageWords(ms); age.className = ms > 86400000 ? 'old' : ''; }
+    $('pairAddress').textContent = state.address;
+    $('pairCode').textContent = state.code;
+    if (state.code) drawQr('lifeis-tv:' + state.address + '/' + String(state.code).replace('-', ''));
+    $('pair').className = state.pairing ? 'show' : '';
+  }
+
+  window.tv = {
+    set: function (s) { state = s; if (!s.copy) state.copy = null; applyLook(s.copy && s.copy.look); draw(); }
+  };
+  setInterval(draw, 15000);
+  setInterval(function () { var c = state.copy && state.copy.cooking; if (c && c.title) drawCook(c); }, 1000);
+  draw();
+}());
+</script>
+</body></html>

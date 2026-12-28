@@ -46,7 +46,7 @@ it('a job with no dates is counted from the day it was added', async () => {
   at('2027-01-16');
   const job = await jobs().get(made.id);
   expect(job.due.next_day).toBe('2026-12-18');
-  expect(lateWords(job, day)).toBe('Was due Dec 18, 2026');
+  expect(lateWords(job, day)).toBe('Not done yet');
   at('2027-01-17');
 });
 

@@ -22,6 +22,13 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Life Is talks to your TV on your home Wi-Fi to show the week and the grocery list. Nothing goes to the internet.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera reads barcodes, QR codes, receipts and recipe cards. Photos are read on this device. A barcode's number, or a photo for your own AI, is sent only if you turn that on.</string>
 	<key>NSContactsUsageDescription</key>

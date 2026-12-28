@@ -43,6 +43,7 @@ import ThemePicker from '../components/ThemePicker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
+import { TvScreenService } from '../components/TvScreen';
 import { CookLockService, WatchService } from '../components/WatchSwitch';
 import { LOOK_CHANGED } from '../device/watchCook';
 
@@ -75,7 +76,9 @@ const DRAWS = {
   watch: () => <Rowed><WatchService /></Rowed>,
   'cooking-lock-screen': () => <Rowed><CookLockService /></Rowed>,
   'messages-cards': () => <Rowed><ShareCardsService /></Rowed>,
+  'tv-screen': () => <Rowed><TvScreenService /></Rowed>,
   recalls: () => <Rowed><RecallAlertsService /></Rowed>,
+  'manual-lookup': () => <Rowed><ManualLookupService /></Rowed>,
   lookups: () => <Rowed><BookLookupService /></Rowed>,
   photos: () => <Rowed><PhotoLibraryService /></Rowed>,
   media: () => <MediaServers />,
@@ -344,7 +347,7 @@ function KeptHere() {
   return (
     <Titled title={t('Kept on this device')}>
       <p className="text-sm text-gray-600 dark:text-life-100">{t("Everything you write in Life Is stays on this device, locked with a key only this device holds. There is no account and no password: the device's own lock is what keeps it yours.")}</p>
-      <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('If you run Life Is on a computer of your own, this app can show that one instead. What is on this device stays here, untouched, and is not copied across.')}</p>
+      <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('If you run Life Is on a server of your own, this app can show that one instead. What is on this device stays here, untouched, and is not copied across.')}</p>
       <LeaveServer className={`${quietButtonClass} mt-3`}>{t('Connect to a Life Is I host')}</LeaveServer>
     </Titled>
   );
@@ -770,7 +773,7 @@ function CalendarLink() {
           </div>
           {onThisComputerOnly && (
             <p className="text-sm text-amber-700 dark:text-amber-300">
-              {t("You're on the computer Life Is runs on, so this link only works here. Open Life Is on your phone, at the address you use there, and add it from this same page.")}
+              {t("You're on the server Life Is runs on, so this link only works here. Open Life Is on your phone, at the address you use there, and add it from this same page.")}
             </p>
           )}
           <ul className="list-disc space-y-1 pl-5 text-xs text-gray-600 dark:text-life-200">
@@ -880,7 +883,7 @@ const MAIL_PROVIDERS = [
   { match: /@(outlook|hotmail|live|msn)\.[a-z.]+$/, imap_host: 'outlook.office365.com', imap_port: 993, smtp_host: 'smtp-mail.outlook.com', smtp_port: 587,
     hint: t("Microsoft has been switching off password sign-in for mail programs. If this is refused, Outlook can't be connected here yet.") },
   { match: /@(proton\.me|protonmail\.com|pm\.me)$/, imap_host: '127.0.0.1', imap_port: 1143, smtp_host: '127.0.0.1', smtp_port: 1025, local: true,
-    hint: t('Proton Mail only works through its Bridge app, running on the same computer as Life Is. Use the server names, ports and password Bridge shows.') },
+    hint: t('Proton Mail only works through its Bridge app, running on the same server as Life Is. Use the server names, ports and password Bridge shows.') },
 ];
 const EMPTY_ACCOUNT = { address: '', name: '', password: '', username: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, local: false };
 
@@ -1066,6 +1069,24 @@ function OtherCalendarsService() {
   );
 }
 
+/** Owner's manuals from the Internet Archive, looked for on a thing's own page (components/ThingManual.jsx). Left out of the phone app keeping everything on the phone. */
+function ManualLookupService() {
+  const [l, setL] = useState(null);
+  useEffect(() => { axios.get('/api/lookups').then(({ data }) => setL(data)).catch(() => {}); }, []);
+  if (onDevice() || !l?.manual_service) return null;
+  const turn = async (manuals) => { const { data } = await axios.put('/api/lookups', { manuals }); setL(data); };
+  return (
+    <ServiceRow icon="book" title={t("Owner's manual lookups")} line={t("Finds the owner's manual for a thing from its make and model.")} on={l.manuals} anchors={['manual-lookup']}>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
+        {rich(t('Open a thing that has a model, tap "Find the manual", and pick from what the {service} has.'), { service: <a href={l.manual_service.site} target="_blank" rel="noreferrer" className="underline">{l.manual_service.name}</a> })}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.manual_service.sends)} {t('Guns and ammunition are never looked up.')}
+      </p>
+      {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
+        : <OnOffBox name="lookup-manuals" label={t("Turn on owner's manual lookups")} checked={l.manuals} onChange={turn} />}
+    </ServiceRow>
+  );
+}
+
 function BookLookupService() {
   const [l, setL] = useState(null);
   useEffect(() => { axios.get('/api/lookups').then(({ data }) => setL(data)).catch(() => {}); }, []);
@@ -1137,7 +1158,7 @@ function FilmLookupService({ l, setL }) {
         {rich(t('It needs a key of your own, which TMDB gives free to one person for their own use: {get} (the long "API Read Access Token" is the one to paste, though the shorter API key works too).'), { get: <a href={s.keys} target="_blank" rel="noreferrer" className="underline">{t("get one under your TMDB account's API settings")}</a> })}
         {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(s.sends)}
       </p>
-      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('Your key is kept locked on this computer and is never shown again, to you or to the page.')}</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('Your key is kept locked on this server and is never shown again, to you or to the page.')}</p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : (
         <div className="mt-2 space-y-2">
           <OnOffBox name="lookup-films" label={t('Turn on TMDB film lookups')} checked={l.films || asking} onChange={check} />

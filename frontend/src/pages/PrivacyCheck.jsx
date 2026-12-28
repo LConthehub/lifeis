@@ -5,6 +5,7 @@ import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { LOCK, WATCH, WATCH_ANDROID, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
+import { LOCK_ANDROID } from '../device/cookCard';
 import { hideNowOn } from '../screenGuard';
 import { googleCode, googleCodeHere } from '../device/googleCode';
 import { isBrowserDemo } from '../browserDemo.js';
@@ -54,6 +55,7 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
     add('lookups', t('Grocery lookups'), Boolean(lookups.groceries), lookups.grocery_service?.sends, '/settings/connections#lookups');
     add('lookups', t('Book lookups'), Boolean(lookups.books), lookups.service?.sends, '/settings/connections#lookups');
     if (lookups.title_services) add('lookups', t('Film, music and game lookups'), Boolean(lookups.titles), lookups.title_services.sends, '/settings/connections#lookups');
+    if (lookups.manual_service) add('manual-lookup', t("Owner's manual lookups"), Boolean(lookups.manuals), lookups.manual_service.sends, '/settings/connections#manual-lookup');
     if (lookups.film_service) add('lookups', t('TMDB film lookups'), Boolean(lookups.films), lookups.film_service.sends, '/settings/connections#lookups');
   }
   if (photos) add('photos', t('Photos from Immich'), photos.connected && !paused?.photos, photos.service?.sends, '/settings/connections#photos');
@@ -72,6 +74,7 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
     // The Android app only: what Google's own link copies to a watch.
     add('watch', t('Android watch'), watchOn(), WATCH_ANDROID.sends, '/settings/connections#watch');
   }
+
   if (connector && connector.available !== false) add('ai-apps', t('Use Life Is from your AI app'), Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }

@@ -54,7 +54,7 @@ export const COPY_SERVICE = {
 
 function sendsWords(place: CopyPlace | null, address: string | null): string {
   if (place === 'webdav' && address) return `${WHAT} to the WebDAV folder at ${new URL(address).host}, with the user name and app password you give, and nowhere else. ${KEPT} Whoever runs that folder can see that a file is there, its size and its date, but cannot open it.`;
-  if (place === 'folder') return `${WHAT} to a folder on a second drive of the computer Life Is runs on (the one named by whoever set this computer up), and nowhere else. ${KEPT}`;
+  if (place === 'folder') return `${WHAT} to a folder on a second drive of the server Life Is runs on (the one named by whoever set this server up), and nowhere else. ${KEPT}`;
   return COPY_SERVICE.sends;
 }
 
@@ -101,7 +101,7 @@ export function backupCopy(db: Db, tools: CopyTools, clock: Clock = () => new Da
       const password = r.secret ? tools.sealers.secret.unseal(r.secret) : null;
       if (r.place === 'webdav' && r.secret && password === null) throw new Error("The app password can't be opened on this computer (its key file changed). Turn the copy off and on again.");
       const target = tools.target(r.place, { address: r.address, username: r.username, password });
-      if (!target) throw new Error('This computer has no second drive named for copies (BACKUP_COPY_DIR is not set).');
+      if (!target) throw new Error('This server has no second drive named for copies (BACKUP_COPY_DIR is not set).');
       const file = await makeBackup(db, passphrase, clock);
       const iso = clock().toISOString();
       const name = `life-is-backup-${iso.slice(0, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}.lifeis`;
@@ -127,7 +127,7 @@ export function backupCopy(db: Db, tools: CopyTools, clock: Clock = () => new Da
     /** Turn it on, or change it. Left-blank secrets keep what was saved. Checks nothing outside; "Send one now" is the test. */
     async turnOn(input: CopyInput): Promise<CopyState> {
       if (input.place !== 'webdav' && input.place !== 'folder') throw new Problem(422, 'Choose where the copy goes');
-      if (input.place === 'folder' && !tools.folder) throw new Problem(422, 'This computer has no second drive named for copies');
+      if (input.place === 'folder' && !tools.folder) throw new Problem(422, 'This server has no second drive named for copies');
       const before = await row();
       const passphrase = typeof input.passphrase === 'string' && input.passphrase ? input.passphrase : null;
       if (!passphrase && !before) throw new Problem(422, 'Choose a passphrase to lock the copies with');

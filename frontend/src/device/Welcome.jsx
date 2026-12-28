@@ -107,7 +107,7 @@ export default function Welcome({ onChosen, onBringBack, findCarried, hasOldData
 
         {view === 'server' && (
           <form onSubmit={link} className="space-y-3">
-            <p className="text-sm text-gray-600 dark:text-life-100">{t('You run Life Is on a computer of your own. This phone signs in to it and shows what it holds, the same as its web page does.')}</p>
+            <p className="text-sm text-gray-600 dark:text-life-100">{t('You run Life Is on a server of your own. This phone signs in to it and shows what it holds, the same as its web page does.')}</p>
             <Field label={t('The address of your Life Is')}>
               <input required autoFocus inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('lifeis.example.org  or  http://192.168.1.20:8020')} className={inputClass} />
             </Field>

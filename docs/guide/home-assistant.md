@@ -8,7 +8,7 @@ The Life Is integration shows four things from your own Life Is on your Home Ass
 
 ## What you need
 
-- **A Life Is you run.** API keys work only on a Life Is on your own computer or server, not in the phone app while it keeps everything on the phone.
+- **A Life Is you run.** API keys work only on a Life Is on your own server, not in the phone app while it keeps everything on the phone.
 - **Home Assistant that can reach your Life Is.** On the same home network is fine. The address can start with `https://` or `http://`.
 - **HACS** in Home Assistant, to add the integration. HACS has its own steps to set it up.
 
@@ -151,7 +151,7 @@ In the automation, use `{{ trigger.json.event }}` and `{{ trigger.json.name }}` 
 
 ## If something goes wrong
 
-- **"Couldn't reach Life Is at that address"**: open the address in a browser on the same network as Home Assistant. If Life Is runs in Docker next to Home Assistant, use the computer's address, not `localhost`.
+- **"Couldn't reach Life Is at that address"**: open the address in a browser on the same network as Home Assistant. If Life Is runs in Docker next to Home Assistant, use the server's address, not `localhost`.
 - **"Life Is didn't take that key"**: copy the key again, whole. In Life Is, check the key is turned on.
 - **"The key can only read the grocery list"**: the key has Read, not Change, on the grocery list. Set it to **Change** in Life Is.
 - **A sensor shows as unavailable**: the key no longer reaches that part. In Life Is, choose **Change** on the key and set the part back to **Read**.

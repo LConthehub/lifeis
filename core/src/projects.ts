@@ -15,6 +15,11 @@
  * so what was spent is counted once, in the budget and here. A savings goal (budget.ts) can be for a project; paying a
  * cost can draw from it, which takes that much out of the goal.
  *
+ * Jobs (the job planner): a project can be done for one of the person's upkeep jobs (an oil change on the car). Its steps
+ * can carry a spec ("25 ft-lb"), and finishing the job logs it on the upkeep job, with the day and a reading such as
+ * the mileage, which sets when it is next due. A project can be saved as a template (its steps and what it uses, by
+ * name) and started again from it.
+ *
  * `projects(db, owner)` is one person's projects: everything it reads and writes is theirs.
  */
 import { allIn, atomic, type Db, type Queries, type Value } from './db.ts';
@@ -24,6 +29,12 @@ import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
 import * as units from './units.ts';
+import { upkeep } from './upkeep.ts';
+
+/** A template's saved list, read back; anything that is not a list reads as an empty one. */
+function listOf<T>(kept: string): T[] {
+  try { const v: unknown = JSON.parse(kept); return Array.isArray(v) ? (v as T[]) : []; } catch { return []; }
+}
 
 export const STATUSES = ['idea', 'planned', 'active', 'paused', 'done', 'dropped'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -108,9 +119,14 @@ export type ProjectSummary = {
   steps_done: number;
   /** The first step not yet checked, or null when it has none or all are checked. */
   next_step: { id: number; text: string } | null;
+  /** The upkeep job this project does, or null. `reading_unit` is set when the job goes by a reading (miles, hours). */
+  job: { id: number; name: string; thing: string | null; reading_unit: string | null } | null;
 };
 /** One step of a project, in the order the person put them. */
-export type Step = { id: number; project_id: number; position: number; text: string; done_on: string | null; created_at: string };
+export type Step = { id: number; project_id: number; position: number; text: string; spec: string | null; done_on: string | null; created_at: string };
+/** A job saved to do again: its steps and what it uses, by name. */
+export type Template = { id: number; name: string; activity: string | null; steps: { text: string; spec: string | null }[]; uses: { label: string; quantity: number | null; unit: string | null; note: string | null }[]; created_at: string };
+export const MAX_TEMPLATES = 200;
 /** A picture on a project: an idea to aim for, or the person's own work. The picture itself is fetched by its id. */
 export type ProjectPicture = { id: number; source: 'kept' | 'immich'; kind: 'idea' | 'mine'; caption: string | null };
 export const PICTURE_KINDS = ['idea', 'mine'] as const;
@@ -131,7 +147,9 @@ export type Cost = {
 };
 export type CostInput = { label?: string | null; planned_cents?: number | null; actual_cents?: number | null; note?: string | null };
 /** Several parts put on a project together, each list in order: its steps, what it uses, and what it should cost. */
-export type PartsInput = { steps?: string[]; lines?: LineInput[]; costs?: CostInput[] };
+/** A step to add: its words, and its spec ("25 ft-lb") if it has one. */
+export type StepInput = { text: string; spec?: string | null };
+export type PartsInput = { steps?: StepInput[]; lines?: LineInput[]; costs?: CostInput[] };
 /**
  * A project's money, in whole cents. `planned` is every line's plan. `spent` is what paid lines came to.
  * `expected` is the best guess at the final cost: what was paid, plus the plan for what isn't paid yet.
@@ -146,14 +164,14 @@ export type Budget = {
 };
 export type Project = ProjectSummary & { lines: Line[]; sessions: Session[]; costs: Cost[]; budget: Budget; pictures: ProjectPicture[]; steps: Step[] };
 
-type ProjectRow = Omit<ProjectSummary, 'minutes' | 'sessions_count' | 'short_count' | 'tag_list' | 'budget' | 'pictures_count' | 'cover_picture' | 'steps_total' | 'steps_done' | 'next_step'>;
+type ProjectRow = Omit<ProjectSummary, 'minutes' | 'sessions_count' | 'short_count' | 'tag_list' | 'budget' | 'pictures_count' | 'cover_picture' | 'steps_total' | 'steps_done' | 'next_step' | 'job'> & { job_id: number | null };
 type LineRow = Omit<Line, 'amount' | 'have' | 'place' | 'short' | 'short_text'> & {
   item_quantity: number | null; item_unit: string | null; item_place: number | null; item_there: number | null;
 };
 
 /** What was taken out of a project's savings to pay a cost: the negative amounts put in a goal against it. */
 const DRAWN = 'COALESCE((SELECT -SUM(s.cents) FROM money_goal_saved s WHERE s.cost_id = c.id), 0)';
-const PROJECT_COLUMNS = 'id, name, activity, status, notes, due_on, started_on, finished_on, created_at, updated_at';
+const PROJECT_COLUMNS = 'id, name, activity, status, notes, due_on, started_on, finished_on, created_at, updated_at, job_id';
 
 export function projects(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
@@ -168,15 +186,19 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
   /** What is read for several projects at once, so each part is one query and not one for each project. */
   type Loaded = {
     lines: Map<number, LineRow[]>; sessions: Map<number, Omit<Session, 'media'>[]>; kept: { session_id: number; id: number; title: string; type: string }[];
-    costs: Map<number, Cost[]>; steps: Map<number, Step[]>; goals: Map<number, { id: number; name: string; saved: number; target: number }[]>; pictures: Map<number, (ProjectPicture & { project_id: number })[]>;
+    costs: Map<number, Cost[]>; steps: Map<number, Step[]>; jobs: Map<number, { id: number; name: string; thing: string | null; reading_unit: string | null }>; goals: Map<number, { id: number; name: string; saved: number; target: number }[]>; pictures: Map<number, (ProjectPicture & { project_id: number })[]>;
   };
   const byProject = <T extends { project_id: number }>(rows: T[]): Map<number, T[]> => {
     const out = new Map<number, T[]>();
     for (const r of rows) out.set(r.project_id, [...(out.get(r.project_id) ?? []), r]);
     return out;
   };
-  async function load(q: Queries, ids: number[]): Promise<Loaded> {
+  async function load(q: Queries, ids: number[], jobIds: number[] = []): Promise<Loaded> {
     return {
+      // Only the person's own jobs: a job that is gone, or someone else's, reads as none.
+      jobs: new Map((await allIn<{ id: number; name: string; thing: string | null; reading_unit: string | null }>(q,
+        `SELECT j.id, j.name, i.name AS thing, CASE WHEN j.every_reading IS NOT NULL OR j.reading_unit IS NOT NULL THEN j.reading_unit END AS reading_unit
+         FROM upkeep_jobs j LEFT JOIN items i ON i.id = j.item_id WHERE j.owner_id = ? AND j.id IN ({IN})`, jobIds, [owner])).map((j) => [j.id, j])),
       lines: byProject(await allIn<LineRow>(q,
         `SELECT l.id, l.project_id, l.item_id, l.label, l.quantity, l.unit, l.used_on, l.note, l.sort_order,
                 i.quantity AS item_quantity, i.unit AS item_unit, i.place_id AS item_place, i.id AS item_there
@@ -187,7 +209,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
         `SELECT l.session_id, m.id, m.title, m.type FROM media_log l JOIN media m ON m.id = l.media_id JOIN project_sessions s ON s.id = l.session_id
          WHERE s.project_id IN ({IN}) ORDER BY l.id`, ids),
       steps: byProject(await allIn<Step>(q,
-        'SELECT id, project_id, position, text, done_on, created_at FROM project_steps WHERE project_id IN ({IN}) ORDER BY project_id, position, id', ids)),
+        'SELECT id, project_id, position, text, spec, done_on, created_at FROM project_steps WHERE project_id IN ({IN}) ORDER BY project_id, position, id', ids)),
       costs: byProject(await allIn<Cost>(q,
         `SELECT c.id, c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note, ${DRAWN} AS drawn_cents FROM project_costs c
          WHERE c.project_id IN ({IN}) ORDER BY c.project_id, c.sort_order, c.id`, ids)),
@@ -233,7 +255,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
   /** Projects with everything on them: what each part needs is read for all of them together. */
   async function projectsFrom(q: Queries, rows: ProjectRow[]): Promise<Project[]> {
     if (rows.length === 0) return [];
-    const loaded = await load(q, rows.map((r) => r.id));
+    const loaded = await load(q, rows.map((r) => r.id), [...new Set(rows.flatMap((r) => (r.job_id === null ? [] : [r.job_id])))]);
     const sign = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
     const tagged = await attachTags(q, owner, 'project', rows.map((r) => ({ id: r.id })));
     const out: Project[] = [];
@@ -249,8 +271,10 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       const pictures = (loaded.pictures.get(id) ?? []).map(({ project_id: _of, ...picture }) => picture as ProjectPicture);
       const steps = loaded.steps.get(id) ?? [];
       const nextStep = steps.find((x) => !x.done_on);
+      const { job_id: jobId, ...plain } = row;
       out.push({
-        ...row, lines, sessions, costs, pictures, steps,
+        ...plain, lines, sessions, costs, pictures, steps,
+        job: jobId === null ? null : (loaded.jobs.get(jobId) ?? null),
         steps_total: steps.length,
         steps_done: steps.filter((x) => x.done_on).length,
         next_step: nextStep ? { id: nextStep.id, text: nextStep.text } : null,
@@ -355,12 +379,12 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
   }
 
   // One step, one line of what it uses, or one cost, put at the end of its list. The project is known to be the person's own.
-  async function putStep(q: Queries, projectId: number, text: string | null | undefined): Promise<void> {
+  async function putStep(q: Queries, projectId: number, text: string | null | undefined, spec?: string | null): Promise<void> {
     const words = clean(text, 300);
     if (!words) throw new Problem(400, 'Say what the step is');
     const have = (await q.get<{ n: number; last: number | null }>('SELECT COUNT(*) AS n, MAX(position) AS last FROM project_steps WHERE project_id = ?', [projectId]))!;
     if (have.n >= MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most`);
-    await q.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, NULL, ?)', [projectId, (have.last ?? -1) + 1, words, now()]);
+    await q.run('INSERT INTO project_steps (project_id, position, text, spec, done_on, created_at) VALUES (?, ?, ?, ?, NULL, ?)', [projectId, (have.last ?? -1) + 1, words, clean(spec, 120), now()]);
     await q.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), projectId]);
   }
   async function putLine(q: Queries, projectId: number, input: LineInput): Promise<void> {
@@ -377,7 +401,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       [projectId, label, cents(input.planned_cents, 'The planned cost'), clean(input.note, 1000), next]);
   }
   async function putParts(q: Queries, projectId: number, parts: PartsInput): Promise<void> {
-    for (const step of parts.steps ?? []) await putStep(q, projectId, step);
+    for (const step of parts.steps ?? []) await putStep(q, projectId, step.text, step.spec);
     for (const line of parts.lines ?? []) await putLine(q, projectId, line);
     for (const cost of parts.costs ?? []) await putCost(q, projectId, cost);
   }
@@ -436,7 +460,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     return [...byHand].sort();
   }
 
-  return {
+  const mine = {
     /** The person's projects, the ones being worked on first. */
     async listProjects(find: { status?: string | null; activity?: string | null; tag?: number | null } = {}): Promise<ProjectSummary[]> {
       let sql = `SELECT ${PROJECT_COLUMNS} FROM projects WHERE owner_id = ?`;
@@ -606,22 +630,23 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     // ---------- steps ----------
     // Adding, renaming, checking or moving a step counts as touching the project (Home's "Don't forget" reads projects.updated_at).
 
-    /** Add a step at the end of the list. */
-    async addStep(projectId: number, text: string | null | undefined): Promise<Project> {
+    /** Add a step at the end of the list, with its spec ("25 ft-lb") if it has one. */
+    async addStep(projectId: number, text: string | null | undefined, spec?: string | null): Promise<Project> {
       return atomic(db, async (tx) => {
         await projectRow(tx, projectId);
-        await putStep(tx, projectId, text);
+        await putStep(tx, projectId, text, spec);
         return project(tx, projectId);
       });
     },
 
-    /** Change a step's words. */
-    async renameStep(id: number, text: string | null | undefined): Promise<Project> {
+    /** Change a step's words, and its spec when one is sent (an empty spec takes it off). */
+    async renameStep(id: number, text: string | null | undefined, spec?: string | null): Promise<Project> {
       return atomic(db, async (tx) => {
         const before = await stepRow(tx, id);
         const words = clean(text, 300);
         if (!words) throw new Problem(400, 'Say what the step is');
         await tx.run('UPDATE project_steps SET text = ? WHERE id = ?', [words, id]);
+        if (spec !== undefined) await tx.run('UPDATE project_steps SET spec = ? WHERE id = ?', [clean(spec, 120), id]);
         await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
         return project(tx, before.project_id);
       });
@@ -676,6 +701,104 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
         // No touch here: the step can come back from the trash, which can't put the old date back.
         return project(tx, before.project_id);
       });
+    },
+
+    // ---------- jobs (the job planner) ----------
+
+    /** Say which of the person's upkeep jobs this project does, or none (null). */
+    async setJob(projectId: number, jobId: number | null): Promise<Project> {
+      return atomic(db, async (tx) => {
+        await projectRow(tx, projectId);
+        if (jobId !== null && !(await tx.get('SELECT id FROM upkeep_jobs WHERE id = ? AND owner_id = ?', [jobId, owner]))) {
+          throw new Problem(404, "That upkeep job isn't here anymore. It may have been deleted.");
+        }
+        await tx.run('UPDATE projects SET job_id = ?, updated_at = ? WHERE id = ?', [jobId, now(), projectId]);
+        return project(tx, projectId);
+      });
+    },
+
+    /**
+     * Finish the job: it is logged on its upkeep job (the day, and a reading such as the mileage when the job goes by
+     * one), which sets when it is next due, and the project is done.
+     */
+    async finishJob(projectId: number, input: { day?: string | null; reading?: number | null; minutes?: number | null } = {}): Promise<Project & { check_by_hand: string[]; to_buy: string[] }> {
+      const before = await project(db, projectId);
+      if (!before.job) throw new Problem(400, 'Pick the upkeep job this project is for first');
+      if (before.status === 'done') throw new Problem(400, 'This job is already finished');
+      if (input.day != null && !dayOrNull(input.day)) throw new Problem(400, 'Pick the day it was done');
+      const day = dayOrNull(input.day) ?? today();
+      if (input.reading != null && !(Number.isFinite(input.reading) && input.reading >= 0 && input.reading < 1e9)) throw new Problem(400, 'The reading is a number, 0 or more');
+      // Logged on the upkeep job first: if that is refused, the project stays open.
+      // Something on both lists, with an amount on the project, is taken out once: by the project.
+      const counted = new Set((await db.all<{ item_id: number }>('SELECT DISTINCT item_id FROM project_items WHERE project_id = ? AND item_id IS NOT NULL AND quantity IS NOT NULL', [projectId])).map((r) => r.item_id));
+      const jobs = upkeep(db, owner, clock);
+      const logged = await jobs.done(before.job.id, { day, reading: input.reading ?? null, minutes: input.minutes ?? null, note: clean(before.name, 300) }, counted);
+      const finished = await atomic(db, async (tx) => {
+        const byHand = await finishIn(tx, projectId);
+        await tx.run('UPDATE projects SET finished_on = ?, started_on = COALESCE(started_on, ?) WHERE id = ?', [day, day, projectId]);
+        return { ...(await project(tx, projectId)), check_by_hand: [...new Set([...byHand, ...logged.check_by_hand])].sort() };
+      });
+      return { ...finished, to_buy: [...logged.to_buy, ...(await jobs.buyLow([...counted]))] };
+    },
+
+    // ---------- templates ----------
+
+    /** The person's saved jobs, to start a project from. */
+    async templates(): Promise<Template[]> {
+      const rows = await db.all<{ id: number; name: string; activity: string | null; steps: string; uses: string; created_at: string }>(
+        'SELECT id, name, activity, steps, uses, created_at FROM project_templates WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner]);
+      return rows.map((r) => ({ ...r, steps: listOf<Template['steps'][number]>(r.steps), uses: listOf<Template['uses'][number]>(r.uses) }));
+    },
+
+    /** Save a project as a template: its steps (with their specs) and what it uses, by name. Its days, costs and checks stay behind. */
+    async saveTemplate(projectId: number, name?: string | null): Promise<Template[]> {
+      const from = await project(db, projectId);
+      const called = clean(name, 200) ?? from.name;
+      if (from.steps.length === 0 && from.lines.length === 0) throw new Problem(400, 'Add a step or something it uses before saving it as a template');
+      const have = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM project_templates WHERE owner_id = ?', [owner]))!.n;
+      if (have >= MAX_TEMPLATES) throw new Problem(400, `You can keep ${MAX_TEMPLATES} templates at most`);
+      await db.run('INSERT INTO project_templates (owner_id, name, activity, steps, uses, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+        owner, called, from.activity,
+        JSON.stringify(from.steps.map((x) => ({ text: x.text, spec: x.spec }))),
+        JSON.stringify(from.lines.map((l) => ({ label: l.label, quantity: l.quantity, unit: l.unit, note: l.note }))),
+        now(),
+      ]);
+      return mine.templates();
+    },
+
+    /** Start a new project from a template: its name (or the template's), its steps and what it uses, nothing checked yet. */
+    async useTemplate(templateId: number, input: { name?: string | null; due_on?: string | null; job_id?: number | null } = {}): Promise<Project> {
+      const t = (await mine.templates()).find((x) => x.id === templateId);
+      if (!t) throw new Problem(404, "That template isn't here anymore. It may have been deleted.");
+      if (input.job_id != null && !(await db.get('SELECT id FROM upkeep_jobs WHERE id = ? AND owner_id = ?', [input.job_id, owner]))) {
+        throw new Problem(404, "That upkeep job isn't here anymore. It may have been deleted.");
+      }
+      const p = checkedProject({ name: clean(input.name, 200) ?? t.name, activity: t.activity, status: 'planned', due_on: input.due_on ?? null });
+      return atomic(db, async (tx) => {
+        const made = await tx.run(
+          'INSERT INTO projects (owner_id, name, activity, status, notes, due_on, started_on, finished_on, created_at, updated_at, job_id) VALUES (?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?, ?)',
+          [owner, p.name, await activityAs(tx, p.activity), p.status, p.due, now(), now(), input.job_id ?? null]);
+        let position = 0;
+        for (const x of t.steps.slice(0, MAX_STEPS)) {
+          const words = clean(x?.text, 300);
+          if (words) await tx.run('INSERT INTO project_steps (project_id, position, text, spec, done_on, created_at) VALUES (?, ?, ?, ?, NULL, ?)', [made.lastId, position++, words, clean(x.spec, 120), now()]);
+        }
+        let order = 0;
+        for (const u of t.uses) {
+          const label = clean(u?.label, 200);
+          if (!label) continue;
+          const quantity = typeof u.quantity === 'number' && Number.isFinite(u.quantity) && u.quantity > 0 ? u.quantity : null;
+          await tx.run('INSERT INTO project_items (project_id, item_id, label, quantity, unit, note, sort_order) VALUES (?, NULL, ?, ?, ?, ?, ?)',
+            [made.lastId, label, quantity, quantity === null ? null : clean(u.unit, 30), clean(u.note, 300), order++]);
+        }
+        return project(tx, made.lastId);
+      });
+    },
+
+    /** Delete a saved template. Projects started from it stay as they are. */
+    async removeTemplate(templateId: number): Promise<Template[]> {
+      await db.run('DELETE FROM project_templates WHERE id = ? AND owner_id = ?', [templateId, owner]);
+      return mine.templates();
     },
 
     // ---------- what it costs ----------
@@ -812,6 +935,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
         [owner, start, end]);
     },
   };
+  return mine;
 }
 
 export type Projects = ReturnType<typeof projects>;

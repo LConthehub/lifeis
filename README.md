@@ -3,7 +3,7 @@
 <a href="https://lifeis.living"><img src="docs/readme-top.jpg" alt="Life Is. Your whole home, in one place that is yours." width="100%"></a>
 
 Life is chaotic, disorganized and overwhelming sometimes. Life Is helps put it back on track: one private place for
-your meals, your things, your upkeep, your money and your plans. It runs on your own phone or your own computer, and
+your meals, your things, your upkeep, your money and your plans. It runs on your own phone or your own server, and
 your records stay there, encrypted.
 
 | The front page | Things and where they are | Upkeep | Pets |
@@ -16,7 +16,7 @@ Pick the line that fits you.
 
 - **Just looking?** [Try the demo](https://lifeis.living/demo/). It runs in your own browser with a made-up
   household. Nothing to install.
-- **Want it on your own computer?** [Run it yourself](#run-it-yourself), in three steps.
+- **Want it on your own server?** [Run it yourself](#run-it-yourself), in three steps.
 - **Looking for an MCP server for your home?** Life Is has one built in. [Connect Claude to it](#use-it-from-claude-mcp-server).
 - **Want to see how a part works?** [Read the guides](https://lifeis.living/docs/).
 - **Stuck, or have an idea?** Ask on [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
@@ -62,7 +62,7 @@ Life Is runs at home inside Docker, a free program. Three steps:
 
    Then open <http://localhost:8020> and make your account.
 
-**On your phone.** Life Is is only reachable from that computer. To use it from your phone, use
+**On your phone.** Life Is is only reachable from that server. To use it from your phone, use
 [Tailscale](https://tailscale.com) and add it to your home screen.
 
 ### Use it from Claude (MCP server)
@@ -153,13 +153,13 @@ choose which cards show.
 
 ### Outside services, only if you turn them on
 
-Life Is works without reaching outside your computer. The few things that do are listed in one place in Settings,
+Life Is works without reaching outside your phone or server. The few things that do are listed in one place in Settings,
 each off until you turn it on, each saying exactly what it sends:
 
 - **Weather on the front page**, from [Open-Meteo](https://open-meteo.com) (no account, no key). It is sent the
   town you look up, then that place's position rounded to about half a mile. Turning it off forgets the place.
 - **Email, to read and answer your inbox**, with any provider that lets mail programs in (IMAP and SMTP): Gmail,
-  iCloud, Fastmail, Yahoo, your own server, Proton through its Bridge. Life Is signs in from your computer with
+  iCloud, Fastmail, Yahoo, your own server, Proton through its Bridge. Life Is signs in from your server with
   the password you give (for most providers an "app password"), stored locked. No message is ever kept: the inbox
   is read when you look. Opening a message doesn't mark it read. The line is always encrypted, and the account is
   only saved if signing in works.
@@ -167,6 +167,9 @@ each off until you turn it on, each saying exactly what it sends:
   key). It is sent the number under the barcode and nothing else. Scanning works without it.
 - **Looking a book up when you scan it**, from [Open Library](https://openlibrary.org) (no account, no key). It is
   sent the number under the book's barcode and nothing else; what comes back is yours to check before saving.
+- **Finding a thing's owner's manual**, from the [Internet Archive](https://archive.org) (no account, no key). It is sent
+  the words in the search box, which start as the thing's make and model, and nothing else about it. It never looks up
+  guns or ammunition. Only on a Life Is you host, not in the phone app keeping its own data.
 - **Photos from your own Immich**, linked to plans and memories without copying them. Life Is asks your Immich
   which photos were taken on a plan's days and fetches the ones shown; a plan keeps only which photo it is. The
   key needs two permissions, `asset.read` and `asset.view`, and nothing in Immich is changed.
