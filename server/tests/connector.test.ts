@@ -247,6 +247,8 @@ it('goes the whole way: an app is allowed, gets tokens, reads, adds, refreshes, 
   expect(hello.status).toBe(200);
   expect(hello.json.result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'Life Is' } });
   expect(typeof hello.json.result.instructions).toBe('string');
+  // The app's own icon is offered, from the same address the app connected to.
+  expect(hello.json.result.serverInfo.icons.map((i: { src: string }) => new URL(i.src).pathname)).toEqual(['/icon-192.png', '/icon-512.png']);
   expect((await rpc(app, access, { jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } })).json.result.protocolVersion).toBe('2025-06-18');
   const note = await rpc(app, access, { jsonrpc: '2.0', method: 'notifications/initialized' });
   expect(note.status).toBe(202);
