@@ -9,6 +9,7 @@ const fresh = accessNow({ trial_started: null, unlocked: false }, new Date(BEGAN
 // [method, address, body]
 const FINISHING: [string, string, Record<string, unknown>?][] = [
   ['POST', '/api/things/upkeep/4/done', {}],
+  ['POST', '/api/things/upkeep/4/reading', { value: 100 }], // noting miles or hours stays free (owner, Dec 26, 2026)
   ['POST', '/api/things/upkeep/4/done', { day: '2046-05-30', note: 'late' }],
   ['DELETE', '/api/things/upkeep/done/9'],
   ['POST', '/api/things/upkeep/allowance/paid', { member_id: 2, through: '2046-05-31' }],
@@ -51,7 +52,6 @@ const REFUSED: [string, string, Record<string, unknown>?][] = [
   ['POST', '/api/things/upkeep', { name: 'Gutters' }],
   ['PUT', '/api/things/upkeep/4', { name: 'Gutters' }],
   ['DELETE', '/api/things/upkeep/4'],
-  ['POST', '/api/things/upkeep/4/reading', { value: 100 }],
   ['POST', '/api/things/items', { name: 'Drill' }],
   ['PUT', '/api/things/items/5/donate', { place: 'Goodwill' }],
   ['POST', '/api/things/packing/boxes', { count: 3 }],
@@ -125,6 +125,6 @@ it('words the end of the trial as one trial for Life Is, with finishing free and
   expect(ENDED_MESSAGE).toMatch(/14-day free trial of Life Is has ended/);
   expect(ENDED_MESSAGE).toMatch(/Finishing what is already here still works/);
   expect(ENDED_MESSAGE).toMatch(/Adding or changing needs the unlock \(\$14\.99, once\)/);
-  expect(ENDED_MESSAGE).toMatch(/kitchen by hand stays free/);
+  expect(ENDED_MESSAGE).toMatch(/your pantry are yours for good/);
   expect(ENDED_MESSAGE).not.toMatch(/this part/);
 });

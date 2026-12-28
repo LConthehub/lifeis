@@ -47,7 +47,7 @@ export function PersonalKeys() {
     return (
       <section className={cardClass} data-keys>
         <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Personal keys')}</h2>
-        <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('Keys work only on a Life Is you run on a computer, where a shortcut on your phone can reach it. This phone keeps your Life Is on the phone itself, so there is nothing for a key to open.')}</p>
+        <p className="mt-2 text-sm text-gray-600 dark:text-life-100">{t('Keys work only on a Life Is you run on a server, where a shortcut on your phone can reach it. This phone keeps your Life Is on the phone itself, so there is nothing for a key to open.')}</p>
       </section>
     );
   }

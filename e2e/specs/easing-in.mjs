@@ -41,14 +41,14 @@ await page.locator('input[type=password]').fill(PASS);
 await page.getByRole('button', { name: /Make my account/ }).click(); await wait(page, 2000);
 const dlg = page.getByRole('dialog');
 let t = flat(await dlg.innerText());
-check('the first thing asked is what bugs them most, with a plain line that most people need no server', /What bugs you most at home\?/.test(t) && /Most people need no server/.test(t), t.slice(0, 200));
+check('the first thing asked is what bugs them most, and the phone-app line about servers is not shown on a server', /What bugs you most at home\?/.test(t) && !/Most people need no server/.test(t), t.slice(0, 200));
 const choices = (await dlg.getByRole('radio').evaluateAll((els) => els.map((e) => e.closest('label').innerText.trim())));
 check('there are six choices: meals, clutter, bills, the calendar, chores and keeping track', choices.length === 6 && /^Meals/.test(choices[0]) && /^Clutter/.test(choices[1]) && /^Bills/.test(choices[2]) && /^The calendar/.test(choices[3]) && /^Chores/.test(choices[4]) && /^Keeping track/.test(choices[5]), choices.join(' | '));
 await dlg.getByLabel(/^Clutter/).check();
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900); // nobody named
 t = flat(await dlg.innerText());
-check('step 2 has "Our things" checked for the clutter answer', /Step 2 of 4/.test(t) && await dlg.getByLabel(/^Our things/).isChecked());
+check('step 2 shows Things and Places checked', /Step 2 of 4/.test(t) && await dlg.getByLabel(/^Things and Places/).isChecked());
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 1200); // upkeep sets
 check('step 4 starts with the examples box unticked', !(await dlg.getByLabel('Put a few examples in').isChecked()));

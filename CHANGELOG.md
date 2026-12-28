@@ -10,6 +10,27 @@ The phone apps with these changes are version 1.0.12. The Home Assistant integra
 
 ### Changed
 
+- The allergy check knows more foods. Wheat: buns, malt, beer, soy sauce, shoyu, oats and oatmeal. Dairy: Goldfish
+  crackers and pancake mix. Eggs: pancake mix. Sesame: hummus and its spellings.
+- On **Things**, a name alone saves. With no kind picked, the thing goes under a kind named **Other**. A new place typed
+  under **Where it is** is made when you save, and the Save message scrolls into view.
+- A chore or home job never done says **Not done yet**, not a day it was due. Bills and renewals keep **Past due since**.
+  A renewal renewed with no "How often" asks for its next date. Noting miles or hours stays free after the trial.
+- A bill's page and form leave out chore words (first step, what it needs, activity, done by) and say **Each time it was
+  paid**.
+- Recipe stars are named **Go-to for the household** and **Star for me**.
+- On **Groceries**, the link on a line says **Save for later**, and the button for a store's savings says **+ Type in a
+  savings book**.
+- The two-minute start has one list in step 2, with Projects, Media and Money to tick. Its **Finish setting up** card
+  goes away when Finish is pressed. The line about a server shows only in the phone app.
+- First-day fixes: the day is no longer cut off in **Add to the week** on a phone, each calendar day's **+ Add** and the
+  search button are 44px tall, calories on **The week** have a thousands comma, and the **Home lab** filter in search
+  shows only once there is a Home lab link.
+- The phone app's trial notes no longer say "the kitchen by hand". They say **Recipes, the week, groceries and your
+  pantry are yours for good.** The paid kitchen tools say **The kitchen basics are yours for good.**
+- Screens and messages say "server", not "computer", for a Life Is you run yourself: the first account, the second
+  backup copy, putting a backup back, bank accounts, personal keys, what Life Is sends, and the hints about Docker.
+  The README says it too.
 - The demo's kitchen is stocked: over 30 foods in the fridge, the freezer and on a pantry shelf, so the week, the pantry
   and the grocery list show how they connect. The website's search example is now one the demo finds ("holiday lights").
 - On **The week**, every meal still to cook has **Cook this meal**, not only planned recipes. A meal with no recipe opens

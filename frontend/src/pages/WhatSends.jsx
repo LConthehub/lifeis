@@ -124,11 +124,11 @@ function CheckForYourself() {
         </ol>
       ) : (
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-gray-700 dark:text-life-100" data-check="server">
-          {linked && <li>{t('This app is signed in to a Life Is on another computer. The outside connections are made by that computer, not by this phone.')}</li>}
+          {linked && <li>{t('This app is signed in to a Life Is on a server. The outside connections are made by that server, not by this phone.')}</li>}
           <li>{t('Start with the switches above. A connection that is off asks nothing. One that is on sends what its sentence says.')}</li>
           <li>{t("The pages of Life Is load from your own Life Is address and have no outside addresses in them. To see it, open your browser's developer tools (often the F12 key), choose Network, and use Life Is: the requests go to your Life Is only.")}</li>
-          <li>{t("The outside requests are made by the computer that runs Life Is, not by your browser. Life Is does not keep a list of them. To see them, use a tool of your own on your network: your router's or firewall's list of connections or name lookups for that computer, or a filter such as Pi-hole. With every connection above off, Life Is itself should ask for nothing.")}</li>
-          <li>{t("To be sure, block that computer's outside access at your firewall. What you wrote stays on your computer and keeps working. A connection that is on will say it cannot reach its service.")}</li>
+          <li>{t("The outside requests are made by the server that runs Life Is, not by your browser. Life Is does not keep a list of them. To see them, use a tool of your own on your network: your router's or firewall's list of connections or name lookups for that server, or a filter such as Pi-hole. With every connection above off, Life Is itself should ask for nothing.")}</li>
+          <li>{t("To be sure, block that server's outside access at your firewall. What you wrote stays on your server and keeps working. A connection that is on will say it cannot reach its service.")}</li>
         </ol>
       )}
     </section>

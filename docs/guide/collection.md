@@ -51,7 +51,7 @@ Under **Connections**, connect a server you run and its library is brought in an
 
 Life Is only reads from a server. The server itself is never changed. The sign-in is stored locked on your Life Is server and is never shown again. Each book keeps a link that opens it on its server.
 
-If the server is on the same computer as Life Is, and Life Is runs in Docker, use `http://host.docker.internal` and the port, not `localhost`.
+If the server is on the same server as Life Is, and Life Is runs in Docker, use `http://host.docker.internal` and the port, not `localhost`.
 
 ## Kindle, Apple Books and Google Play Books
 

@@ -23,7 +23,7 @@ The password is stored locked on your server. If you remove the account, Life Is
    - **Fastmail:** make an app password with access to mail.
    - **iCloud:** make an app-specific password at account.apple.com, under Sign-In and Security.
    - **Outlook:** Microsoft has been switching off password sign-in for mail programs. If it is refused, Outlook cannot be connected yet.
-   - **Proton Mail:** only through its Bridge app, running on the same computer as Life Is. Use the server names, ports and password Bridge shows, and check **On my own computer or network**.
+   - **Proton Mail:** only through its Bridge app, running on the same server as Life Is. Use the server names, ports and password Bridge shows, and check **On my own computer or network**.
 3. Add your name as replies should show it, if you like.
 4. For the providers above, the servers fill in by themselves. For any other, choose **Show the server details** and fill in the incoming (IMAP) and outgoing (SMTP) servers and their ports. Any provider that lets mail programs in will work.
 5. Press **Sign in and add**. The account is saved only if signing in works.
