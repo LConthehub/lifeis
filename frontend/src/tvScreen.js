@@ -206,6 +206,33 @@ async function photosForTv(config) {
   }
 }
 
+const SHOWN = ['event', 'meal', 'use_by'];
+const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/**
+ * For a Life Is server that has no TV screen yet (it answers 404): the same copy, made here from what every server already
+ * offers. Events marked just for one person are left out, and so is any event that can't be read to check; plans and chores are
+ * left out too, since an older server can't say which are private or who they are for.
+ */
+export async function snapshotFromOlderServer(get = axios.get) {
+  const quiet = (params) => ({ params, headers: { 'X-Background': '1' } });
+  const today = localDay(new Date());
+  const entries = (await get('/api/calendar', quiet({ start: today, days: 7 }))).data;
+  const lines = [];
+  const events = entries.filter((e) => e.kind === 'event' && e.id !== null).slice(0, 40);
+  const shared = new Set();
+  await Promise.all([...new Set(events.map((e) => e.id))].map(async (id) => {
+    try { if ((await get(`/api/calendar/events/${id}`, quiet())).data?.just_me === false) shared.add(id); } catch { /* left out */ }
+  }));
+  for (const e of entries) {
+    if (!SHOWN.includes(e.kind)) continue;
+    if (e.kind === 'event' && !shared.has(e.id)) continue;
+    lines.push({ kind: e.kind, day: e.day, time: e.time ?? null, title: e.title, detail: e.kind === 'meal' ? (e.detail ?? null) : null });
+  }
+  const list = (await get('/api/kitchen/grocery', quiet())).data;
+  const groceries = list.filter((g) => !g.done).slice(0, 80).map((g) => ({ id: g.id, label: g.label, amount: g.amount, done: false }));
+  return { today, sent_at: new Date().toISOString(), lines: lines.slice(0, 120), groceries };
+}
+
 /** Waits for a step, but not forever: a step that stalls says which one it was. */
 const within = (ms, label, work) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error(t('Stopped while {step}. Try Send now again.', { step: label }))), ms);
@@ -221,7 +248,10 @@ export function sendToTv() {
     try {
       const address = cleanAddress(config.address);
       if (!config.key) throw new Error(t('Pair with the TV first.'));
-      const { data } = await within(20_000, 'reading your week', axios.get('/api/tv-screen/snapshot', { headers: { 'X-Background': '1' } }));
+      const data = await within(30_000, 'reading your week', axios.get('/api/tv-screen/snapshot', { headers: { 'X-Background': '1' } }).then((r) => r.data, (err) => {
+        if (err?.response?.status === 404) return snapshotFromOlderServer();   // a server without the TV screen: make the copy here
+        throw err;
+      }));
       const { sends, ...copy } = data;
       const photos = await within(90_000, 'getting photos', photosForTv(config));
       const body = JSON.stringify(await within(10_000, 'locking the copy', lock(config.key, { ...copy, look: currentLook(), screen: config.screen, ...(photos ? { photos } : {}) })));
@@ -233,7 +263,7 @@ export function sendToTv() {
       return true;
     } catch (err) {
       const status = err?.response?.status;
-      setTvConfig({ error: status === 404 ? t('The Life Is server you use does not have the TV screen yet. It needs an update. Phone-only Life Is has it already.') : status === 401 || status === 403 ? t('Sign in to Life Is again, then tap Send now.') : (err?.message ?? String(err)) });
+      setTvConfig({ error: status === 404 ? t('Your Life Is server did not answer the way Life Is expects. Update the server, then tap Send now.') : status === 401 || status === 403 ? t('Sign in to Life Is again, then tap Send now.') : (err?.message ?? String(err)) });
       return false;
     } finally { sending = null; }
   })();
