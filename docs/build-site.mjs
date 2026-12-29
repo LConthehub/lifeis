@@ -37,6 +37,9 @@ copyFileSync(path.join(here, 'site-src', 'lucide-ISC.txt'), path.join(out, 'luci
 copyFileSync(path.join(here, 'site-src', 'meal-prompt.html'), path.join(out, 'meal-prompt.html'));
 // lifeis.living/things-to-ask: requests to copy into an AI app connected to Life Is, each with the boxes it needs.
 copyFileSync(path.join(here, 'site-src', 'things-to-ask.html'), path.join(out, 'things-to-ask.html'));
+// lifeis.living/marble-flush: the game's own page and privacy policy (owner, Dec 28, 2026). One finished page, copied as it is.
+mkdirSync(path.join(out, 'marble-flush'), { recursive: true });
+copyFileSync(path.join(here, 'site-src', 'marble-flush.html'), path.join(out, 'marble-flush', 'index.html'));
 // lifeis.living/skills/<name>.zip: each skill in docs/skills, for people who add it to Claude (owner, Dec 23, 2026). Claude wants a
 // zip holding one folder, named like the skill, with SKILL.md in it. Written here plainly (nothing squeezed, a fixed date), so the
 // same words always make the same file.
