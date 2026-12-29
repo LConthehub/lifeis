@@ -47,6 +47,7 @@ import { deleting } from './trash.ts';
 import { jottings } from './jottings.ts';
 import { inventory, placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
+import { shopping } from './shopping.ts';
 import { mediaLists } from './mediaLists.ts';
 import { money } from './money.ts';
 import { Problem } from './problem.ts';
@@ -334,12 +335,12 @@ const PART_LISTS = {
 const TOOLS: ToolDef[] = [
   {
     name: 'get_grocery_list', section: 'kitchen', add: false, title: 'Read the grocery list', annotations: READ,
-    description: 'What is still to buy on the grocery list. Each line has an id, for the tools that check lines off or remove them. Say include_checked to see the checked lines too.',
+    description: 'What is still to buy on the grocery list. Each line has an id, for the tools that check lines off or remove them. A line with a store is set to be bought there on this trip. Say include_checked to see the checked lines too.',
     inputSchema: object({ include_checked: { type: 'boolean', description: 'Also list the lines already checked off' } }),
     async run({ db, clock, live, today }, args) {
       if (args.include_checked !== undefined && typeof args.include_checked !== 'boolean') throw new Problem(400, '"include_checked" is true or false');
       const items = (await kitchen(db, live.owner, clock).listGrocery()).filter((g) => !g.done || args.include_checked === true)
-        .map((g) => ({ id: g.id, item: [g.amount, g.label].filter(Boolean).join(' '), checked: g.done, ...(g.note ? { note: g.note } : {}) }));
+        .map((g) => ({ id: g.id, item: [g.amount, g.label].filter(Boolean).join(' '), checked: g.done, ...(g.store ? { store: g.store } : {}), ...(g.note ? { note: g.note } : {}) }));
       return { text: answer(today, { grocery_list: items }), what: 'Read the grocery list' };
     },
   },
@@ -638,25 +639,54 @@ const TOOLS: ToolDef[] = [
   // ---------- adds ----------
   {
     name: 'add_groceries', section: 'kitchen', add: true, title: 'Add to the grocery list', annotations: ADD,
-    description: 'Put things on the grocery list, each written as a person would type it, such as "2 lb chicken thighs". What is already on the list is left alone.',
-    inputSchema: object({ items: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 40, description: 'What to buy' } }, ['items']),
+    description: 'Put things on the grocery list, each written as a person would type it, such as "2 lb chicken thighs". What is already on the list is left alone. Give "store" when the person says where they will buy it, such as "Ace": the things are set to that store for this trip. A thing already on the list with no store is set to it too; one already set to another store stays there and you are told. A store the person has not used before is refused unless new_store is true, so ask first.',
+    inputSchema: object({
+      items: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 40, description: 'What to buy' },
+      store: { type: 'string', description: 'The store to buy these at, like "Ace"' },
+      new_store: { type: 'boolean', description: 'True only when the person said this is a new store to add to their stores' },
+    }, ['items']),
     async run({ db, clock, live }, args) {
       const given = args.items;
       if (!Array.isArray(given) || given.length === 0 || given.some((x) => typeof x !== 'string')) throw new Problem(400, '"items" is a list of things to buy');
       if (given.length > 40) throw new Problem(400, 'Add at most 40 things at a time');
       const texts = (given as string[]).map((x) => clean(x, 200)).filter((x): x is string => x !== null);
       if (texts.length === 0) throw new Problem(400, '"items" is a list of things to buy');
+      if (args.store !== undefined && typeof args.store !== 'string') throw new Problem(400, '"store" is the name of a store');
+      if (args.new_store !== undefined && typeof args.new_store !== 'boolean') throw new Problem(400, '"new_store" is true or false');
+      // The store is checked before anything is added, so a wrong name changes nothing.
+      const asked = text(args, 'store', 100);
+      const shop = shopping(db, live.owner, clock);
+      let store: string | null = null;
+      if (asked) {
+        const mine = await shop.stores();
+        const known = mine.find((s) => labelKey(s.name) === labelKey(asked));
+        if (known) store = known.name;
+        else if (args.new_store === true) store = asked;
+        else throw new Problem(400, `You have no store called "${asked}". Stores of yours: ${mine.length ? joined(mine.map((s) => s.name)) : 'none yet'}. Nothing was added. Ask the person whether "${asked}" is a new store, then say new_store is true.`);
+      }
       const kept = kitchen(db, live.owner, clock);
       const before = new Set((await kept.listGrocery()).map((g) => g.id));
       const done = await kept.addGroceries(texts);
       const fresh = done.items.filter((g) => !before.has(g.id));
       const label = marked(live.name);
       for (const g of fresh) await db.run('UPDATE grocery SET note = ? WHERE id = ? AND owner_id = ?', [g.note ? `${g.note} · ${label}` : label, g.id, live.owner]);
-      if (fresh.length === 0) return { text: 'Those were already on the grocery list. Nothing was added.', what: `Tried to add to the grocery list: ${joined(texts)} (already there)` };
-      const names = fresh.map((g) => [g.amount, g.label].filter(Boolean).join(' '));
+      // Lines that were there already get the store only when they have none; another store the person chose stays.
+      const there = done.items.filter((g) => done.already_ids.includes(g.id));
+      const setNow = store ? [...fresh, ...there.filter((g) => !g.store)] : [];
+      const elsewhere = store ? there.filter((g) => g.store && labelKey(g.store) !== labelKey(store!)) : [];
+      if (store && setNow.length > 0) await shop.moveLines(setNow.map((g) => g.id), store);
+      const nameOf = (g: { amount: string; label: string }) => [g.amount, g.label].filter(Boolean).join(' ');
+      const kept2 = elsewhere.length ? ` ${joined(elsewhere.map((g) => g.label))} ${elsewhere.length === 1 ? 'was' : 'were'} already set to ${joined([...new Set(elsewhere.map((g) => g.store!))])}, so ${elsewhere.length === 1 ? 'it was' : 'they were'} left there.` : '';
+      if (fresh.length === 0) {
+        const moved = store && setNow.length ? ` ${joined(setNow.map(nameOf))} ${setNow.length === 1 ? 'is' : 'are'} now set to ${store}.` : '';
+        return { text: `Those were already on the grocery list. Nothing was added.${moved}${kept2}`, what: `Tried to add to the grocery list: ${joined(texts)} (already there)${store ? `, for ${store}` : ''}` };
+      }
+      const names = fresh.map(nameOf);
       const already = done.already ? ` ${done.already === 1 ? 'One was' : `${done.already} were`} already there.` : '';
+      const at = store ? ` for ${store}` : '';
+      const movedOld = store && there.some((g) => !g.store) ? ` ${joined(there.filter((g) => !g.store).map((g) => g.label))} on the list ${there.filter((g) => !g.store).length === 1 ? 'is' : 'are'} now set to ${store} too.` : '';
       return {
-        text: `Added to the grocery list: ${joined(names)}.${already}`, what: `Added to the grocery list: ${joined(names)}`,
+        text: `Added to the grocery list${at}: ${joined(names)}.${already}${movedOld}${kept2}`, what: `Added to the grocery list${at}: ${joined(names)}`,
         added: { kind: 'grocery', ids: fresh.map((g) => String(g.id)) },
       };
     },

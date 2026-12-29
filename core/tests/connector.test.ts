@@ -10,6 +10,7 @@ import { goals } from '../src/goals.ts';
 import { holidays } from '../src/holidays.ts';
 import { inventory } from '../src/inventory.ts';
 import { kitchen } from '../src/kitchen.ts';
+import { shopping } from '../src/shopping.ts';
 import { LATEST, migrate } from '../src/migrations.ts';
 import { measures } from '../src/measures.ts';
 import { mediaLists } from '../src/mediaLists.ts';
@@ -209,6 +210,35 @@ it('keeps an answer within the limit by shortening the longest list, and says so
   const parsed = JSON.parse(out);
   expect(parsed.note).toMatch(/shortened/);
   expect(parsed.grocery_list.length).toBeLessThan(3000);
+});
+
+it('adds groceries for a store: sets new lines, fills an empty store on old ones, keeps another, refuses an unknown store', async () => {
+  const k = kitchen(db, ana, clock);
+  await k.addGrocery({ label: 'oat milk' });
+  await k.addGrocery({ label: 'eggs' });
+  const live = await connection(ana, ['kitchen'], true, 'Claude on my iPad');
+  const storeOf = async (label: string) => (await db.get<{ store: string | null }>('SELECT store FROM grocery WHERE owner_id = ? AND label = ?', [ana, label]))!.store;
+  // A store the person has not used: nothing is added until the helper says it is new.
+  await expect(call(live, 'add_groceries', { items: ['adapter'], store: 'Ace' })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/no store called "Ace".*new_store/) });
+  expect(await db.all('SELECT id FROM grocery WHERE owner_id = ? AND label = ?', [ana, 'adapter'])).toHaveLength(0);
+  const said = await call(live, 'add_groceries', { items: ['adapter', 'plumber tape', 'oat milk'], store: 'Ace', new_store: true });
+  expect(said).toMatch(/^Added to the grocery list for Ace: .*adapter.*plumber tape/);
+  expect(said).toMatch(/oat milk on the list is now set to Ace too/);
+  expect([await storeOf('adapter'), await storeOf('plumber tape'), await storeOf('oat milk'), await storeOf('eggs')]).toEqual(['Ace', 'Ace', 'Ace', null]);
+  // Ace is on the list of stores now, so any spelling finds it. A line set to Ace is not moved to another store.
+  await call(live, 'add_groceries', { items: ['milk'], store: 'Costco', new_store: true });
+  const again = await call(live, 'add_groceries', { items: ['adapter', 'eggs'], store: 'costco' });
+  expect(again).toMatch(/adapter was already set to Ace, so it was left there/);
+  expect([await storeOf('adapter'), await storeOf('eggs')]).toEqual(['Ace', 'Costco']);
+  expect(await call(live, 'get_grocery_list')).toMatch(/"store": ?"Ace"/);
+  // What the Shop page reads: a non-food line shows under the store, as if moved there by hand.
+  await call(live, 'add_groceries', { items: ['brass hose adapter'], store: 'Ace' });
+  const adapterId = (await db.get<{ id: number }>('SELECT id FROM grocery WHERE owner_id = ? AND label = ?', [ana, 'brass hose adapter']))!.id;
+  const line = (await shopping(db, ana, clock).summary()).lines.find((l) => l.id === adapterId)!;
+  expect([line.store, line.moved_to]).toEqual(['Ace', 'Ace']);
+  // Without a store, nothing about stores changes.
+  await call(live, 'add_groceries', { items: ['bread'] });
+  expect(await storeOf('bread')).toBeNull();
 });
 
 it('adds groceries, marks them with the connection, adds nothing twice, and undoes exactly those rows', async () => {

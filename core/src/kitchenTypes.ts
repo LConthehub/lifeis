@@ -274,6 +274,8 @@ export type GroceryItem = {
   quantity: number | null;
   unit: string | null;
   note: string | null;
+  /** The store it was moved to for this trip, or null (shopping.ts). */
+  store?: string | null;
   from_plan: boolean;
   done: boolean;
   created_at: string;
