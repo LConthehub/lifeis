@@ -4,6 +4,12 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Shop: each line has a Set store button (or its store), so a hardware item can be sent to Ace from the store. Prices, the
+  running total and the find box stay out of the way until you tap Prices (or have 9 or more lines). Item names in the full
+  list now look tappable.
+
 ## [0.4.0] - 2026-12-26
 
 The phone apps with these changes are version 1.0.12. The Home Assistant integration is version 0.4.0 too.

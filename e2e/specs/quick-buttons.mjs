@@ -131,7 +131,7 @@ await page.locator('[data-stores]').getByRole('button', { name: 'Costco' }).clic
 const shown = async () => page.locator('[data-shop-line]').evaluateAll((els) => els.map((el) => el.getAttribute('data-shop-line')).sort().join());
 say('tapping a store shows its lines, and the ones with no store: ' + await shown(), await shown() === 'butter,chicken thighs,eggs,paper towels,rice');
 say('the store is kept', (await send('GET', '/api/shopping')).store === 'Costco');
-await page.getByLabel('Price of eggs').fill('6.49'); await page.getByLabel('Got eggs').click(); await wait(900);
+await page.getByRole('button', { name: 'Prices', exact: true }).click(); await wait(300); await page.getByLabel('Price of eggs').fill('6.49'); await page.getByLabel('Got eggs').click(); await wait(900);
 say('checking a line puts it in the buggy at its price', /\$6\.49/.test(await page.locator('[data-buggy-bar]').innerText()) && await page.locator('[data-got="eggs"]').isVisible());
 say('Done at Costco is there to finish', await page.locator('[data-shopping-tools] [data-done-at="Costco"]').isVisible());
 say('the shopping view fits 375px', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -140,6 +140,9 @@ await snap('shop-phone-light'); await dark(true); await snap('shop-phone-dark');
 await size(820, 1180); await snap('shop-ipad-light'); await dark(true); await snap('shop-ipad-dark'); await dark(false); await size(375, 812);
 
 // ---------- The find box ----------
+// Shop hides the find box on a short list; it shows from nine lines up.
+await page.evaluate(async () => { for (let i = 1; i <= 9; i += 1) await fetch('/api/kitchen/grocery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: 'filler ' + i }) }); });
+await page.reload(); await wait(1200);
 const find = page.getByRole('searchbox', { name: 'Find on this list' });
 await find.fill('jalapeno'); await wait(300);
 say('the find box looks through every store, no accent needed: ' + await shown(), await shown() === 'jalapeño' && /Grocery Outlet/.test(await page.locator('[data-found]').innerText()));
