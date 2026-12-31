@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: files
 name: Life Is
-version: "1.0.0"
+version: "0.4.0"
 tagline: Life is for living. Not for looking for your stuff.
 icon: https://raw.githubusercontent.com/LConthehub/lifeis/main/frontend/public/icon-512.png
 description: >-

@@ -10,7 +10,7 @@ name: lifeis
 
 services:
   lifeis:
-    image: ghcr.io/lconthehub/lifeis:latest     # or a set version, such as ghcr.io/lconthehub/lifeis:1.0.0
+    image: ghcr.io/lconthehub/lifeis:latest     # or a set version, such as ghcr.io/lconthehub/lifeis:0.4.0
     ports:
       # "127.0.0.1:" keeps Life Is to this computer. Reach it from your phone with Tailscale, or take the
       # "127.0.0.1:" off to open it to your home network (a home server, a NAS).

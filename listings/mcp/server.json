@@ -3,7 +3,7 @@
   "name": "io.github.LConthehub/lifeis",
   "title": "Life Is",
   "description": "Your self-hosted home organizer: meals, groceries, pantry, things, calendar. You pick what AI sees.",
-  "version": "1.0.0",
+  "version": "0.4.0",
   "websiteUrl": "https://lifeis.living/docs/ai-app.html",
   "repository": { "url": "https://github.com/LConthehub/lifeis", "source": "github" }
 }
