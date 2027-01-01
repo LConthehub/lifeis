@@ -39,6 +39,7 @@
  * A connection that is not used for 90 days ends by itself. This file holds the rules and the reading and
  * adding; signing in (OAuth) and the web address are the server's.
  */
+import { STICKER_LOOKS } from './stickerThemes.ts';
 import { atomic, type Db } from './db.ts';
 import { calendar } from './calendar.ts';
 import { goalEntryIds } from './goalFigures.ts';
@@ -177,7 +178,7 @@ type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 
   /** What went to the trash: the part of Life Is and how many, for the line the person in charge sees. Never what it was. */
   removed?: { area: string; count: number };
   /** Stickers to print: the server draws the sheet (it has the address and the drawing) and adds the link to the text. */
-  stickers?: { size: 'large' | 'small'; items: { name: string; line: string | null; code: string }[] } };
+  stickers?: { size: 'large' | 'small' | 'tiny'; orientation: 'wide' | 'tall'; theme: string; show: { name: boolean; place: boolean; asset: boolean }; items: { name: string; place: string | null; asset_no: string | null; code: string }[] } };
 /**
  * `add` tools need "may add"; `edit` tools need "It may change things" and `remove` tools "It may remove things (to the trash)",
  * each its own tick, off to begin with and never implied by another. The older, narrower ticks still work for what they always
@@ -1250,19 +1251,34 @@ const TOOLS: ToolDef[] = [
   {
     name: 'make_stickers', section: 'things', add: true, file: true, title: 'Make label stickers for things', annotations: ADD,
     description: 'Make a print-ready PDF of label stickers for things the person owns, each with its name and a QR code (with a heart in the middle) that opens that thing in their Life Is. Give the thing ids from find_things. ' +
-      '"large" stickers are 3.5 by 2 inches, ten to a Letter page, and the default. "small" are 2 by 1 inch, thirty to a page. The answer is a link to the PDF, which works for one hour: give the person the link. ' +
-      'Each thing keeps its sticker code, so asking again makes the same sticker. Only make stickers the person asked for.',
-    inputSchema: object({ ids: idList('The thing ids from find_things'), size: { type: 'string', enum: ['large', 'small'], description: 'large (3.5 x 2 in) or small (2 x 1 in)' } }, ['ids']),
+      'Sizes: "large" is 3.5 by 2 inches (ten to a Letter page, the default), "small" is 2 by 1 inch (thirty to a page), "tiny" is 1 by 1 inch with a code about 0.7 inch wide (seventy to a page; only a short name fits). ' +
+      '"orientation" is "wide" (the default) or "tall" (the code under the name); tiny is square. "theme" picks the colors from one of the app\'s themes: ' + STICKER_LOOKS.map((l) => l.id).join(', ') + ' (classic is the Life Is look, the default). ' +
+      '"show" says what is on each sticker; all three are on by default. The answer is a link to the PDF, which works for one hour: give the person the link. Each thing keeps its sticker code, so asking again makes the same sticker. Only make stickers the person asked for.',
+    inputSchema: object({
+      ids: idList('The thing ids from find_things'), size: { type: 'string', enum: ['large', 'small', 'tiny'], description: 'large (3.5 x 2 in), small (2 x 1 in) or tiny (1 x 1 in)' },
+      orientation: { type: 'string', enum: ['wide', 'tall'], description: 'wide or tall' }, theme: { type: 'string', enum: STICKER_LOOKS.map((l) => l.id), description: 'Colors from one of the app\'s themes' },
+      show: { type: 'object', properties: { name: { type: 'boolean' }, place: { type: 'boolean', description: 'Where it is kept' }, asset: { type: 'boolean', description: 'The asset number' } }, additionalProperties: false },
+    }, ['ids']),
     async run({ db, clock, live }, args) {
       const ids = idsOf(args, 'find_things');
-      const size = args.size === undefined || args.size === 'large' ? 'large' : args.size === 'small' ? 'small' : null;
-      if (!size) throw new Problem(400, 'size is "large" or "small"');
+      const pick = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
+        const v = args[key];
+        if (v === undefined || v === null) return fallback;
+        if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) throw new Problem(400, `${key} is one of: ${allowed.join(', ')}`);
+        return v as T;
+      };
+      const size = pick('size', ['large', 'small', 'tiny'] as const, 'large');
+      const orientation = pick('orientation', ['wide', 'tall'] as const, 'wide');
+      const theme = pick('theme', STICKER_LOOKS.map((l) => l.id), 'classic');
+      const shown = args.show === undefined ? {} : args.show;
+      if (typeof shown !== 'object' || shown === null || Array.isArray(shown) || Object.values(shown).some((x) => typeof x !== 'boolean')) throw new Problem(400, 'show is name, place and asset, each true or false');
+      const show = { name: true, place: true, asset: true, ...(shown as Record<string, boolean>) };
       const stuff = inventory(db, live.owner, clock);
       for (const id of ids) await ownThing(db, live, stuff, id);
       const made = await stuff.thingStickers(ids);
-      const items = made.map((m) => ({ name: m.name, line: [m.place, m.asset_no].filter(Boolean).join(' · ') || null, code: m.code }));
       const names = made.map((m) => m.name);
-      return { text: `Stickers ready for ${joined(names)}.`, what: `Made stickers for ${joined(names)}`, stickers: { size, items } };
+      return { text: `Stickers ready for ${joined(names)}.`, what: `Made stickers for ${joined(names)}`,
+        stickers: { size, orientation, theme, show, items: made.map((m) => ({ name: m.name, place: m.place, asset_no: m.asset_no || null, code: m.code })) } };
     },
   },
   {

@@ -16,7 +16,7 @@ import {
 import type { Clock } from './auth.ts';
 import * as sign from './connectorAuth.ts';
 import { randomBytes } from 'node:crypto';
-import { stickerSheetPdf } from './stickerSheet.ts';
+import { stickerLine, stickerSheetPdf } from './stickerSheet.ts';
 import { read, Refusal, type Body, type Context, type Reply, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -242,7 +242,8 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
       const done = await callToolFull(db, clock, live, name, args as Record<string, unknown>);
       if (!done.stickers) return { content: [{ type: 'text', text: done.text }] };
       if (!origin) throw new Problem(400, "Life Is doesn't know its own address here, so a sticker's code can't be made. Nothing was printed.");
-      const pdf = await stickerSheetPdf(done.stickers.items.map((i) => ({ name: i.name, line: i.line, address: `${origin}/t/${i.code}` })), done.stickers.size);
+      const st = done.stickers;
+      const pdf = await stickerSheetPdf(st.items.map((i) => ({ name: i.name, line: stickerLine(i, st.show), address: `${origin}/t/${i.code}` })), st.size, { theme: st.theme, show: st.show, orientation: st.orientation });
       const link = `${origin}/connector-file/${keepFile(pdf)}.pdf`;
       return { content: [{ type: 'text', text: `${done.text} The sticker sheet is a PDF to print at actual size (100%, not "fit to page"): ${link} The link works for ${FILE_MINUTES} minutes. Anyone with the link can open the sheet, so share it only with the person. Each code opens the thing in their own Life Is, where only someone signed in can see it.` }] };
     } catch (problem) {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { HEART_INNER, HEART_OUTER, HEART_RATIO } from '../src/stickerHeart.ts';
-import { SIZES, embedFonts, qrModules, stickerSheetPdf, wrap } from '../src/stickerSheet.ts';
+import { SIZES, embedFonts, geometry, lookOf, qrModules, stickerLine, stickerSheetPdf, wrap, wrapLine } from '../src/stickerSheet.ts';
 
 it('keeps the same heart on the server and in the pages', () => {
   const page = readFileSync(new URL('../../frontend/src/qrHeart.js', import.meta.url), 'utf8');
@@ -43,4 +43,42 @@ it('writes names the font cannot draw as question marks, and long names to three
   expect(long).toHaveLength(3);
   expect(long[2]!.endsWith('...')).toBe(true);
   expect(() => stickerSheetPdf([{ name: '台所', address: 'https://home.example.org/t/X' }])).not.toThrow();
+});
+
+it('lays out tall and 1 x 1 in stickers, and a page holds as many as it says', async () => {
+  const items = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `T ${i}`, address: `https://home.example.org/t/AAAAAAAA${String(i).padStart(2, '0')}` }));
+  const pages = async (n: number, size: 'large' | 'small' | 'tiny', orientation: 'wide' | 'tall') => (await PDFDocument.load(await stickerSheetPdf(items(n), size, { orientation }))).getPageCount();
+  expect([geometry('large', 'tall').w, geometry('large', 'tall').h]).toEqual([2, 3.5]);
+  expect([geometry('tiny', 'tall').w, geometry('tiny', 'tall').h]).toEqual([1, 1]);
+  // Every size fits the page with room for the cut marks.
+  for (const size of ['large', 'small', 'tiny'] as const) for (const o of ['wide', 'tall'] as const) {
+    const g = geometry(size, o);
+    expect(g.cols * g.w).toBeLessThanOrEqual(8);
+    expect(g.rows * g.h).toBeLessThanOrEqual(10.5);
+  }
+  expect(await pages(70, 'tiny', 'wide')).toBe(1);
+  expect(await pages(71, 'tiny', 'wide')).toBe(2);
+  expect(await pages(12, 'large', 'tall')).toBe(1);
+  expect(await pages(13, 'large', 'tall')).toBe(2);
+  expect(await pages(35, 'small', 'tall')).toBe(1);
+});
+
+it('uses a theme\'s colors, and the classic look for one it does not know', async () => {
+  expect(lookOf('cyber').bg).not.toBe(lookOf('classic').bg);
+  expect(lookOf('nope').id).toBe('classic');
+  expect(lookOf(null).id).toBe('classic');
+  for (const theme of ['classic', 'plain', 'cape', 'cyber', 'term']) expect((await stickerSheetPdf([{ name: 'Regular', address: 'https://home.example.org/t/X' }], 'large', { theme })).length).toBeGreaterThan(1000);
+});
+
+it('builds the line under a name from what is shown, and never leaves a dot at a line end', async () => {
+  expect(stickerLine({ place: 'Office', asset_no: '000-001' })).toBe('Office · 000-001');
+  expect(stickerLine({ place: 'Office', asset_no: '000-001' }, { place: false })).toBe('000-001');
+  expect(stickerLine({ place: 'Office', asset_no: '' }, { asset: false })).toBe('Office');
+  expect(stickerLine({ place: null, asset_no: null })).toBeNull();
+  const pdf = await PDFDocument.create();
+  const { body } = await embedFonts(pdf);
+  expect(wrapLine(body, 'Epson ET-2720 · 000-001', 9, 400, 3)).toEqual(['Epson ET-2720 · 000-001']);
+  const cut = wrapLine(body, 'Epson ET-2720 · 000-001', 9, 80, 3);
+  expect(cut).toEqual(['Epson ET-2720', '000-001']);
+  expect(cut.some((l) => l.endsWith('·'))).toBe(false);
 });

@@ -751,6 +751,11 @@ it('makes a sticker sheet over /mcp: a link to a PDF, one hour, only with the Ad
   // A thing that is not there is refused, and so is a size that is not offered.
   expect((await call(app, access, 'make_stickers', { ids: [999999] })).json.result.isError).toBe(true);
   expect((await call(app, access, 'make_stickers', { ids: [id], size: 'huge' })).json.result.isError).toBe(true);
+  expect((await call(app, access, 'make_stickers', { ids: [id], theme: 'nope' })).json.result.isError).toBe(true);
+  expect((await call(app, access, 'make_stickers', { ids: [id], orientation: 'sideways' })).json.result.isError).toBe(true);
+  expect((await call(app, access, 'make_stickers', { ids: [id], show: { name: 'yes' } })).json.result.isError).toBe(true);
+  const styled = await call(app, access, 'make_stickers', { ids: [id], size: 'tiny', orientation: 'tall', theme: 'cyber', show: { place: false, asset: false } });
+  expect(styled.json.result.isError).toBeUndefined();
   // A guess at a link finds nothing, and the link is gone after an hour.
   expect((await fetch(`${base}/connector-file/${'0'.repeat(32)}.pdf`)).status).toBe(404);
   time = new Date(time.getTime() + 61 * 60_000);
@@ -770,8 +775,11 @@ it('gives the signed-in person the same sticker sheet as a PDF', async () => {
   const kind = (await admin.post('/api/things/kinds', { name: 'Devices', fields: [] })).json.find((k: { name: string }) => k.name === 'Devices') as { id: number };
   const thing = (await admin.post('/api/things/items', { kind_id: kind.id, name: 'Regular' })).json as { id: number };
   expect((await admin.post('/api/things/stickers/pdf', {})).status).toBe(422);
-  const ok = await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'small', origin: 'https://home.example' });
+  const ok = await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'small', orientation: 'tall', theme: 'frog', show: { asset: false }, origin: 'https://home.example' });
   expect(ok.status).toBe(200);
   expect(ok.headers.get('content-type')).toBe('application/pdf');
   expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'huge' })).status).toBe(422);
+  expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], theme: 'nope' })).status).toBe(422);
+  expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], orientation: 'up' })).status).toBe(422);
+  expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'tiny' })).status).toBe(200);
 });

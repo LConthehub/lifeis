@@ -29,13 +29,16 @@ it('hands back what to print, keeps each thing\'s code, and refuses what is not 
   const kind = (await things.createKind({ name: 'Devices' })).find((k) => k.name === 'Devices')!;
   const printer = await things.createItem({ kind_id: kind.id, name: 'Sublimation' });
   const first = await callToolFull(db, clock, await live(ana), 'make_stickers', { ids: [printer.id] });
-  expect(first.stickers).toMatchObject({ size: 'large', items: [{ name: 'Sublimation' }] });
+  expect(first.stickers).toMatchObject({ size: 'large', theme: 'classic', orientation: 'wide', items: [{ name: 'Sublimation' }] });
   expect(first.stickers!.items[0]!.code).toMatch(/^[2-9A-HJ-NP-Z]{10}$/);
   const again = await callToolFull(db, clock, await live(ana), 'make_stickers', { ids: [printer.id], size: 'small' });
   expect(again.stickers!.items[0]!.code).toBe(first.stickers!.items[0]!.code);
   expect(again.stickers!.size).toBe('small');
   await expect(callToolFull(db, clock, await live(bob), 'make_stickers', { ids: [printer.id] })).rejects.toEqual(problem(404));
   await expect(callToolFull(db, clock, await live(ana), 'make_stickers', { ids: [printer.id], size: 'huge' })).rejects.toEqual(problem(400));
+  await expect(callToolFull(db, clock, await live(ana), 'make_stickers', { ids: [printer.id], theme: 'nope' })).rejects.toEqual(problem(400));
+  const themed = await callToolFull(db, clock, await live(ana), 'make_stickers', { ids: [printer.id], size: 'tiny', orientation: 'tall', theme: 'frog', show: { place: false } });
+  expect(themed.stickers).toMatchObject({ size: 'tiny', orientation: 'tall', theme: 'frog', show: { name: true, place: false, asset: true } });
 });
 
 it('is never offered to, or run for, the in-app assistant', async () => {

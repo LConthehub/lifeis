@@ -6,8 +6,12 @@ import { readFileSync } from 'node:fs';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { HEART_INNER, HEART_OUTER } from './stickerHeart.ts';
+import { STICKER_LOOKS, type StickerLook } from '../../core/src/stickerThemes.ts';
 
-export type StickerSize = 'large' | 'small';
+export type StickerSize = 'large' | 'small' | 'tiny';
+export const STICKER_SIZES: StickerSize[] = ['large', 'small', 'tiny'];
+export type StickerOrientation = 'wide' | 'tall';
+export type StickerShow = { name?: boolean; place?: boolean; asset?: boolean };
 export type StickerLine = { name: string; /** A smaller line under the name, such as where it is kept. */ line?: string | null; /** What the code opens. */ address: string };
 
 // The two fonts of the promo stickers and the website: Fraunces (soft, bold) for the name and "Life Is", Nunito (bold) for
@@ -17,6 +21,9 @@ const FONT_FILES = { head: 'Fraunces-SoftBold.ttf', body: 'Nunito-Bold.ttf' } as
 const fontBytes = (name: string) => readFileSync(new URL(`./fonts/${name}`, import.meta.url));
 
 const IN = 72;
+const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+/** The look of a theme (or 'classic', the promo sticker), by its id. Anything else is the classic look. */
+export const lookOf = (id?: string | null): StickerLook => STICKER_LOOKS.find((l) => l.id === id) ?? STICKER_LOOKS[0]!;
 const C = { brown: rgb(0x5f / 255, 0x36 / 255, 0x1b / 255), ink: rgb(0x42 / 255, 0x2a / 255, 0x17 / 255), cream: rgb(0xf6 / 255, 0xea / 255, 0xd0 / 255),
   gold: rgb(0xf2 / 255, 0xce / 255, 0x47 / 255), white: rgb(1, 1, 1) };
 const STRIPE = [rgb(0x60 / 255, 0x30 / 255, 0x4f / 255), rgb(0x3a / 255, 0x74 / 255, 0x2f / 255), C.gold, rgb(0xe7 / 255, 0x60 / 255, 0x2c / 255)];
@@ -25,7 +32,16 @@ const STRIPE = [rgb(0x60 / 255, 0x30 / 255, 0x4f / 255), rgb(0x3a / 255, 0x74 / 
 export const SIZES: Record<StickerSize, { w: number; h: number; tile: number; name: number; line: number; stripe: number; cols: number; rows: number; pad: number }> = {
   large: { w: 3.5, h: 2, tile: 1.55, name: 21, line: 9, stripe: 0.16, cols: 2, rows: 5, pad: 0.17 },
   small: { w: 2, h: 1, tile: 0.8, name: 11, line: 6, stripe: 0.07, cols: 3, rows: 10, pad: 0.09 },
+  // 1 x 1 in: the code (about 0.72 in wide, on a 0.84 in tile) and a short name under it.
+  tiny: { w: 1, h: 1, tile: 0.84, name: 6, line: 0, stripe: 0.03, cols: 7, rows: 10, pad: 0.03 },
 };
+/** A size laid out wide (as in SIZES) or tall (turned a quarter: the code goes under the name). The 1 x 1 in one is square, so it is the same both ways. */
+export function geometry(size: StickerSize, orientation: StickerOrientation = 'wide') {
+  const g = SIZES[size];
+  if (orientation !== 'tall' || size === 'tiny') return { ...g, tall: false };
+  const tall = size === 'large' ? { cols: 4, rows: 3 } : { cols: 7, rows: 5 };
+  return { ...g, w: g.h, h: g.w, ...tall, tall: true };
+}
 export const HEART_SHARE = 0.25; // the heart's width, as a share of the code's width (with the quiet zone out)
 export const QUIET = 3; // modules
 
@@ -37,11 +53,12 @@ export function qrModules(text: string): { size: number; dark: (x: number, y: nu
 }
 
 /** Draws one code with its heart: `x`,`y` is the tile's bottom left, `tile` its side, all in points. */
-export function drawCode(page: PDFPage, text: string, x: number, y: number, tile: number): void {
+export function drawCode(page: PDFPage, text: string, x: number, y: number, tile: number, look: StickerLook = lookOf()): void {
+  const cream = hex(look.tile), ink = hex(look.ink);
   const { size, dark } = qrModules(text);
   const total = size + 2 * QUIET;
   const m = tile / total;
-  page.drawRectangle({ x, y, width: tile, height: tile, color: C.cream });
+  page.drawRectangle({ x, y, width: tile, height: tile, color: cream });
   // One path per row run keeps the file small. Squares are overlapped a hair so no seams show.
   for (let r = 0; r < size; r++) {
     let c = 0;
@@ -49,7 +66,7 @@ export function drawCode(page: PDFPage, text: string, x: number, y: number, tile
       if (!dark(c, r)) { c++; continue; }
       let end = c;
       while (end < size && dark(end, r)) end++;
-      page.drawRectangle({ x: x + (QUIET + c) * m, y: y + tile - (QUIET + r + 1) * m - 0.15, width: (end - c) * m, height: m + 0.3, color: C.ink });
+      page.drawRectangle({ x: x + (QUIET + c) * m, y: y + tile - (QUIET + r + 1) * m - 0.15, width: (end - c) * m, height: m + 0.3, color: ink });
       c = end;
     }
   }
@@ -57,9 +74,9 @@ export function drawCode(page: PDFPage, text: string, x: number, y: number, tile
   const cx = x + tile / 2;
   const cy = y + tile / 2;
   // A cream ring around the heart (so no square touches it), then the outline, then the cream inside.
-  page.drawSvgPath(HEART_OUTER, { x: cx, y: cy, scale: heart, color: C.cream, borderColor: C.cream, borderWidth: m * 0.9 / heart });
-  page.drawSvgPath(HEART_OUTER, { x: cx, y: cy, scale: heart, color: C.ink });
-  page.drawSvgPath(HEART_INNER, { x: cx, y: cy, scale: heart, color: C.cream });
+  page.drawSvgPath(HEART_OUTER, { x: cx, y: cy, scale: heart, color: cream, borderColor: cream, borderWidth: m * 0.9 / heart });
+  page.drawSvgPath(HEART_OUTER, { x: cx, y: cy, scale: heart, color: ink });
+  page.drawSvgPath(HEART_INNER, { x: cx, y: cy, scale: heart, color: cream });
 }
 
 /** Text the font can write (accents and Spanish letters included): anything else becomes a question mark. */
@@ -97,41 +114,99 @@ export function wrap(font: PDFFont, text: string, size: number, width: number, m
   return lines;
 }
 
+/** What shows under a sticker's name: where it is kept and the asset number, as the person picked. */
+export function stickerLine(made: { place?: string | null; asset_no?: string | null }, show: StickerShow = {}): string | null {
+  return [show.place === false ? null : made.place, show.asset === false ? null : made.asset_no].filter(Boolean).join(' · ') || null;
+}
+
+/** The line under the name on one line if it fits; otherwise each part (where it is kept, the asset number) on its own line, with no dot left at an end. */
+export function wrapLine(font: PDFFont, line: string, size: number, width: number, most: number): string[] {
+  const one = safe(font, line);
+  if (font.widthOfTextAtSize(one, size) <= width) return [one];
+  return line.split(' · ').flatMap((part) => wrap(font, part, size, width, most)).slice(0, most);
+}
+
 /** One sticker, its bottom left corner at x,y. */
-function drawSticker(page: PDFPage, bold: PDFFont, plain: PDFFont, s: StickerLine, size: StickerSize, x: number, y: number): void {
-  const g = SIZES[size];
+function drawSticker(page: PDFPage, bold: PDFFont, plain: PDFFont, s: StickerLine, size: StickerSize, orientation: StickerOrientation, x: number, y: number, look: StickerLook, showName: boolean): void {
+  const g = geometry(size, orientation);
   const W = g.w * IN, H = g.h * IN, pad = g.pad * IN, tile = g.tile * IN;
-  page.drawRectangle({ x, y, width: W, height: H, color: C.brown });
+  const text = hex(look.text), accent = hex(look.accent);
+  page.drawRectangle({ x, y, width: W, height: H, color: hex(look.bg) });
   const band = g.stripe * IN;
-  STRIPE.forEach((color, i) => page.drawRectangle({ x, y: y + band * (3 - i) / 4, width: W, height: band / 4 + 0.2, color }));
+  look.stripe.forEach((color, i) => page.drawRectangle({ x, y: y + band * (3 - i) / 4, width: W, height: band / 4 + 0.2, color: hex(color) }));
+  if (size === 'tiny') {
+    // Just the code, and a short name under it if there is room and it was asked for.
+    const qx = x + (W - tile) / 2, qy = y + H - pad - tile;
+    drawCode(page, s.address, qx, qy, tile, look);
+    if (showName && s.name) {
+      const room = W - pad * 2;
+      let fs = g.name;
+      const one = safe(bold, s.name);
+      while (fs > 4.5 && bold.widthOfTextAtSize(one, fs) > room) fs -= 0.25;
+      const line = bold.widthOfTextAtSize(one, fs) > room ? wrap(bold, s.name, fs, room, 1)[0]! : one;
+      page.drawText(line, { x: x + (W - bold.widthOfTextAtSize(line, fs)) / 2, y: y + band + (qy - y - band - fs * 0.7) / 2, size: fs, font: bold, color: text });
+    }
+    return;
+  }
+  if (g.tall) {
+    // Tall: the name and its line on top, the code under them, "Scan to open" under the code, then "Life Is" above the stripe.
+    const textW = W - pad * 2;
+    const small = g.line * 0.95;
+    const foot = y + band + pad * 0.5;
+    const qx = x + (W - tile) / 2, qy = foot + (g.line + 2) + small + 6;
+    drawCode(page, s.address, qx, qy, tile, look);
+    let ty = y + H - pad;
+    if (showName && s.name) {
+      let fs = g.name * 0.95;
+      let lines = wrap(bold, s.name, fs, textW, 3);
+      while (fs > g.name * 0.5 && (lines.some((l) => bold.widthOfTextAtSize(l, fs) > textW) || lines.join(' ').endsWith('...'))) { fs -= 1; lines = wrap(bold, s.name, fs, textW, 3); }
+      ty -= fs * 0.85;
+      for (const l of lines) { page.drawText(l, { x: x + pad, y: ty, size: fs, font: bold, color: text }); ty -= fs * 1.12; }
+    }
+    if (s.line) {
+      ty -= g.line * 0.2;
+      for (const l of wrapLine(plain, s.line, g.line, textW, 3)) { page.drawText(l, { x: x + pad, y: ty, size: g.line, font: plain, color: text }); ty -= g.line * 1.2; }
+    }
+    const tag = 'Scan to open';
+    page.drawText(tag, { x: x + (W - plain.widthOfTextAtSize(tag, small)) / 2, y: qy - small - 3, size: small, font: plain, color: accent });
+    page.drawText('Life Is', { x: x + pad, y: foot, size: g.line + 2, font: bold, color: accent });
+    return;
+  }
   const qx = x + W - pad - tile;
   const qy = y + band + (H - band - tile) / 2 + (size === 'large' ? 6 : 0);
-  drawCode(page, s.address, qx, qy, tile);
+  drawCode(page, s.address, qx, qy, tile, look);
   const textW = qx - x - pad * 2;
-  // The name: the biggest size that fits in up to three lines.
-  let fs = g.name;
-  let lines = wrap(bold, s.name, fs, textW, 3);
-  while (fs > g.name * 0.55 && (lines.length > 2 || lines.some((l) => bold.widthOfTextAtSize(l, fs) > textW) || lines.join(' ').endsWith('...'))) {
-    fs -= 1;
-    lines = wrap(bold, s.name, fs, textW, 3);
-  }
-  const lead = fs * 1.12;
-  let ty = y + H - pad - fs * 0.85;
-  for (const l of lines) { page.drawText(l, { x: x + pad, y: ty, size: fs, font: bold, color: C.white }); ty -= lead; }
+  let ty = y + H - pad;
+  if (showName && s.name) {
+    // The name: the biggest size that fits in up to three lines.
+    let fs = g.name;
+    let lines = wrap(bold, s.name, fs, textW, 3);
+    while (fs > g.name * 0.55 && (lines.length > 2 || lines.some((l) => bold.widthOfTextAtSize(l, fs) > textW) || lines.join(' ').endsWith('...'))) {
+      fs -= 1;
+      lines = wrap(bold, s.name, fs, textW, 3);
+    }
+    const lead = fs * 1.12;
+    ty -= fs * 0.85;
+    for (const l of lines) { page.drawText(l, { x: x + pad, y: ty, size: fs, font: bold, color: text }); ty -= lead; }
+  } else ty -= g.line;
   if (s.line) {
-    const extra = wrap(plain, s.line, g.line, textW, 2);
+    const extra = wrapLine(plain, s.line, g.line, textW, 3);
     ty -= g.line * 0.2;
-    for (const l of extra) { page.drawText(l, { x: x + pad, y: ty, size: g.line, font: plain, color: C.cream }); ty -= g.line * 1.2; }
+    for (const l of extra) { page.drawText(l, { x: x + pad, y: ty, size: g.line, font: plain, color: text }); ty -= g.line * 1.2; }
   }
   const small = g.line * 0.95;
-  page.drawText('Life Is', { x: x + pad, y: y + band + pad * 0.5, size: g.line + 2, font: bold, color: C.gold });
+  page.drawText('Life Is', { x: x + pad, y: y + band + pad * 0.5, size: g.line + 2, font: bold, color: accent });
   const tag = 'Scan to open';
-  page.drawText(tag, { x: qx + (tile - plain.widthOfTextAtSize(tag, small)) / 2, y: qy - small - 2, size: small, font: plain, color: C.gold });
+  // Only where there is room under the code (not on the small wide one).
+  if (qy - small - 2 >= y + band + 1) page.drawText(tag, { x: qx + (tile - plain.widthOfTextAtSize(tag, small)) / 2, y: qy - small - 2, size: small, font: plain, color: accent });
 }
 
 /** A Letter page (more if needed) of stickers, each exactly its size, side by side, with short cut marks in the margins. */
-export async function stickerSheetPdf(stickers: StickerLine[], size: StickerSize = 'large'): Promise<Uint8Array> {
-  const g = SIZES[size];
+export async function stickerSheetPdf(stickers: StickerLine[], size: StickerSize = 'large', options: { theme?: string | null; show?: StickerShow; orientation?: StickerOrientation } = {}): Promise<Uint8Array> {
+  const look = lookOf(options.theme);
+  const showName = options.show?.name !== false;
+  const orientation = options.orientation === 'tall' ? 'tall' : 'wide';
+  const g = geometry(size, orientation);
   const pdf = await PDFDocument.create();
   pdf.setTitle('Life Is stickers');
   pdf.setProducer('Life Is');
@@ -146,10 +221,10 @@ export async function stickerSheetPdf(stickers: StickerLine[], size: StickerSize
     const page = pdf.addPage([PW, PH]);
     list.slice(start, start + per).forEach((s, i) => {
       const col = i % g.cols, row = Math.floor(i / g.cols);
-      drawSticker(page, bold, plain, s, size, left + col * g.w * IN, top - (row + 1) * g.h * IN);
+      drawSticker(page, bold, plain, s, size, orientation, left + col * g.w * IN, top - (row + 1) * g.h * IN, look, showName);
     });
     // Cut marks: a short dark line in the margin at every edge of the grid.
-    const mark = 0.2 * IN;
+    const mark = 0.15 * IN;
     const black = rgb(0, 0, 0);
     for (let c = 0; c <= g.cols; c++) {
       const mx = left + c * g.w * IN;

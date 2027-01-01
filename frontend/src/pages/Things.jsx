@@ -742,6 +742,7 @@ export function PlacesPage() {
         <MoreTools>
           {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>{t('Print stickers')}</Link>}
           <Link to="/things/stickers?blank=40" className={quietButtonClass}>{t('Blank stickers for things')}</Link>
+          <Link to="/things/stickers/maker" className={quietButtonClass}>{t('Sticker maker')}</Link>
         </MoreTools>
         <button type="button" onClick={() => setEditing({})} className={buttonClass}>{t('+ New place')}</button>
       </div>

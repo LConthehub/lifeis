@@ -101,6 +101,7 @@ export function ThingStickersPage() {
           </select>
           <button type="button" disabled={!stickers.length} onClick={() => window.print()} className={buttonClass}>{t('Print')} {stickers.length || ''}</button>
           {canSavePdf && <button type="button" onClick={savePdf} className={`${buttonClass} min-h-11`}>{t('Save as PDF')}</button>}
+          {canSavePdf && <Link to={`/things/stickers/maker?ids=${stickers.map((s) => s.id).join(',')}`} className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">{t('Sticker maker')}</Link>}
         </div>
         {pdfProblem && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{pdfProblem}</p>}
         <PrintStyleChoice />

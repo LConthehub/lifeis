@@ -30,13 +30,14 @@ export const HEART_SHARE = 0.25;
 
 /** A picture (data address) of a code for `text`, `width` pixels wide. Pass { plain: true } for black on white,
  *  or { heart: true } for the Life Is code: the outlined heart in the middle, in the owner's own shape (qrHeart.js). */
-export async function qrPicture(text, width, { plain = false, heart = false } = {}) {
+export async function qrPicture(text, width, { plain = false, heart = false, colors = null } = {}) {
   const { default: QRCode } = await import('qrcode');
   if (heart && !plain) {
     // Level H, so the heart can cover some squares and the code still reads.
     const { modules } = QRCode.create(text, { errorCorrectionLevel: 'H' });
     const { HEART_INNER, HEART_OUTER } = await import('./qrHeart.js');
-    const { dark, light } = qrColors();
+    // `colors` is for the sticker maker's themes: the theme's own dark and light, checked to keep 7 to 1 (themes.mjs).
+    const { dark, light } = colors ?? qrColors();
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = width;
     const ctx = canvas.getContext('2d');
