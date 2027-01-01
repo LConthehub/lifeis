@@ -4,6 +4,10 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+The phone apps with these changes are version 1.0.13.
+
 ### Added
 
 - A Home Screen widget on iPhone, iPad and Android, with today's dinner and what is left to buy. It is off until you turn on
@@ -14,10 +18,12 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   inches, ten to a page (or 2 by 1 inch, thirty, or 1 by 1 inch, seventy), wide or tall, in the look of any of the app's themes (its fonts, colors and touches). Each has the name and a QR code that opens that thing in your
   Life Is. The new Sticker maker (in Things) picks the things, the look, the size, the way up and what shows, with a preview, and saves the same PDF. Needs Things and "It may add things".
 
+- Scan the sticker on a fridge, freezer or cupboard to put food in or take it out. **Putting in** also reads a store
+  receipt, and each line can go to any place or shelf.
+
 ### Changed
 
 - QR codes on stickers and jar labels now have the outlined heart in the middle.
-
 - The Cape Fine theme is now called Life Is A Beach. It keeps its place in Settings, so anyone using it still has it.
 - Shop: each line has a Set store button (or its store), so a hardware item can be sent to Ace from the store. Prices, the
   running total and the find box stay out of the way until you tap Prices (or have 9 or more lines). Item names in the full
