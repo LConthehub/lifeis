@@ -1,0 +1,51 @@
+// The watch app for Android watches (Wear OS 3 and up, such as a Pixel Watch). It is a separate app that Google Play keeps
+// under the same name: the app ID and the signing key must be the phone app's, or the two are not allowed to talk.
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "living.lifeis.watch"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "living.lifeis.app"
+        minSdkVersion 30
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Play wants a number no phone build has used. The watch counts from 100001, the phone from 1.
+        versionCode 100001
+        versionName "1.0.11"
+    }
+    // The same upload key as the phone app, kept outside the repo (see ../app/build.gradle).
+    def signingProps = new Properties()
+    def signingFile = [rootProject.file('keystore.properties'),
+                       new File(System.getProperty('user.home'), 'lifeis-signing/keystore.properties')].find { it.exists() }
+    if (signingFile) { signingFile.withInputStream { signingProps.load(it) } }
+    signingConfigs {
+        if (signingFile) {
+            release {
+                storeFile file(signingProps['storeFile'])
+                storePassword signingProps['storePassword']
+                keyAlias signingProps['keyAlias']
+                keyPassword signingProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (signingFile) { signingConfig signingConfigs.release }
+            minifyEnabled true
+            shrinkResources true
+            // As the phone app: the plain file tells R8 not to optimize.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.core:core:$androidxCoreVersion"
+    // Google's link between a phone and its watch. The phone app uses the same one.
+    implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
+    // The small icon on the watch face that leads back to the step, and the watch's own typing and speaking screen.
+    implementation 'androidx.wear:wear-ongoing:1.1.1'
+    implementation 'androidx.wear:wear-input:1.2.0'
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation 'org.json:json:20240303'
+}

@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LifeIsCooking.class);
         registerPlugin(LifeIsListen.class);
         registerPlugin(LifeIsReview.class);
+        registerPlugin(LifeIsWatch.class);
         super.onCreate(savedInstanceState);
     }
 }

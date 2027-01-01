@@ -73,6 +73,7 @@ const DRAWS = {
   mail: () => <Rowed><MailService /></Rowed>,
   'voice-search': () => <Rowed><PhoneVoiceService /></Rowed>,
   'apple-watch': () => <Rowed><WatchService /></Rowed>,
+  watch: () => <Rowed><WatchService /></Rowed>,
   'cooking-lock-screen': () => <Rowed><CookLockService /></Rowed>,
   'messages-cards': () => <Rowed><ShareCardsService /></Rowed>,
   'tv-screen': () => <Rowed><TvScreenService /></Rowed>,

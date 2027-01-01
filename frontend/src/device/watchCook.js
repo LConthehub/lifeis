@@ -1,6 +1,7 @@
 /**
- * The cooking remote on the Apple Watch, from the pages' side. Only the iPhone app has it (LifeIsWatch.swift talks
- * to the watch app in frontend/ios/App/Watch). Everywhere else these do nothing.
+ * The cooking remote on the Apple Watch, from the pages' side. The iPhone app has it (LifeIsWatch.swift talks
+ * to the watch app in frontend/ios/App/Watch), and so does the Android app, for an Android watch (see below). Everywhere
+ * else these do nothing.
  *
  * While cooking mode is open the iPhone hands the watch a small picture of it: the open dishes with their steps,
  * the running timers, and the words for the buttons in the app's language. The watch shows the open step with a
@@ -23,8 +24,12 @@
  *
  * Nothing goes anywhere but the person's own watch. With no watch, or the watch app not installed, nothing is sent.
  *
+ * An Android watch (Wear OS, such as a Pixel Watch) has its own app in frontend/android/wear, and LifeIsWatch.java talks to it
+ * under the same names. It gets less: only cooking and the grocery list, with its own words (WATCH_ANDROID says what). It never
+ * names a dish or a step on the watch face, and it has no Lock Screen part, so cookLockOn is always no there.
+ *
  * In a browser, where the app is only tried out, a test can hand in a stand-in for the plugin as
- * window.lifeisTryWatch (with show and addListener).
+ * window.lifeisTryWatch (with show and addListener; `android: true` makes it an Android one).
  *
  * On Android there is no watch part. The same picture becomes a card on that phone's Lock Screen (cookCard.js), with the same
  * two choices in Settings.
@@ -41,7 +46,9 @@ import { cookCard, reachCard, showCard } from './cookCard.js';
 import { WATCH_COLORS } from './watchColors.js';
 
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryWatch : undefined);
-const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
+const onPhone = () => Capacitor.isNativePlatform() && ['ios', 'android'].includes(Capacitor.getPlatform());
+/** Whether the watch here is an Android one: the Android app, or a test's Android stand-in. */
+export const watchIsAndroid = () => (standIn() ? standIn().android === true : Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android');
 
 export const WATCH = {
   name: 'Apple Watch',
@@ -50,6 +57,11 @@ export const WATCH = {
 export const LOCK = {
   name: 'Cooking on the Lock Screen',
   sends: "While you cook, Life Is shows the dish, your step and your timers on your iPhone's Lock Screen, where others can see them. Apple also shows them on an Apple Watch paired with your iPhone, and may show them on a Mac or car screen you linked to it. You can hide the dish and step.",
+};
+/** The Android app's own: an Android watch gets only these. */
+export const WATCH_ANDROID = {
+  name: 'Android watch',
+  sends: "Life Is copies to your watch: your grocery list, the recipe you are cooking with its steps and timers, and your theme's colors. It uses Google's link between your phone and your watch, and only while the two are connected directly, such as by Bluetooth. While you cook, a small icon on the watch face shows your step number and timer, with no names. If you speak a grocery item, the watch's own voice typing may send the sound to Google. Life Is keeps the copy only on your phone and your watch.",
 };
 const KEY = 'lifeis.watchOn';
 const LOCK_KEY = 'lifeis.cookLock';
@@ -70,6 +82,8 @@ export function setWatchOn(on) {
 export function cookLockOn() {
   let kept = null;
   try { kept = localStorage.getItem(LOCK_KEY); } catch { /* storage closed: as the watch */ }
+  // On Android the Lock Screen is its own choice: it never follows the watch switch, so a first try asks for notices only when asked.
+  if (watchIsAndroid()) return kept === 'on';
   return kept === 'on' || (kept !== 'off' && watchOn());
 }
 export function setCookLock(on) {
@@ -87,16 +101,18 @@ let plugin = null;
 function reachWatch() {
   const tryOut = standIn();
   if (tryOut) return tryOut;
-  if (!onIphone()) return null;
+  if (!onPhone()) return null;
   if (!plugin) plugin = registerPlugin('LifeIsWatch');
   return plugin;
 }
 
 const watch = () => (watchOn() ? reachWatch() : null);
 
-/** Whether this is the iPhone app (or a test with a stand-in), where the switch is shown. */
+/** Whether this is the iPhone or Android app (or a test with a stand-in), where the switch is shown. */
 export const watchCould = () => Boolean(reachWatch());
-/** Whether there is a watch to hand things to: the iPhone app, with the switch on. */
+/** What the watch is called here, and what is copied to it. */
+export const watchKind = () => (watchIsAndroid() ? WATCH_ANDROID : WATCH);
+/** Whether there is a watch to hand things to: the phone app, with the switch on. */
 export const watchOffered = () => Boolean(watch());
 /** Whether this phone can show cooking on its Lock Screen: the iPhone app or the Android app. */
 export const lockCould = () => Boolean(reachWatch() || reachCard());
@@ -123,8 +139,8 @@ const words = () => ({
   timer: t('Timer'),
   done: t('Timer done'),
   otherDish: t('Next dish'),
-  idle: t('Nothing planned to cook tonight.'),
-  open: t('Open Life Is on your iPhone to start a timer.'),
+  idle: watchIsAndroid() ? t('Start cooking a recipe on your phone. Its steps show here.') : t('Nothing planned to cook tonight.'),
+  open: watchIsAndroid() ? t('Open Life Is on your phone to start a timer.') : t('Open Life Is on your iPhone to start a timer.'),
   timers: t('Timers'),
   noTimers: t('No timers running.'),
   cooking: t('Cooking'),
