@@ -263,6 +263,7 @@ export default {
   'Print at actual size, not “fit to page”. Only someone signed in to your Life Is can open what a code points to.': 'Imprime al tamaño real, no en «ajustar a la página». Solo quien haya iniciado sesión en tu Life Is puede abrir lo que señala un código.',
   'Sample thing': 'Cosa de ejemplo',
   'Scan to open': 'Escanea para abrir',
+  'Your address is long, so the code is dense. Print at the best quality, or use the large size.': 'Tu dirección es larga, así que el código es denso. Imprime con la mejor calidad o usa el tamaño grande.',
   'Shown larger than it prints.': 'Se ve más grande de lo que se imprime.',
   'Sticker maker': 'Creador de etiquetas',
   'Sticker preview': 'Vista previa de la etiqueta',

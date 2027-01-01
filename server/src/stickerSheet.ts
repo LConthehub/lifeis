@@ -226,7 +226,7 @@ function drawThemed(page: PDFPage, F: Fonts, s: StickerLine, size: StickerSize, 
   T.page?.(page, f, look);
   page.drawRectangle({ x, y: barY, width: W, height: barH, color: hex(look.bg) });
   T.bar?.(page, f, look);
-  if (look.id === 'cyber' && !tiny) drawRain(page, f, look, F.body);
+  if (look.id === 'cyber' && !tiny) drawRain(page, f, look, F.head);
   roundRect(page, card.x, card.y, card.w, card.h, card.r, { color: look.tile });
   T.card?.(page, f, look);
   if (!tiny) {
@@ -239,7 +239,7 @@ function drawThemed(page: PDFPage, F: Fonts, s: StickerLine, size: StickerSize, 
     T.heart?.(page, f, look, bx + F.head.widthOfTextAtSize(word, bs) + bs * 0.15, bs);
   }
   const pad = Math.max(3, g.pad * IN * 0.85);
-  const tile = Math.min(g.tile * IN, card.h - (tiny ? 9.5 : 7 * k));
+  const tile = Math.min(g.tile * IN * (g.tall && size === 'small' ? 1.08 : 1), card.h - (tiny ? 9.5 : 7 * k), card.w - (g.tall ? 3 : 0));
   const head = (t: string) => (F.fallback && !hasAll(F.head, t) ? F.fallback : F.head);
   const plain = F.body;
   const nameColor = look.head, lineColor = look.quiet, tagColor = look.title;

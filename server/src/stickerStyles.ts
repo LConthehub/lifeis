@@ -244,21 +244,27 @@ export const TOUCHES: Record<string, Touches> = {
     heart: (p, f, l, x, size) => { const u = size * 0.12; pixelHeart(p, x + size * 0.15, f.bar.y + f.bar.h / 2 - u * 3, u, l.accent); pixelHeart(p, x + size * 0.15 + u * 8.5, f.bar.y + f.bar.h / 2 - u * 3, u, l.accent); },
   },
 };
-/** Cyberpunk's letters falling behind the bar, in a fixed spread so a sticker prints the same every time. */
+/** Cyberpunk's letters falling behind the bar, as the app draws them (themeTouches, ThemeTouches.jsx): mixed letters and numbers in columns, bold, some faint and some bright, and a few pink hearts. A fixed spread, so a sticker prints the same every time. */
 export function drawRain(p: PDFPage, f: Frame, l: StickerLook, font: PDFFont) {
   clipTo(p, f.x, f.bar.y, f.w, f.bar.h);
-  const size = 5.4 * f.k, col = 7 * f.k;
-  const has = new Set((font as unknown as { getCharacterSet(): number[] }).getCharacterSet());
-  const chars = Array.from('01ｱ10ﾊ01').filter((c) => has.has(c.codePointAt(0)!));
-  const use = chars.length ? chars : ['0', '1'];
-  let i = 0;
-  for (let xx = f.x + col; xx < f.x + f.w - col; xx += col) {
-    const off = ((i * 37) % 11) / 11;
-    for (let j = 0; j < 3; j++) {
-      const yy = f.bar.y + f.bar.h - ((off * f.bar.h + j * f.bar.h * 0.45) % f.bar.h) - size * 0.3;
-      p.drawText(use[(i + j) % use.length]!, { x: xx, y: yy, size, font, color: hex(l.glow), opacity: 0.16 + 0.1 * (j % 2) });
+  const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789';
+  const size = 7.5 * f.k, col = 9 * f.k, row = 8.2 * f.k;
+  let seed = 7;
+  const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const rain = '#a47cff';
+  let c = 0;
+  for (let xx = f.x + 2 * f.k; xx < f.x + f.w - col; xx += col) {
+    const off = next() * row;
+    const a = 0.22 + next() * 0.65;
+    const rows = Math.ceil(f.bar.h / row) + 1;
+    for (let j = 0; j < rows; j++) {
+      if (next() < 0.25) continue;
+      const yy = f.bar.y + f.bar.h - off - j * row;
+      p.drawText(LETTERS[Math.floor(next() * LETTERS.length)]!, { x: xx, y: yy, size, font, color: hex(rain), opacity: a });
     }
-    i++;
+    c++;
   }
+  // A few hearts fall with the letters, in the bar's pink.
+  for (const t of [0.19, 0.58, 0.83]) outlineHeart(p, f.x + f.w * t, f.bar.y + f.bar.h * (t > 0.5 ? 0.42 : 0.6), 8 * f.k, l.accent, l.bg);
   unclip(p);
 }
