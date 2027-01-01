@@ -49,10 +49,10 @@ final class LookTests: XCTestCase {
 
     func test2Widget() throws {
         start()
-        press(life, "cooking", exactly: true)   // at the bottom of the screen
+        press(life, "The week →")
         press(life, "Groceries", exactly: true)
-        let box = life.webViews.textFields.firstMatch
-        XCTAssert(box.waitForExistence(timeout: 10), "no box on Groceries")
+        let box = life.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to the list' AND elementType IN %@", [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.comboBox.rawValue])).firstMatch
+        XCTAssert(box.waitForExistence(timeout: 15), "no box on Groceries:\n" + life.debugDescription)
         for food in ["Buttermilk", "Collards", "Rice"] { box.tap(); box.typeText(food + "\n"); sleep(2) }
         picture("groceries")
         XCUIDevice.shared.press(.home)
