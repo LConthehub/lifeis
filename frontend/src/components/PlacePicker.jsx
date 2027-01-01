@@ -9,8 +9,8 @@ const RECENT = 'lifeis.recent-spots';
 const SHOWN = 8;
 const above = (path) => path.split(' › ').slice(0, -1).join(' › ');
 
-const lately = () => { try { return JSON.parse(window.localStorage.getItem(RECENT) || '[]'); } catch { return []; } };
-const remember = (id) => {
+export const lately = () => { try { return JSON.parse(window.localStorage.getItem(RECENT) || '[]'); } catch { return []; } };
+export const remember = (id) => {
   try { window.localStorage.setItem(RECENT, JSON.stringify([id, ...lately().filter((x) => x !== id)].slice(0, 4))); } catch { /* storage may be off: the list just stays empty */ }
 };
 

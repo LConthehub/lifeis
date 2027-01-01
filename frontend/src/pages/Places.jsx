@@ -5,6 +5,7 @@ import axios from 'axios';
 import Scanner from '../components/Scanner';
 import { HowThisWorks, MoreTools, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 import { countWords, placeCounts, withInside } from '../placeCounts';
+import { offersInOut } from '../inOut';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
@@ -97,10 +98,13 @@ export function PlacePage() {
             <h1 className="text-xl font-semibold text-life-800 dark:text-life-50"><Icon of="place" /> {place.name}</h1>
             {place.note && <p className="text-sm text-gray-600 dark:text-life-100"><NoteText of={place.note} /></p>}
           </div>
+          {offersInOut(place, food, under) && <Link to={`/things/places/${id}/in-out?mode=in`} className={`${buttonClass} min-h-[44px] leading-[28px]`}>{t('Putting in')}</Link>}
+          {offersInOut(place, food, under) && <Link to={`/things/places/${id}/in-out?mode=out`} className={`${buttonClass} min-h-[44px] leading-[28px]`}>{t('Taking out')}</Link>}
           <Link to={`/things/places/${id}/fill`} className={`${buttonClass} min-h-[44px] leading-[28px]`}><Icon of="scan" /> {t('Fill this place')}</Link>
           {(place.parent_id === null || inside.length > 0 || things.length > 0) && <Link to={`/things/places/${id}/map`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Map')}</Link>}
           <Link to={`/things/places/${id}/walk`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Walk through this room')}</Link>
           <MoreTools>
+            {!offersInOut(place, food, under) && <Link to={`/things/places/${id}/in-out`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Put in or take out')}</Link>}
             <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Print its sticker')}</Link>
             {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t("Stickers for what's here")}</Link>}
           </MoreTools>
@@ -178,10 +182,18 @@ export function PlacePage() {
 export function StickerLanding() {
   const { code } = useParams();
   const [place, setPlace] = useState(null);
-  useEffect(() => { axios.get('/api/things/places/sticker', { params: { code } }).then(({ data }) => setPlace(data)).catch(() => setPlace(false)); }, [code]);
-  if (place === null) return null;
+  const [goes, setGoes] = useState(null);     // where to go: the in and out page for a fridge, freezer or cupboard, else the place
+  useEffect(() => {
+    axios.get('/api/things/places/sticker', { params: { code } }).then(async ({ data }) => {
+      const [all, pantry] = await Promise.all([axios.get('/api/things/places').then((r) => r.data).catch(() => []), axios.get('/api/kitchen/pantry', { params: { look: 1 } }).then((r) => r.data.items).catch(() => [])]);
+      const there = all.find((p) => p.id === data.id) || data;
+      setGoes(offersInOut(there, pantry, withInside(all, data.id)) ? `/things/places/${data.id}/in-out` : `/things/places/${data.id}`);
+      setPlace(data);
+    }).catch(() => setPlace(false));
+  }, [code]);
+  if (place === null || (place && goes === null)) return null;
   if (place === false) return <p className="text-sm text-gray-700 dark:text-life-100">{t("That sticker isn't for one of your places.")} <Link to="/things/places" className="underline">{t('Your places')}</Link></p>;
-  return <Navigate to={`/things/places/${place.id}`} replace />;
+  return <Navigate to={goes} replace />;
 }
 
 /** Scan a sticker (or a barcode on something you have) with the camera and go to its place or thing. */

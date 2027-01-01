@@ -291,6 +291,9 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       return { json: await things(c).thingStickers(ids as number[]) };
     }],
     ['GET', at('things/stickers/blank'), async (c) => ({ json: await things(c).blankCodes(queryNumber(c.query, 'count') ?? 30) })],
+    // Putting more of something that is not food in a place, and setting how much of a thing is left (the scan in and out page).
+    ['POST', at('things/items/stock'), async (c) => ({ json: await things(c).stock({ name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'), place_id: read.maybeWhole(c.body, 'place_id') }) })],
+    ['POST', at('things/items/:id/amount'), async (c) => ({ json: await things(c).setAmount(c.id, read.maybeNumber(c.body, 'quantity') ?? (() => { throw notUnderstood('quantity'); })()) })],
     ['POST', at('things/items/:id/move'), async (c) => ({ json: await things(c).moveItem(c.id, read.maybeWhole(c.body, 'place_id'), read.maybeText(c.body, 'note')) })],
     // "No longer have it" (sold, given away, thrown out, stolen), and taking that back.
     ['POST', at('things/items/:id/gone'), async (c) => ({
