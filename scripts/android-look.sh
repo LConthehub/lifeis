@@ -34,14 +34,15 @@ sees() { local end=$((SECONDS + $2)); until words | grep -qiE "$1"; do alive; [ 
 # The emulator itself stopping says nothing about the app, so it is told apart.
 alive() { adb get-state > /dev/null 2>&1 || { echo "::error title=Pretend phone::The emulator itself stopped. This says nothing about the app: run the check again"; tail -30 "$out/emulator.log"; exit 1; }; }
 # Taps the middle of the first thing with these words, moving down the page until it shows (off the screen it has no size).
+# It drags on the top half only: lower down the keyboard may be up, and a drag there types words.
 tap() {
   local at i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
+  for i in $(seq 16); do
     at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)(=\"[^\"]*)?($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
     # shellcheck disable=SC2086
     set -- "$1" ${at:-0 0 0 0}
     if [ $(($5 - $3)) -gt 20 ]; then adb shell input tap $((($2 + $4) / 2)) $((($3 + $5) / 2)); return 0; fi
-    adb shell input swipe 240 720 240 360 400; sleep 1
+    adb shell input swipe 240 430 240 150 400; sleep 1
   done
   return 1
 }
