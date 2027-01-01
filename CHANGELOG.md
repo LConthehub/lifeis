@@ -6,6 +6,7 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- The Cape Fine theme is now called Life Is A Beach. It keeps its place in Settings, so anyone using it still has it.
 - Shop: each line has a Set store button (or its store), so a hardware item can be sent to Ace from the store. Prices, the
   running total and the find box stay out of the way until you tap Prices (or have 9 or more lines). Item names in the full
   list now look tappable.

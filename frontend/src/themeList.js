@@ -117,7 +117,7 @@ export const THEME_LIST = [
  },
  {
   "id": "cape",
-  "name": "Cape Fine",
+  "name": "Life Is A Beach",
   "free": false,
   "display": "\"Righteous Theme\"",
   "sans": "\"Nunito Variable\"",
