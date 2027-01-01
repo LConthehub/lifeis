@@ -14,7 +14,7 @@ A file is only downloaded when a theme that uses it is on.
 | vt323-400 | VT323 (headings) | Terminal |
 | plex-mono-500, plex-mono-700 | IBM Plex Mono (words) | Terminal |
 | fredoka-500, fredoka-700 | Fredoka (headings; owner's pick, Dec 19, 2026) | Cutesy |
-| righteous-400 | Righteous (headings) | Cape Fine |
+| righteous-400 | Righteous (headings) | Life Is A Beach |
 | orbitron-700 | Orbitron (headings); words are Space Grotesk | Rust bucket |
 | great-vibes-400, bodoni-moda-700 | Great Vibes (page heading), Bodoni Moda (box headings) | Motel dusk |
 | jost-500, jost-700 | Jost (words) | Motel dusk |

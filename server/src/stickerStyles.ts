@@ -142,7 +142,7 @@ export const TOUCHES: Record<string, Touches> = {
       p.drawSvgPath(`M${c.r} 0 H${c.w - c.r}`, { x: c.x, y: c.y + c.h - 2.6 * k, borderColor: rgb(1, 1, 1), borderWidth: 2 * k, borderOpacity: 0.95 });
     },
   },
-  // Cape Fine: the sky fades toward sunset down the page.
+  // Life Is A Beach (id cape): the sky fades toward sunset down the page.
   cape: {
     corner: 10,
     page: (p, f, l) => {

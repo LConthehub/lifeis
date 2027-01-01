@@ -111,7 +111,7 @@ export const STICKER_LOOKS: StickerLook[] = [
  },
  {
   "id": "cape",
-  "name": "Cape Fine",
+  "name": "Life Is A Beach",
   "bg": "#e9dcc0",
   "text": "#4a2463",
   "accent": "#4a2463",
