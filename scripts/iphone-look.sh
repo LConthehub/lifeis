@@ -79,7 +79,7 @@ shutil.rmtree(raw, ignore_errors=True)
 PY
 rm -rf "$out/look.xcresult"
 "$reader" "$out"/*.png || true
-grep -E "error:|Test Case|\*\* TEST" "$out/look.log" | cut -c1-600 | head -40 || true
+grep -E "error:|Test Case|In the share list|\*\* TEST" "$out/look.log" | cut -c1-600 | head -40 || true
 # What was on the screen when it stopped.
-if [ "$ok" = 1 ]; then awk '/error:/{p=1} p' "$out/look.log" | grep -E "label: '|identifier: '|value: " | sed -E 's/^ +//' | cut -c1-200 | head -150 || true; fi
+if [ "$ok" = 1 ]; then awk '/error:/{p=1} p' "$out/look.log" | grep -E "label: '|identifier: '|value: " | sed -E 's/^ +//' | grep -v "scroll bar" | cut -c1-170 | head -300 || true; fi
 exit $ok

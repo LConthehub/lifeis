@@ -33,6 +33,9 @@ concurrency:
 
 jobs:
   sheet:
+    # After the other one, not beside it: GitHub's free Macs are few, and two at once can leave both waiting.
+    needs: use
+    if: always()
     runs-on: xcode-27
     timeout-minutes: 20
     steps:

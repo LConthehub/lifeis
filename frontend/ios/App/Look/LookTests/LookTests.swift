@@ -49,6 +49,7 @@ final class LookTests: XCTestCase {
 
     func test2Widget() throws {
         start()
+        press(life, "cooking", exactly: true)   // at the bottom of the screen
         press(life, "Groceries", exactly: true)
         let box = life.webViews.textFields.firstMatch
         XCTAssert(box.waitForExistence(timeout: 10), "no box on Groceries")
@@ -94,15 +95,24 @@ final class LookTests: XCTestCase {
             XCTAssert(tapFirst(safari, ["MoreMenuButton", "More", "PageFormatMenuButton", "Page Menu"], wait: 6), "no way to Share in Safari:\n" + safari.debugDescription)
             XCTAssert(tapFirst(safari, ["Share", "ShareButton", "Share…"], wait: 6), "no Share in Safari's menu:\n" + safari.debugDescription)
         }
-        sleep(4)
+        // The sheet slides up at once, but its apps can take a while to fill in here.
+        let apps = safari.cells.matching(NSPredicate(format: "identifier == 'shareCell'"))
+        _ = apps.firstMatch.waitForExistence(timeout: 40)
+        sleep(5)
         if first { picture("share-sheet") }
-        // The list of apps may need a drag to the side before Life Is shows.
         let ours = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Life Is'")).firstMatch
-        for _ in 0..<4 where !(ours.waitForExistence(timeout: 5) && ours.isHittable) {
-            let row = safari.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "More"])).firstMatch
-            if row.exists { row.swipeLeft(); sleep(1) }
+        for turn in 0..<6 where !(ours.waitForExistence(timeout: 4) && ours.isHittable) {
+            if turn == 0 {   // pull the sheet up to its full height
+                drag(safari, from: CGVector(dx: 0.5, dy: 0.6), to: CGVector(dx: 0.5, dy: 0.15))
+            } else if let one = apps.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                // The list of apps may need a drag to the side before Life Is shows.
+                let y = one.frame.midY / safari.frame.height
+                drag(safari, from: CGVector(dx: 0.85, dy: y), to: CGVector(dx: 0.15, dy: y))
+            }
+            sleep(1)
         }
-        XCTAssert(ours.exists, "Life Is is not in the share sheet:\n" + safari.debugDescription)
+        print("In the share list: " + apps.allElementsBoundByIndex.map { $0.label }.joined(separator: ", "))
+        if !ours.exists || !ours.isHittable { picture("no-life-is"); XCTFail("Life Is is not in the share sheet:\n" + safari.debugDescription) }
         ours.tap()
         XCTAssert(shows(safari, "Saved for Life Is", wait: 20), "Life Is's card did not say it was saved:\n" + safari.debugDescription)
         if first { picture("saved") }
@@ -149,6 +159,10 @@ final class LookTests: XCTestCase {
         if !shows(app, words, wait: wait) { picture("missing"); XCTFail("\"\(words)\" never showed:\n" + app.debugDescription) }
         find(app, words, exactly: exactly).tap()
         sleep(1)
+    }
+
+    private func drag(_ app: XCUIApplication, from: CGVector, to: CGVector) {
+        app.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
     }
 
     private func tapFirst(_ app: XCUIApplication, _ names: [String], wait: TimeInterval) -> Bool {
