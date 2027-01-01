@@ -657,7 +657,12 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
         code: read.text(c.body, 'code'), quantity: Object.hasOwn(c.body, 'quantity') ? read.maybeNumber(c.body, 'quantity') : undefined, unit: read.maybeText(c.body, 'unit'),
         ingredient_id: read.maybeWhole(c.body, 'ingredient_id'), name: read.maybeText(c.body, 'name'), product: read.maybeText(c.body, 'product'), size: read.maybeText(c.body, 'size'),
         needs_name: Object.hasOwn(c.body, 'needs_name') ? read.yesNo(c.body, 'needs_name') : undefined,
+        place_id: read.maybeWhole(c.body, 'place_id'),
       }),
+    })],
+    // Putting something in a place: it goes in the pantry and is kept at that place.
+    ['POST', /^\/api\/kitchen\/pantry\/put-in$/, async (c) => ({
+      json: await c.kitchen.putIn({ name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'), place_id: need(read.maybeWhole(c.body, 'place_id'), 'place_id') }),
     })],
 
     // Taking back what one scan put in: the same amount comes off, and the item stays.

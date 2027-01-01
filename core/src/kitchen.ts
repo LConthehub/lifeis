@@ -913,6 +913,58 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new, placed, dated };
   }
 
+  /** Moving some or all of one batch to another place, inside the caller's transaction (see `moveBatch`). */
+  async function moveBatchTx(tx: Queries, id: number, body: { batch_id?: number | null; quantity?: number | null; place_id: number }): Promise<PantryItem> {
+      const { row, parts, at, name, unknown } = await oneBatch(tx, id, body.batch_id);
+      const places = placePaths(await tx.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
+      const dest = places.get(body.place_id);
+      if (dest === undefined) throw new Problem(404, "That place isn't one of yours.");
+      const fromFreezer = at.place_id !== null ? isFreezerPath(places.get(at.place_id)) : row.location === 'freezer';
+      if (body.place_id === at.place_id && fromFreezer === isFreezerPath(dest)) throw new Problem(400, 'It is already there.');
+      const whole = unknown || body.quantity == null || body.quantity >= at.quantity - 1e-9;
+      const moving = whole ? at : pieceOff(at, body.quantity!, false);
+      if (!whole) at.quantity = rounded(at.quantity - moving.quantity, 4);
+      else parts.splice(parts.indexOf(at), 1);
+      const toFreezer = isFreezerPath(dest);
+      const was = { thawed_on: moving.thawed_on };
+      moving.place_id = body.place_id;
+      if (toFreezer && !fromFreezer) { moving.frozen_on = today(); moving.thawed_on = null; }
+      else if (fromFreezer && !toFreezer) {
+        moving.thawed_on = today();
+        const days = isFridgePath(dest) ? thawUseByDays(name, moving.quantity, row.unit) : null;
+        if (days !== null) moving.expires_on = addDays(today(), days);
+      }
+      // Back into a freezer: a use-by day that came from the thaw no longer holds.
+      if (toFreezer && !fromFreezer && was.thawed_on && thawUseByDays(name, moving.quantity, row.unit) !== null) moving.expires_on = null;
+      const same = parts.find((d) => d !== moving && sameDays(d, moving));
+      if (same) same.quantity = rounded(same.quantity + moving.quantity, 4); else parts.push(moving);
+      // The older spot only goes when no part is left that it still describes.
+      if ((row.location === 'fridge' || row.location === 'freezer') && parts.every((d) => d.place_id !== null)) await tx.run('UPDATE pantry SET location = NULL WHERE id = ?', [id]);
+      await finish(tx, row, parts, unknown);
+      return (await pantryRows(tx)).find((p) => p.id === id)!;
+  }
+
+  /**
+   * After more of a food went in, put what went in at this place: a new food wholly, else only the amount that was added, as its own
+   * batch there (or onto the batch already there). `before` is the food's parts and total from before the add.
+   */
+  async function placeAdded(tx: Queries, ingredient: number, before: { parts: Draft[]; total: number | null; wasNew: boolean }, placeId: number): Promise<void> {
+    const row = await pantryRow(tx, ingredient);
+    if (!row) return;
+    if (before.wasNew || row.quantity === null) {
+      if (before.wasNew) await moveBatchTx(tx, row.id, { place_id: placeId }).catch((err) => { if (!(err instanceof Problem && err.status === 400)) throw err; });
+      return;
+    }
+    const added = rounded(row.quantity - (before.total ?? 0), 4);
+    if (!(added > 1e-9)) return;
+    const after = await draftsOf(tx, row);
+    const was = new Map(before.parts.map((d) => [d.id, d.quantity]));
+    const grown = after.find((d) => d.quantity > (was.get(d.id) ?? 0) + 1e-9) ?? after[0];
+    if (!grown || grown.place_id === placeId) return;
+    const whole = grown.quantity - added <= 1e-9;
+    await moveBatchTx(tx, row.id, { batch_id: grown.id || null, quantity: whole ? null : added, place_id: placeId }).catch((err) => { if (!(err instanceof Problem && err.status === 400)) throw err; });
+  }
+
   // ==================== THE WEEK'S MEALS ====================
 
   /** The time of day a planned meal sorts by when it has no name of its own: the built-in meal's usual time. */
@@ -2446,7 +2498,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * ingredient it is (one of yours by `ingredient_id`, or a `name`), and is remembered from then on. The amount
      * left out is the usual size of that product; null is "some".
      */
-    async addScanned(body: { code: string; quantity?: number | null; unit?: string | null; ingredient_id?: number | null; name?: string | null; product?: string | null; size?: string | null; needs_name?: boolean }):
+    async addScanned(body: { code: string; quantity?: number | null; unit?: string | null; ingredient_id?: number | null; name?: string | null; product?: string | null; size?: string | null; needs_name?: boolean; place_id?: number | null }):
       Promise<{ item: PantryItem; learned: boolean; added: PantryAdded }> {
       const barcode = barcodeKey(body.code);
       if (!/^[0-9A-Z]{4,40}$/.test(barcode)) throw new Problem(400, "That isn't a barcode");
@@ -2477,8 +2529,15 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
           : known?.usual_quantity != null ? { quantity: known.usual_quantity, unit: known.usual_unit } : packet;
         const quantity = body.quantity !== undefined ? body.quantity : (usual?.quantity ?? null);
         const unit = body.quantity != null ? (body.unit ?? null) : body.quantity === null ? null : (usual?.unit ?? null);
-        const wasThere = (await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
+        const was = await pantryRow(tx, ingredient);
+        const wasThere = Boolean(was);
+        const before = { parts: was ? await draftsOf(tx, was) : [], total: was?.quantity ?? null, wasNew: !was };
         await addToPantry(tx, ingredient, quantity, unit);
+        // Scanned into a place: what came in is kept there.
+        if (body.place_id != null) {
+          if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [body.place_id, owner]))) throw new Problem(404, "That place isn't one of yours");
+          await placeAdded(tx, ingredient, before, body.place_id);
+        }
         const item = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!;
         return { item, learned: !known, added: { ingredient_id: ingredient, quantity, unit: units.canonical(unit), was_new: !wasThere } };
       });
@@ -2503,6 +2562,25 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
           undone = (await takeFromPantry(tx, body.ingredient_id, body.quantity, body.unit, true)) !== null;
         }
         return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === body.ingredient_id) ?? null, undone };
+      });
+    },
+
+    /**
+     * Put something in a place (a shelf, a drawer, the fridge): more of it goes in the pantry, and what went in is kept at that
+     * place. Food already kept elsewhere stays there; only the added amount is at this place. Going into a freezer counts it as frozen today.
+     */
+    async putIn(body: { name: string; quantity?: number | null; unit?: string | null; place_id: number }): Promise<{ item: PantryItem; was_new: boolean }> {
+      if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+      await firstPantryUse(db);
+      return atomic(db, async (tx) => {
+        if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [body.place_id, owner]))) throw new Problem(404, "That place isn't one of yours");
+        const ingredient = await ingredientId(tx, body.name, 'said');
+        if (!ingredient) throw new Problem(400, 'Say what it is');
+        const was = await pantryRow(tx, ingredient);
+        const before = { parts: was ? await draftsOf(tx, was) : [], total: was?.quantity ?? null, wasNew: !was };
+        await putAmount(tx, { name: body.name, quantity: body.quantity ?? null, unit: body.unit ?? null });
+        await placeAdded(tx, ingredient, before, body.place_id);
+        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new: before.wasNew };
       });
     },
 
@@ -2567,35 +2645,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      */
     async moveBatch(id: number, body: { batch_id?: number | null; quantity?: number | null; place_id: number }): Promise<PantryItem> {
       await firstPantryUse(db);
-      return atomic(db, async (tx) => {
-        const { row, parts, at, name, unknown } = await oneBatch(tx, id, body.batch_id);
-        const places = placePaths(await tx.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
-        const dest = places.get(body.place_id);
-        if (dest === undefined) throw new Problem(404, "That place isn't one of yours.");
-        const fromFreezer = at.place_id !== null ? isFreezerPath(places.get(at.place_id)) : row.location === 'freezer';
-        if (body.place_id === at.place_id && fromFreezer === isFreezerPath(dest)) throw new Problem(400, 'It is already there.');
-        const whole = unknown || body.quantity == null || body.quantity >= at.quantity - 1e-9;
-        const moving = whole ? at : pieceOff(at, body.quantity!, false);
-        if (!whole) at.quantity = rounded(at.quantity - moving.quantity, 4);
-        else parts.splice(parts.indexOf(at), 1);
-        const toFreezer = isFreezerPath(dest);
-        const was = { thawed_on: moving.thawed_on };
-        moving.place_id = body.place_id;
-        if (toFreezer && !fromFreezer) { moving.frozen_on = today(); moving.thawed_on = null; }
-        else if (fromFreezer && !toFreezer) {
-          moving.thawed_on = today();
-          const days = isFridgePath(dest) ? thawUseByDays(name, moving.quantity, row.unit) : null;
-          if (days !== null) moving.expires_on = addDays(today(), days);
-        }
-        // Back into a freezer: a use-by day that came from the thaw no longer holds.
-        if (toFreezer && !fromFreezer && was.thawed_on && thawUseByDays(name, moving.quantity, row.unit) !== null) moving.expires_on = null;
-        const same = parts.find((d) => d !== moving && sameDays(d, moving));
-        if (same) same.quantity = rounded(same.quantity + moving.quantity, 4); else parts.push(moving);
-        // The older spot only goes when no part is left that it still describes.
-        if ((row.location === 'fridge' || row.location === 'freezer') && parts.every((d) => d.place_id !== null)) await tx.run('UPDATE pantry SET location = NULL WHERE id = ?', [id]);
-        await finish(tx, row, parts, unknown);
-        return (await pantryRows(tx)).find((p) => p.id === id)!;
-      });
+      return atomic(db, (tx) => moveBatchTx(tx, id, body));
     },
 
     /**

@@ -200,7 +200,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - A thing's unfinished projects: `itemProjects` in `core/src/inventory.ts`, `GET /api/things/items/:id/projects`, the **Projects** box on
   `frontend/src/pages/Thing.jsx` (`data-section="on-projects"`). Tests: `core/tests/thingProjects.test.ts`, walk-through `thing-projects`
-- Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
+- Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `InOut.jsx` (a place sticker for a fridge, freezer or cupboard: Putting in and Taking out, with `inOut.js`; the server side is `putIn` in `core/src/kitchen.ts` and `POST /api/kitchen/pantry/put-in`), `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
   `components/Batteries.jsx` (a thing's batteries: size and count, Add to grocery list, and the Batteries view on Things;
@@ -246,7 +246,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Vague scan names: `frontend/src/components/vagueName.js` (the guess) and `NameNowChoice.jsx` (Name it now / Save, rename
   later). Saved for later sets `needs_name` (migration 122, columns on `items` and `ingredients`); a new name clears it.
   Shown as a "Needs a name" chip on `Things.jsx` and `Pantry.jsx`. Walk-through: `name-it-now`
-- Walk-throughs: `books-and-places`, `fill-a-place`, `things-kept`, `gear-and-copy-history`, `homebox-in`, `packing`,
+- Walk-throughs: `books-and-places`, `fill-a-place`, `scan-in-out`, `things-kept`, `gear-and-copy-history`, `homebox-in`, `packing`,
   `records`, `guns`, `kinds-list`, `things-pieces`, `collection-things`
 
 ### Upkeep and chores
