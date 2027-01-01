@@ -369,13 +369,13 @@ function stripeOf(t) {
 }
 
 export function stickerLooks() {
-  const looks = [{ id: 'classic', name: 'Life Is', bg: CLASSIC.bar, text: '#ffffff', accent: '#f2ce47', tile: CLASSIC.life[50], ink: CLASSIC.life[800], stripe: ['#60304f', '#3a742f', '#f2ce47', '#e7602c'] }];
+  const looks = [{ id: 'classic', name: 'Life Is', bg: CLASSIC.bar, text: '#ffffff', accent: '#f2ce47', tile: CLASSIC.life[50], ink: CLASSIC.life[800], stripe: ['#60304f', '#3a742f', '#f2ce47', '#e7602c'], page: CLASSIC.paper, line: CLASSIC.life[200], title: CLASSIC.life[800], head: CLASSIC.life[800], quiet: CLASSIC.gray[600], glow: '#f2ce47', link: CLASSIC.life[600] }];
   for (const [id, t] of Object.entries(THEMES)) {
     if (t.hidden) continue;
     const c = t.light;
-    looks.push({ id, name: t.name, bg: c.bar, text: c.barText, accent: c.mark, tile: c.box, ink: c.text, stripe: stripeOf(t) });
+    looks.push({ id, name: t.name, bg: c.bar, text: c.barText, accent: c.mark, tile: c.box, ink: c.text, page: c.page, line: c.line, title: c.title, head: c.head, quiet: c.quiet, glow: c.glow ?? c.title, link: c.link ?? c.title, stripe: [] });
   }
-  return looks.map((l) => ({ ...l, ...Object.fromEntries(['bg', 'text', 'accent', 'tile', 'ink'].map((k) => [k, l[k].toLowerCase()])), stripe: l.stripe.map((x) => x.toLowerCase()) }));
+  return looks.map((l) => ({ ...l, ...Object.fromEntries(['bg', 'text', 'accent', 'tile', 'ink', 'page', 'line', 'title', 'head', 'quiet', 'glow', 'link'].map((k) => [k, l[k].toLowerCase()])), stripe: l.stripe.map((x) => x.toLowerCase()) }));
 }
 
 export function css() {
@@ -398,7 +398,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     writeFileSync(new URL('../src/device/watchColors.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand. Each theme's dark colors for the Apple Watch and the Lock Screen.\nexport const WATCH_COLORS = ${JSON.stringify(colors, null, 1)};\n`);
     writeFileSync(new URL('../src/cardLooks.js', import.meta.url), cardJs());
     writeFileSync(new URL('../src/stickerLooks.js', import.meta.url), `// Made by scripts/themes.mjs. Do not change by hand. The colors a printed sticker takes from each theme (the sticker maker's preview).\nexport const STICKER_LOOKS = ${JSON.stringify(stickerLooks(), null, 1)};\n`);
-    writeFileSync(new URL('../../core/src/stickerThemes.ts', import.meta.url), `// Made by frontend/scripts/themes.mjs from the theme colors there. Do not change by hand.\n// The colors a printed sticker takes from each theme (light colors only, so the code stays dark on light).\nexport type StickerLook = { id: string; name: string; bg: string; text: string; accent: string; tile: string; ink: string; stripe: string[] };\nexport const STICKER_LOOKS: StickerLook[] = ${JSON.stringify(stickerLooks(), null, 1)};\n`);
+    writeFileSync(new URL('../../core/src/stickerThemes.ts', import.meta.url), `// Made by frontend/scripts/themes.mjs from the theme colors there. Do not change by hand.\n// The colors a printed sticker takes from each theme (light colors only, so the code stays dark on light).\nexport type StickerLook = { id: string; name: string; bg: string; text: string; accent: string; tile: string; ink: string; page: string; line: string; title: string; head: string; quiet: string; glow: string; link: string; stripe: string[] };\nexport const STICKER_LOOKS: StickerLook[] = ${JSON.stringify(stickerLooks(), null, 1)};\n`);
     writeFileSync(new URL('../ios/App/Messages/CardLooks.swift', import.meta.url), cardSwift());
   }
   let bad = [];
@@ -406,6 +406,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const codeGap = contrast(l.ink, l.tile), words = contrast(l.text, l.bg);
     if (codeGap < 7) bad.push(`sticker ${l.id}: the code is ${codeGap.toFixed(2)} to 1 (needs 7)`);
     if (words < 4.5) bad.push(`sticker ${l.id}: words on the sticker are ${words.toFixed(2)} to 1 (needs 4.5)`);
+    for (const k of ['title', 'head', 'quiet']) if (l.id !== 'classic' && contrast(l[k], l.tile) < 4.5) bad.push(`sticker ${l.id}: ${k} words on the card are ${contrast(l[k], l.tile).toFixed(2)} to 1 (needs 4.5)`);
     if (contrast(l.accent, l.bg) < 3) bad.push(`sticker ${l.id}: the small gold words are ${contrast(l.accent, l.bg).toFixed(2)} to 1 (needs 3)`);
   }
   for (const k of Object.keys(THEMES)) {

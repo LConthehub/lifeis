@@ -1,6 +1,6 @@
 // Made by frontend/scripts/themes.mjs from the theme colors there. Do not change by hand.
 // The colors a printed sticker takes from each theme (light colors only, so the code stays dark on light).
-export type StickerLook = { id: string; name: string; bg: string; text: string; accent: string; tile: string; ink: string; stripe: string[] };
+export type StickerLook = { id: string; name: string; bg: string; text: string; accent: string; tile: string; ink: string; page: string; line: string; title: string; head: string; quiet: string; glow: string; link: string; stripe: string[] };
 export const STICKER_LOOKS: StickerLook[] = [
  {
   "id": "classic",
@@ -15,7 +15,14 @@ export const STICKER_LOOKS: StickerLook[] = [
    "#3a742f",
    "#f2ce47",
    "#e7602c"
-  ]
+  ],
+  "page": "#f1e5c8",
+  "line": "#e4cfa4",
+  "title": "#422a17",
+  "head": "#422a17",
+  "quiet": "#5a4e40",
+  "glow": "#f2ce47",
+  "link": "#734825"
  },
  {
   "id": "plain",
@@ -25,12 +32,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#2a6661",
   "tile": "#ffffff",
   "ink": "#262b31",
-  "stripe": [
-   "#1f242a",
-   "#2a6661",
-   "#f0c987",
-   "#b5793a"
-  ]
+  "page": "#f4f5f6",
+  "line": "#dcdfe3",
+  "title": "#1f242a",
+  "head": "#1f242a",
+  "quiet": "#5b636d",
+  "glow": "#f0c987",
+  "link": "#2a6661",
+  "stripe": []
  },
  {
   "id": "cyber",
@@ -40,12 +49,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#ff7ae2",
   "tile": "#ffffff",
   "ink": "#1b1033",
-  "stripe": [
-   "#a3008a",
-   "#ff7ae2",
-   "#3d2bd6",
-   "#b98cff"
-  ]
+  "page": "#f3efff",
+  "line": "#cfc4f2",
+  "title": "#a3008a",
+  "head": "#3d2bd6",
+  "quiet": "#5a4d80",
+  "glow": "#b98cff",
+  "link": "#3d2bd6",
+  "stripe": []
  },
  {
   "id": "school",
@@ -55,12 +66,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#fff6dc",
   "tile": "#fffdf6",
   "ink": "#26221c",
-  "stripe": [
-   "#24503f",
-   "#fff6dc",
-   "#0b2a6b",
-   "#1450b8"
-  ]
+  "page": "#f6edd6",
+  "line": "#c9b78f",
+  "title": "#24503f",
+  "head": "#0b2a6b",
+  "quiet": "#5a5040",
+  "glow": "#f0cf5a",
+  "link": "#1450b8",
+  "stripe": []
  },
  {
   "id": "term",
@@ -70,12 +83,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#9bf0a6",
   "tile": "#fbfcf8",
   "ink": "#142016",
-  "stripe": [
-   "#0f5a1f",
-   "#9bf0a6",
-   "#3fbf5a",
-   "#b8c7b8"
-  ]
+  "page": "#f3f5ef",
+  "line": "#b8c7b8",
+  "title": "#0f5a1f",
+  "head": "#0f5a1f",
+  "quiet": "#4d5f50",
+  "glow": "#3fbf5a",
+  "link": "#0b6b24",
+  "stripe": []
  },
  {
   "id": "cute",
@@ -85,12 +100,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#ffd9eb",
   "tile": "#ffffff",
   "ink": "#3a1e40",
-  "stripe": [
-   "#ffd9eb",
-   "#542b5c",
-   "#fc4c9c",
-   "#4b86a6"
-  ]
+  "page": "#fff0f7",
+  "line": "#ffd9eb",
+  "title": "#a73178",
+  "head": "#542b5c",
+  "quiet": "#6b5670",
+  "glow": "#fc4c9c",
+  "link": "#a73178",
+  "stripe": []
  },
  {
   "id": "cape",
@@ -100,12 +117,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#4a2463",
   "tile": "#fcf3e0",
   "ink": "#1c1430",
-  "stripe": [
-   "#4a2463",
-   "#d9572b",
-   "#2f6f9e",
-   "#ffd38a"
-  ]
+  "page": "#dcebf6",
+  "line": "#e0d2b4",
+  "title": "#4a2463",
+  "head": "#4a2463",
+  "quiet": "#3a2c44",
+  "glow": "#ffd38a",
+  "link": "#4a2463",
+  "stripe": []
  },
  {
   "id": "ship",
@@ -115,12 +134,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#f2b632",
   "tile": "#efece4",
   "ink": "#231f1d",
-  "stripe": [
-   "#f2b632",
-   "#3b3835",
-   "#e0432a",
-   "#b3ab9d"
-  ]
+  "page": "#e9e6de",
+  "line": "#b3ab9d",
+  "title": "#8a1c12",
+  "head": "#3b3835",
+  "quiet": "#4d4540",
+  "glow": "#e0432a",
+  "link": "#8a1c12",
+  "stripe": []
  },
  {
   "id": "motel",
@@ -130,12 +151,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#ffcb7a",
   "tile": "#fffaf0",
   "ink": "#2b1838",
-  "stripe": [
-   "#ffcb7a",
-   "#2b1838",
-   "#fbf1dc",
-   "#b5762a"
-  ]
+  "page": "#fbf1dc",
+  "line": "#ead9b6",
+  "title": "#1d2f74",
+  "head": "#2b1838",
+  "quiet": "#62506d",
+  "glow": "#ffcb7a",
+  "link": "#4a2463",
+  "stripe": []
  },
  {
   "id": "frog",
@@ -145,12 +168,14 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#ffd447",
   "tile": "#fbfff3",
   "ink": "#1c2b1a",
-  "stripe": [
-   "#ffd447",
-   "#1d5f78",
-   "#8fdc4a",
-   "#f4ffe6"
-  ]
+  "page": "#e3f1cf",
+  "line": "#c4dca6",
+  "title": "#23602b",
+  "head": "#1d5f78",
+  "quiet": "#3d5038",
+  "glow": "#8fdc4a",
+  "link": "#17506a",
+  "stripe": []
  },
  {
   "id": "island",
@@ -160,11 +185,13 @@ export const STICKER_LOOKS: StickerLook[] = [
   "accent": "#ffe08a",
   "tile": "#fffbe9",
   "ink": "#2b2a1c",
-  "stripe": [
-   "#ffe08a",
-   "#c98a1a",
-   "#2a6336",
-   "#f2b84b"
-  ]
+  "page": "#f6e7b8",
+  "line": "#dccb94",
+  "title": "#2a6336",
+  "head": "#1b5a74",
+  "quiet": "#5a5333",
+  "glow": "#f2b84b",
+  "link": "#1b5a74",
+  "stripe": []
  }
 ];

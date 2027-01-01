@@ -5,6 +5,7 @@ import { buttonClass, cardClass, inputClass, quietButtonClass } from '../compone
 import { onDevice, serverOrigin } from '../where';
 import { isBrowserDemo, searchNow } from '../browserDemo.js';
 import { STICKER_LOOKS } from '../stickerLooks.js';
+import { THEME_LIST } from '../themeList.js';
 import { t } from '../lang.js';
 
 // The sizes, in inches, as the sticker PDF lays them out (server/src/stickerSheet.ts). `zoom` only makes the preview easier to see.
@@ -17,8 +18,57 @@ const PX = 96;
 const fieldset = 'space-y-2 rounded-xl border border-life-200 p-3 dark:border-life-700';
 const legend = 'px-1 text-sm font-semibold text-life-800 dark:text-life-50';
 
+// What each theme adds to the card and the bar in the preview (the PDF draws the same touches as flat shapes).
+const TOUCH = {
+  plain: { page: (l) => `radial-gradient(90% 60% at 5% 0%, #ffc98a61, transparent), ${l.page}`, radius: 6 },
+  cyber: { card: (l) => ({ border: `2px solid ${l.glow}`, boxShadow: `0 0 8px ${l.glow}` }), radius: 3 },
+  school: { cardBg: (l) => `linear-gradient(90deg, transparent 7px, #d81e2c8c 7px 8px, transparent 8px), repeating-linear-gradient(transparent 0 16px, ${l.line}99 16px 17px), ${l.tile}`, radius: 5 },
+  term: { cardBg: (l) => `repeating-linear-gradient(transparent 0 3px, #00000012 3px 4px), ${l.tile}`, radius: 0 },
+  cute: { card: () => ({ boxShadow: 'inset 0 3px 0 #ffffffcc, inset 0 -5px 10px #fc4c9c30' }), radius: 14 },
+  cape: { page: () => 'linear-gradient(#dcebf6 35%, #fdf0d4)', radius: 10 },
+  ship: { bar: '#f2b632', card: (l) => ({ border: `1px solid ${l.line}` }), radius: 3 },
+  motel: { page: () => 'linear-gradient(#fbf1dc 30%, #fde2b4)', cardBg: (l) => `radial-gradient(80% 40% at 50% 100%, #ffcb7a55, transparent), ${l.tile}`, radius: 9 },
+  frog: { cardBg: (l) => `radial-gradient(circle at 30% 64%, transparent 0 12px, ${l.title}33 13px 14px, transparent 15px 24px, ${l.title}1c 25px 26px, transparent 27px), ${l.tile}`, radius: 13 },
+  island: { card: () => ({ boxShadow: '0 0 0 2px #857a4e' }), radius: 0 },
+};
+
+/** One themed sticker (every look but classic): a bar with "Life Is" over a card with the name and code, in the theme's fonts. */
+function ThemedPreview({ look, size, tall, show, name, line, picture }) {
+  const g = SIZES[size];
+  const isTall = tall && size !== 'tiny';
+  const k = g.zoom * PX;
+  const W = (isTall ? g.h : g.w) * k, H = (isTall ? g.w : g.h) * k;
+  const unit = Math.min(W, H) / 144;
+  const T = TOUCH[look.id] ?? {};
+  const meta = THEME_LIST.find((x) => x.id === look.id);
+  const head = meta?.display ?? 'inherit', body = meta?.sans ?? 'inherit';
+  const tiny = size === 'tiny';
+  const barH = tiny ? 3.4 * unit : Math.max(11 * unit, 21 * unit), inset = tiny ? 1.6 * unit : Math.max(3, 5) * unit;
+  const pad = Math.max(3, g.pad * 72 * 0.85) * unit, tile = Math.min(g.tile * k, H - barH - 2 * inset - (tiny ? 9 : 7) * unit);
+  const pt = (n) => `${(n * 96 / 72 * g.zoom).toFixed(2)}px`;
+  const shownName = show.name ? name : '';
+  const big = look.id === 'term' ? 1.4 : look.id === 'school' ? 1.18 : look.id === 'ship' || look.id === 'cyber' ? 0.84 : 1;
+  const room = ((isTall ? W - 2 * pad - 2 * inset : W - tile - 3 * pad - 2 * inset)) / (96 / 72 * g.zoom);
+  const longest = Math.max(1, ...String(shownName).split(/\s+/).map((w) => w.length));
+  const nameSize = Math.max(g.name * 0.4 * big, Math.min(g.name * big, room / (longest * 0.58)));
+  const img = picture ? <img src={picture} alt={t('The code on the sticker')} style={{ width: tile, height: tile, display: 'block' }} /> : <span style={{ width: tile, height: tile, display: 'block' }} />;
+  const card = T.card ? T.card(look) : {};
+  return (
+    <div role="img" aria-label={t('Sticker preview')} style={{ width: W, height: H, background: T.page ? T.page(look) : look.page, position: 'relative', overflow: 'hidden', flex: 'none', fontFamily: body }} data-sticker-preview>
+      <div style={{ height: barH, background: look.bg, color: look.text, display: 'flex', alignItems: 'center', padding: `0 ${6 * unit}px`, fontFamily: head, fontWeight: 700, fontSize: tiny ? 0 : barH * 0.62 * (96 / 72) * (big > 1 ? 1.2 : 1), borderBottom: T.bar ? `${3 * unit}px solid ${T.bar}` : undefined }}>{!tiny && <>Life Is<span aria-hidden="true" style={{ marginLeft: 3, color: look.accent }}>♡</span></>}</div>
+      <div style={{ position: 'absolute', left: inset, right: inset, bottom: inset, top: barH + Math.max(inset, (look.id === 'island' ? 10 : 0) * unit), background: T.cardBg ? T.cardBg(look) : look.tile, borderRadius: (T.radius ?? 0) * unit, ...card, display: 'flex', flexDirection: isTall || tiny ? 'column' : 'row', alignItems: 'center', justifyContent: tiny ? 'space-between' : undefined, gap: pad, padding: pad }}>
+        {tiny ? <>{img}{shownName && <div style={{ fontFamily: head, fontWeight: 700, fontSize: pt(Math.min(g.name, 66 / (96 / 72 * g.zoom) / (Math.max(1, shownName.length) * 0.58))), lineHeight: 1, color: look.head, whiteSpace: 'nowrap' }}>{shownName}</div>}</>
+          : isTall ? <><div style={{ alignSelf: 'stretch' }}>{shownName && <div style={{ fontFamily: head, fontSize: pt(nameSize * 0.95), lineHeight: 1.12, fontWeight: 700, color: look.head, overflowWrap: 'normal' }}>{shownName}</div>}{line && <div style={{ fontSize: pt(g.line), color: look.quiet, marginTop: 2 }}>{line}</div>}</div><div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>{img}<div style={{ fontSize: pt(g.line * 0.95), color: look.title }}>{t('Scan to open')}</div></div></>
+          : <><div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start' }}>{shownName && <div style={{ fontFamily: head, fontSize: pt(nameSize), lineHeight: 1.12, fontWeight: 700, color: look.head, overflowWrap: 'normal' }}>{shownName}</div>}{line && g.line > 0 && <div style={{ fontSize: pt(g.line), color: look.quiet, marginTop: 2 }}>{line}</div>}</div>{img}</>}
+      </div>
+    </div>
+  );
+}
+
 /** One sticker as the PDF will draw it, in the theme's colors, with a stand-in code (the real one is the thing's own). */
-function Preview({ look, size, tall, show, name, line, picture }) {
+function Preview(props) {
+  if (props.look.id !== 'classic') return <ThemedPreview {...props} />;
+  const { look, size, tall, show, name, line, picture } = props;
   const g = SIZES[size];
   const isTall = tall && size !== 'tiny';
   const k = (g.zoom * PX);

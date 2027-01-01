@@ -7,7 +7,7 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 ### Added
 
 - AI apps can make label stickers for things you own. Ask for stickers and the app gives you a PDF to print: 3.5 by 2
-  inches, ten to a page (or 2 by 1 inch, thirty, or 1 by 1 inch, seventy), wide or tall, in the colors of any of the app's themes. Each has the name and a QR code that opens that thing in your
+  inches, ten to a page (or 2 by 1 inch, thirty, or 1 by 1 inch, seventy), wide or tall, in the look of any of the app's themes (its fonts, colors and touches). Each has the name and a QR code that opens that thing in your
   Life Is. The new Sticker maker (in Things) picks the things, the look, the size, the way up and what shows, with a preview, and saves the same PDF. Needs Things and "It may add things".
 
 ### Changed

@@ -82,3 +82,16 @@ it('builds the line under a name from what is shown, and never leaves a dot at a
   expect(cut).toEqual(['Epson ET-2720', '000-001']);
   expect(cut.some((l) => l.endsWith('·'))).toBe(false);
 });
+
+it('prints every theme in every size, with accents and a long name', async () => {
+  const { STICKER_LOOKS } = await import('../../core/src/stickerThemes.ts');
+  const items = [{ name: 'Café d’été à la crème with a very long name that wraps', line: 'Garage · 000-001', address: 'https://home.example.org/t/K7M2PQ9XWA' }];
+  for (const look of STICKER_LOOKS) {
+    for (const size of ['large', 'small', 'tiny'] as const) {
+      for (const orientation of ['wide', 'tall'] as const) {
+        const bytes = await stickerSheetPdf(items, size, { theme: look.id, orientation });
+        expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe('%PDF-');
+      }
+    }
+  }
+}, 60000);
