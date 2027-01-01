@@ -14,10 +14,7 @@ final class LookTests: XCTestCase {
     func testShareAndWidget() throws {
         life.launch()
         press(life, "Start on this phone", wait: 90)
-        for _ in 0..<3 where !shows(life, "Choose everything myself", wait: 8) { press(life, "Next") }
-        press(life, "Choose everything myself")
-        press(life, "Food")
-        press(life, "Set up Life Is")
+        press(life, "Skip, show me everything", wait: 60)
         sleep(4)
         picture("life-is")
 

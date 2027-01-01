@@ -24,6 +24,8 @@ stuck() { echo "::error title=Pretend phone::It never started"; tail -40 "$out/e
 timeout 120 adb wait-for-device || stuck
 timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || stuck
 adb shell settings put global window_animation_scale 0
+# 480 dots across at this size is a page 384 wide, as on an ordinary phone.
+adb shell wm density 200
 adb shell wm dismiss-keyguard
 words() { timeout 20 adb shell uiautomator dump /sdcard/look.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/look.xml 2>/dev/null || true; }
 picture() { adb exec-out screencap -p > "$out/$1.png"; words > "$out/$1.xml"; }
@@ -34,12 +36,12 @@ alive() { adb get-state > /dev/null 2>&1 || { echo "::error title=Pretend phone:
 # Taps the middle of the first thing with these words, moving down the page until it shows (off the screen it has no size).
 tap() {
   local at i
-  for i in 1 2 3 4 5 6; do
+  for i in 1 2 3 4 5 6 7 8 9 10; do
     at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)(=\"[^\"]*)?($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
     # shellcheck disable=SC2086
     set -- "$1" ${at:-0 0 0 0}
     if [ $(($5 - $3)) -gt 20 ]; then adb shell input tap $((($2 + $4) / 2)) $((($3 + $5) / 2)); return 0; fi
-    adb shell input swipe 240 700 240 400 300; sleep 1
+    adb shell input swipe 240 720 240 360 400; sleep 1
   done
   return 1
 }
@@ -48,7 +50,10 @@ bad=0
 # Words that only show once a home is kept on this phone.
 setup="What bugs you most at home.|You...re all set|Who lives here.|What do you want help with.|Start with the usual upkeep.|A sample to look at.|Choose everything myself|Good (morning|afternoon|evening)|Your jottings"
 say() { echo "$1"; echo "::${2:-notice} title=Pretend phone::$1"; }
-fail() { say "FAIL $1" error; bad=1; }
+# What was on the screen when it went wrong goes in the log: no picture needed to see why.
+fail() { say "FAIL $1" error; bad=1; words | tr '>' '\n' | grep -oE "(text|content-desc)=\"[^\"]+\"" | awk '!seen[$0]++' | cut -c1-160 | tail -45 | paste -sd' ' || true; }
+# Where each of the widget's words sits, to check that nothing is cut off or on top of something else.
+layout() { echo "== $1"; words | tr '>' '\n' | grep -E "widget_" | sed -E 's/.*text="([^"]*)".*resource-id="[^"]*\/([^"]*)".*bounds="([^"]*)".*/\3 \2 \1/' || true; }
 
 adb install "$apk"
 adb logcat -c
@@ -66,8 +71,7 @@ picture 3-again
 
 # ---- "Share, then Life Is", and the Home Screen widget ----
 # Past the first questions, the quickest way.
-for _ in 1 2 3; do words | grep -q "Choose everything myself" && break; tap "=\"Next\"" || true; sleep 2; done
-tap "Choose everything myself" && sleep 2 && { tap "Food" || true; } && tap "Set up Life Is" || fail "could not get past setup"
+tap "Skip, show me everything" || fail "could not get past setup"
 sleep 4
 # A made-up recipe page on this computer, which the pretend phone sees at 10.0.2.2. An address like that is read only after a tap.
 site=$(mktemp -d)
@@ -105,6 +109,7 @@ adb shell input keyevent KEYCODE_HOME
 if sees "Skillet cornbread" 20 && sees "5 to buy" 5; then say "PASS the widget shows dinner and what is to buy"; else fail "the widget is empty"; fi
 sleep 2
 picture 8-widget
+layout "the widget as placed"
 adb shell cmd uimode night yes; sleep 4
 picture 9-widget-dark
 adb shell cmd uimode night no; sleep 2

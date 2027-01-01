@@ -9,6 +9,9 @@ what=$1
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root/frontend/ios/App"
+# Puts the words in the pictures in the log.
+reader="$(mktemp -d)/read"
+xcrun swiftc -swift-version 5 Look/ReadPictures.swift -o "$reader" || reader=true
 
 # An ordinary iPhone with one screen, on the newest iOS there is.
 phone="$(xcrun simctl list devices available -j | python3 -c "
@@ -38,7 +41,7 @@ if [ "$what" = sheet ]; then
   box="$(xcrun simctl get_app_container "$phone" "$id" data)"
   for _ in $(seq 60); do [ -f "$box/Documents/done.txt" ] && break; sleep 1; done
   cp "$box"/Documents/widget-*.png "$out/"
-  ls -la "$out"
+  "$reader" "$out"/*.png
   exit 0
 fi
 
@@ -75,5 +78,8 @@ if os.path.exists(listed):
 shutil.rmtree(raw, ignore_errors=True)
 PY
 rm -rf "$out/look.xcresult"
+"$reader" "$out"/*.png || true
 grep -E "error:|Test Case|\*\* TEST" "$out/look.log" | cut -c1-600 | head -40 || true
+# What was on the screen when it stopped.
+if [ "$ok" = 1 ]; then awk '/error:/{p=1} p' "$out/look.log" | grep -E "label: '|identifier: '|value: " | sed -E 's/^ +//' | cut -c1-200 | head -150 || true; fi
 exit $ok
