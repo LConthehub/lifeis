@@ -27,6 +27,7 @@ import type { Reach } from './connectionRoutes.ts';
 import { cookTimers, type CookTimers } from './cookTimers.ts';
 import { cookingTimerRoutes, sendFinished } from './cookingTimerRoutes.ts';
 import { everydayRoutes } from './everydayRoutes.ts';
+import { stickerRoutes } from './stickerRoutes.ts';
 import { bookImportRoutes, BOOK_PATH, MAX_BOOK_BODY_BYTES } from './bookImportRoutes.ts';
 import { backupCopyRoutes } from './backupCopyRoutes.ts';
 import { MAX_RESTORE_BODY_BYTES, RESTORE_PATH, restoreRoutes, type RestoreTools } from './restoreRoutes.ts';
@@ -420,6 +421,7 @@ export function createApp(options: Options) {
 
     // Use Life Is from your AI app: this person's connections (connectorRoutes.ts). The public addresses an AI app uses are in handle().
     ...connectorRoutes(db, { clock, demo: Boolean(options.demo) }),
+    ...stickerRoutes(db),
 
     ['GET', /^\/api\/account$/, account],
     ['PUT', /^\/api\/account$/, async (c) => {

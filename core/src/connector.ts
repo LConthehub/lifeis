@@ -39,6 +39,7 @@
  * A connection that is not used for 90 days ends by itself. This file holds the rules and the reading and
  * adding; signing in (OAuth) and the web address are the server's.
  */
+import { STICKER_LOOKS } from './stickerThemes.ts';
 import { atomic, type Db } from './db.ts';
 import { calendar } from './calendar.ts';
 import { goalEntryIds } from './goalFigures.ts';
@@ -175,14 +176,16 @@ type Args = Record<string, unknown>;
 type Ctx = { db: Db; clock: Clock; live: Live; today: string };
 type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 'list_item' | 'meal' | 'recipe' | 'wish'; ids: string[] };
   /** What went to the trash: the part of Life Is and how many, for the line the person in charge sees. Never what it was. */
-  removed?: { area: string; count: number } };
+  removed?: { area: string; count: number };
+  /** Stickers to print: the server draws the sheet (it has the address and the drawing) and adds the link to the text. */
+  stickers?: { size: 'large' | 'small' | 'tiny'; orientation: 'wide' | 'tall'; theme: string; show: { name: boolean; place: boolean; asset: boolean }; items: { name: string; place: string | null; asset_no: string | null; code: string }[] } };
 /**
  * `add` tools need "may add"; `edit` tools need "It may change things" and `remove` tools "It may remove things (to the trash)",
  * each its own tick, off to begin with and never implied by another. The older, narrower ticks still work for what they always
  * allowed: `change` (pantry amounts), `tidy` (grocery lines) and `trash` (pantry items, with "may add"). `wish` tools need only
  * their own tick. No tool deletes for good: what a tool removes goes to the person's trash, and no tool takes a wish off.
  */
-type ToolDef = ToolInfo & { section: SectionId; add: boolean; change?: boolean; tidy?: boolean; trash?: boolean; wish?: boolean; edit?: boolean; remove?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
+type ToolDef = ToolInfo & { /** Hands a file back, which only a connection can carry. The in-app assistant is not offered it. */ file?: boolean; section: SectionId; add: boolean; change?: boolean; tidy?: boolean; trash?: boolean; wish?: boolean; edit?: boolean; remove?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
 
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
@@ -1246,6 +1249,39 @@ const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'make_stickers', section: 'things', add: true, file: true, title: 'Make label stickers for things', annotations: ADD,
+    description: 'Make a print-ready PDF of label stickers for things the person owns, each with its name and a QR code (with a heart in the middle) that opens that thing in their Life Is. Give the thing ids from find_things. ' +
+      'Sizes: "large" is 3.5 by 2 inches (ten to a Letter page, the default), "small" is 2 by 1 inch (thirty to a page), "tiny" is 1 by 1 inch with a code about 0.7 inch wide (seventy to a page; only a short name fits). ' +
+      '"orientation" is "wide" (the default) or "tall" (the code under the name); tiny is square. "theme" picks the colors from one of the app\'s themes: ' + STICKER_LOOKS.map((l) => l.id).join(', ') + ' (classic is the Life Is look, the default). ' +
+      '"show" says what is on each sticker; all three are on by default. The answer is a link to the PDF, which works for one hour: give the person the link. Each thing keeps its sticker code, so asking again makes the same sticker. Only make stickers the person asked for.',
+    inputSchema: object({
+      ids: idList('The thing ids from find_things'), size: { type: 'string', enum: ['large', 'small', 'tiny'], description: 'large (3.5 x 2 in), small (2 x 1 in) or tiny (1 x 1 in)' },
+      orientation: { type: 'string', enum: ['wide', 'tall'], description: 'wide or tall' }, theme: { type: 'string', enum: STICKER_LOOKS.map((l) => l.id), description: 'Colors from one of the app\'s themes' },
+      show: { type: 'object', properties: { name: { type: 'boolean' }, place: { type: 'boolean', description: 'Where it is kept' }, asset: { type: 'boolean', description: 'The asset number' } }, additionalProperties: false },
+    }, ['ids']),
+    async run({ db, clock, live }, args) {
+      const ids = idsOf(args, 'find_things');
+      const pick = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
+        const v = args[key];
+        if (v === undefined || v === null) return fallback;
+        if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) throw new Problem(400, `${key} is one of: ${allowed.join(', ')}`);
+        return v as T;
+      };
+      const size = pick('size', ['large', 'small', 'tiny'] as const, 'large');
+      const orientation = pick('orientation', ['wide', 'tall'] as const, 'wide');
+      const theme = pick('theme', STICKER_LOOKS.map((l) => l.id), 'classic');
+      const shown = args.show === undefined ? {} : args.show;
+      if (typeof shown !== 'object' || shown === null || Array.isArray(shown) || Object.values(shown).some((x) => typeof x !== 'boolean')) throw new Problem(400, 'show is name, place and asset, each true or false');
+      const show = { name: true, place: true, asset: true, ...(shown as Record<string, boolean>) };
+      const stuff = inventory(db, live.owner, clock);
+      for (const id of ids) await ownThing(db, live, stuff, id);
+      const made = await stuff.thingStickers(ids);
+      const names = made.map((m) => m.name);
+      return { text: `Stickers ready for ${joined(names)}.`, what: `Made stickers for ${joined(names)}`,
+        stickers: { size, orientation, theme, show, items: made.map((m) => ({ name: m.name, place: m.place, asset_no: m.asset_no || null, code: m.code })) } };
+    },
+  },
+  {
     name: 'add_project', section: 'projects', add: true, title: 'Add a project', annotations: ADD,
     description: 'Start a new project: a repair, something to make, or any job with steps. Give its "steps" in order, what it "uses" (tools, parts and supplies) and what it should cost in "costs", all in this one call. ' +
       'Before a repair, look with find_things, if it is allowed, for what the person already owns, and link each with its thing_id. Name only what they still have to get, and give a cost only for that. ' +
@@ -1802,8 +1838,14 @@ async function noteRemoval(db: Db, clock: Clock, live: Live, removed: NonNullabl
  * connector's log: the person tapped Yes in Life Is itself. A removal is noted for the person in charge either way.
  */
 export async function callTool(db: Db, clock: Clock, live: Live, tool: string, args: Record<string, unknown>): Promise<string> {
+  return (await callToolFull(db, clock, live, tool, args)).text;
+}
+
+/** As callTool, and when the tool made stickers, what to print as well (the connector's address turns it into a link). */
+export async function callToolFull(db: Db, clock: Clock, live: Live, tool: string, args: Record<string, unknown>): Promise<{ text: string; stickers?: Done['stickers'] }> {
   const def = TOOLS.find((t) => t.name === tool);
   if (!def) throw new Problem(404, `There is no tool called ${tool}`);
+  if (def.file && live.id === 0) throw new Problem(404, `There is no tool called ${tool}`);
   const no = refused(def, live);
   if (no) throw new Problem(403, no);
   if (args === null || typeof args !== 'object' || Array.isArray(args)) throw new Problem(400, 'The arguments must be an object');
@@ -1814,12 +1856,12 @@ export async function callTool(db: Db, clock: Clock, live: Live, tool: string, a
     await db.run('UPDATE ai_connections SET last_used_on = ? WHERE id = ?', [today, live.id]);
     await writeLog(db, clock, live, def.wish ? (done.added ? 'add' : 'change') : def.change || def.tidy || def.trash || def.edit || def.remove ? 'change' : def.add ? 'add' : 'read', done.what, done.added);
   }
-  return done.text.length > RESULT_LIMIT ? done.text.slice(0, RESULT_LIMIT) : done.text;
+  return { text: done.text.length > RESULT_LIMIT ? done.text.slice(0, RESULT_LIMIT) : done.text, ...(done.stickers ? { stickers: done.stickers } : {}) };
 }
 
 /** The full tool definitions the in-app assistant offers its model, for the parts of Life Is it may read. */
 export function assistantTools(sections: SectionId[]): ToolInfo[] {
-  return connectionTools({ sections, may_add: true, may_edit: true, may_remove: true });
+  return connectionTools({ sections, may_add: true, may_edit: true, may_remove: true }).filter((t) => !TOOLS.find((d) => d.name === t.name)?.file);
 }
 
 // ---------- one person's connections ----------

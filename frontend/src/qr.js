@@ -25,8 +25,48 @@ export function qrColors(plain = false) {
   return plain || contrastRatio(QR_BRAND.dark, QR_BRAND.light) < QR_MIN_CONTRAST ? QR_PLAIN : QR_BRAND;
 }
 
-/** A picture (data address) of a code for `text`, `width` pixels wide. Pass { plain: true } for black on white. */
-export async function qrPicture(text, width, { plain = false } = {}) {
+/** The heart's width as a share of the code's width (the same as the server's stickerSheet.ts). */
+export const HEART_SHARE = 0.25;
+
+/** A picture (data address) of a code for `text`, `width` pixels wide. Pass { plain: true } for black on white,
+ *  or { heart: true } for the Life Is code: the outlined heart in the middle, in the owner's own shape (qrHeart.js). */
+export async function qrPicture(text, width, { plain = false, heart = false, colors = null } = {}) {
   const { default: QRCode } = await import('qrcode');
+  if (heart && !plain) {
+    // Level H, so the heart can cover some squares and the code still reads.
+    const { modules } = QRCode.create(text, { errorCorrectionLevel: 'H' });
+    const { HEART_INNER, HEART_OUTER } = await import('./qrHeart.js');
+    // `colors` is for the sticker maker's themes: the theme's own dark and light, checked to keep 7 to 1 (themes.mjs).
+    const { dark, light } = colors ?? qrColors();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = width;
+    const ctx = canvas.getContext('2d');
+    const m = width / (modules.size + 2 * QR_QUIET_ZONE);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, width);
+    ctx.fillStyle = dark;
+    for (let y = 0; y < modules.size; y++) {
+      for (let x = 0; x < modules.size; x++) {
+        if (modules.data[y * modules.size + x]) ctx.fillRect((QR_QUIET_ZONE + x) * m - 0.25, (QR_QUIET_ZONE + y) * m - 0.25, m + 0.5, m + 0.5);
+      }
+    }
+    const h = modules.size * m * HEART_SHARE;
+    ctx.save();
+    ctx.translate(width / 2, width / 2);
+    ctx.scale(h, h);
+    const outer = new Path2D(HEART_OUTER);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = (m * 0.9) / h;
+    ctx.strokeStyle = light;
+    ctx.fillStyle = light;
+    ctx.stroke(outer);
+    ctx.fill(outer);
+    ctx.fillStyle = dark;
+    ctx.fill(outer);
+    ctx.fillStyle = light;
+    ctx.fill(new Path2D(HEART_INNER));
+    ctx.restore();
+    return canvas.toDataURL('image/png');
+  }
   return QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: QR_QUIET_ZONE, width, color: qrColors(plain) });
 }

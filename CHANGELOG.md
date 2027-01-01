@@ -4,7 +4,15 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- AI apps can make label stickers for things you own. Ask for stickers and the app gives you a PDF to print: 3.5 by 2
+  inches, ten to a page (or 2 by 1 inch, thirty, or 1 by 1 inch, seventy), wide or tall, in the look of any of the app's themes (its fonts, colors and touches). Each has the name and a QR code that opens that thing in your
+  Life Is. The new Sticker maker (in Things) picks the things, the look, the size, the way up and what shows, with a preview, and saves the same PDF. Needs Things and "It may add things".
+
 ### Changed
+
+- QR codes on stickers and jar labels now have the outlined heart in the middle.
 
 - The Cape Fine theme is now called Life Is A Beach. It keeps its place in Settings, so anyone using it still has it.
 - Shop: each line has a Set store button (or its store), so a hardware item can be sent to Ace from the store. Prices, the
