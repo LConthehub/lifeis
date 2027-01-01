@@ -931,7 +931,7 @@ export default {
   'Schoolroom': 'Salón de clases',
   'Terminal': 'Terminal',
   'Cutesy': 'Tierno',
-  'Cape Fine': 'Cape Fine',
+  'Life Is A Beach': 'Life Is A Beach',
   'Rust bucket': 'Cacharro oxidado',
   'Motel dusk': 'Atardecer de motel',
   'Frog pond': 'Estanque de ranas',

@@ -66,10 +66,10 @@ export const THEMES = {
     dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',
       hue: { life: ['#e67eb6', 0.6], honey: ['#fc4c9c', 0.7], plum: ['#e67eb6', 1], avocado: ['#4b86a6', 0.8], gray: ['#b9a7b8', 1] } },
   },
-  // Five more (owner, Dec 23, 2026), from the same desk. Small words sit right on the page in the app, so Cape Fine and Rust bucket
+  // Five more (owner, Dec 23, 2026), from the same desk. Small words sit right on the page in the app, so Life Is A Beach and Rust bucket
   // have a paler light page than on the first sketch.
   cape: {
-    name: 'Cape Fine', free: false,
+    name: 'Life Is A Beach', free: false,
     fonts: { display: '"Righteous Theme"', sans: '"Nunito Variable"' }, corner: 16, shadow: 'none', edge: 'none',
     light: { page: '#dcebf6', box: '#fcf3e0', line: '#e0d2b4', bar: '#e9dcc0', barText: '#4a2463', mark: '#4a2463', title: '#4a2463', titleShade: '#fbf1dc', head: '#4a2463', headShade: '#e9dcc0', text: '#1c1430', quiet: '#3a2c44', link: '#4a2463', glow: '#ffd38a',
       hue: { life: ['#4a2463', 0.8], honey: ['#d9572b', 0.8], plum: ['#4a2463', 1], avocado: ['#2f6f9e', 0.8], gray: ['#3a2c44', 1] } },
