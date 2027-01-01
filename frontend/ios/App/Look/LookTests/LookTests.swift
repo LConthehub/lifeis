@@ -55,9 +55,11 @@ final class LookTests: XCTestCase {
         XCTAssert(box.waitForExistence(timeout: 15), "no box on Groceries:\n" + life.debugDescription)
         for food in ["Buttermilk", "Collards", "Rice"] { box.tap(); box.typeText(food + "\n"); sleep(2) }
         picture("groceries")
+        for food in ["Buttermilk", "Collards", "Rice"] { XCTAssert(shows(life, food, wait: 5), "\(food) is not on the list:\n" + life.debugDescription) }
         XCUIDevice.shared.press(.home)
         sleep(2)
         addWidget()
+        turnTo("Tap to turn on this widget")
         picture("widget-off")
         // Off until it is turned on: a tap on it opens the switch.
         press(home, "Tap to turn on this widget", wait: 10)
@@ -66,6 +68,7 @@ final class LookTests: XCTestCase {
         press(life, "Show dinner and groceries on the widget")
         sleep(3)
         XCUIDevice.shared.press(.home)
+        turnTo("to buy")
         XCTAssert(shows(home, Self.dinnerPlanned ? "Pot of beans" : "No dinner planned", wait: 20), "the widget does not say what is for dinner:\n" + home.debugDescription)
         XCTAssert(shows(home, "3 to buy", wait: 5), "the widget has no count")
         sleep(2)
@@ -139,8 +142,8 @@ final class LookTests: XCTestCase {
         sleep(1)
         XCTAssert(tapFirst(home, ["Add Widget", " Add Widget"], wait: 5), "no Add Widget button:\n" + home.debugDescription)
         sleep(2)
-        _ = tapFirst(home, ["Done"], wait: 4)
-        XCUIDevice.shared.press(.home)
+        // It may land on the next Home Screen page. Pressing Home here would go back to the first one.
+        if !tapFirst(home, ["Done"], wait: 4) { XCUIDevice.shared.press(.home) }
         sleep(2)
     }
 
@@ -159,6 +162,15 @@ final class LookTests: XCTestCase {
         if !shows(app, words, wait: wait) { picture("missing"); XCTFail("\"\(words)\" never showed:\n" + app.debugDescription) }
         find(app, words, exactly: exactly).tap()
         sleep(1)
+    }
+
+    /// Turns the Home Screen's pages until these words are in front: on from here first, then from the first page.
+    private func turnTo(_ words: String) {
+        for turn in 0..<6 {
+            if shows(home, words, wait: 5), find(home, words).isHittable { return }
+            if turn == 2 { XCUIDevice.shared.press(.home); sleep(1); XCUIDevice.shared.press(.home) } else { home.swipeLeft() }
+            sleep(2)
+        }
     }
 
     private func drag(_ app: XCUIApplication, from: CGVector, to: CGVector) {
