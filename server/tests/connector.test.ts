@@ -728,3 +728,50 @@ it('lets the person allow wishlist changes per connection, off to begin with, an
 async function db_wishId(partnerId: number): Promise<number | null> {
   return (await database.db.get<{ id: number }>('SELECT id FROM wishlist_items WHERE owner_id = ? AND label = ?', [partnerId, 'GIFTFOROWNER']))?.id ?? null;
 }
+
+it('makes a sticker sheet over /mcp: a link to a PDF, one hour, only with the Add box', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['things'], may_add: true });
+  const kind = (await admin.post('/api/things/kinds', { name: 'Devices', fields: [] })).json.find((k: { name: string }) => k.name === 'Devices') as { name: string };
+  const id = Number(/Its id is (\d+)/.exec((await call(app, access, 'add_thing', { name: 'Sublimation', kind: kind.name })).json.result.content[0].text)![1]);
+
+  const made = await call(app, access, 'make_stickers', { ids: [id] });
+  expect(made.json.result.isError).toBeUndefined();
+  const text = made.json.result.content[0].text as string;
+  const link = /(https?:\/\/\S+\/connector-file\/[0-9a-f]{32}\.pdf)/.exec(text)![1]!;
+  const file = await fetch(link.replace(/^https?:\/\/[^/]+/, base));
+  expect(file.status).toBe(200);
+  expect(file.headers.get('content-type')).toBe('application/pdf');
+  expect(Buffer.from(await file.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+  // The same thing asked again keeps its code, so the same address is in the sticker.
+  const code = ((await admin.post('/api/things/stickers', { ids: [id] })).json as { code: string }[])[0]!.code;
+  expect(code).toMatch(/^[2-9A-HJ-NP-Z]{10}$/);
+  // A thing that is not there is refused, and so is a size that is not offered.
+  expect((await call(app, access, 'make_stickers', { ids: [999999] })).json.result.isError).toBe(true);
+  expect((await call(app, access, 'make_stickers', { ids: [id], size: 'huge' })).json.result.isError).toBe(true);
+  // A guess at a link finds nothing, and the link is gone after an hour.
+  expect((await fetch(`${base}/connector-file/${'0'.repeat(32)}.pdf`)).status).toBe(404);
+  time = new Date(time.getTime() + 61 * 60_000);
+  expect((await fetch(link.replace(/^https?:\/\/[^/]+/, base))).status).toBe(404);
+  time = MONDAY;
+
+  // Without "may add" the tool is not offered at all.
+  const { id: conn } = (await admin.get('/api/connector')).json.connections[0] as { id: number };
+  await admin.put(`/api/connector/connections/${conn}`, { may_add: false });
+  const names = ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string }[]).map((t) => t.name);
+  expect(names).not.toContain('make_stickers');
+  expect((await call(app, access, 'make_stickers', { ids: [id] })).json.result.isError).toBe(true);
+});
+
+it('gives the signed-in person the same sticker sheet as a PDF', async () => {
+  const admin = await owner();
+  const kind = (await admin.post('/api/things/kinds', { name: 'Devices', fields: [] })).json.find((k: { name: string }) => k.name === 'Devices') as { id: number };
+  const thing = (await admin.post('/api/things/items', { kind_id: kind.id, name: 'Regular' })).json as { id: number };
+  expect((await admin.post('/api/things/stickers/pdf', {})).status).toBe(422);
+  const ok = await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'small', origin: 'https://home.example' });
+  expect(ok.status).toBe(200);
+  expect(ok.headers.get('content-type')).toBe('application/pdf');
+  expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'huge' })).status).toBe(422);
+});

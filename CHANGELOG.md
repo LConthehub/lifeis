@@ -4,7 +4,15 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- AI apps can make label stickers for things you own. Ask for stickers and the app gives you a PDF to print: 3.5 by 2
+  inches, ten to a page (or 2 by 1 inch, thirty to a page). Each has the name and a QR code that opens that thing in your
+  Life Is. The same PDF can be saved from the Stickers page in Things. Needs Things and "It may add things".
+
 ### Changed
+
+- QR codes on stickers and jar labels now have the outlined heart in the middle.
 
 - Shop: each line has a Set store button (or its store), so a hardware item can be sent to Ace from the store. Prices, the
   running total and the find box stay out of the way until you tap Prices (or have 9 or more lines). Item names in the full

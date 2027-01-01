@@ -10,11 +10,13 @@
  */
 import type { IncomingMessage } from 'node:http';
 import {
-  callTool, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE,CONNECTOR_NEVER, CONNECTOR_SECTIONS, CONNECTOR_SERVICE, connectionTools, connector, connectorInstructions, householdOn, isLocalAddress, Problem, UNUSED_DAYS,
+  callToolFull, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE,CONNECTOR_NEVER, CONNECTOR_SECTIONS, CONNECTOR_SERVICE, connectionTools, connector, connectorInstructions, householdOn, isLocalAddress, Problem, UNUSED_DAYS,
   type Db, type Live,
 } from '../../core/src/index.ts';
 import type { Clock } from './auth.ts';
 import * as sign from './connectorAuth.ts';
+import { randomBytes } from 'node:crypto';
+import { stickerSheetPdf } from './stickerSheet.ts';
 import { read, Refusal, type Body, type Context, type Reply, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -129,7 +131,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
 
 // ---------- the public addresses ----------
 
-const PUBLIC = /^\/(\.well-known\/oauth-(protected-resource(\/mcp)?|authorization-server)|oauth\/(register|token)|mcp|register|token|authorize)$/;
+const PUBLIC = /^\/(\.well-known\/oauth-(protected-resource(\/mcp)?|authorization-server)|oauth\/(register|token)|mcp|register|token|authorize|connector-file\/[0-9a-f]{32}\.pdf)$/;
 /**
  * The addresses the open standard falls back to when an app does not use the ones named in the sign-in documents
  * (Claude does, at times). Each does exactly what Life Is's own address does.
@@ -174,6 +176,10 @@ const textOf = (body: Record<string, unknown>, name: string) => typeof body[name
 const rpcError = (id: unknown, code: number, message: string, status = 200): Reply =>
   ({ status, json: { jsonrpc: '2.0', id: id ?? null, error: { code, message } } });
 
+/** How long a sticker sheet's link works, and how many are kept at once. The sheets are kept in memory only. */
+const FILE_MINUTES = 60;
+const FILES_KEPT = 20;
+
 export type PublicAddresses = {
   owns(path: string): boolean;
   answer(req: IncomingMessage, path: string, where: { ip: string; origin: string | undefined }): Promise<Reply>;
@@ -182,6 +188,16 @@ export type PublicAddresses = {
 export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }): PublicAddresses {
   const { clock } = tools;
   const json = (value: unknown, status = 200): Reply => ({ status, json: value });
+  /** Sticker sheets made for an AI app, under a code nobody can guess. Gone after an hour or when the server restarts. */
+  const files = new Map<string, { bytes: Uint8Array; until: number }>();
+  const keepFile = (bytes: Uint8Array): string => {
+    const now = clock().getTime();
+    for (const [key, f] of files) if (f.until <= now) files.delete(key);
+    while (files.size >= FILES_KEPT) files.delete(files.keys().next().value as string);
+    const key = randomBytes(16).toString('hex');
+    files.set(key, { bytes, until: now + FILE_MINUTES * 60_000 });
+    return key;
+  };
 
   async function mcp(req: IncomingMessage, ip: string, origin: string): Promise<Reply> {
     if (req.method !== 'POST') return { status: 405, headers: { Allow: 'POST' }, json: { detail: 'Method not allowed' } };
@@ -211,19 +227,24 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
       }
       case 'ping': return ok({});
       case 'tools/list': return ok({ tools: connectionTools(live) });
-      case 'tools/call': return ok(await call(live, given));
+      case 'tools/call': return ok(await call(live, given, origin));
       default: return rpcError(id, -32601, 'That method is not offered');
     }
   }
 
-  async function call(live: Live, given: Record<string, unknown>) {
+  async function call(live: Live, given: Record<string, unknown>, origin: string) {
     const name = given.name;
     const args = given.arguments ?? {};
     if (typeof name !== 'string' || typeof args !== 'object' || args === null || Array.isArray(args)) {
       return { content: [{ type: 'text', text: 'That tool call could not be read.' }], isError: true };
     }
     try {
-      return { content: [{ type: 'text', text: await callTool(db, clock, live, name, args as Record<string, unknown>) }] };
+      const done = await callToolFull(db, clock, live, name, args as Record<string, unknown>);
+      if (!done.stickers) return { content: [{ type: 'text', text: done.text }] };
+      if (!origin) throw new Problem(400, "Life Is doesn't know its own address here, so a sticker's code can't be made. Nothing was printed.");
+      const pdf = await stickerSheetPdf(done.stickers.items.map((i) => ({ name: i.name, line: i.line, address: `${origin}/t/${i.code}` })), done.stickers.size);
+      const link = `${origin}/connector-file/${keepFile(pdf)}.pdf`;
+      return { content: [{ type: 'text', text: `${done.text} The sticker sheet is a PDF to print at actual size (100%, not "fit to page"): ${link} The link works for ${FILE_MINUTES} minutes. Anyone with the link can open the sheet, so share it only with the person. Each code opens the thing in their own Life Is, where only someone signed in can see it.` }] };
     } catch (problem) {
       if (problem instanceof Problem) return { content: [{ type: 'text', text: problem.message }], isError: true };
       throw problem;
@@ -253,6 +274,12 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
         });
       }
       return json({ resource: `${origin}/mcp`, authorization_servers: [origin], bearer_methods_supported: ['header'] });
+    }
+    if (path.startsWith('/connector-file/')) {
+      if (method !== 'GET') return wrongMethod();
+      const f = files.get(path.slice('/connector-file/'.length, -'.pdf'.length));
+      if (!f || f.until <= clock().getTime()) return { status: 404, json: { detail: 'That sticker sheet is gone. Ask for it again.' } };
+      return { body: f.bytes, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="life-is-stickers.pdf"' } };
     }
     if (method !== 'POST') return wrongMethod();
     const body = await readOAuth(req);

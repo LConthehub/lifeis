@@ -711,6 +711,19 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `core/src/inventory.ts`, which uses a place that is already there, whatever its capitals, and makes all of a path or
   none. `find_things` lists every place under `places`. `add_thing` and `change_thing` never make a place (`placeOf`):
   their refusal names `add_place`. No tool renames, moves or removes a place. Test `core/tests/connectorPlaces.test.ts`.
+  Stickers: `make_stickers` (Things and "It may add things") takes thing ids and gives each thing its sticker code (`thingStickers`
+  in `core/src/inventory.ts`, the same code the app's sticker page uses). Core only says what to print (`Done.stickers`,
+  `callToolFull`); `server/src/connectorRoutes.ts` draws the sheet (`server/src/stickerSheet.ts`: pdf-lib and the `qrcode`
+  package, level H code with the owner's heart from `server/src/stickerHeart.ts`, traced from `stickers/qr-code-cream-heart-1800px.png`),
+  keeps it in memory for an hour under a random 32-character address (`/connector-file/<code>.pdf`, public, 404 when the
+  household switch is off) and puts the link in the answer. A connection can only return text, so a link is the way a file
+  reaches the chat. Large stickers are 3.5 x 2 in, ten to a Letter page; small are 2 x 1 in, thirty. The in-app assistant is
+  not offered it (`file: true`). The pages get the same PDF from `POST /api/things/stickers/pdf` (`server/src/stickerRoutes.ts`,
+  kept out of `makingRoutes.ts` because that file is built into the phone app) through the Save as PDF button on
+  `frontend/src/pages/ThingStickers.jsx` (not in the phone app or the browser demo). The pages draw the heart
+  code in `frontend/src/qr.js` (`qrPicture(..., { heart: true })`) from `frontend/src/qrHeart.js`; a test in
+  `server/tests/stickerSheet.test.ts` checks it holds the same heart as the server. Tests `core/tests/connectorStickers.test.ts`,
+  `server/tests/connector.test.ts`, `server/tests/stickerSheet.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`

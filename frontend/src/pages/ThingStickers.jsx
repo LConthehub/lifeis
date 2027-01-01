@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { buttonClass, cardClass } from '../components/ui';
-import { serverOrigin } from '../where';
+import { onDevice, serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
-import { searchNow } from '../browserDemo.js';
+import { isBrowserDemo, searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { dateLocale, t } from '../lang.js';
 
@@ -45,7 +45,7 @@ export function ThingStickersPage() {
       setStickers(made);
       (async () => {
         const { qrPicture } = await import('../qr.js');
-        const one = await qrPicture(batchAddress(batch.id), 360);
+        const one = await qrPicture(batchAddress(batch.id), 360, { heart: true });
         const drawn = {};
         for (const s of made) drawn[s.code] = one;
         setPictures(drawn);
@@ -65,10 +65,22 @@ export function ThingStickersPage() {
       // Drawn here, in the browser: nothing about your things goes to a code-making website.
       const { qrPicture } = await import('../qr.js');
       const drawn = {};
-      for (const s of made) drawn[s.code] = await qrPicture(thingStickerAddress(s.code), 360);
+      for (const s of made) drawn[s.code] = await qrPicture(thingStickerAddress(s.code), 360, { heart: true });
       setPictures(drawn);
     })().catch(() => setStickers([]));
   }, [ids, place, blank, batchId, batch, copies]);
+
+  const [pdfProblem, setPdfProblem] = useState('');
+  // The same sheet Claude makes through the connector: 3.5 x 2 in stickers, ten to a page. Made by the server, so not in the phone app.
+  const savePdf = async () => {
+    setPdfProblem('');
+    try {
+      const { data } = await axios.post('/api/things/stickers/pdf', { ids: stickers.map((s) => s.id), size: 'large', origin: serverOrigin() }, { responseType: 'arraybuffer' });
+      const { handOver } = await import('../device/handOver.js');
+      await handOver(new Uint8Array(data), 'life-is-stickers.pdf');
+    } catch { setPdfProblem(t("The PDF couldn't be made just now.")); }
+  };
+  const canSavePdf = !isBrowserDemo && !onDevice() && !batchId && !blank && stickers?.length > 0 && stickers.every((s) => s.id);
 
   if (!stickers) return null;
   return (
@@ -88,7 +100,9 @@ export function ThingStickersPage() {
             {Object.entries(SIZES).map(([key, [label]]) => <option key={key} value={key}>{t(label)}</option>)}
           </select>
           <button type="button" disabled={!stickers.length} onClick={() => window.print()} className={buttonClass}>{t('Print')} {stickers.length || ''}</button>
+          {canSavePdf && <button type="button" onClick={savePdf} className={`${buttonClass} min-h-11`}>{t('Save as PDF')}</button>}
         </div>
+        {pdfProblem && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{pdfProblem}</p>}
         <PrintStyleChoice />
         <p className="text-sm text-gray-600 dark:text-life-100">
           {batchId ? t("Stick one on each jar. A phone's camera then opens the batch in Life Is, where you can say you opened one.")

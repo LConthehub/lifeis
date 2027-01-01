@@ -249,6 +249,8 @@ export default {
   'Has its Life Is sticker': 'Tiene su etiqueta de Life Is',
   'Print its sticker again': 'Imprimir su etiqueta otra vez',
   'Print a sticker for it': 'Imprimir una etiqueta para ella',
+  'Save as PDF': 'Guardar como PDF',
+  "The PDF couldn't be made just now.": 'No se pudo hacer el PDF en este momento.',
   'Your own fields': 'Tus propios campos',
   'Donate': 'Donar',
   'No longer have it': 'Ya no la tengo',
