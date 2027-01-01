@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
-<resources>
+<!-- Spanish (values-es) has only the widget's words, so the rest may be missing there. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="app_name">Life Is</string>
     <string name="title_activity_main">Life Is</string>
     <string name="package_name">living.lifeis.app</string>
@@ -12,4 +13,14 @@
     <string name="shortcut_dinner_long">What\'s for dinner tonight</string>
     <string name="shortcut_where_short">Where is it</string>
     <string name="shortcut_where_long">Where is something</string>
+    <string name="widget_name">Dinner and groceries</string>
+    <string name="widget_about">Tonight\'s dinner and what is still to buy.</string>
+    <string name="widget_off_title">Life Is</string>
+    <string name="widget_off">Tap to turn on this widget in Settings.</string>
+    <!-- Made-up words for the picture in the phone\'s list of widgets. -->
+    <string name="widget_sample_dinner_word">Dinner</string>
+    <string name="widget_sample_dinner">Chicken and rice</string>
+    <string name="widget_sample_buy_word">Groceries</string>
+    <string name="widget_sample_count">3 to buy</string>
+    <string name="widget_sample_line">Buttermilk</string>
 </resources>

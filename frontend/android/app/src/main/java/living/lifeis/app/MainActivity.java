@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
         // Our own plugins are registered before the bridge starts.
         registerPlugin(LifeIsBilling.class);
         registerPlugin(LifeIsPrint.class);
+        registerPlugin(LifeIsWidget.class);
+        registerPlugin(LifeIsSharedIn.class);
         registerPlugin(LifeIsCooking.class);
         registerPlugin(LifeIsListen.class);
         registerPlugin(LifeIsReview.class);

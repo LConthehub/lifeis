@@ -165,6 +165,7 @@ async function start() {
   root.render(<React.StrictMode><App /></React.StrictMode>);
   if (place.kind === 'device') { weeklyBackup(); lookAtUnlock(); }
   if (onPhone) await followLinks();
+  import('./sharedIn.js').then((m) => m.followShares(goTo)).catch((problem) => console.error(problem));
   if (remindsHere) await phoneReminders();
 }
 
@@ -229,14 +230,17 @@ function goTo(path) {
 
 /**
  * A link that opens the app (living.lifeis.app://do/add-to-groceries?item=eggs, from a shortcut on the icon,
- * Siri or Google) goes to that page in the app, as if it had been tapped there.
+ * Siri or Google) goes to that page in the app, as if it had been tapped there. So does a tap on the Home Screen widget
+ * (living.lifeis.app://open/groceries), which can only open the pages named here.
  */
+const WIDGET_OPENS = { '/open/week': '/week', '/open/groceries': '/groceries', '/open/widgets': '/settings/connections#home-widget' };
 async function followLinks() {
   const { App: Phone } = await import('@capacitor/app');
   const go = (address) => {
     let url;
     try { url = new URL(address); } catch { return; }
     const path = `/${url.host}${url.pathname}`.replace(/\/+$/, '');
+    if (WIDGET_OPENS[path]) { goTo(WIDGET_OPENS[path]); return; }
     if (!/^\/do\/[a-z-]{1,40}$/.test(path)) return;
     window.history.pushState({}, '', path + url.search);
     window.dispatchEvent(new PopStateEvent('popstate'));

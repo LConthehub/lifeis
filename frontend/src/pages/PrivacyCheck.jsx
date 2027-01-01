@@ -6,6 +6,7 @@ import { inApp, onDevice } from '../where';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { LOCK, WATCH, cookLockOn, lockCould, watchCould, watchOn } from '../device/watchCook';
 import { LOCK_ANDROID } from '../device/cookCard';
+import { HOME_WIDGET, homeWidgetOffered, homeWidgetOn } from '../device/homeWidget';
 import { hideNowOn } from '../screenGuard';
 import { googleCode, googleCodeHere } from '../device/googleCode';
 import { isBrowserDemo } from '../browserDemo.js';
@@ -60,6 +61,8 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   }
   if (photos) add('photos', t('Photos from Immich'), photos.connected && !paused?.photos, photos.service?.sends, '/settings/connections#photos');
   if (bank) add('bank', t('Bank accounts (SimpleFIN)'), Boolean(bank.on && bank.connection), bank.service?.sends, '/settings/connections#bank');
+  // The phone apps only, kept on the phone: what the widget shows to anyone who sees the Home Screen.
+  if (homeWidgetOffered()) add('home-widget', t('Home Screen widget'), homeWidgetOn(), HOME_WIDGET.sends, '/settings/connections#home-widget');
   if (recalls) add('recalls', t('Recall alerts'), Boolean(recalls.on), recalls.service?.sends, '/settings/connections#recalls');
   if (calendars) add('other-calendars', t('Other calendars'), calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
   if (backupCopy?.available && backupCopy.admin) add('backup-copy', t('A second backup copy'), Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');

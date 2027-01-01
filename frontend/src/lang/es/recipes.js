@@ -36,6 +36,7 @@ export default {
   '{why} The recipes are in. Paste it again to add the list: nothing is added twice.': '{why} Las recetas ya están. Pégalo otra vez para agregar la lista: nada se agrega dos veces.',
   "Couldn't bring them in": 'No se pudieron traer',
   'Nothing new was added.': 'No se agregó nada nuevo.',
+  '{n} more shared recipes come up after this one.': { one: 'Después de esta sigue {n} receta compartida más.', other: 'Después de esta siguen {n} recetas compartidas más.' },
   '{n} recipes added.': { one: '{n} receta agregada.', other: '{n} recetas agregadas.' },
   '{n} things added to the grocery list.': { one: '{n} cosa agregada a la lista de compras.', other: '{n} cosas agregadas a la lista de compras.' },
   '{n} recipes were already in Life Is.': { one: '{n} receta ya estaba en Life Is.', other: '{n} recetas ya estaban en Life Is.' },

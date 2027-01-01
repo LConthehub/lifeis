@@ -7,7 +7,6 @@ import WidgetKit
 /// the person's yes to names there is no dish name and no step words here, only "Step 3 of 8" and the timer.
 /// In the colors of the theme on the iPhone (Shared/Look.swift); the Dynamic Island stays black, which is Apple's. No art. Timers count down by themselves while the app sleeps.
 /// Compiled in the cloud only; not yet tried on a real iPhone and watch.
-@main
 struct CookingNowWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CookingAttributes.self) { context in

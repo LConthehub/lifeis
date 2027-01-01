@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One line of the grocery list on the widget. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_line"
+    style="@style/HomeWidgetText"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp" />

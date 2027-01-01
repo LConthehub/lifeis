@@ -17,7 +17,7 @@ import { goodTitle, NO_TITLE, readSchemaOrg, tidyDescription, tidySteps } from '
 
 export const RECIPE_WEB_SERVICE = {
   name: 'Recipes from a website',
-  sends: 'Only when you paste an address under "Import a recipe": Life Is fetches that one page from that site, as a browser would. The site sees a request from where Life Is runs, ' +
+  sends: 'Only when you paste an address under "Import a recipe", or share a page to Life Is from your phone: Life Is fetches that one page from that site, as a browser would. The site sees a request from where Life Is runs, ' +
     'and nothing about you or your recipes is sent. Nothing is fetched at any other time.',
 };
 
