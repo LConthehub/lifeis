@@ -2,20 +2,27 @@ import XCTest
 
 // Not part of the iPhone app. GitHub runs this in the iPhone Simulator (scripts/iphone-look.sh): it uses the real app, Safari and
 // the Home Screen the way a person would, and keeps a picture of each step. It shares two made-up recipe pages from Safari to
-// Life Is, looks them over in Life Is, then puts the widget on the Home Screen, taps it and turns it off.
+// Life Is, looks them over in Life Is, then puts the widget on the Home Screen, turns it on and taps it. Two parts, so that
+// trouble in the first does not hide what the second would show. They run in this order.
 final class LookTests: XCTestCase {
     private let life = XCUIApplication(bundleIdentifier: "living.lifeis.app")
     private let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    private var step = 0
+    private static var step = 0
+    private static var dinnerPlanned = false
 
     override func setUp() { continueAfterFailure = false }
 
-    func testShareAndWidget() throws {
+    private func start() {
         life.launch()
-        press(life, "Start on this phone", wait: 90)
+        guard shows(life, "Start on this phone", wait: 30) else { return }
+        press(life, "Start on this phone")
         press(life, "Skip, show me everything", wait: 60)
         sleep(4)
+    }
+
+    func test1Share() throws {
+        start()
         picture("life-is")
 
         // ---- Two recipes shared from Safari, one after the other, with Life Is not in front ----
@@ -37,8 +44,11 @@ final class LookTests: XCTestCase {
         press(life, "Add", exactly: true)
         sleep(2)
         picture("planned")
+        Self.dinnerPlanned = true
+    }
 
-        // ---- The widget ----
+    func test2Widget() throws {
+        start()
         press(life, "Groceries", exactly: true)
         let box = life.webViews.textFields.firstMatch
         XCTAssert(box.waitForExistence(timeout: 10), "no box on Groceries")
@@ -55,7 +65,7 @@ final class LookTests: XCTestCase {
         press(life, "Show dinner and groceries on the widget")
         sleep(3)
         XCUIDevice.shared.press(.home)
-        XCTAssert(shows(home, "Pot of beans", wait: 20), "the widget has no dinner")
+        XCTAssert(shows(home, Self.dinnerPlanned ? "Pot of beans" : "No dinner planned", wait: 20), "the widget does not say what is for dinner:\n" + home.debugDescription)
         XCTAssert(shows(home, "3 to buy", wait: 5), "the widget has no count")
         sleep(2)
         picture("widget-on")
@@ -71,21 +81,30 @@ final class LookTests: XCTestCase {
     }
 
     private func share(_ address: String, first: Bool) {
-        XCUIDevice.shared.system.open(URL(string: address)!)
-        XCTAssert(safari.wait(for: .runningForeground, timeout: 20), "Safari did not open")
-        sleep(6)
+        // The first page Safari ever opens can take a while here. Share is not in its menu until the page is in.
+        for _ in 0..<3 {
+            XCUIDevice.shared.system.open(URL(string: address)!)
+            XCTAssert(safari.wait(for: .runningForeground, timeout: 30), "Safari did not open")
+            if shows(safari, "A made-up recipe page", wait: 45) { break }
+        }
+        sleep(3)
         if first { picture("safari") }
         // Newer Safaris keep Share behind a "more" button.
         if !tapFirst(safari, ["Share", "ShareButton"], wait: 4) {
-            XCTAssert(tapFirst(safari, ["More", "PageFormatMenuButton", "MoreMenuButton", "Page Menu"], wait: 6), "no way to Share in Safari:\n" + safari.debugDescription)
-            XCTAssert(tapFirst(safari, ["Share", "ShareButton"], wait: 6), "no Share in Safari's menu:\n" + safari.debugDescription)
+            XCTAssert(tapFirst(safari, ["MoreMenuButton", "More", "PageFormatMenuButton", "Page Menu"], wait: 6), "no way to Share in Safari:\n" + safari.debugDescription)
+            XCTAssert(tapFirst(safari, ["Share", "ShareButton", "Share…"], wait: 6), "no Share in Safari's menu:\n" + safari.debugDescription)
         }
-        sleep(3)
+        sleep(4)
         if first { picture("share-sheet") }
-        let ours = find(safari, "Life Is", exactly: true)
-        XCTAssert(ours.waitForExistence(timeout: 10), "Life Is is not in the share sheet:\n" + safari.debugDescription)
+        // The list of apps may need a drag to the side before Life Is shows.
+        let ours = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Life Is'")).firstMatch
+        for _ in 0..<4 where !(ours.waitForExistence(timeout: 5) && ours.isHittable) {
+            let row = safari.cells.matching(NSPredicate(format: "label IN %@", ["Messages", "Mail", "Reminders", "More"])).firstMatch
+            if row.exists { row.swipeLeft(); sleep(1) }
+        }
+        XCTAssert(ours.exists, "Life Is is not in the share sheet:\n" + safari.debugDescription)
         ours.tap()
-        XCTAssert(shows(safari, "Saved for Life Is", wait: 15), "Life Is's card did not say it was saved:\n" + safari.debugDescription)
+        XCTAssert(shows(safari, "Saved for Life Is", wait: 20), "Life Is's card did not say it was saved:\n" + safari.debugDescription)
         if first { picture("saved") }
         press(safari, "Done", exactly: true)
         sleep(1)
@@ -95,6 +114,7 @@ final class LookTests: XCTestCase {
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2.5)
         sleep(1)
         picture("editing")
+        _ = tapFirst(home, ["Edit Home Screen"], wait: 1)   // when the press landed on an icon
         XCTAssert(tapFirst(home, ["Edit"], wait: 5), "no Edit on the Home Screen:\n" + home.debugDescription)
         XCTAssert(tapFirst(home, ["Add Widget"], wait: 5), "no Add Widget:\n" + home.debugDescription)
         sleep(2)
@@ -144,9 +164,9 @@ final class LookTests: XCTestCase {
     }
 
     private func picture(_ name: String) {
-        step += 1
+        Self.step += 1
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = String(format: "%02d-%@", step, name)
+        shot.name = String(format: "%02d-%@", Self.step, name)
         shot.lifetime = .keepAlways
         add(shot)
     }

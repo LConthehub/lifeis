@@ -14,7 +14,14 @@ for path in CommandLine.arguments.dropFirst() {
     let strip = 1200
     for top in stride(from: 0, to: image.height, by: strip) {
         guard let part = image.cropping(to: CGRect(x: 0, y: top, width: image.width, height: min(strip + 60, image.height - top))) else { continue }
-        try? VNImageRequestHandler(cgImage: part).perform([ask])
+        do { try VNImageRequestHandler(cgImage: part).perform([ask]) } catch {
+            // GitHub's Macs have no graphics chip for the careful reader.
+            ask.usesCPUOnly = true
+            do { try VNImageRequestHandler(cgImage: part).perform([ask]) } catch {
+                ask.recognitionLevel = .fast
+                do { try VNImageRequestHandler(cgImage: part).perform([ask]) } catch { print("could not read it: \(error.localizedDescription)"); break }
+            }
+        }
         for found in ask.results ?? [] {
             guard let text = found.topCandidates(1).first?.string else { continue }
             let box = found.boundingBox
