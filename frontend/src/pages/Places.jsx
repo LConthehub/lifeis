@@ -104,6 +104,7 @@ export function PlacePage() {
           {(place.parent_id === null || inside.length > 0 || things.length > 0) && <Link to={`/things/places/${id}/map`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Map')}</Link>}
           <Link to={`/things/places/${id}/walk`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Walk through this room')}</Link>
           <MoreTools>
+            {!offersInOut(place, food, under) && <Link to={`/things/places/${id}/in-out`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Put in or take out')}</Link>}
             <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t('Print its sticker')}</Link>
             {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>{t("Stickers for what's here")}</Link>}
           </MoreTools>

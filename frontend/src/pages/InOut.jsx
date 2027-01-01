@@ -6,7 +6,8 @@ import Scanner from '../components/Scanner';
 import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 import { withInside } from '../placeCounts';
 import { leftOver, spotName } from '../inOut';
-import { t } from '../lang.js';
+import ReceiptIn, { undoReceipt } from '../components/ReceiptIn';
+import { plural, t } from '../lang.js';
 
 const SAME_SCAN_MS = 2500;
 const kept = (id) => { try { return Number(window.sessionStorage.getItem(`lifeis.in-out-spot.${id}`)) || null; } catch { return null; } };
@@ -23,6 +24,7 @@ export default function InOut() {
   const mode = params.get('mode') === 'in' ? 'in' : params.get('mode') === 'out' ? 'out' : '';
   const [places, setPlaces] = useState(null);
   const [food, setFood] = useState([]);
+  const [supplies, setSupplies] = useState([]);
   const [spot, setSpot] = useState(() => kept(id));
   const [making, setMaking] = useState(null);
   const [log, setLog] = useState([]);
@@ -33,7 +35,8 @@ export default function InOut() {
   const load = useCallback(() => {
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
     axios.get('/api/kitchen/pantry', { params: { look: 1 } }).then(({ data }) => setFood(data.items)).catch(() => setFood([]));
-  }, []);
+    axios.get('/api/things/items', { params: { place_id: id } }).then(({ data }) => setSupplies(data)).catch(() => setSupplies([]));
+  }, [id]);
   useEffect(() => { setSpot(kept(id)); setLog([]); setMaking(null); load(); }, [id, load]);
 
   if (!places) return null;
@@ -61,10 +64,10 @@ export default function InOut() {
     } catch (err) { fail(err, t("Couldn't make that spot. Try again.")); }
   };
 
-  const putIn = async (name, quantity, unit) => {
+  const putIn = async (name, quantity, unit, supply = false) => {
     setProblem('');
     try {
-      const { data } = await axios.post('/api/kitchen/pantry/put-in', { name, quantity, unit, place_id: target });
+      const { data } = await axios.post(supply ? '/api/things/items/stock' : '/api/kitchen/pantry/put-in', { name, quantity, unit, place_id: target });
       note({ text: t('{name} is in {place}', { name: data.item.name, place: targetName }) });
       load();
       return true;
@@ -73,6 +76,25 @@ export default function InOut() {
 
   const batches = food.flatMap((item) => (item.batches || []).filter((b) => b.place_id !== null && under.has(b.place_id) && b.quantity !== 0).map((b) => ({ item, batch: b })))
     .sort((a, b) => a.item.name.localeCompare(b.item.name));
+
+  // Things kept here that are counted down: household supplies, or anything with an amount of more than one (or a unit).
+  const counted = supplies.filter((one) => one.place_id !== null && under.has(one.place_id) && one.quantity !== 0 && (one.kind === 'Household supplies' || (one.quantity ?? 0) > 1 || one.unit))
+    .map((thing) => ({ thing })).sort((a, b) => a.thing.name.localeCompare(b.thing.name));
+
+  const takeThing = async ({ thing }, amount) => {
+    setProblem('');
+    const all = amount === null || thing.quantity === null || amount >= thing.quantity - 1e-9;
+    const next = all ? 0 : Math.round((thing.quantity - amount) * 10000) / 10000;
+    try {
+      await axios.post(`/api/things/items/${thing.id}/amount`, { quantity: next });
+      note({
+        text: all ? t('{name} is out of {place}', { name: thing.name, place: spotName(place, places.find((p) => p.id === thing.place_id) || place) }) : t('Took {amount} of {name}', { amount: `${amount}${thing.unit ? ` ${thing.unit}` : ''}`, name: thing.name }),
+        ran_out: next === 0 ? thing.name : null,
+        undo: { thing: thing.id, quantity: thing.quantity, name: thing.name },
+      });
+      load();
+    } catch (err) { fail(err, t("Couldn't take that out. Try again.")); }
+  };
 
   const takeOut = async ({ item, batch }, amount) => {
     setProblem('');
@@ -127,8 +149,8 @@ export default function InOut() {
       )}
 
       {problem && <p className="text-sm text-red-600" role="alert">{problem}</p>}
-      {mode === 'in' && <PutIn target={targetName} onPut={putIn} fail={fail} place={target} reload={load} />}
-      {mode === 'out' && <TakeOut rows={batches} place={place} places={places} onTake={takeOut} fail={fail} />}
+      {mode === 'in' && <PutIn target={targetName} onPut={putIn} fail={fail} place={target} reload={load} places={places} onPlaces={setPlaces} onReceipt={(r) => note({ receipt: r })} />}
+      {mode === 'out' && <TakeOut rows={batches} things={counted} place={place} places={places} onTake={takeOut} onTakeThing={takeThing} fail={fail} />}
 
       {log.length > 0 && (
         <ul className="space-y-1 rounded-lg bg-life-100 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" aria-live="polite" data-in-out-log>
@@ -148,7 +170,13 @@ export default function InOut() {
 
 /** "Put it back" for a line about something taken out, and "On the grocery list" for something that ran out. */
 const putBack = (line, note, load, fail) => async (what) => {
-  if (what === 'undo') {
+  if (what === 'receipt') {
+    const trouble = await undoReceipt(line.receipt.made);
+    note({ text: trouble.length ? t('The receipt is taken back, except {foods}. Change those by hand.', { foods: trouble.join(', ') }) : t('The receipt is taken back.') });
+    load();
+  } else if (what === 'undo' && line.undo.thing) {
+    try { await axios.post(`/api/things/items/${line.undo.thing}/amount`, { quantity: line.undo.quantity ?? 1 }); note({ text: t('{name} is back', { name: line.undo.name }) }); load(); } catch (err) { fail(err, t("Couldn't put that back. Try again.")); }
+  } else if (what === 'undo') {
     try {
       await axios.post('/api/kitchen/pantry/put-in', { name: line.undo.name, quantity: line.undo.quantity, unit: line.undo.unit, place_id: line.undo.place_id });
       note({ text: t('{name} is back', { name: line.undo.name }) });
@@ -159,13 +187,23 @@ const putBack = (line, note, load, fail) => async (what) => {
   }
 };
 
+/** "5 lines went in: 3 in Fridge, 2 with no place. 1 skipped." */
+function receiptWords({ made, failed, skipped, places }) {
+  const where = new Map();
+  for (const m of made) { const key = m.place === null ? '' : (places.find((p) => p.id === m.place)?.name ?? ''); where.set(key, (where.get(key) || 0) + 1); }
+  const parts = [...where.entries()].map(([key, n]) => (key ? t('{n} in {place}', { n, place: key }) : t('{n} with no place', { n })));
+  return [plural(made.length, '{n} line went in', '{n} lines went in') + (parts.length ? `: ${parts.join(', ')}.` : '.'),
+    skipped > 0 ? plural(skipped, '{n} skipped.', '{n} skipped.') : '', failed.length ? t("Couldn't put in: {lines}.", { lines: failed.join('; ') }) : ''].filter(Boolean).join(' ');
+}
+
 function LogLine({ line, onPut }) {
   const [done, setDone] = useState({});
   const act = async (what) => { setDone((d) => ({ ...d, [what]: true })); await onPut(what); };
   return (
     <li>
-      <span className="block">{line.text}</span>
+      <span className="block">{line.receipt ? receiptWords(line.receipt) : line.text}</span>
       <span className="flex flex-wrap gap-x-4">
+      {line.receipt && line.receipt.made.length > 0 && !done.receipt && <button type="button" onClick={() => act('receipt')} className="min-h-[44px] font-semibold underline">{t('Undo the receipt')}</button>}
       {line.undo && !done.undo && <button type="button" onClick={() => act('undo')} className="min-h-[44px] font-semibold underline">{t('Put it back')}</button>}
       {line.ran_out && !done.groceries && <button type="button" onClick={() => act('groceries')} className="min-h-[44px] font-semibold underline">{t('Add {name} to the grocery list', { name: line.ran_out })}</button>}
       </span>
@@ -174,7 +212,9 @@ function LogLine({ line, onPut }) {
 }
 
 /** Type a food and how much, or scan its barcode. */
-function PutIn({ target, onPut, fail, place, reload }) {
+function PutIn({ target, onPut, fail, place, reload, places, onPlaces, onReceipt }) {
+  const [receipt, setReceipt] = useState(false);
+  const [supply, setSupply] = useState(false);     // typed in as something that is not food
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState('');
@@ -188,7 +228,7 @@ function PutIn({ target, onPut, fail, place, reload }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    if (await onPut(name.trim(), amount === '' ? null : Number(amount), unit.trim() || null)) { setName(''); setAmount(''); setUnit(''); }
+    if (await onPut(name.trim(), amount === '' ? null : Number(amount), unit.trim() || null, supply)) { setName(''); setAmount(''); setUnit(''); }
   };
 
   const scanned = async (raw, given) => {
@@ -208,16 +248,23 @@ function PutIn({ target, onPut, fail, place, reload }) {
 
   return (
     <section className="space-y-3" data-put-in>
-      <form onSubmit={submit} className={`${cardClass} space-y-2`}>
+      {!receipt && <form onSubmit={submit} className={`${cardClass} space-y-2`}>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('Food or supply')}>
+          {[[false, 'Food'], [true, 'Supply']].map(([is, label]) => (
+            <button key={label} type="button" aria-pressed={supply === is} onClick={() => setSupply(is)}
+              className={`min-h-[44px] rounded-lg text-sm font-semibold ${supply === is ? 'bg-life-700 text-white dark:bg-life-500' : 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50'}`}>{t(label)}</button>
+          ))}
+        </div>
         <label className="block text-sm font-semibold text-life-800 dark:text-life-50" htmlFor="put-name">{t('What are you putting in?')}</label>
-        <input id="put-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. milk')} className={`${inputClass} min-h-[44px]`} />
+        <input id="put-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={supply ? t('e.g. paper towels') : t('e.g. milk')} className={`${inputClass} min-h-[44px]`} />
         <div className="grid grid-cols-2 gap-2">
           <input type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('How much')} placeholder={t('How much (optional)')} className={`${inputClass} min-h-[44px]`} />
           <input value={unit} onChange={(e) => setUnit(e.target.value)} aria-label={t('Unit')} placeholder={t('oz, can, bag…')} className={`${inputClass} min-h-[44px]`} />
         </div>
         <button type="submit" disabled={!name.trim()} className={`${buttonClass} min-h-[52px] w-full`}>{t('Put it in {place}', { place: target })}</button>
-      </form>
-      {unknown ? (
+      </form>}
+      {receipt && <ReceiptIn here={place} hereName={target} places={places} onPlaces={onPlaces} reload={reload} onClose={() => setReceipt(false)} onDone={(r) => { setReceipt(false); onReceipt(r); }} />}
+      {receipt ? null : unknown ? (
         <form onSubmit={(e) => { e.preventDefault(); scanned(unknown, scanName.trim()); }} className={`${cardClass} space-y-2`} data-name-scanned>
           <p className="text-sm text-gray-800 dark:text-life-50">{t('New barcode {code}. Say what it is, and Life Is will remember it.', { code: unknown })}</p>
           <input autoFocus value={scanName} onChange={(e) => setScanName(e.target.value)} aria-label={t('What to call it')} placeholder={t('e.g. coffee')} className={`${inputClass} min-h-[44px]`} />
@@ -232,7 +279,10 @@ function PutIn({ target, onPut, fail, place, reload }) {
           <button type="button" onClick={() => setScanning(false)} className={`${quietButtonClass} min-h-[44px]`}>{t('Done')}</button>
         </div>
       ) : (
-        <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[52px] w-full`}><Icon of="scan" /> {t('Scan a barcode instead')}</button>
+        <div className="space-y-2">
+          <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[52px] w-full`}><Icon of="scan" /> {t('Scan a barcode instead')}</button>
+          <button type="button" onClick={() => setReceipt(true)} className={`${quietButtonClass} min-h-[52px] w-full`}><Icon of="receipt" /> {t('Scan a receipt')}</button>
+        </div>
       )}
       {say && <p className="text-sm text-life-800 dark:text-life-50" aria-live="polite">{say}</p>}
     </section>
@@ -240,14 +290,15 @@ function PutIn({ target, onPut, fail, place, reload }) {
 }
 
 /** Everything kept here with its spot; tap one to take all of it or some. Scanning a barcode takes one. */
-function TakeOut({ rows, place, places, onTake, fail }) {
+function TakeOut({ rows, things, place, places, onTake, onTakeThing, fail }) {
   const [open, setOpen] = useState(null);
   const [some, setSome] = useState('');
   const [scanning, setScanning] = useState(false);
   const [find, setFind] = useState('');
   const last = useRef({ code: '', at: 0 });
   const word = find.trim().toLowerCase();
-  const shown = rows.filter(({ item }) => !word || item.name.toLowerCase().includes(word));
+  const everything = [...rows, ...things];
+  const shown = everything.filter((row) => !word || (row.item || row.thing).name.toLowerCase().includes(word));
 
   const scanned = async (raw) => {
     const code = String(raw).trim();
@@ -265,26 +316,29 @@ function TakeOut({ rows, place, places, onTake, fail }) {
 
   return (
     <section className="space-y-3" data-take-out>
-      {rows.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-100">{t('No food is kept here yet. Put something in first.')}</p> : (
+      {everything.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-100">{t('No food is kept here yet. Put something in first.')}</p> : (
         <>
-          {rows.length > 8 && <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={t('Find in the {place}', { place: place.name.toLowerCase() })} placeholder={t('Find in the {place}', { place: place.name.toLowerCase() })} className={`${inputClass} min-h-[44px]`} />}
+          {everything.length > 8 && <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={t('Find in the {place}', { place: place.name.toLowerCase() })} placeholder={t('Find in the {place}', { place: place.name.toLowerCase() })} className={`${inputClass} min-h-[44px]`} />}
           <ul className="divide-y divide-life-100 dark:divide-life-700">
             {shown.map((row) => {
-              const { item, batch } = row;
-              const key = `${item.id}-${batch.id}`;
+              const { item, batch, thing } = row;
+              const name = (item || thing).name;
+              const key = thing ? `t${thing.id}` : `${item.id}-${batch.id}`;
               const isOpen = open === key;
-              const many = batch.quantity !== null && batch.quantity > 1;
+              const have = thing ? thing.quantity : batch.quantity;
+              const many = have !== null && have > 1;
+              const take = thing ? onTakeThing : onTake;
               return (
                 <li key={key}>
                   <button type="button" aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? null : key); setSome(''); }} className="flex min-h-[56px] w-full items-center gap-2 py-1 text-left text-life-800 dark:text-life-50">
-                    <span className="flex-1">{item.name}<span className="block text-xs text-gray-500 dark:text-life-300">{eachPlace(batch.place_id)}</span></span>
-                    <span className="text-sm text-gray-600 dark:text-life-100">{batch.amount}</span>
+                    <span className="flex-1">{name}<span className="block text-xs text-gray-500 dark:text-life-300">{thing ? `${t('Supply')} · ` : ''}{eachPlace(thing ? thing.place_id : batch.place_id)}</span></span>
+                    <span className="text-sm text-gray-600 dark:text-life-100">{thing ? thing.amount : batch.amount}</span>
                   </button>
                   {isOpen && (
                     <div className="flex flex-wrap items-center gap-2 pb-3">
-                      <button type="button" onClick={() => { setOpen(null); onTake(row, null); }} className={`${buttonClass} min-h-[48px]`}>{many ? t('Take all') : t('Take it out')}</button>
+                      <button type="button" onClick={() => { setOpen(null); take(row, null); }} className={`${buttonClass} min-h-[48px]`}>{many ? t('Take all') : t('Take it out')}</button>
                       {many && (
-                        <form onSubmit={(e) => { e.preventDefault(); const n = Number(some); if (n > 0) { setOpen(null); onTake(row, n); } }} className="flex items-center gap-1.5">
+                        <form onSubmit={(e) => { e.preventDefault(); const n = Number(some); if (n > 0) { setOpen(null); take(row, n); } }} className="flex items-center gap-1.5">
                           <input type="number" min="0" step="any" inputMode="decimal" value={some} onChange={(e) => setSome(e.target.value)} aria-label={t('How much to take')} placeholder={t('How much')} className={`${inputClass} min-h-[48px] w-28`} />
                           <button type="submit" disabled={!(Number(some) > 0)} className={`${quietButtonClass} min-h-[48px]`}>{t('Take some')}</button>
                         </form>

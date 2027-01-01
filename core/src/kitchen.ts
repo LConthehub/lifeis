@@ -46,7 +46,8 @@ import { readyByName } from './catalog.ts';
 import { makeReadyKind } from './readyKinds.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
-import { snapOf, snapOn } from './snap.ts';
+import { snapOf, snapOn, snapRule } from './snap.ts';
+import { tieToList } from './receipt.ts';
 import { anyColumn, readSearch, searchWhere } from './searchQuery.ts';
 import { keepsFor } from './keepTimes.ts';
 import { roomForOne } from './recipeLimit.ts';
@@ -2569,19 +2570,52 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * Put something in a place (a shelf, a drawer, the fridge): more of it goes in the pantry, and what went in is kept at that
      * place. Food already kept elsewhere stays there; only the added amount is at this place. Going into a freezer counts it as frozen today.
      */
-    async putIn(body: { name: string; quantity?: number | null; unit?: string | null; place_id: number }): Promise<{ item: PantryItem; was_new: boolean }> {
+    async putIn(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null }): Promise<{ item: PantryItem; was_new: boolean; added: PantryAdded }> {
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
       await firstPantryUse(db);
       return atomic(db, async (tx) => {
-        if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [body.place_id, owner]))) throw new Problem(404, "That place isn't one of yours");
+        if (body.place_id != null && !(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [body.place_id, owner]))) throw new Problem(404, "That place isn't one of yours");
         const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
         const was = await pantryRow(tx, ingredient);
         const before = { parts: was ? await draftsOf(tx, was) : [], total: was?.quantity ?? null, wasNew: !was };
         await putAmount(tx, { name: body.name, quantity: body.quantity ?? null, unit: body.unit ?? null });
-        await placeAdded(tx, ingredient, before, body.place_id);
-        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new: before.wasNew };
+        if (body.place_id != null) await placeAdded(tx, ingredient, before, body.place_id);
+        return {
+          item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new: before.wasNew,
+          added: { ingredient_id: ingredient, quantity: body.quantity ?? null, unit: body.quantity != null ? units.canonical(body.unit ?? null) : null, was_new: before.wasNew },
+        };
       });
+    },
+
+    /**
+     * For a store receipt's lines (already read into names): which are food, which were already put away (from the grocery list or a
+     * trip in the last week), and where the pantry already keeps that food. Nothing is changed and nothing is made.
+     * A line that is not food (soap, paper goods, alcohol, pet food) is never offered for the pantry.
+     */
+    async receiptLook(lines: { text: string; quantity?: number | null }[]): Promise<{ lines: { index: number; name: string; quantity: number | null; kind: 'food' | 'not_food' | 'unreadable'; already: boolean; place_id: number | null; place: string | null }[] }> {
+      if (lines.length > 200) throw new Problem(400, 'That receipt has too many lines');
+      const put = await db.all<{ id: number; label: string }>(`SELECT id, label FROM grocery WHERE ${mine()} AND done = 1 AND put_away = 1`);
+      const trips = await db.all<{ id: number; label: string }>(
+        `SELECT 1000000000 + i.id AS id, i.label FROM trip_items i JOIN shopping_trips t ON t.id = i.trip_id WHERE ${mine('t.owner_id')} AND t.day >= ?`, [addDays(today(), -7)]);
+      const ties = tieToList(lines.map((l) => ({ text: l.text })), [...put, ...trips]);
+      const paths = placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
+      const out = [];
+      for (let index = 0; index < lines.length; index += 1) {
+        const text = clean(lines[index]!.text, 200) ?? '';
+        const food = named(text);
+        const letters = (text.match(/[A-Za-z]/g) ?? []).length;
+        const kind = snapRule(text) === 'no' ? 'not_food' as const : food.name.replace(/[^A-Za-z]/g, '').length < 3 || letters < text.replace(/\s/g, '').length / 2 ? 'unreadable' as const : 'food' as const;
+        const known = kind === 'food' ? await findFood(db, food) : null;
+        const row = known !== null ? await pantryRow(db, known) : undefined;
+        // Not food: the place the same thing was kept at last time (never a gun or ammunition).
+        const thing = kind === 'not_food' ? await db.get<{ place_id: number }>(
+          `SELECT i.place_id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND k.guard IS NULL AND i.place_id IS NOT NULL AND lower(trim(i.name)) = lower(?) ORDER BY i.id DESC LIMIT 1`, [owner, food.name || text]) : undefined;
+        const placeId = row?.place_id ?? thing?.place_id ?? null;
+        const q = lines[index]!.quantity;
+        out.push({ index, name: food.name || text, quantity: q != null && q > 1 && Number.isInteger(q) ? q : null, kind, already: ties[index]!.id !== null, place_id: placeId, place: placeId !== null ? paths.get(placeId) ?? null : null });
+      }
+      return { lines: out };
     },
 
     /** For the AI connector: put more of something in the pantry (a new one is made). Sets no day and no place. */

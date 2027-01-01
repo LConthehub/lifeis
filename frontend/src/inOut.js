@@ -1,10 +1,12 @@
 /** Places where food is put in and taken out: a fridge, freezer, cupboard or shelf, or any place with food already in it. */
 const FOOD_PLACE = /fridge|freezer|pantry|cupboard|cabinet|larder|kitchen/i;
+/** Places that hold supplies (soap, paper towels, batteries) rather than food. */
+const SUPPLY_PLACE = /closet|garage|laundry|bath|supply|supplies|storage|cleaning|linen|utility/i;
 
 /** Should this place offer Putting in and Taking out? `under` is the place and everything inside it. */
 export function offersInOut(place, food, under) {
   if (!place) return false;
-  if (FOOD_PLACE.test(place.path || place.name || '')) return true;
+  if (FOOD_PLACE.test(place.path || place.name || '') || SUPPLY_PLACE.test(place.path || place.name || '')) return true;
   return food.some((f) => (f.batches || []).some((b) => b.place_id !== null && under.has(b.place_id)));
 }
 

@@ -44,3 +44,23 @@ it('into a freezer counts as frozen today, and a place that is not yours is refu
   expect(put.item.batches[0]!.frozen_on).toBe('2046-03-05');
   await expect(k.putIn({ name: 'Peas', place_id: 99999 })).rejects.toEqual(expect.objectContaining({ status: 404 }));
 });
+
+it('with no place, it still goes in the pantry, and says what to take back', async () => {
+  const put = await k.putIn({ name: 'Rice', quantity: 2, unit: 'bag' });
+  expect(put.item.batches[0]!.place).toBeNull();
+  expect(put.added).toEqual({ ingredient_id: put.item.ingredient_id, quantity: 2, unit: 'bag', was_new: true });
+});
+
+it('a receipt: soap is not food, food put away from the list is not added twice, and a known food says where it is kept', async () => {
+  const shelf = await db.run("INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (1, ?, 'Top shelf', 'now')", [await spot('Fridge')]);
+  await k.putIn({ name: 'Milk', quantity: 1, unit: 'gallon', place_id: shelf.lastId });
+  const line = await k.addGrocery({ label: 'Bread' });
+  await k.tickGrocery((line.find((g) => g.label === 'Bread')!).id, { done: true, put_away: true });
+  const look = await k.receiptLook([{ text: 'MILK' }, { text: 'BREAD' }, { text: 'DISH SOAP' }, { text: 'Bananas', quantity: 3 }, { text: '#@' }]);
+  const by = Object.fromEntries(look.lines.map((l) => [l.name.toLowerCase(), l]));
+  expect(by['milk']).toMatchObject({ kind: 'food', already: false, place: expect.stringContaining('Top shelf') });
+  expect(by['bread']).toMatchObject({ kind: 'food', already: true });
+  expect(by['dish soap']).toMatchObject({ kind: 'not_food' });
+  expect(by['bananas']).toMatchObject({ kind: 'food', quantity: 3, place_id: null });
+  expect(look.lines[4]!.kind).toBe('unreadable');
+});

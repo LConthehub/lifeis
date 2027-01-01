@@ -200,7 +200,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - A thing's unfinished projects: `itemProjects` in `core/src/inventory.ts`, `GET /api/things/items/:id/projects`, the **Projects** box on
   `frontend/src/pages/Thing.jsx` (`data-section="on-projects"`). Tests: `core/tests/thingProjects.test.ts`, walk-through `thing-projects`
-- Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `InOut.jsx` (a place sticker for a fridge, freezer or cupboard: Putting in and Taking out, with `inOut.js`; the server side is `putIn` in `core/src/kitchen.ts` and `POST /api/kitchen/pantry/put-in`), `WalkThrough.jsx`,
+- Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `InOut.jsx` and `components/ReceiptIn.jsx` (putting in from a store receipt, with supplies kept as "Household supplies" things via `stock` in `core/src/inventory.ts`; a place sticker for a fridge, freezer or cupboard: Putting in and Taking out, with `inOut.js`; the server side is `putIn` in `core/src/kitchen.ts` and `POST /api/kitchen/pantry/put-in`), `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
   `components/Batteries.jsx` (a thing's batteries: size and count, Add to grocery list, and the Batteries view on Things;

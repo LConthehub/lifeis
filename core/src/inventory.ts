@@ -1117,6 +1117,40 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       return found.filter((one) => one.name.trim().replace(/\s+/g, ' ').toLowerCase() === want);
     },
 
+    /**
+     * Put more of something that is not food in a place (soap, paper towels, batteries): more of the thing with this name kept at this
+     * place, or a new thing, of the kind "Household supplies" (made the first time). The same name at another place is another thing,
+     * so the same soap can be counted in two closets. Never touches guns or ammunition.
+     */
+    async stock(input: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null }): Promise<{ item: Item; was_new: boolean; added: { item_id: number; quantity: number | null; was_new: boolean } }> {
+      const name = clean(input.name, 200);
+      if (!name) throw new Problem(400, 'Say what it is');
+      if (input.quantity != null && !(input.quantity > 0 && input.quantity < 1e9)) throw new Problem(400, 'The amount is more than 0');
+      const place = input.place_id ?? null;
+      if (place !== null && !(await db.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [place, owner]))) throw new Problem(404, "That place isn't one of yours");
+      const here = (await this.namedLike(name)).find((one) => (one.place_id ?? null) === place);
+      if (here) {
+        const more = input.quantity ?? null;
+        const next = more === null ? here.quantity : (here.quantity ?? 0) + more;
+        await db.run('UPDATE items SET quantity = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [next, now(), here.id, owner]);
+        return { item: await item(db, here.id), was_new: false, added: { item_id: here.id, quantity: more, was_new: false } };
+      }
+      const kindName = 'Household supplies';
+      let kind = await db.get<{ id: number }>('SELECT id FROM kinds WHERE owner_id = ? AND key = ?', [owner, labelKey(kindName)]);
+      if (!kind) { await this.createKind({ name: kindName }); kind = (await db.get<{ id: number }>('SELECT id FROM kinds WHERE owner_id = ? AND key = ?', [owner, labelKey(kindName)]))!; }
+      const made = await this.createItem({ kind_id: kind.id, name, quantity: input.quantity ?? null, unit: input.unit ?? null, place_id: place });
+      return { item: made, was_new: true, added: { item_id: made.id, quantity: input.quantity ?? null, was_new: true } };
+    },
+
+    /** Set how much of a thing there is (0 is "none left"; the thing stays). Not for guns or ammunition. */
+    async setAmount(id: number, quantity: number): Promise<Item> {
+      if (!(quantity >= 0 && quantity < 1e9)) throw new Problem(400, 'The amount is 0 or more');
+      const one = await item(db, id);
+      if (one.guard) throw new Problem(404, "That isn't here anymore. It may have been deleted.");
+      await db.run('UPDATE items SET quantity = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [quantity, now(), id, owner]);
+      return item(db, id);
+    },
+
     createItem(input: ItemInput): Promise<Item> {
       return atomic(db, async (tx) => {
         const kind = await kindRow(tx, input.kind_id);

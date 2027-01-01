@@ -74,6 +74,66 @@ await page.getByRole('button', { name: 'Add Milk to the grocery list' }).click()
 const grocery = await api('GET', '/api/kitchen/grocery');
 check('milk is on the grocery list', JSON.stringify(grocery).toLowerCase().includes('milk'));
 
+// A receipt, put in: food to the fridge, supplies to another closet, and a line already put away skipped.
+await make('Bathroom closet');
+const bread = (await api('POST', '/api/kitchen/grocery', { label: 'Bread' })).find((g) => /bread/i.test(g.label));
+await api('POST', `/api/kitchen/grocery/${bread.id}/tick`, { done: true, put_away: true });
+const breadBefore = JSON.stringify((await api('GET', '/api/kitchen/pantry?look=1')).items.filter((i) => /bread/i.test(i.name)).map((i) => [i.quantity, i.batches.length]));
+await page.goto(base + `/things/places/${fridge.id}/in-out?mode=in`); await page.waitForTimeout(800);
+await page.getByRole('button', { name: 'Scan a receipt' }).click();
+await page.getByRole('button', { name: 'Paste the receipt words instead' }).click();
+await page.getByLabel('The receipt words').fill(['KROGER', 'MILK 2% GAL 3.99', 'BREAD WHEAT 2.49', 'DISH SOAP 3.29', 'BANANAS 1.19', 'PAPER TOWELS 8.99', 'SUBTOTAL 19.95', 'TAX 0.00', 'TOTAL 19.95'].join('\n'));
+await page.getByRole('button', { name: 'Read it' }).click(); await page.waitForTimeout(1500);
+check('the receipt lines come up', await page.getByText('DISH SOAP').isVisible().catch(() => false) || await page.getByText(/dish soap/i).first().isVisible());
+check('bread is skipped as already put away', await page.locator('[data-receipt-line]', { hasText: /bread/i }).getByText('Skipped: Already put away').isVisible());
+check('soap is a supply', await page.locator('[data-receipt-line]', { hasText: /soap/i }).getByText(/Supply/).isVisible());
+await page.setViewportSize({ width: 393, height: 1000 });
+await page.screenshot({ path: `${shots}/in-out-receipt.png` });
+// Soap and paper towels together to the bathroom closet.
+await page.getByLabel(/Choose .*soap/i).check();
+await page.getByLabel(/Choose .*paper towels/i).check();
+await page.getByRole('button', { name: 'Another place…' }).click();
+await page.getByRole('combobox').last().fill('Bathroom closet'); await page.waitForTimeout(300);
+await page.getByRole('option', { name: /Bathroom closet/ }).first().click();
+await page.getByRole('button', { name: 'Send them here' }).click(); await page.waitForTimeout(400);
+check('both lines now say Bathroom closet', (await page.locator('[data-receipt-line]', { hasText: /Bathroom closet/ }).count()) === 2);
+// Paper towels go in the fridge instead (for the count-down check below).
+await page.getByLabel(/Choose .*paper towels/i).check();
+await page.getByRole('button', { name: /^In Fridge$/ }).click(); await page.waitForTimeout(300);
+await page.screenshot({ path: `${shots}/in-out-receipt-places.png` });
+await page.getByRole('button', { name: /Put \d+ lines in/ }).click(); await page.waitForTimeout(1500);
+check('the receipt summary shows', await page.getByText(/lines went in/).isVisible());
+pantry = await api('GET', '/api/kitchen/pantry?look=1');
+check('bananas are in the pantry with no place', pantry.items.find((i) => /banana/i.test(i.name))?.batches[0]?.place === null);
+check('bread was not added twice', JSON.stringify(pantry.items.filter((i) => /bread/i.test(i.name)).map((i) => [i.quantity, i.batches.length])) === breadBefore, breadBefore);
+const supplyList = await api('GET', '/api/things/items');
+check('soap is a supply in the bathroom closet', supplyList.some((i) => /soap/i.test(i.name) && i.place === 'Bathroom closet' && i.kind === 'Household supplies'));
+await page.screenshot({ path: `${shots}/in-out-receipt-done.png` });
+await page.setViewportSize({ width: 393, height: 852 });
+// Taking out lists the supply, and running out offers the grocery list.
+await page.getByRole('button', { name: 'Taking out' }).click(); await page.waitForTimeout(500);
+check('taking out lists paper towels as a supply', await page.getByText(/Supply/).first().isVisible());
+await page.getByRole('button', { name: /Paper towels/i }).click();
+await page.getByRole('button', { name: /Take it out|Take all/ }).click(); await page.waitForTimeout(800);
+check('paper towels running out offers groceries', await page.getByRole('button', { name: /Add .*aper towels to the grocery list/i }).isVisible());
+await page.screenshot({ path: `${shots}/in-out-supply-out.png` });
+// Undo the whole receipt.
+await page.getByRole('button', { name: 'Undo the receipt' }).click(); await page.waitForTimeout(1200);
+pantry = await api('GET', '/api/kitchen/pantry?look=1');
+const after = await api('GET', '/api/things/items');
+check('undo takes the bananas and the soap back', !(pantry.items.find((i) => /banana/i.test(i.name))?.quantity > 0 ) && !after.some((i) => /dish soap/i.test(i.name)));
+
+// A bathroom closet sticker also opens in and out; a typed supply is kept there.
+const closet = (await api('GET', '/api/things/places')).find((p) => p.name === 'Bathroom closet');
+const closetCode = (await api('GET', '/api/things/places/stickers')).find((st) => st.id === closet.id).code;
+await page.goto(base + `/p/${closetCode}`); await page.waitForTimeout(1200);
+check('a closet sticker lands on in and out too', page.url().includes(`/in-out`), page.url());
+await page.getByRole('button', { name: 'Putting in' }).click();
+await page.getByRole('button', { name: 'Supply', exact: true }).click();
+await page.getByLabel('What are you putting in?').fill('Batteries'); await page.getByLabel('How much').fill('8');
+await page.getByRole('button', { name: /Put it in Bathroom closet/ }).click(); await page.waitForTimeout(800);
+check('batteries are kept in the closet', (await api('GET', '/api/things/items')).some((i) => /batteries/i.test(i.name) && i.place === 'Bathroom closet' && i.quantity === 8));
+
 // A place that is not food still opens its own page.
 const shelf = await make('Bookcase');
 const all = await api('GET', '/api/things/places/stickers');
