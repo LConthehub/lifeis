@@ -61,6 +61,17 @@ A web address of its own works too, but then Life Is is on the public internet, 
 
 Scanning barcodes and stickers uses the camera. The picture is read on the device and goes nowhere. In a browser, the camera only works over https or on the server itself.
 
+## Dinner and groceries on your Home Screen
+
+The Life Is widget shows today's dinner and what is left to buy. Bigger sizes also show tomorrow's dinner and the list itself.
+
+1. In Life Is, open **Settings** and turn on **Home Screen widget**.
+2. Add it. On Android, tap **Add it to your Home Screen**. On an iPhone or iPad, press and hold an empty spot on your Home Screen, tap **Edit**, then **Add Widget**, and pick **Life Is**.
+
+Tap the dinner to open the Week, or the groceries to open your list. Anyone who can see your Home Screen can read it, so it is off until you turn it on. It does not show on the Lock Screen.
+
+It changes when you open or change something in Life Is on that phone. What someone else in the house adds shows up after you open Life Is.
+
 ## Short requests
 
 A shortcut on the app's icon, Siri or Google can add to the grocery list, note some spending, or tell you what is for dinner. Anything that adds waits for a tap, so a link alone can never change anything. To use Siri with a Life Is you run, by voice and without opening the app, see [Siri and Shortcuts](siri.html).

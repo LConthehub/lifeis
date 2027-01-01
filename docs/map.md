@@ -863,6 +863,8 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
 | `cookCard.js` | Cooking on an Android phone's Lock Screen: what the card says, handed to `LifeIsCooking.java`. `watchCook.js` decides when. |
+| `homeWidget.js` | The Home Screen widget: the small plain copy it shows (seven days of dinners, up to 20 open grocery lines, the theme's colors), made only while the switch in Settings (`components/HomeWidgetSetting.jsx`) is on, and cleared on sign-out. `LifeIsWidget` is the plugin on both phones. |
+| `sharedIn.js` | Hands a page or text shared to Life Is over to `frontend/src/recipeShared.js`, which opens "Import a recipe" with it. Plugin `LifeIsSharedIn` on both phones. Up to 20 wait their turn. |
 | `askReview.js` | The store's own rating box, after cooking (`LifeIsReview.swift`, `LifeIsReview.java`). When and how often are two numbers at the top. `CookingView.jsx` sends `lifeis-cooked` when an adult finishes cooking; only `main.jsx` listens. Test `core/tests/askReview.test.ts`, walk-through `ask-rating-phone`. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
 | `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
@@ -887,6 +889,10 @@ Other files for the phone app:
     unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen. `LifeIsListen.java` hears the mic in search, on the phone.
     `LifeIsReview.java` asks Google Play for its rating box (Play In-App Review 2.0.2).
     `LifeIsCooking.java` and `CookCard.java` show cooking on the Lock Screen (a Live Update on Android 16 and up).
+  - `java/living/lifeis/app/LifeIsWidget.java` and `HomeWidget.java`: the Home Screen widget, drawn from
+    `res/layout/home_widget_*.xml`. `res/xml/home_widget.xml` sets its size. The copy in `res/xml-v36` keeps it off the
+    Lock Screen on Android 16 and up.
+  - `java/living/lifeis/app/LifeIsSharedIn.java`: what was shared to Life Is from another app.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).

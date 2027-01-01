@@ -42,7 +42,9 @@ struct HomeWidgetProvider: TimelineProvider {
         let now = Date()
         let today = Calendar.current.startOfDay(for: now)
         let days = picture == nil ? [] : (1...8).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: today) }
-        completion(Timeline(entries: ([now] + days).map { HomeWidgetEntry(date: $0, picture: picture) }, policy: .never))
+        // After a restart the phone keeps the picture locked until it is first unlocked. With none to read, look again soon.
+        let again: TimelineReloadPolicy = picture == nil ? .after(now.addingTimeInterval(20 * 60)) : .never
+        completion(Timeline(entries: ([now] + days).map { HomeWidgetEntry(date: $0, picture: picture) }, policy: again))
     }
 }
 
