@@ -134,6 +134,7 @@ struct HomeWidgetView: View {
                         .font(.footnote).foregroundStyle(paint.text).lineLimit(2).padding(.top, 2)
                 }
             }
+            .multilineTextAlignment(.leading)   // a Link centers its words, like a button
         }
     }
 
