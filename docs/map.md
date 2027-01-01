@@ -711,6 +711,19 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `core/src/inventory.ts`, which uses a place that is already there, whatever its capitals, and makes all of a path or
   none. `find_things` lists every place under `places`. `add_thing` and `change_thing` never make a place (`placeOf`):
   their refusal names `add_place`. No tool renames, moves or removes a place. Test `core/tests/connectorPlaces.test.ts`.
+  Stickers: `make_stickers` (Things and "It may add things") takes thing ids and gives each thing its sticker code (`thingStickers`
+  in `core/src/inventory.ts`, the same code the app's sticker page uses). Core only says what to print (`Done.stickers`,
+  `callToolFull`); `server/src/connectorRoutes.ts` draws the sheet (`server/src/stickerSheet.ts`: pdf-lib and the `qrcode`
+  package, level H code with the owner's heart from `server/src/stickerHeart.ts`, traced from `stickers/qr-code-cream-heart-1800px.png`),
+  lettered in the promo fonts (Fraunces soft bold and Nunito bold, cut from `docs/site-src` into `server/src/fonts/` with their OFL files; kept in `server/src` because the Docker image copies only that), keeps it in memory for an hour under a random 32-character address (`/connector-file/<code>.pdf`, public, 404 when the
+  household switch is off) and puts the link in the answer. A connection can only return text, so a link is the way a file
+  reaches the chat. Sizes: large 3.5 x 2 in (ten to a Letter page), small 2 x 1 in (thirty), tiny 1 x 1 in (seventy; the code is 0.72 in wide, so an address over about 55 characters is too dense to print small); wide or tall except tiny. `theme` makes the sticker a piece of that app theme: its colors (`core/src/stickerThemes.ts` and `frontend/src/stickerLooks.js`, both made by `frontend/scripts/themes.mjs`, which also checks each code keeps 7 to 1), its fonts and its touches (`server/src/stickerStyles.ts`: a bar with "Life Is" over a card, ruled paper, scan lines, rivets, rings, pixel edges; flat shapes only, the owner's heart or the app's pixel heart; the stripe is the classic look's only; fonts in `server/src/fonts/`, each cut at one weight from `frontend/src/fonts`). `show` turns the name, place and asset number on and off. The sticker maker page (`frontend/src/pages/StickerMaker.jsx`, `/things/stickers/maker`, walk-through `sticker-maker`) picks all of these with a preview. The in-app assistant is
+  not offered it (`file: true`). The pages get the same PDF from `POST /api/things/stickers/pdf` (`server/src/stickerRoutes.ts`,
+  kept out of `makingRoutes.ts` because that file is built into the phone app) through the Save as PDF button on
+  `frontend/src/pages/ThingStickers.jsx` (not in the phone app or the browser demo). The pages draw the heart
+  code in `frontend/src/qr.js` (`qrPicture(..., { heart: true })`) from `frontend/src/qrHeart.js`; a test in
+  `server/tests/stickerSheet.test.ts` checks it holds the same heart as the server. Tests `core/tests/connectorStickers.test.ts`,
+  `server/tests/connector.test.ts`, `server/tests/stickerSheet.test.ts`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`

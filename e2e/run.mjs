@@ -78,6 +78,7 @@ const SUITE = [
   { specs: ['caring'] },
   { specs: ['letterboxd'] },
   { specs: ['packing'] },
+  { specs: ['sticker-maker'] },
   { specs: ['typed-words'] },
   { specs: ['search'] },
   { specs: ['records'] },

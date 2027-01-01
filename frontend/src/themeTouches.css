@@ -158,7 +158,7 @@
   html[data-theme='cute'] header [data-life-sentence]::after { content: '\2661'; content: '\2661' / ''; margin-left: 2px; font: 400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; color: rgb(var(--t-bar-text)); }
 
   /* ---------- Five more (owner, Dec 23, 2026), each with one touch and one heart ---------- */
-  /* Cape Fine: the sky fades toward sunset, a small heart going down behind the menu */
+  /* Life Is A Beach: the sky fades toward sunset, a small heart going down behind the menu */
   html[data-theme='cape'] body{background:linear-gradient(rgb(var(--c-paper)) 0 40%,#fdf5e4) #fdf5e4}
   html[data-theme='cape'].dark body{background:linear-gradient(rgb(var(--c-night)) 0 40%,#3f2446) #3f2446}
   html[data-theme='cape'] header [data-life-sentence]::after{content:'\2661';content:'\2661' / '';margin-left:4px;font:400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;color:#d9572b}

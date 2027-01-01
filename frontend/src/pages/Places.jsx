@@ -241,7 +241,7 @@ export function StickersPage() {
       // The drawing is done here, in the browser: nothing about your places goes to a code-making website.
       const { qrPicture } = await import('../qr.js');
       const made = {};
-      for (const s of data) made[s.id] = await qrPicture(stickerAddress(s.code), 480);
+      for (const s of data) made[s.id] = await qrPicture(stickerAddress(s.code), 480, { heart: true });
       setPictures(made);
     }).catch(() => setStickers([]));
   }, [only]);

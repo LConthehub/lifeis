@@ -85,6 +85,7 @@ const IncidentPrintPage = lazyPage(() => import('./pages/IncidentPrint'));
 const ChoreChart = lazyPage(() => import('./pages/ChoreChart'));
 const CollectionPrint = lazyPage(() => import('./pages/CollectionPrint'));
 const ThingStickersPage = lazyPage(() => import('./pages/ThingStickers').then((m) => ({ default: m.ThingStickersPage })));
+const StickerMakerPage = lazyPage(() => import('./pages/StickerMaker').then((m) => ({ default: m.StickerMakerPage })));
 const ThingStickerLanding = lazyPage(() => import('./pages/ThingStickers').then((m) => ({ default: m.ThingStickerLanding })));
 const Money = lazyPage(() => import('./pages/Money'));
 const GoalsPage = lazyPage(() => import('./pages/Budgeting').then((m) => ({ default: m.GoalsPage })));
@@ -600,6 +601,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/things/upkeep/chart" element={<ChoreChart />} />
           <Route path="/things/upkeep/:id" element={adult ? <JobPage /> : <Navigate to="/things/upkeep" replace />} />
           <Route path="/things/stickers" element={<ThingStickersPage />} />
+          <Route path="/things/stickers/maker" element={<StickerMakerPage />} />
           <Route path="/things/report" element={<HomeReport />} />
           <Route path="/things/guns/print" element={<GunList />} />
           <Route path="/things/shared/:id" element={<SharedThing />} />
