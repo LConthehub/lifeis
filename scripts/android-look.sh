@@ -27,7 +27,8 @@ adb shell settings put global window_animation_scale 0
 # 480 dots across at this size is a page 384 wide, as on an ordinary phone.
 adb shell wm density 200
 adb shell wm dismiss-keyguard
-words() { timeout 20 adb shell uiautomator dump /sdcard/look.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/look.xml 2>/dev/null || true; }
+# The old answer is thrown away first, so a screen that could not be read is never taken for the one before it.
+words() { adb shell rm -f /sdcard/look.xml || true; timeout 20 adb shell uiautomator dump /sdcard/look.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/look.xml 2>/dev/null || true; }
 picture() { adb exec-out screencap -p > "$out/$1.png"; words > "$out/$1.xml"; }
 # Waits up to $2 seconds for words on the screen.
 sees() { local end=$((SECONDS + $2)); until words | grep -qiE "$1"; do alive; [ "$SECONDS" -lt "$end" ] || return 1; sleep 2; done; }
