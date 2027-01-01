@@ -237,9 +237,11 @@ const WIDGET_OPENS = { '/open/week': '/week', '/open/groceries': '/groceries', '
 async function followLinks() {
   const { App: Phone } = await import('@capacitor/app');
   const go = (address) => {
+    // Read as an ordinary web address: a phone whose web view is from before late 2024 finds no host in "living.lifeis.app://do".
+    const inside = /^living\.lifeis\.app:\/\/(.+)$/i.exec(String(address));
     let url;
-    try { url = new URL(address); } catch { return; }
-    const path = `/${url.host}${url.pathname}`.replace(/\/+$/, '');
+    try { url = new URL(`https://lifeis.invalid/${inside?.[1] ?? ''}`); } catch { return; }
+    const path = url.pathname.replace(/\/+$/, '');
     if (WIDGET_OPENS[path]) { goTo(WIDGET_OPENS[path]); return; }
     if (!/^\/do\/[a-z-]{1,40}$/.test(path)) return;
     window.history.pushState({}, '', path + url.search);

@@ -38,6 +38,8 @@ alive() { adb get-state > /dev/null 2>&1 || { echo "::error title=Pretend phone:
 # It drags on the top half only: lower down the keyboard may be up, and a drag there types words.
 tap() {
   local at i
+  # Back puts the keyboard away, and does nothing else while it is up.
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
   for i in $(seq 16); do
     at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)(=\"[^\"]*)?($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
     # shellcheck disable=SC2086
@@ -89,7 +91,7 @@ tap "Read it" || fail "no Read it button"
 if sees "Look it over, then save" 30 && sees "2 cups buttermilk" 10; then say "PASS the shared recipe opens as a draft"; else fail "the draft never came"; fi
 picture 5-draft
 tap "=\"Save\"" || fail "no Save button"
-sleep 3
+if sees "Add to the week" 20; then say "PASS the shared recipe is saved"; else fail "Save did not save it"; fi
 tap "Add to the week" && sleep 2 && tap "=\"Add\"" || fail "could not plan it for dinner"
 sleep 2
 for food in Buttermilk Collards Rice Butter Onions; do
