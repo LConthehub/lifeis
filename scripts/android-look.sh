@@ -92,11 +92,17 @@ if sees "Look it over, then save" 30 && sees "2 cups buttermilk" 10; then say "P
 picture 5-draft
 tap "=\"Save\"" || fail "no Save button"
 if sees "Add to the week" 20; then say "PASS the shared recipe is saved"; else fail "Save did not save it"; fi
-tap "Add to the week" && sleep 2 && tap "=\"Add\"" || fail "could not plan it for dinner"
-sleep 2
+planned=0
+for _ in 1 2 3; do
+  tap "Add to the week" && sees "=\"Servings" 10 && sleep 2 && tap "=\"Add\"" || true
+  if sees "Cook this meal" 12; then planned=1; break; fi
+done
+if [ "$planned" = 1 ]; then say "PASS it is planned for dinner today"; else fail "could not plan it for dinner"; fi
 for food in Buttermilk Collards Rice Butter Onions; do
   adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://do/add-to-groceries?item=$food' -n $app/.MainActivity" > /dev/null
-  sees "Do it" 15 && tap "Do it" && sleep 2 || fail "could not add $food"
+  sees "Do it" 15 && tap "Do it" && sees "Added $food" 10 || fail "could not add $food"
+  adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/groceries' -n $app/.MainActivity" > /dev/null
+  sees "$food" 10 || fail "$food is not on the list"
 done
 # The widget, turned on and placed the way a person would.
 adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/widgets' -n $app/.MainActivity" > /dev/null
