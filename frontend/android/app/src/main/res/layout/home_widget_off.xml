@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget while it is off in Settings, or after signing out: nothing of the person's is in it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/home_widget_paper"
+        android:tint="@color/home_widget_page" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            style="@style/HomeWidgetDinner"
+            android:text="@string/widget_off_title" />
+
+        <TextView
+            style="@style/HomeWidgetText"
+            android:layout_marginTop="4dp"
+            android:maxLines="4"
+            android:singleLine="false"
+            android:text="@string/widget_off" />
+    </LinearLayout>
+</FrameLayout>

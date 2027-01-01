@@ -43,6 +43,7 @@ import ThemePicker from '../components/ThemePicker';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { ShareCardsService } from '../components/ShareCards';
+import { HomeWidgetService } from '../components/HomeWidgetSetting';
 import { TvScreenService } from '../components/TvScreen';
 import { CookLockService, WatchService } from '../components/WatchSwitch';
 import { LOOK_CHANGED } from '../device/watchCook';
@@ -74,6 +75,7 @@ const DRAWS = {
   'voice-search': () => <Rowed><PhoneVoiceService /></Rowed>,
   'apple-watch': () => <Rowed><WatchService /></Rowed>,
   'cooking-lock-screen': () => <Rowed><CookLockService /></Rowed>,
+  'home-widget': () => <Rowed><HomeWidgetService /></Rowed>,
   'messages-cards': () => <Rowed><ShareCardsService /></Rowed>,
   'tv-screen': () => <Rowed><TvScreenService /></Rowed>,
   recalls: () => <Rowed><RecallAlertsService /></Rowed>,
@@ -450,7 +452,7 @@ function RecipeBooksSetting() {
 
 function RecipesFromWeb() {
   return (
-    <Titled icon="recipe" title={t('Recipes from a website')} hint={t('Nothing to turn on. Only when you paste an address under Recipes → "Import one", Life Is fetches that one page from that site, as a browser would; nothing about you or your recipes is sent. Reading a recipe off a photo happens on your own device and reaches nowhere.')} />
+    <Titled icon="recipe" title={t('Recipes from a website')} hint={t('Nothing to turn on. Only when you paste an address under Recipes → "Import one", or share a page to Life Is, Life Is fetches that one page from that site, as a browser would; nothing about you or your recipes is sent. Reading a recipe off a photo happens on your own device and reaches nowhere.')} />
   );
 }
 

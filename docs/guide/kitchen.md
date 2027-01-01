@@ -11,7 +11,8 @@ The **cooking** section is the week, the grocery list, recipes and the pantry. I
 Import a recipe these ways:
 
 - **Paste or type it.** Ingredients one to a line, steps one to a line.
-- **From a website.** Give the address and Life Is reads the recipe off the page. This reaches outside, so it is off until you turn it on.
+- **From a website.** Give the address and Life Is reads the recipe off the page. It asks that site for that one page, and only when you give it an address.
+- **Share a page from your phone.** In the phone app. See [Share a recipe to Life Is](#share-a-recipe-to-life-is).
 - **From a photo.** A card or a cookbook page is read on your own device. The photo goes nowhere.
 - **From handwriting.** The built-in reader can't make out handwriting. If you turn on the assistant in Settings with an AI model that can look at pictures, a handwritten card can be read too: choose **It's handwritten**. With a model on your own computer, the photo doesn't leave home. With a cloud AI, the photo is sent to it and nothing else is. Either way you check the copy against the card before it is saved.
 - **From an epub book** (only on a Life Is you host). Choose **Import a recipe**, then **From an epub book**, and pick a DRM-free epub cookbook. Life Is reads it on your own server with plain rules, no AI, and you choose which recipes to save. Pictures in the book are left out. It is off until a person in charge turns it on in Settings, under **Recipes from your books**. Kids and helpers can't bring a book in. Recipes from a book stay private to your household.
@@ -35,6 +36,17 @@ A recipe can say which pans and dishes it needs, from the things you keep. Plann
 **Send a card.** On Android, choose **More**, then **Send a card** on a recipe or on Groceries. It makes a picture in your theme, with the same thing in words, and your phone's share sheet asks which chat it goes to. On Groceries you can send the whole list or one line as "Can you grab this?". On the Week, **More** has **Dinner vote**: pick 2 to 4 meals, and people reply with a number. Calendar events have **Send a card** too, except ones marked **Just me**. A recipe from a book is never sent. On an iPhone, turn on **Messages cards** in Settings instead: those cards can be tapped.
 
 **Printing a recipe.** On a recipe, choose **More**, then **Print**. **Recipe page** is a letter page with the title, the picture, the ingredients in a column beside the steps, and the notes. **Recipe card** makes 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when the recipe runs long. **Print style** is Life Is look (the stripe, the mushroom, chocolate and gold), Plain chocolate or Plain black. The plain styles have no art, no stripe and no card frame, and the page is laid out the same. Your pick is kept on this device. Nothing leaves it.
+
+### Share a recipe to Life Is
+
+With the phone app, you can bring in a recipe from the page you are reading.
+
+1. On the recipe's page, in any browser, tap **Share**.
+2. Pick **Life Is**. If it is not there, look under **More**.
+3. On an Android phone, Life Is opens with the recipe. On an iPhone or iPad, open Life Is next. Apple does not let it open by itself.
+4. Check the recipe and tap **Save**.
+
+Nothing is kept until you save. The words come in as the site wrote them. You can share several and check them one after another.
 
 ## The cooking view
 

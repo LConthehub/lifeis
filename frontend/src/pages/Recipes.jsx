@@ -23,10 +23,11 @@ import { visibleAi } from '../components/useAi';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
-import { t, said } from '../lang.js';
+import { plural, t, said } from '../lang.js';
 import { rich } from '../components/Rich';
 import { SendCardButton } from '../components/SendCard';
 import { photoHandoff } from '../photoHandoff';
+import { publicAddress, recipeShared } from '../recipeShared';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { FullNote, NeedUnlock, PaidInline, RecipesLeftLine, accessChanged, useFeatureGate, useRecipeRoom } from '../components/PaidGate';
 import NoteText from '../components/NoteText';
@@ -69,6 +70,18 @@ export default function Recipes() {
     if (photoHandoff.has('recipe')) setModal('import');
     return photoHandoff.listen((kind) => { if (kind === 'recipe') setModal('import'); });
   }, []);
+  // A recipe shared from another app (device/sharedIn.js) opens "Import a recipe" with it filled in. It waits while another
+  // recipe is being written or looked over, so nothing unsaved is lost.
+  const [shared, setShared] = useState(null);
+  const busy = Boolean(modal) && modal !== 'import';
+  useEffect(() => {
+    const look = () => { if (!busy && recipeShared.has()) { setShared({ ...recipeShared.take(), at: Date.now() }); setModal('import'); } };
+    look();
+    return recipeShared.listen(look);
+  }, [busy]);
+  const closeImport = () => { setShared(null); setModal(null); recipeShared.next(); };
+  // With more shared recipes waiting, saving or closing one brings up the next.
+  const after = (to) => { if (recipeShared.waiting() === 0) { navigate(to); return; } closeImport(); load(); };
   const load = useCallback(() => {
     axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => {
       setRows(data);
@@ -132,7 +145,7 @@ export default function Recipes() {
         </ul>
       )}
       {shown === 'full' && (
-        <Modal title={t('Free recipes')} onClose={() => setModal(null)}><FullNote free={room.free} price={room.price} /></Modal>
+        <Modal title={t('Free recipes')} onClose={closeImport}><FullNote free={room.free} price={room.price} /></Modal>
       )}
       {shown === 'new' && (
         <Modal title={t('New recipe')} onClose={() => setModal(null)} wide>
@@ -140,14 +153,15 @@ export default function Recipes() {
         </Modal>
       )}
       {shown === 'import' && (
-        <Modal title={t('Import a recipe')} onClose={() => setModal(null)} wide>
-          <BringIn onDraft={(draft) => setModal({ draft })} onDone={(made) => (made.length === 1 ? navigate(`/recipes/${made[0].id}`) : (setModal(null), load()))} />
+        <Modal title={t('Import a recipe')} onClose={closeImport} wide>
+          <BringIn key={shared?.at ?? 0} shared={shared} onDraft={(draft) => { setShared(null); setModal({ draft }); }} onDone={(made) => (made.length === 1 ? after(`/recipes/${made[0].id}`) : (closeImport(), load()))} />
         </Modal>
       )}
       {modal?.draft && (
-        <Modal title={t('Look it over, then save')} onClose={() => setModal(null)} wide>
+        <Modal title={t('Look it over, then save')} onClose={closeImport} wide>
           <p className="mb-3 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{t('This is what was read. Nothing is saved until you press Save, so fix anything that came out wrong.')}</p>
-          <RecipeForm draft={modal.draft} onSaved={(r) => navigate(`/recipes/${r.id}`)} />
+          {recipeShared.waiting() > 0 && <p className="mb-3 text-sm text-gray-600 dark:text-life-100" data-shared-waiting>{plural(recipeShared.waiting(), '{n} more shared recipe comes up after this one.', '{n} more shared recipes come up after this one.')}</p>}
+          <RecipeForm draft={modal.draft} onSaved={(r) => after(`/recipes/${r.id}`)} />
         </Modal>
       )}
     </div>
@@ -159,8 +173,8 @@ const WAYS = [['web', t('From a website')], ['photo', t('From a photo or a book'
 const BOOK_WAY = ['book', t('From an epub book')];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
-function BringIn({ onDraft, onDone }) {
-  const [way, setWay] = useState(() => (photoHandoff.has('recipe') ? 'photo' : 'web'));
+function BringIn({ shared = null, onDraft, onDone }) {
+  const [way, setWay] = useState(() => (shared?.text ? 'text' : photoHandoff.has('recipe') && !shared ? 'photo' : 'web'));
   const [bookOn, setBookOn] = useState(false);
   const gate = useFeatureGate();
   useEffect(() => photoHandoff.listen((kind) => { if (kind === 'recipe') setWay('photo'); }), []);
@@ -173,9 +187,9 @@ function BringIn({ onDraft, onDone }) {
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
       </div>
-      {way === 'web' && <FromWeb onDraft={onDraft} />}
+      {way === 'web' && <FromWeb shared={shared?.url} onDraft={onDraft} />}
       {way === 'photo' && (gate.ended ? <PaidInline feature={t('Importing from a photo or a book page')} price={gate.price} /> : <FromPhoto onDraft={onDraft} />)}
-      {way === 'text' && <ImportForm onDone={onDone} />}
+      {way === 'text' && <ImportForm shared={shared?.text} onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
       {way === 'mealboard' && <MealBoardPaste onDone={() => onDone([])} />}
       {way === 'book' && bookOn && <RecipeBook onDone={() => onDone([])} />}
@@ -183,22 +197,25 @@ function BringIn({ onDraft, onDone }) {
   );
 }
 
-function FromWeb({ onDraft }) {
-  const [url, setUrl] = useState('');
+function FromWeb({ shared = '', onDraft }) {
+  const [url, setUrl] = useState(shared);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [about, setAbout] = useState(null);
   useEffect(() => { axios.get('/api/kitchen/recipes/from-web').then(({ data }) => setAbout(data)).catch(() => {}); }, []);
-  const submit = async (e) => {
-    e.preventDefault();
+  const read = async () => {
     setBusy(true); setError('');
     try { onDraft((await axios.post('/api/kitchen/recipes/from-web', { url })).data); } catch (err) { setError(errorMessage(err, t("Couldn't read that page"))); }
     setBusy(false);
   };
+  const submit = (e) => { e.preventDefault(); read(); };
+  // A page shared to Life Is is read at once: sharing it was the asking. An address at home waits for a tap (recipeShared.js).
+  const begun = useRef(false);
+  useEffect(() => { if (shared && !begun.current && publicAddress(shared)) { begun.current = true; read(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (about && !about.available) return <p className="text-sm text-gray-600 dark:text-life-100">{t('This copy of Life Is isn\'t set up to reach outside, so it can\'t fetch a page. Copy the recipe\'s text from the page and use "Paste the text".')}</p>;
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label={t("The recipe's web address")}><input required type="url" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
+      <Field label={t("The recipe's web address")}><input required type="url" inputMode="url" autoFocus={!shared} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
       {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {said(about.service.sends)}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? t('Reading the page…') : t('Read it')}</button></div>
@@ -318,8 +335,8 @@ function FromPhoto({ onDraft }) {
   );
 }
 
-function ImportForm({ onDone }) {
-  const [text, setText] = useState('');
+function ImportForm({ shared = '', onDone }) {
+  const [text, setText] = useState(shared);
   const [error, setError] = useState('');
   const [limit, setLimit] = useState(false);
   const submit = async (e) => {

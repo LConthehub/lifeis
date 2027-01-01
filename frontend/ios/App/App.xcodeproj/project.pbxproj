@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A77FE00100000000000000B1 /* LifeIsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B1 /* LifeIsWidget.swift */; };
+		A77FE00100000000000000B2 /* LifeIsSharedIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B2 /* LifeIsSharedIn.swift */; };
+		A77FE00100000000000000B3 /* HomeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B3 /* HomeWidget.swift */; };
+		A77FE00100000000000000B4 /* HomeWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B4 /* HomeWidgetView.swift */; };
+		A77FE00100000000000000A1 /* SharedIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B5 /* SharedIn.swift */; };
+		A77FE00100000000000000A2 /* SharedIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B5 /* SharedIn.swift */; };
+		A77FE00100000000000000B6 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B6 /* ShareViewController.swift */; };
+		A77FE00100000000000000B7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B7 /* PrivacyInfo.xcprivacy */; };
+		A77FE00100000000000000B0 /* ShareExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B0 /* ShareExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -87,6 +96,13 @@
 			remoteGlobalIDString = F66FE00400000000000000D1;
 			remoteInfo = CookingNow;
 		};
+		A77FE00300000000000000C1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A77FE00400000000000000D1;
+			remoteInfo = ShareExt;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -109,6 +125,7 @@
 			files = (
 				C33FE00100000000000000B9 /* MessagesExt.appex in Embed Foundation Extensions */,
 				F66FE00100000000000000B0 /* CookingNow.appex in Embed Foundation Extensions */,
+				A77FE00100000000000000B0 /* ShareExt.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -181,6 +198,17 @@
 		F66FE00200000000000000B4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F66FE00200000000000000B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A77FE00200000000000000B0 /* ShareExt.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExt.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A77FE00200000000000000B1 /* LifeIsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsWidget.swift; sourceTree = "<group>"; };
+		A77FE00200000000000000B2 /* LifeIsSharedIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsSharedIn.swift; sourceTree = "<group>"; };
+		A77FE00200000000000000B3 /* HomeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidget.swift; sourceTree = "<group>"; };
+		A77FE00200000000000000B4 /* HomeWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetView.swift; sourceTree = "<group>"; };
+		A77FE00200000000000000B5 /* SharedIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedIn.swift; sourceTree = "<group>"; };
+		A77FE00200000000000000B6 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		A77FE00200000000000000B7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A77FE00200000000000000B8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A77FE00200000000000000B9 /* ShareExt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExt.entitlements; sourceTree = "<group>"; };
+		A77FE00200000000000000BA /* CookingNow.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CookingNow.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -220,6 +248,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A77FE00600000000000000F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -233,6 +268,7 @@
 				C33FE00700000000000000A7 /* Messages */,
 				D44FE00700000000000000A7 /* WatchFace */,
 				F66FE00700000000000000A7 /* CookingNow */,
+				A77FE00700000000000000A7 /* ShareExt */,
 				F66FE00700000000000000A8 /* Shared */,
 				504EC3051FED79650016851F /* Products */,
 			);
@@ -246,6 +282,7 @@
 				C33FE00200000000000000B0 /* MessagesExt.appex */,
 				D44FE00200000000000000B0 /* WatchFace.appex */,
 				F66FE00200000000000000B0 /* CookingNow.appex */,
+				A77FE00200000000000000B0 /* ShareExt.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -264,6 +301,8 @@
 				A11FE0020000000000000006 /* LifeIsListen.swift */,
 				A11FE0020000000000000007 /* LifeIsReview.swift */,
 				C33FE00200000000000000B8 /* LifeIsShare.swift */,
+				A77FE00200000000000000B1 /* LifeIsWidget.swift */,
+				A77FE00200000000000000B2 /* LifeIsSharedIn.swift */,
 				C33FE00200000000000000B7 /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -324,10 +363,24 @@
 			isa = PBXGroup;
 			children = (
 				F66FE00200000000000000B3 /* CookingNow.swift */,
+				A77FE00200000000000000B3 /* HomeWidget.swift */,
+				A77FE00200000000000000B4 /* HomeWidgetView.swift */,
+				A77FE00200000000000000BA /* CookingNow.entitlements */,
 				F66FE00200000000000000B4 /* Info.plist */,
 				F66FE00200000000000000B5 /* PrivacyInfo.xcprivacy */,
 			);
 			path = CookingNow;
+			sourceTree = "<group>";
+		};
+		A77FE00700000000000000A7 /* ShareExt */ = {
+			isa = PBXGroup;
+			children = (
+				A77FE00200000000000000B6 /* ShareViewController.swift */,
+				A77FE00200000000000000B8 /* Info.plist */,
+				A77FE00200000000000000B7 /* PrivacyInfo.xcprivacy */,
+				A77FE00200000000000000B9 /* ShareExt.entitlements */,
+			);
+			path = ShareExt;
 			sourceTree = "<group>";
 		};
 		F66FE00700000000000000A8 /* Shared */ = {
@@ -335,6 +388,7 @@
 			children = (
 				F66FE00200000000000000B1 /* CookGlance.swift */,
 				F66FE00200000000000000C1 /* Look.swift */,
+				A77FE00200000000000000B5 /* SharedIn.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -358,6 +412,7 @@
 				B22FE00800000000000000A8 /* PBXTargetDependency */,
 				C33FE00800000000000000A8 /* PBXTargetDependency */,
 				F66FE00800000000000000A8 /* PBXTargetDependency */,
+				A77FE00800000000000000A8 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -437,6 +492,23 @@
 			productReference = F66FE00200000000000000B0 /* CookingNow.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A77FE00400000000000000D1 /* ShareExt */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A77FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "ShareExt" */;
+			buildPhases = (
+				A77FE00600000000000000F1 /* Sources */,
+				A77FE00600000000000000F2 /* Frameworks */,
+				A77FE00600000000000000F3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShareExt;
+			productName = ShareExt;
+			productReference = A77FE00200000000000000B0 /* ShareExt.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -467,6 +539,10 @@
 						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
+					A77FE00400000000000000D1 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
@@ -490,6 +566,7 @@
 				C33FE00400000000000000D1 /* MessagesExt */,
 				D44FE00400000000000000D1 /* WatchFace */,
 				F66FE00400000000000000D1 /* CookingNow */,
+				A77FE00400000000000000D1 /* ShareExt */,
 			);
 		};
 /* End PBXProject section */
@@ -544,6 +621,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A77FE00600000000000000F3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A77FE00100000000000000B7 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -558,6 +643,9 @@
 				A11FE0010000000000000003 /* LifeIsPrint.swift in Sources */,
 				A11FE0010000000000000005 /* LifeIsWatch.swift in Sources */,
 				F66FE00100000000000000B2 /* LifeIsCooking.swift in Sources */,
+				A77FE00100000000000000B1 /* LifeIsWidget.swift in Sources */,
+				A77FE00100000000000000B2 /* LifeIsSharedIn.swift in Sources */,
+				A77FE00100000000000000A1 /* SharedIn.swift in Sources */,
 				F66FE00100000000000000A1 /* CookGlance.swift in Sources */,
 				F66FE00100000000000000C1 /* Look.swift in Sources */,
 				A11FE0010000000000000006 /* LifeIsListen.swift in Sources */,
@@ -607,8 +695,19 @@
 			buildActionMask = 2147483647;
 			files = (
 				F66FE00100000000000000B3 /* CookingNow.swift in Sources */,
+				A77FE00100000000000000B3 /* HomeWidget.swift in Sources */,
+				A77FE00100000000000000B4 /* HomeWidgetView.swift in Sources */,
 				F66FE00100000000000000A4 /* CookGlance.swift in Sources */,
 				F66FE00100000000000000C4 /* Look.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A77FE00600000000000000F1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A77FE00100000000000000B6 /* ShareViewController.swift in Sources */,
+				A77FE00100000000000000A2 /* SharedIn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -634,6 +733,11 @@
 			isa = PBXTargetDependency;
 			target = F66FE00400000000000000D1 /* CookingNow */;
 			targetProxy = F66FE00300000000000000C1 /* PBXContainerItemProxy */;
+		};
+		A77FE00800000000000000A8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A77FE00400000000000000D1 /* ShareExt */;
+			targetProxy = A77FE00300000000000000C1 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -978,6 +1082,7 @@
 		F66FE00A000000000000001A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CookingNow/CookingNow.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
@@ -1001,9 +1106,37 @@
 			};
 			name = Debug;
 		};
+		A77FE00A000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExt/ShareExt.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShareExt/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		F66FE00A000000000000001B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CookingNow/CookingNow.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
@@ -1018,6 +1151,32 @@
 				);
 				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.cooking;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A77FE00A000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExt/ShareExt.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShareExt/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1079,6 +1238,15 @@
 			buildConfigurations = (
 				F66FE00A000000000000001A /* Debug */,
 				F66FE00A000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A77FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "ShareExt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A77FE00A000000000000001A /* Debug */,
+				A77FE00A000000000000001B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

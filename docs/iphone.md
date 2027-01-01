@@ -25,6 +25,9 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
 - `frontend/ios/App/CookingNow/`: how cooking looks on the Lock Screen and in the watch's Smart Stack (a Live Activity),
   target `CookingNow` (WidgetKit, iOS 16.2 and up), bundle id `living.lifeis.app.cooking`, embedded in the iPhone app.
   `App/LifeIsCooking.swift` starts and ends it. See "Cooking that stays" below.
+- `frontend/ios/App/CookingNow/HomeWidget.swift` and `HomeWidgetView.swift`: the Home Screen widget, in the same target.
+- `frontend/ios/App/ShareExt/`: Life Is in the Share list, target `ShareExt` (iOS 15 and up), bundle id
+  `living.lifeis.app.share`, embedded in the iPhone app. See "The Home Screen widget and the Share button" below.
 - `frontend/ios/App/Shared/CookGlance.swift`: the few words about cooking that may show outside cooking mode. Built into
   the iPhone app, `CookingNow`, the watch app and `WatchFace`.
 - `frontend/ios/App/WatchFace/`: the one Life Is watch face piece, target `WatchFace` (WidgetKit), bundle id
@@ -324,6 +327,37 @@ cloud check; not tried on a real watch. The page side is checked by `watch-home.
 - **To check on a real watch:** the four boxes fit on the smallest and largest watch; Back from each page; a trip in
   airplane mode keeps its count after closing the app; a dinner started with the phone locked; a watch timer taps the
   wrist; "Add or find" and Find by dictation; the face piece in each state and what a tap opens.
+
+## The Home Screen widget and the Share button (built Jan 1, 2027)
+
+Built and used in the Simulator by `.github/workflows/iphone-look.yml`. Not tried on a real iPhone or iPad.
+
+**The widget.** Small, medium and large, all from `CookingNow`, which is now a bundle of two: cooking on the Lock Screen and this.
+
+- The locked database can't be read by a widget. While the switch in Settings is on, `homeWidget.js` hands over a small
+  plain copy and `App/LifeIsWidget.swift` keeps it in the App Group `group.living.lifeis.app` (shared defaults, key
+  `homeWidget`). After a restart the phone keeps that locked until it is first unlocked, so the widget looks again every
+  20 minutes while it can't read one.
+- There is no Lock Screen size. Apple also covers the words while the iPhone is locked, in Today View and StandBy
+  (`privacySensitive`).
+- It holds seven days of dinners, so the dinner changes at midnight by itself. Everything else changes when Life Is is
+  open on that phone. An older copy says what day it is from.
+- A tap on dinner opens the Week, and a tap on groceries opens Groceries. Nothing can be checked off on it.
+
+**Share.** `ShareExt` takes one web address or text, writes it to the App Group and says it is saved. Life Is opens
+"Import a recipe" with it the next time it opens.
+
+- It does not open Life Is by itself. Apple gives a Share part no supported way to open its own app. If the person
+  already allowed notifications, a notice shows, and a tap on it opens the recipe.
+- Up to 20 wait, for up to a week. Each is deleted when Life Is takes it.
+
+**Signing.** TestFlight needs one new App ID, `living.lifeis.app.share`, with App Groups. `living.lifeis.app.cooking` now
+needs App Groups too. The upload job should do both by itself, as it did for the others. If it refuses, tick App Groups and
+`group.living.lifeis.app` on both by hand at developer.apple.com, under Identifiers.
+
+**To check on a real iPhone and iPad:** Life Is shows in Safari's and Firefox's Share list; the recipe comes up after Life
+Is opens; the notice opens it; the widget shows dinner and groceries in the phone's light and dark; it covers itself while
+locked; it comes back by itself after a restart and an unlock; turning the switch off or signing out empties it.
 
 ## Apple Watch (sized Dec 15, 2026; the cooking remote was built Dec 18, the rest is not)
 

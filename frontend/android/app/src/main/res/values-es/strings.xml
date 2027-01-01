@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Only the widget's words: what Android shows before Life Is has said which language the app is in. -->
+<resources>
+    <string name="widget_name">Cena y compras</string>
+    <string name="widget_about">La cena de hoy y lo que falta comprar.</string>
+    <string name="widget_off">Toca para activar este widget en Ajustes.</string>
+    <string name="widget_sample_dinner_word">Cena</string>
+    <string name="widget_sample_dinner">Pollo con arroz</string>
+    <string name="widget_sample_buy_word">Compras</string>
+    <string name="widget_sample_count">3 por comprar</string>
+    <string name="widget_sample_line">Suero de leche</string>
+</resources>

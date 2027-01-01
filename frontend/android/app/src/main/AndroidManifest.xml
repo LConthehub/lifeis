@@ -48,6 +48,13 @@
                 <data android:scheme="@string/custom_url_scheme" android:host="do" />
             </intent-filter>
 
+            <!-- "Share, then Life Is" on a recipe page: its address, or a recipe's words (LifeIsSharedIn.java). It opens as a draft. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
             <!-- What long-pressing the icon offers (res/xml/shortcuts.xml). -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
@@ -55,6 +62,16 @@
 
         <!-- The cooking card (CookCard.java): a timer on it ended, or it was swiped away. Only this app and Android can reach it. -->
         <receiver android:name=".CookCard$Heard" android:exported="false" />
+
+        <!-- The Home Screen widget (HomeWidget.java). Only this app and Android can reach it. -->
+        <receiver android:name=".HomeWidget" android:exported="false" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

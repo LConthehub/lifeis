@@ -123,6 +123,7 @@ import { clearWatchHome, startWatchHome } from './device/watchHome';
 import { clearSentCard } from './sentCard';
 import { WATCH_CHANGED, clearOldCooking, watchOn } from './device/watchCook';
 import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
+import { clearHomeWidget, startHomeWidget } from './device/homeWidget';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
@@ -405,6 +406,8 @@ export default function App() {
   // The watch and the Lock Screen too, also a timer still running there: a session that ran out while the app was closed never got to
   // empty them, and on a phone that keeps its own data Hide now signs nobody out.
   useEffect(() => { if (signedOutScreen || cover) clearWatchHome(); }, [signedOutScreen, cover]);
+  // And the copy for the Home Screen widget (homeWidget.js).
+  useEffect(() => { if (signedOutScreen || cover) clearHomeWidget(); }, [signedOutScreen, cover]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 
@@ -456,6 +459,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   useEffect(clearOldCooking, []);
   // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
   useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
+  // The Home Screen widget (the phone apps only, and only when the person turned it on). Stopping deletes its copy.
+  useEffect(() => startHomeWidget(), [user.id]);
   // The TV screen: only an adult, only after they paired a TV and turned it on in Settings (tvScreen.js). Nothing happens otherwise.
   useEffect(() => (watchKind === 'adult' ? startTvSender() : undefined), [user.id, watchKind]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

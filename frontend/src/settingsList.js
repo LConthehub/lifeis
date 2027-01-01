@@ -12,6 +12,7 @@ import { inApp, linkedServer, onDevice } from './where';
 import { language, t } from './lang.js';
 import { phoneVoiceOffered } from './device/phoneVoice';
 import { shareCardsOffered } from './device/shareCards';
+import { homeWidgetOffered } from './device/homeWidget';
 import { lockCould, watchCould } from './device/watchCook';
 
 const server = () => !onDevice();
@@ -53,7 +54,7 @@ export const GROUPS = [
   {
     id: 'connections', label: t('Connections'), icon: 'link', jump: false,
     hint: t('Each one is off until you turn it on, and says what it sends.'),
-    how: [t('Life Is keeps what you write on this computer and works without any of these. Any of them can be turned off again.'), t("The one other time Life Is reaches out is when you paste a recipe's web address: it fetches that one page.")],
+    how: [t('Life Is keeps what you write on this computer and works without any of these. Any of them can be turned off again.'), t("The one other time Life Is reaches out is when you give it a recipe's web page, pasted or shared: it fetches that one page.")],
     sections: [
       { id: 'what-sends', title: t('What this app sends'), words: 'sends privacy outside connections network internet check what leaves list every sentence switch', es: 'envía privacidad conexiones internet red revisar qué sale' },
       // Open-Meteo's free service is for non-commercial use, so weather is offered only on a Life Is the person hosts (like TMDB below).
@@ -63,6 +64,8 @@ export const GROUPS = [
       { id: 'voice-search', title: t('Voice search'), words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, es: 'voz micrófono hablar dictado buscar google' },
       { id: 'apple-watch', title: t('Apple Watch'), words: 'apple watch wrist grocery list meals steps next cooking remote iphone', when: watchCould, es: 'reloj apple muñeca lista compras cocinar iphone' },
       { id: 'cooking-lock-screen', title: t('Cooking on the Lock Screen'), words: 'live activity lock screen dynamic island smart stack live update notification cooking step timer iphone android', when: lockCould, es: 'pantalla bloqueada bloqueo cocinar paso temporizador notificación iphone android' },
+      // The phone apps only: a plain copy of this week's dinners and the grocery list, for the widget on the Home Screen.
+      { id: 'home-widget', title: t('Home Screen widget'), words: 'widget widgets home screen dinner tonight groceries list shopping glance iphone ipad android', when: homeWidgetOffered, es: 'widget pantalla de inicio cena compras lista iphone ipad android' },
       // The iPhone app only: a plain copy of lists, meals, events and recipes for the Messages app, kept on the phone.
       { id: 'messages-cards', title: t('Messages cards'), words: 'messages imessage cards share send list recipe event dinner vote chat text iphone', when: shareCardsOffered, es: 'mensajes tarjetas compartir enviar lista receta evento cena votar' },
       { id: 'recalls', title: t('Recall alerts'), words: 'car vehicle recall nhtsa safety make model year vin', es: 'carro auto vehículo retiro seguridad marca modelo año' },

@@ -1,0 +1,94 @@
+name: iPhone widget and Share
+
+# What this does: on one of GitHub's Macs, draws the Home Screen widget in every theme and size, and uses the real app in the
+# iPhone Simulator: shares made-up recipes from Safari, puts the widget on the Home Screen, turns it on and taps it
+# (scripts/iphone-look.sh). The pictures are under the run's Artifacts for 7 days. It uses no key, secret or Apple account, and
+# puts nothing live.
+#
+# When it runs: by hand, and on a push that changes the widget, the share piece or this check.
+#
+# Cost: free on a public repository with the "xcode-27" label. Never change it to "xcode-27-xlarge" (billed).
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "frontend/ios/App/CookingNow/**"
+      - "frontend/ios/App/ShareExt/**"
+      - "frontend/ios/App/Look/**"
+      - "frontend/ios/App/Shared/SharedIn.swift"
+      - "frontend/ios/App/App/LifeIsSharedIn.swift"
+      - "frontend/ios/App/App/LifeIsWidget.swift"
+      - "scripts/iphone-look.sh"
+      - ".github/workflows/iphone-look.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sheet:
+    # After the other one, not beside it: GitHub's free Macs are few, and two at once can leave both waiting.
+    needs: use
+    if: always()
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw the widget in every theme
+        run: bash scripts/iphone-look.sh sheet pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-widget
+          path: pictures
+          retention-days: 7
+          if-no-files-found: ignore
+
+  use:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: frontend
+      - name: Build the phone pages and copy them in
+        working-directory: frontend
+        run: npm run ios
+      - name: Reuse downloaded Swift packages
+        uses: actions/cache/restore@v4
+        with:
+          path: frontend/ios/App/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+      - name: Use it in the Simulator
+        run: |
+          set -o pipefail
+          bash scripts/iphone-look.sh use pictures 2>&1 | tee said.txt
+      # Readable on the run page without signing in.
+      - name: Say what happened
+        if: always()
+        run: |
+          [ -f said.txt ] || exit 0
+          grep -E "error:" said.txt | head -5 | cut -c1-900 | sed -e 's/%/%25/g' | while IFS= read -r line; do echo "::error title=iPhone look::$line"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-look
+          path: pictures
+          retention-days: 7
+          if-no-files-found: ignore

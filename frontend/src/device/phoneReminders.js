@@ -10,7 +10,9 @@
  * Every notification this phone shows is made in this file, and every one takes its words from phoneWords.js, which
  * says only how many things are due unless the person chose "Say what each thing is" (settings.say.phone, off by
  * default). The ones made here: the morning (this one and seven ahead), prep steps, routine times and cooking
- * timers. The one other notice is the cooking card on an Android Lock Screen (cookCard.js), which has its own switch. The Android channel is the plugin's own, named "Default".
+ * timers. Two others: the cooking card on an Android Lock Screen (cookCard.js), which has its own switch, and on an
+ * iPhone "a recipe is waiting" after sharing a page to Life Is (ios/App/ShareExt), shown only if notices are already
+ * allowed. The Android channel is the plugin's own, named "Default".
  *
  * Every one but a cooking timer carries one button, "Later" (action type LATER_TYPE): pressing it, on the lock screen or
  * on a paired watch, shows the same words again an hour on. The button briefly opens the app (the "foreground" option),
