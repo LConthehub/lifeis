@@ -75,4 +75,11 @@ export default {
   'Put in or take out': 'Guardar o sacar',
   'Food or supply': 'Comida o suministro',
   'e.g. paper towels': 'p. ej. papel de cocina',
+  'Supplies': 'Suministros',
+  'Pantry or supplies': 'Despensa o suministros',
+  "That isn't kept anywhere.": 'Eso no está guardado en ningún lado.',
+  'Find by name': 'Buscar por nombre',
+  'Find by name, here or anywhere': 'Buscar por nombre, aquí o en cualquier lado',
+  'Nothing is kept here yet. Put something in first, or find it by name above.': 'Aún no hay nada guardado aquí. Primero guarda algo, o búscalo por nombre arriba.',
+  'Kept somewhere else': 'Guardado en otro lugar',
 };

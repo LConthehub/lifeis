@@ -662,7 +662,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     })],
     // Putting something in a place: it goes in the pantry and is kept at that place.
     ['POST', /^\/api\/kitchen\/pantry\/put-in$/, async (c) => ({
-      json: await c.kitchen.putIn({ name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'), place_id: read.maybeWhole(c.body, 'place_id') }),
+      json: await c.kitchen.putIn({ name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'), place_id: read.maybeWhole(c.body, 'place_id'), said: read.maybeText(c.body, 'said') }),
     })],
     // A store receipt's lines: which are food, which are put away already, and where the pantry keeps each.
     ['POST', /^\/api\/kitchen\/pantry\/receipt-look$/, async (c) => ({

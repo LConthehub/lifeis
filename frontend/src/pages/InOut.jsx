@@ -27,6 +27,7 @@ export default function InOut() {
   const [supplies, setSupplies] = useState([]);
   const [spot, setSpot] = useState(() => kept(id));
   const [making, setMaking] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [log, setLog] = useState([]);
   const [problem, setProblem] = useState('');
   const counter = useRef(0);
@@ -127,7 +128,7 @@ export default function InOut() {
         ))}
       </div>
 
-      {mode && (
+      {mode && !(mode === 'in' && receiptOpen) && (
         <section className="space-y-2" aria-label={t('Which spot')}>
           <p className="text-sm text-gray-600 dark:text-life-100">{mode === 'in' ? t('Where in {place}? You can skip this.', { place: place.name }) : t('Only from one spot? You can skip this.')}</p>
           <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('Spots in {place}', { place: place.name })}>
@@ -149,8 +150,8 @@ export default function InOut() {
       )}
 
       {problem && <p className="text-sm text-red-600" role="alert">{problem}</p>}
-      {mode === 'in' && <PutIn target={targetName} onPut={putIn} fail={fail} place={target} reload={load} places={places} onPlaces={setPlaces} onReceipt={(r) => note({ receipt: r })} />}
-      {mode === 'out' && <TakeOut rows={batches} things={counted} place={place} places={places} onTake={takeOut} onTakeThing={takeThing} fail={fail} />}
+      {mode === 'in' && <PutIn target={targetName} herePath={targetPlace?.path || ''} spots={spots.map((p) => ({ id: p.id, label: spotName(place, p) }))} onReceiptOpen={setReceiptOpen} onPut={putIn} fail={fail} place={target} reload={load} places={places} onPlaces={setPlaces} onReceipt={(r) => note({ receipt: r })} />}
+      {mode === 'out' && <TakeOut rows={batches} things={counted} food={food} place={place} places={places} onTake={takeOut} onTakeThing={takeThing} fail={fail} />}
 
       {log.length > 0 && (
         <ul className="space-y-1 rounded-lg bg-life-100 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" aria-live="polite" data-in-out-log>
@@ -212,8 +213,9 @@ function LogLine({ line, onPut }) {
 }
 
 /** Type a food and how much, or scan its barcode. */
-function PutIn({ target, onPut, fail, place, reload, places, onPlaces, onReceipt }) {
-  const [receipt, setReceipt] = useState(false);
+function PutIn({ target, herePath, spots, onPut, fail, place, reload, places, onPlaces, onReceipt, onReceiptOpen }) {
+  const [receipt, setReceiptNow] = useState(false);
+  const setReceipt = (open) => { setReceiptNow(open); onReceiptOpen(open); };
   const [supply, setSupply] = useState(false);     // typed in as something that is not food
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -263,7 +265,7 @@ function PutIn({ target, onPut, fail, place, reload, places, onPlaces, onReceipt
         </div>
         <button type="submit" disabled={!name.trim()} className={`${buttonClass} min-h-[52px] w-full`}>{t('Put it in {place}', { place: target })}</button>
       </form>}
-      {receipt && <ReceiptIn here={place} hereName={target} places={places} onPlaces={onPlaces} reload={reload} onClose={() => setReceipt(false)} onDone={(r) => { setReceipt(false); onReceipt(r); }} />}
+      {receipt && <ReceiptIn here={place} hereName={target} herePath={herePath} spots={spots} places={places} onPlaces={onPlaces} reload={reload} onClose={() => setReceipt(false)} onDone={(r) => { setReceipt(false); onReceipt(r); }} />}
       {receipt ? null : unknown ? (
         <form onSubmit={(e) => { e.preventDefault(); scanned(unknown, scanName.trim()); }} className={`${cardClass} space-y-2`} data-name-scanned>
           <p className="text-sm text-gray-800 dark:text-life-50">{t('New barcode {code}. Say what it is, and Life Is will remember it.', { code: unknown })}</p>
@@ -290,7 +292,8 @@ function PutIn({ target, onPut, fail, place, reload, places, onPlaces, onReceipt
 }
 
 /** Everything kept here with its spot; tap one to take all of it or some. Scanning a barcode takes one. */
-function TakeOut({ rows, things, place, places, onTake, onTakeThing, fail }) {
+function TakeOut({ rows, things, food, place, places, onTake, onTakeThing, fail }) {
+  const [otherThings, setOtherThings] = useState([]);
   const [open, setOpen] = useState(null);
   const [some, setSome] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -299,6 +302,19 @@ function TakeOut({ rows, things, place, places, onTake, onTakeThing, fail }) {
   const word = find.trim().toLowerCase();
   const everything = [...rows, ...things];
   const shown = everything.filter((row) => !word || (row.item || row.thing).name.toLowerCase().includes(word));
+  // Found by name, wherever it is kept, including food and supplies with no place.
+  const hereKeys = new Set(rows.map(({ item, batch }) => `${item.id}-${batch.id}`));
+  const hereThings = new Set(things.map(({ thing }) => thing.id));
+  const typed = word.length >= 2;
+  useEffect(() => {
+    if (!typed) { setOtherThings([]); return undefined; }
+    const later = setTimeout(() => axios.get('/api/things/items', { params: { q: word } }).then(({ data }) => setOtherThings(data)).catch(() => setOtherThings([])), 250);
+    return () => clearTimeout(later);
+  }, [typed, word]);
+  const elsewhere = typed ? [
+    ...food.flatMap((item) => (item.batches || []).filter((b) => b.quantity !== 0 && !hereKeys.has(`${item.id}-${b.id}`)).map((batch) => ({ item, batch }))).filter(({ item }) => item.name.toLowerCase().includes(word)),
+    ...otherThings.filter((one) => one.quantity !== 0 && !hereThings.has(one.id)).map((thing) => ({ thing })),
+  ] : [];
 
   const scanned = async (raw) => {
     const code = String(raw).trim();
@@ -307,49 +323,54 @@ function TakeOut({ rows, things, place, places, onTake, onTakeThing, fail }) {
     last.current = { code, at: now };
     try {
       const { data } = await axios.get('/api/kitchen/pantry/scan', { params: { code } });
-      const hit = data.ingredient && rows.find(({ item }) => item.ingredient_id === data.ingredient.id);
-      if (!hit) { fail(null, data.ingredient ? t("That isn't kept here.") : t("That barcode isn't one Life Is knows yet.")); return; }
+      const there = (list) => list.find(({ item }) => item.ingredient_id === data.ingredient?.id && item.id !== undefined);
+      const anywhere = food.flatMap((item) => (item.batches || []).filter((b) => b.quantity !== 0).map((batch) => ({ item, batch })));
+      const hit = data.ingredient && (there(rows) || there(anywhere));
+      if (!hit) { fail(null, data.ingredient ? t("That isn't kept anywhere.") : t("That barcode isn't one Life Is knows yet.")); return; }
       await onTake(hit, hit.batch.quantity !== null && hit.batch.quantity > 1 ? 1 : null);
     } catch (err) { fail(err, t("That scan didn't work. Try again.")); }
   };
-  const eachPlace = (p) => spotName(place, places.find((x) => x.id === p) || place);
+  const eachPlace = (p, isThing = false) => (p === null ? (isThing ? t('Supplies') : t('Pantry')) : spotName(place, places.find((x) => x.id === p) || place));
+
+  const line = (row) => {
+    const { item, batch, thing } = row;
+    const name = (item || thing).name;
+    const key = thing ? `t${thing.id}` : `${item.id}-${batch.id}`;
+    const isOpen = open === key;
+    const have = thing ? thing.quantity : batch.quantity;
+    const many = have !== null && have > 1;
+    const take = thing ? onTakeThing : onTake;
+    return (
+      <li key={key}>
+        <button type="button" aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? null : key); setSome(''); }} className="flex min-h-[56px] w-full items-center gap-2 py-1 text-left text-life-800 dark:text-life-50">
+          <span className="flex-1">{name}<span className="block text-xs text-gray-500 dark:text-life-300">{thing ? `${t('Supply')} · ` : ''}{eachPlace(thing ? thing.place_id : batch.place_id, Boolean(thing))}</span></span>
+          <span className="text-sm text-gray-600 dark:text-life-100">{thing ? thing.amount : batch.amount}</span>
+        </button>
+        {isOpen && (
+          <div className="flex flex-wrap items-center gap-2 pb-3">
+            <button type="button" onClick={() => { setOpen(null); take(row, null); }} className={`${buttonClass} min-h-[48px]`}>{many ? t('Take all') : t('Take it out')}</button>
+            {many && (
+              <form onSubmit={(e) => { e.preventDefault(); const n = Number(some); if (n > 0) { setOpen(null); take(row, n); } }} className="flex items-center gap-1.5">
+                <input type="number" min="0" step="any" inputMode="decimal" value={some} onChange={(e) => setSome(e.target.value)} aria-label={t('How much to take')} placeholder={t('How much')} className={`${inputClass} min-h-[48px] w-28`} />
+                <button type="submit" disabled={!(Number(some) > 0)} className={`${quietButtonClass} min-h-[48px]`}>{t('Take some')}</button>
+              </form>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
     <section className="space-y-3" data-take-out>
-      {everything.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-100">{t('No food is kept here yet. Put something in first.')}</p> : (
+      <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={t('Find by name')} placeholder={t('Find by name, here or anywhere')} className={`${inputClass} min-h-[44px]`} />
+      {everything.length === 0 && word.length < 2 && <p className="text-sm text-gray-600 dark:text-life-100">{t('Nothing is kept here yet. Put something in first, or find it by name above.')}</p>}
+      {shown.length > 0 && <ul className="divide-y divide-life-100 dark:divide-life-700">{shown.map(line)}</ul>}
+      {word.length >= 2 && shown.length === 0 && elsewhere.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">{t('Nothing matches that.')}</p>}
+      {elsewhere.length > 0 && (
         <>
-          {everything.length > 8 && <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={t('Find in the {place}', { place: place.name.toLowerCase() })} placeholder={t('Find in the {place}', { place: place.name.toLowerCase() })} className={`${inputClass} min-h-[44px]`} />}
-          <ul className="divide-y divide-life-100 dark:divide-life-700">
-            {shown.map((row) => {
-              const { item, batch, thing } = row;
-              const name = (item || thing).name;
-              const key = thing ? `t${thing.id}` : `${item.id}-${batch.id}`;
-              const isOpen = open === key;
-              const have = thing ? thing.quantity : batch.quantity;
-              const many = have !== null && have > 1;
-              const take = thing ? onTakeThing : onTake;
-              return (
-                <li key={key}>
-                  <button type="button" aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? null : key); setSome(''); }} className="flex min-h-[56px] w-full items-center gap-2 py-1 text-left text-life-800 dark:text-life-50">
-                    <span className="flex-1">{name}<span className="block text-xs text-gray-500 dark:text-life-300">{thing ? `${t('Supply')} · ` : ''}{eachPlace(thing ? thing.place_id : batch.place_id)}</span></span>
-                    <span className="text-sm text-gray-600 dark:text-life-100">{thing ? thing.amount : batch.amount}</span>
-                  </button>
-                  {isOpen && (
-                    <div className="flex flex-wrap items-center gap-2 pb-3">
-                      <button type="button" onClick={() => { setOpen(null); take(row, null); }} className={`${buttonClass} min-h-[48px]`}>{many ? t('Take all') : t('Take it out')}</button>
-                      {many && (
-                        <form onSubmit={(e) => { e.preventDefault(); const n = Number(some); if (n > 0) { setOpen(null); take(row, n); } }} className="flex items-center gap-1.5">
-                          <input type="number" min="0" step="any" inputMode="decimal" value={some} onChange={(e) => setSome(e.target.value)} aria-label={t('How much to take')} placeholder={t('How much')} className={`${inputClass} min-h-[48px] w-28`} />
-                          <button type="submit" disabled={!(Number(some) > 0)} className={`${quietButtonClass} min-h-[48px]`}>{t('Take some')}</button>
-                        </form>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {shown.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">{t('Nothing here matches that.')}</p>}
+          <h2 className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Kept somewhere else')}</h2>
+          <ul className="divide-y divide-life-100 dark:divide-life-700" data-elsewhere>{elsewhere.map(line)}</ul>
         </>
       )}
       {scanning ? (
@@ -357,7 +378,7 @@ function TakeOut({ rows, things, place, places, onTake, onTakeThing, fail }) {
           <Scanner continuous onCode={scanned} label={t('Point the camera at the barcode on what you took')} />
           <button type="button" onClick={() => setScanning(false)} className={`${quietButtonClass} min-h-[44px]`}>{t('Done')}</button>
         </div>
-      ) : rows.length > 0 && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[52px] w-full`}><Icon of="scan" /> {t('Scan what you took')}</button>}
+      ) : <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[52px] w-full`}><Icon of="scan" /> {t('Scan what you took')}</button>}
     </section>
   );
 }

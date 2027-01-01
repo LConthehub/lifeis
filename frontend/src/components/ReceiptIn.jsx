@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import Modal, { buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from './ui';
-import PlacePicker from './PlacePicker';
+import PlacePicker, { lately, remember } from './PlacePicker';
 import { plural, t } from '../lang.js';
 
 const labelOf = (places, id) => places.find((p) => p.id === id)?.path ?? '';
@@ -13,7 +13,7 @@ const labelOf = (places, id) => places.find((p) => p.id === id)?.path ?? '';
  * kept last time; food already put away from the grocery list or a recent trip starts skipped; a line that can't be read is
  * shown to be fixed or skipped. Tap lines, then send them all to one place together. Nothing is saved until "Put these in".
  */
-export default function ReceiptIn({ here, hereName, places, onPlaces, onClose, onDone, reload }) {
+export default function ReceiptIn({ here, hereName, herePath, spots, places, onPlaces, onClose, onDone, reload }) {
   const [step, setStep] = useState('start');          // start, reading, review, saving
   const [words, setWords] = useState('');
   const [pasting, setPasting] = useState(false);
@@ -34,7 +34,9 @@ export default function ReceiptIn({ here, hereName, places, onPlaces, onClose, o
     setRows(seen.lines.map((l) => ({
       ...l, selected: false,
       dest: l.already || l.kind === 'unreadable' ? { type: 'skip', why: l.already ? t('Already put away') : t("Couldn't read this line") }
-        : l.place_id !== null && places.some((p) => p.id === l.place_id) ? { type: 'place', id: l.place_id } : { type: 'none' },
+        : l.place_id !== null && places.some((p) => p.id === l.place_id) ? { type: 'place', id: l.place_id }
+          // Not kept anywhere yet: cold food scanned from a fridge or freezer starts there.
+          : l.cold === 'fridge' && /fridge|refrigerator/i.test(herePath) || l.cold === 'freezer' && /freezer/i.test(herePath) ? { type: 'place', id: here } : { type: 'none' },
     })));
     setStep('review');
   };
@@ -59,10 +61,17 @@ export default function ReceiptIn({ here, hereName, places, onPlaces, onClose, o
   };
 
   const change = (index, patch) => setRows((all) => all.map((r) => (r.index === index ? { ...r, ...patch } : r)));
-  const send = (dest) => { setRows((all) => all.map((r) => (r.selected ? { ...r, dest, selected: false } : r))); setChoosing(false); setPicked(null); };
+  const send = (dest) => { if (dest.type === 'place') remember(dest.id); setRows((all) => all.map((r) => (r.selected ? { ...r, dest, selected: false } : r))); setChoosing(false); setPicked(null); };
   const selected = rows.filter((r) => r.selected);
+  // This place's shelves, then the places used lately (read fresh each time, so one just used shows).
+  const shelves = useMemo(() => {
+    const seen = new Set([here, ...spots.map((s) => s.id)]);
+    const own = spots.filter((s) => s.id !== here);
+    const recent = lately().filter((id) => !seen.has(id) && places.some((p) => p.id === id)).map((id) => ({ id, label: labelOf(places, id) }));
+    return [...own, ...recent];
+  }, [spots, places, here, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const going = rows.filter((r) => r.dest.type !== 'skip');
-  const destWords = (r) => (r.dest.type === 'place' ? labelOf(places, r.dest.id) : r.dest.type === 'none' ? t('No place') : t('Skipped: {why}', { why: r.dest.why || t('left out') }));
+  const destWords = (r) => (r.dest.type === 'place' ? labelOf(places, r.dest.id) : r.dest.type === 'none' ? (r.kind === 'not_food' ? t('Supplies') : t('Pantry')) : t('Skipped: {why}', { why: r.dest.why || t('left out') }));
 
   const save = async () => {
     setStep('saving'); setError('');
@@ -74,7 +83,7 @@ export default function ReceiptIn({ here, hereName, places, onPlaces, onClose, o
           const { data } = await axios.post('/api/things/items/stock', { name: r.name, quantity: r.quantity, place_id: place });
           made.push({ thing: data.added, name: r.name, place, quantity: data.item.quantity });
         } else {
-          const { data } = await axios.post('/api/kitchen/pantry/put-in', { name: r.name, quantity: r.quantity, place_id: place });
+          const { data } = await axios.post('/api/kitchen/pantry/put-in', { name: r.name, quantity: r.quantity, place_id: place, said: r.said });
           made.push({ food: data.added, name: r.name, place });
         }
       } catch (err) { failed.push(`${r.name}: ${errorMessage(err, t("couldn't go in"))}`); }
@@ -131,10 +140,13 @@ export default function ReceiptIn({ here, hereName, places, onPlaces, onClose, o
       {selected.length > 0 && (
         <div className="sticky bottom-16 space-y-2 rounded-xl bg-life-100 p-3 dark:bg-life-700" role="group" aria-label={t('Where the chosen lines go')}>
           <p className="text-sm font-semibold text-life-800 dark:text-life-50">{plural(selected.length, '{n} line chosen', '{n} lines chosen')}</p>
+          <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('Shelves')}>
+            <button type="button" onClick={() => send({ type: 'place', id: here })} className={`${buttonClass} min-h-[44px] shrink-0 whitespace-nowrap`}>{t('In {place}', { place: hereName })}</button>
+            {shelves.map((s) => <button key={s.id} type="button" onClick={() => send({ type: 'place', id: s.id })} className={`${quietButtonClass} min-h-[44px] shrink-0 whitespace-nowrap`}>{s.label}</button>)}
+          </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => send({ type: 'place', id: here })} className={`${buttonClass} min-h-[44px]`}>{t('In {place}', { place: hereName })}</button>
             <button type="button" onClick={() => setChoosing(true)} className={`${quietButtonClass} min-h-[44px]`}>{t('Another place…')}</button>
-            <button type="button" onClick={() => send({ type: 'none' })} className={`${quietButtonClass} min-h-[44px]`}>{t('No place')}</button>
+            <button type="button" onClick={() => send({ type: 'none' })} className={`${quietButtonClass} min-h-[44px]`}>{t('Pantry or supplies')}</button>
             <button type="button" onClick={() => send({ type: 'skip', why: t('left out') })} className={`${quietButtonClass} min-h-[44px]`}>{t('Skip')}</button>
           </div>
         </div>

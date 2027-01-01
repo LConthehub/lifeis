@@ -64,3 +64,16 @@ it('a receipt: soap is not food, food put away from the list is not added twice,
   expect(by['bananas']).toMatchObject({ kind: 'food', quantity: 3, place_id: null });
   expect(look.lines[4]!.kind).toBe('unreadable');
 });
+
+it('receipt names are matched to what is kept, tidied, guessed cold, and remembered once edited', async () => {
+  await k.putIn({ name: 'Milk', quantity: 1, unit: 'gallon', place_id: await spot('Fridge') });
+  const look = await k.receiptLook([{ text: 'MILK 2% GAL' }, { text: 'CHEDDAR CHEESE 8OZ' }, { text: 'FROZEN PEAS 12 OZ' }, { text: 'RICE 5LB' }, { text: 'MLK GAL' }]);
+  expect(look.lines[0]).toMatchObject({ name: 'Milk', matched: true, cold: 'fridge', said: 'MILK 2% GAL' });
+  expect(look.lines[1]).toMatchObject({ name: 'Cheddar cheese', matched: false, cold: 'fridge' });
+  expect(look.lines[2]).toMatchObject({ cold: 'freezer' });
+  expect(look.lines[3]).toMatchObject({ name: 'Rice', cold: null });
+  expect(look.lines[4]!.matched).toBe(false);
+  // The person fixed the name once; the next receipt knows it.
+  await k.putIn({ name: 'Milk', quantity: 1, unit: 'gallon', place_id: await spot('Fridge'), said: 'MLK GAL' });
+  expect((await k.receiptLook([{ text: 'MLK GAL' }])).lines[0]).toMatchObject({ name: 'Milk', matched: true });
+});
