@@ -215,7 +215,8 @@ function drawThemed(page: PDFPage, F: Fonts, s: StickerLine, size: StickerSize, 
   const W = g.w * IN, H = g.h * IN, k = Math.min(W, H) / 144;
   const T = TOUCHES[look.id] ?? TOUCHES.classic!;
   const tiny = size === 'tiny';
-  const barH = tiny ? 3.4 : Math.max(11, 21 * k);
+  // A bar with the theme's texture. No "Life Is" and no hearts: the code has the heart. Only Dream island keeps its hearts.
+  const barH = tiny ? 3.4 : look.id === 'island' ? Math.max(9, 16 * k) : Math.max(7, 12 * k);
   const inset = tiny ? 1.6 : Math.max(3, 5 * k);
   const gapTop = tiny ? inset : Math.max(inset, (T.gap ?? 0) * k + 1.5 * k);
   const barY = y + H - barH;
@@ -230,13 +231,7 @@ function drawThemed(page: PDFPage, F: Fonts, s: StickerLine, size: StickerSize, 
   roundRect(page, card.x, card.y, card.w, card.h, card.r, { color: look.tile });
   T.card?.(page, f, look);
   if (!tiny) {
-    // "Life Is" and the theme's heart, in the bar.
-    const bs = Math.min(barH * 0.62, 13 * Math.max(k, 0.85)) * F.spec.headScale;
-    const bx = card.x + 6 * k, by = barY + (barH - bs * 0.7) / 2;
-    const word = 'Life Is';
-    if (look.id === 'cyber') for (const [dx, a] of [[0, 0.3], [0.5, 0.2]] as const) page.drawText(word, { x: bx + dx, y: by, size: bs, font: F.head, color: hex(look.accent), opacity: a });
-    page.drawText(word, { x: bx, y: by, size: bs, font: F.head, color: hex(look.text) });
-    T.heart?.(page, f, look, bx + F.head.widthOfTextAtSize(word, bs) + bs * 0.15, bs);
+    if (look.id === 'island') T.heart?.(page, f, look, card.x + 2 * k, barH * 0.6);
   }
   const pad = Math.max(3, g.pad * IN * 0.85);
   const tile = Math.min(g.tile * IN * (g.tall && size === 'small' ? 1.08 : 1), card.h - (tiny ? 9.5 : 7 * k), card.w - (g.tall ? 3 : 0));

@@ -84,16 +84,12 @@ export type Touches = {
   scriptName?: boolean;
 };
 
-const barHeart = (p: PDFPage, f: Frame, l: StickerLook, x: number, size: number, color = l.text, turn = 0) =>
-  outlineHeart(p, x + size * 0.55, f.bar.y + f.bar.h / 2 + size * 0.02, size * 0.95, color, l.bg, turn);
-
 export const TOUCHES: Record<string, Touches> = {
   classic: { corner: 0 },
   // Plain: a soft light at the top of the page.
   plain: {
     corner: 6 * 1,
     page: (p, f, l) => { clipTo(p, f.x, f.y, f.w, f.h); glow(p, f.x + f.w * 0.05, f.y + f.h * 0.9, f.w * 0.85, f.h * 0.6, '#ffc98a', 0.38); glow(p, f.x + f.w, f.y, f.w * 0.7, f.h * 0.4, '#f7b7a3', 0.22); unclip(p); },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size),
   },
   // Cyberpunk: neon edge round the box, letters falling behind the bar, a glow on the bar's words.
   cyber: {
@@ -109,7 +105,6 @@ export const TOUCHES: Record<string, Touches> = {
       p.drawLine({ start: { x: c.x + c.r, y: c.y }, end: { x: c.x + c.w - c.r, y: c.y }, thickness: w, color: hex(l.title) });
       p.drawLine({ start: { x: c.x, y: c.y + c.r }, end: { x: c.x, y: c.y + c.h * 0.5 }, thickness: w, color: hex(l.title) });
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size, l.accent),
   },
   // Schoolroom: ruled paper with a red margin line, a darker edge under the bar, a teacher's heart.
   school: {
@@ -123,7 +118,6 @@ export const TOUCHES: Record<string, Touches> = {
       p.drawLine({ start: { x: c.x + 7 * f.k, y: c.y }, end: { x: c.x + 7 * f.k, y: c.y + c.h }, thickness: 0.7 * Math.max(f.k, 0.7), color: hex('#d81e2c'), opacity: 0.55 });
       unclip(p);
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size, l.accent, 12),
   },
   // Terminal: screen lines over everything, a cursor block after the name, a pixel heart.
   term: {
@@ -147,7 +141,6 @@ export const TOUCHES: Record<string, Touches> = {
       // The shine: a thin white curve just inside the top edge.
       p.drawSvgPath(`M${c.r} 0 H${c.w - c.r}`, { x: c.x, y: c.y + c.h - 2.6 * k, borderColor: rgb(1, 1, 1), borderWidth: 2 * k, borderOpacity: 0.95 });
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size, l.accent),
   },
   // Cape Fine: the sky fades toward sunset down the page.
   cape: {
@@ -156,7 +149,6 @@ export const TOUCHES: Record<string, Touches> = {
       const n = 14;
       for (let i = 0; i < n; i++) p.drawRectangle({ x: f.x, y: f.y + f.h - ((i + 1) / n) * f.h, width: f.w, height: f.h / n + 0.4, color: hex(mix('#dcebf6', '#fdf0d4', Math.max(0, (i / (n - 1) - 0.35) / 0.65))) });
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size),
   },
   // Rust bucket: a riveted panel (one rivet is a heart), warning tape under the bar, a red lamp.
   ship: {
@@ -178,14 +170,11 @@ export const TOUCHES: Record<string, Touches> = {
     card: (p, f, l) => {
       const c = f.card, rv = mix(l.line, '#000000', 0.25), o = 5 * f.k, r = 1.9 * f.k;
       roundRect(p, c.x, c.y, c.w, c.h, c.r, { border: l.line, width: 0.9 * f.k });
-      for (const [rx, ry] of [[c.x + o, c.y + o], [c.x + c.w - o, c.y + o], [c.x + o, c.y + c.h - o]] as const) {
+      for (const [rx, ry] of [[c.x + o, c.y + o], [c.x + c.w - o, c.y + o], [c.x + o, c.y + c.h - o], [c.x + c.w - o, c.y + c.h - o]] as const) {
         p.drawCircle({ x: rx, y: ry, size: r, color: hex(rv) });
         p.drawCircle({ x: rx - 0.4 * f.k, y: ry + 0.45 * f.k, size: r * 0.4, color: hex(mix(rv, '#ffffff', 0.5)) });
       }
-      // The fourth rivet is a heart.
-      outlineHeart(p, c.x + c.w - o, c.y + c.h - o, r * 3.2, rv, l.tile);
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size, l.accent),
   },
   // Motel dusk: velvet folds in the bar, the lamp's light on the box, a script name on the big sizes.
   motel: {
@@ -210,7 +199,6 @@ export const TOUCHES: Record<string, Touches> = {
       unclip(p);
       roundRect(p, c.x, c.y, c.w, c.h, c.r, { border: l.line, width: 0.8 * f.k });
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size, l.accent),
     scriptName: true,
   },
   // Frog pond: still rings on the water.
@@ -227,7 +215,6 @@ export const TOUCHES: Record<string, Touches> = {
       ring(dx, dy, 9 * f.k, rg); ring(dx, dy, 19 * f.k, rh);
       unclip(p);
     },
-    heart: (p, f, l, x, size) => barHeart(p, f, l, x, size, l.accent),
   },
   // Dream island: chunky square edges, a banded shoreline under the bar, pixel hearts.
   island: {
@@ -241,10 +228,10 @@ export const TOUCHES: Record<string, Touches> = {
       const c = f.card, e = 2.2 * f.k;
       for (const [rx, ry, rw, rh] of [[c.x - e, c.y - e, c.w + 2 * e, e], [c.x - e, c.y + c.h, c.w + 2 * e, e], [c.x - e, c.y, e, c.h], [c.x + c.w, c.y, e, c.h]] as const) p.drawRectangle({ x: rx, y: ry, width: rw, height: rh, color: hex('#857a4e') });
     },
-    heart: (p, f, l, x, size) => { const u = size * 0.12; pixelHeart(p, x + size * 0.15, f.bar.y + f.bar.h / 2 - u * 3, u, l.accent); pixelHeart(p, x + size * 0.15 + u * 8.5, f.bar.y + f.bar.h / 2 - u * 3, u, l.accent); },
+    heart: (p, f, l, x) => { const u = f.bar.h / 9; const y = f.bar.y + f.bar.h / 2 - u * 3; pixelHeart(p, x + u, y, u, l.accent); pixelHeart(p, x + u * 9.5, y, u, l.accent); },
   },
 };
-/** Cyberpunk's letters falling behind the bar, as the app draws them (themeTouches, ThemeTouches.jsx): mixed letters and numbers in columns, bold, some faint and some bright, and a few pink hearts. A fixed spread, so a sticker prints the same every time. */
+/** Cyberpunk's letters falling behind the bar, as the app draws them (themeTouches, ThemeTouches.jsx): mixed letters and numbers in columns, bold, some faint and some bright (no hearts: the code has the heart). A fixed spread, so a sticker prints the same every time. */
 export function drawRain(p: PDFPage, f: Frame, l: StickerLook, font: PDFFont) {
   clipTo(p, f.x, f.bar.y, f.w, f.bar.h);
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789';
@@ -264,7 +251,5 @@ export function drawRain(p: PDFPage, f: Frame, l: StickerLook, font: PDFFont) {
     }
     c++;
   }
-  // A few hearts fall with the letters, in the bar's pink.
-  for (const t of [0.19, 0.58, 0.83]) outlineHeart(p, f.x + f.w * t, f.bar.y + f.bar.h * (t > 0.5 ? 0.42 : 0.6), 8 * f.k, l.accent, l.bg);
   unclip(p);
 }
