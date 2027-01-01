@@ -43,6 +43,7 @@ const TripsPage = lazyPage(() => import('./pages/Trips'));
 const TripPage = lazyPage(() => import('./pages/Trips').then((m) => ({ default: m.TripPage })));
 const CatchLogPage = lazyPage(() => import('./pages/Trips').then((m) => ({ default: m.CatchLogPage })));
 const PlacePage = lazyPage(() => import('./pages/Places').then((m) => ({ default: m.PlacePage })));
+const InOut = lazyPage(() => import('./pages/InOut'));
 const StickerLanding = lazyPage(() => import('./pages/Places').then((m) => ({ default: m.StickerLanding })));
 const StickersPage = lazyPage(() => import('./pages/Places').then((m) => ({ default: m.StickersPage })));
 const FillPlace = lazyPage(() => import('./pages/FillPlace'));
@@ -578,6 +579,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/things/places/stickers" element={<StickersPage />} />
           <Route path="/things/places/:id" element={<PlacePage />} />
           <Route path="/things/places/:id/fill" element={<FillPlace />} />
+          <Route path="/things/places/:id/in-out" element={<InOut />} />
           <Route path="/things/places/:id/map" element={<RoomMap />} />
           <Route path="/things/places/:id/walk" element={<WalkThrough />} />
           <Route path="/things/activities" element={<Activities />} />
