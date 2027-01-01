@@ -125,9 +125,13 @@ const named = (text: string): Named => ({ said: text.trim(), name: plainName(tex
 
 /** A receipt's shouted, abbreviated line as a name: sizes and counts taken off, and the first letter up ("MILK 2% GAL" is "Milk"). */
 const SIZE_WORD = /^(\d+([.,]\d+)?(%|oz|lb|lbs|gal|ct|pk|pkg|ml|kg|l|g|ea|fl)?|\d+[o0]z|oz|lb|lbs|gal|ct|pk|pkg|ml|kg|ea|fl|each|f|t|x|@)$/i;
+const SHORT_CAPS = new Set(['aaa', 'aaaa', 'led', 'usb', 'bbq', 'dvd', 'cd', 'tv', 'oj', 'pb']);
+const LITTLE_WORDS = new Set(['of', 'to', 'in', 'on', 'at', 'by', 'or', 'an', 'no', 'up', 'us', 'as', 'it', 'is', 'if', 'so', 'my', 'me', 'we', 'he', 'be', 'do', 'go']);
 export function tidyReceiptName(text: string): string {
   const kept = text.replace(/[*#]+/g, ' ').split(/\s+/).filter((w) => w && !SIZE_WORD.test(w));
-  const out = kept.join(' ').trim().toLowerCase();
+  // Short words printed in capitals stay that way (AA, AAA, LED, USB); everything else is lower case with the first letter up.
+  const words = kept.map((w) => { const low = w.toLowerCase(); const caps = w === w.toUpperCase() && /^[A-Za-z]+$/.test(w); return caps && ((w.length === 2 && !LITTLE_WORDS.has(low)) || SHORT_CAPS.has(low)) ? w.toUpperCase() : low; });
+  const out = words.join(' ').trim();
   return out ? out.charAt(0).toUpperCase() + out.slice(1) : '';
 }
 

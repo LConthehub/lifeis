@@ -140,9 +140,9 @@ export default function ReceiptIn({ here, hereName, herePath, spots, places, onP
       {selected.length > 0 && (
         <div className="sticky bottom-16 space-y-2 rounded-xl bg-life-100 p-3 dark:bg-life-700" role="group" aria-label={t('Where the chosen lines go')}>
           <p className="text-sm font-semibold text-life-800 dark:text-life-50">{plural(selected.length, '{n} line chosen', '{n} lines chosen')}</p>
-          <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('Shelves')}>
-            <button type="button" onClick={() => send({ type: 'place', id: here })} className={`${buttonClass} min-h-[44px] shrink-0 whitespace-nowrap`}>{t('In {place}', { place: hereName })}</button>
-            {shelves.map((s) => <button key={s.id} type="button" onClick={() => send({ type: 'place', id: s.id })} className={`${quietButtonClass} min-h-[44px] shrink-0 whitespace-nowrap`}>{s.label}</button>)}
+          <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto pb-1" role="group" aria-label={t('Shelves')}>
+            <button type="button" onClick={() => send({ type: 'place', id: here })} className={`${buttonClass} min-h-[44px]`}>{t('In {place}', { place: hereName })}</button>
+            {shelves.map((s) => <button key={s.id} type="button" onClick={() => send({ type: 'place', id: s.id })} className={`${quietButtonClass} min-h-[44px]`}>{s.label}</button>)}
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setChoosing(true)} className={`${quietButtonClass} min-h-[44px]`}>{t('Another place…')}</button>

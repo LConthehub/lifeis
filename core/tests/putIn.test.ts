@@ -77,3 +77,8 @@ it('receipt names are matched to what is kept, tidied, guessed cold, and remembe
   await k.putIn({ name: 'Milk', quantity: 1, unit: 'gallon', place_id: await spot('Fridge'), said: 'MLK GAL' });
   expect((await k.receiptLook([{ text: 'MLK GAL' }])).lines[0]).toMatchObject({ name: 'Milk', matched: true });
 });
+
+it('receipt names keep short capital words like AA and lower the rest', async () => {
+  const look = await k.receiptLook([{ text: 'AA BATTERIES 8PK' }, { text: 'BAG OF CHIPS' }, { text: 'USB CABLE' }, { text: 'EGGS LG 12CT' }]);
+  expect(look.lines.map((l) => l.name)).toEqual(['AA batteries', 'Bag of chips', 'USB cable', 'Eggs LG']);
+});

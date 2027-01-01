@@ -191,8 +191,9 @@ const putBack = (line, note, load, fail) => async (what) => {
 /** "5 lines went in: 3 in Fridge, 2 with no place. 1 skipped." */
 function receiptWords({ made, failed, skipped, places }) {
   const where = new Map();
-  for (const m of made) { const key = m.place === null ? '' : (places.find((p) => p.id === m.place)?.name ?? ''); where.set(key, (where.get(key) || 0) + 1); }
-  const parts = [...where.entries()].map(([key, n]) => (key ? t('{n} in {place}', { n, place: key }) : t('{n} with no place', { n })));
+  // No place is said as where it went: the pantry for food, supplies for the rest.
+  for (const m of made) { const key = m.place === null ? (m.food ? '\u0000pantry' : '\u0000supplies') : (places.find((p) => p.id === m.place)?.name ?? ''); where.set(key, (where.get(key) || 0) + 1); }
+  const parts = [...where.entries()].map(([key, n]) => (key === '\u0000pantry' ? t('{n} in the pantry', { n }) : key === '\u0000supplies' ? t('{n} in supplies', { n }) : t('{n} in {place}', { n, place: key })));
   return [plural(made.length, '{n} line went in', '{n} lines went in') + (parts.length ? `: ${parts.join(', ')}.` : '.'),
     skipped > 0 ? plural(skipped, '{n} skipped.', '{n} skipped.') : '', failed.length ? t("Couldn't put in: {lines}.", { lines: failed.join('; ') }) : ''].filter(Boolean).join(' ');
 }
