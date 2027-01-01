@@ -117,6 +117,8 @@ picture 7-placing
 tap "Add to home screen|Add automatically|=\"Add\"" || fail "the phone did not offer to place it"
 sleep 3
 adb shell input keyevent KEYCODE_HOME
+# The phone may put it on the next Home Screen page.
+sees "to buy" 12 || adb shell input swipe 430 500 50 500 200
 if sees "Skillet cornbread" 20 && sees "5 to buy" 5; then say "PASS the widget shows dinner and what is to buy"; else fail "the widget is empty"; fi
 sleep 2
 picture 8-widget
@@ -125,7 +127,7 @@ adb shell cmd uimode night yes; sleep 4
 picture 9-widget-dark
 adb shell cmd uimode night no; sleep 2
 tap "5 to buy" || fail "the widget can't be tapped"
-if sees "Collards" 20 && ! words | grep -q "Skillet cornbread"; then say "PASS a tap on the groceries opens the list"; else fail "the tap did not open the list"; fi
+if sees "Got Collards" 20; then say "PASS a tap on the groceries opens the list"; else fail "the tap did not open the list"; fi
 picture 10-tapped
 # With the app closed, its picture stays. Turned off, nothing of the person's is left on the Home Screen.
 adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/widgets' -n $app/.MainActivity" > /dev/null
