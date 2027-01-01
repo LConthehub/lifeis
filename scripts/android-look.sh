@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Opens a built Android app in a pretend phone and looks for trouble. Used by .github/workflows/android.yml.
 #   bash scripts/android-look.sh app.apk
-# It chooses "Start on this phone", which opens the encrypted database and the keystore, closes the app, opens it again,
-# and fails if the app crashed, a part of it could not be found, or the first page after setup never came.
+# It chooses "Start on this phone", which opens the encrypted database and the keystore, closes the app and opens it again.
+# Then it shares a made-up recipe page to Life Is, saves it, plans it for dinner, puts the widget on the Home Screen, taps it
+# and turns it off. It fails if any of that does not work, the app crashed, or a part of it could not be found.
 set -euo pipefail
 apk=$1
 app=living.lifeis.app
@@ -34,7 +35,7 @@ alive() { adb get-state > /dev/null 2>&1 || { echo "::error title=Pretend phone:
 tap() {
   local at i
   for i in 1 2 3 4 5 6; do
-    at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)=\"[^\"]*($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
+    at=$(words | tr '>' '\n' | grep -iE "(text|content-desc)(=\"[^\"]*)?($1)" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
     # shellcheck disable=SC2086
     set -- "$1" ${at:-0 0 0 0}
     if [ $(($5 - $3)) -gt 20 ]; then adb shell input tap $((($2 + $4) / 2)) $((($3 + $5) / 2)); return 0; fi
@@ -62,6 +63,62 @@ sleep 3
 adb shell am start -W -n "$app/.MainActivity"
 if sees "$setup" 90; then say "PASS opened again with what was kept"; else fail "opening it again did not find what was kept"; fi
 picture 3-again
+
+# ---- "Share, then Life Is", and the Home Screen widget ----
+# Past the first questions, the quickest way.
+for _ in 1 2 3; do words | grep -q "Choose everything myself" && break; tap "=\"Next\"" || true; sleep 2; done
+tap "Choose everything myself" && sleep 2 && { tap "Food" || true; } && tap "Set up Life Is" || fail "could not get past setup"
+sleep 4
+# A made-up recipe page on this computer, which the pretend phone sees at 10.0.2.2. An address like that is read only after a tap.
+site=$(mktemp -d)
+cat > "$site/cornbread.html" <<'PAGE'
+<title>Skillet cornbread</title><script type="application/ld+json">{"@type":"Recipe","name":"Skillet cornbread","recipeYield":"8","recipeIngredient":["2 cups cornmeal","2 cups buttermilk"],"recipeInstructions":[{"@type":"HowToStep","text":"Bake 20 minutes."}]}</script>
+PAGE
+(cd "$site" && exec python3 -m http.server 8123 > /dev/null 2>&1) &
+if adb shell cmd package query-activities --brief -a android.intent.action.SEND -t text/plain | grep -q "$app/"; then say "PASS Life Is is in the phone's share list"; else fail "Life Is is not in the phone's share list"; fi
+adb shell "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Skillet cornbread http://10.0.2.2:8123/cornbread.html' -n $app/.MainActivity"
+if sees "10.0.2.2:8123/cornbread" 30; then say "PASS a shared page's address is filled in"; else fail "the shared address never showed"; fi
+picture 4-shared
+tap "Read it" || fail "no Read it button"
+if sees "Look it over, then save" 30 && sees "2 cups buttermilk" 10; then say "PASS the shared recipe opens as a draft"; else fail "the draft never came"; fi
+picture 5-draft
+tap "=\"Save\"" || fail "no Save button"
+sleep 3
+tap "Add to the week" && sleep 2 && tap "=\"Add\"" || fail "could not plan it for dinner"
+sleep 2
+for food in Buttermilk Collards Rice Butter Onions; do
+  adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://do/add-to-groceries?item=$food' -n $app/.MainActivity" > /dev/null
+  sees "Do it" 15 && tap "Do it" && sleep 2 || fail "could not add $food"
+done
+# The widget, turned on and placed the way a person would.
+adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/widgets' -n $app/.MainActivity" > /dev/null
+sees "Show dinner and groceries on the widget" 20 || fail "the widget is not in Settings"
+picture 6-widget-off
+tap "Show dinner and groceries on the widget" || fail "no widget switch"
+sleep 2
+tap "Add it to your Home Screen" || fail "no button to place the widget"
+sleep 3
+picture 7-placing
+tap "Add to home screen|Add automatically|=\"Add\"" || fail "the phone did not offer to place it"
+sleep 3
+adb shell input keyevent KEYCODE_HOME
+if sees "Skillet cornbread" 20 && sees "5 to buy" 5; then say "PASS the widget shows dinner and what is to buy"; else fail "the widget is empty"; fi
+sleep 2
+picture 8-widget
+adb shell cmd uimode night yes; sleep 4
+picture 9-widget-dark
+adb shell cmd uimode night no; sleep 2
+tap "5 to buy" || fail "the widget can't be tapped"
+if sees "Collards" 20 && ! words | grep -q "Skillet cornbread"; then say "PASS a tap on the groceries opens the list"; else fail "the tap did not open the list"; fi
+picture 10-tapped
+# With the app closed, its picture stays. Turned off, nothing of the person's is left on the Home Screen.
+adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/widgets' -n $app/.MainActivity" > /dev/null
+sees "Show dinner and groceries on the widget" 20 && tap "Show dinner and groceries on the widget" || fail "could not turn the widget off"
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+if sees "Tap to turn on this widget" 20 && ! words | grep -q "5 to buy"; then say "PASS turning it off empties the widget"; else fail "the widget still shows something after it was turned off"; fi
+picture 11-widget-emptied
+
 adb logcat -d > "$out/logcat.txt"
 # Only this app's own lines count: the pretend phone's own apps complain about missing pieces all day.
 adb logcat -b crash -d > "$out/crash.txt"
