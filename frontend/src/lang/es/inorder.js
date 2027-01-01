@@ -270,7 +270,7 @@ export default {
   'The 1 x 1 in sticker has room for a short name only.': 'La etiqueta de 1 x 1 in solo tiene espacio para un nombre corto.',
   'The code is always there.': 'El código siempre está.',
   'The code on the sticker': 'El código de la etiqueta',
-  'The colors come from the app’s themes. The code is always dark on light, so it scans.': 'Los colores vienen de los temas de la app. El código siempre es oscuro sobre claro, así que se escanea bien.',
+  'Each look has its theme’s fonts and colors. The code is always dark on light, so it scans.': 'Cada estilo tiene las fuentes y los colores de su tema. El código siempre es oscuro sobre claro, así que se escanea bien.',
   'The sticker maker needs a Life Is on your own server. This one keeps everything on the phone, so it can print stickers from a thing, one at a time.': 'El creador de etiquetas necesita un Life Is en tu propio servidor. Este guarda todo en el teléfono, así que puede imprimir etiquetas desde una cosa, una a la vez.',
   'This one is square.': 'Esta es cuadrada.',
   'This shows the first thing you pick. The code here is a stand-in; each sticker gets its own thing’s code.': 'Aquí se ve la primera cosa que elijas. El código es de ejemplo; cada etiqueta lleva el código de su propia cosa.',

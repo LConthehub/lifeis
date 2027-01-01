@@ -24,6 +24,7 @@ const kinds = await post('/api/things/kinds', { name: 'Devices', icon: '🖨️'
 const kind = kinds.find((k) => k.name === 'Devices');
 await post('/api/things/items', { kind_id: kind.id, name: 'Sublimation' });
 await post('/api/things/items', { kind_id: kind.id, name: 'Regular' });
+for (const n of ['Blue toolbox', 'Winter coats', 'Camping stove']) await post('/api/things/items', { kind_id: kind.id, name: n });
 
 await page.goto(`${base}/things/stickers/maker`); await page.waitForTimeout(1500);
 await page.addStyleTag({ content: 'header, nav { position: static !important; }' });
@@ -60,4 +61,13 @@ await download.saveAs(file);
 const fs = await import('node:fs');
 check('Save as PDF gives a PDF', fs.readFileSync(file).subarray(0, 5).toString() === '%PDF-', download.suggestedFilename());
 await page.screenshot({ path: path.join(shots, 'sticker-maker-full.png'), fullPage: true });
+// Pictures of the whole page, Schoolroom picked, on a phone and on a computer screen.
+for (const [label, vp] of [['phone', { width: 393, height: 852 }], ['computer', { width: 1280, height: 900 }]]) {
+  await page.setViewportSize(vp);
+  await page.goto(`${base}/things/stickers/maker`); await page.waitForTimeout(1500);
+  await page.addStyleTag({ content: 'header, nav { position: static !important; }' });
+  for (const n of ['Sublimation', 'Blue toolbox', 'Winter coats']) await page.getByLabel(n).check();
+  await page.getByText('Schoolroom', { exact: true }).click(); await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(shots, `sticker-maker-page-${label}.png`), fullPage: true });
+}
 await browser.close();

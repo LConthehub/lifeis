@@ -215,7 +215,7 @@ export function StickerMakerPage() {
 
         <fieldset className={fieldset}>
           <legend className={legend}>2. {t('Look')}</legend>
-          <p className="text-xs text-gray-600 dark:text-life-200">{t('The colors come from the app’s themes. The code is always dark on light, so it scans.')}</p>
+          <p className="text-xs text-gray-600 dark:text-life-200">{t('Each look has its theme’s fonts and colors. The code is always dark on light, so it scans.')}</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('Look')}>
             {STICKER_LOOKS.map((l) => (
               <label key={l.id} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm ${theme === l.id ? 'border-life-600 ring-2 ring-life-300' : 'border-life-200 dark:border-life-700'} text-gray-800 dark:text-life-50`}>
