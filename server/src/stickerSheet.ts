@@ -2,11 +2,19 @@
 // the middle (the same look as the Life Is promo stickers). Flat color only. Nothing here draws art: the heart is traced
 // from the owner's own file (stickerHeart.ts). The code is made here, on this server; nothing is sent anywhere.
 import QRCode from 'qrcode';
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { readFileSync } from 'node:fs';
+import fontkit from '@pdf-lib/fontkit';
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { HEART_INNER, HEART_OUTER } from './stickerHeart.ts';
 
 export type StickerSize = 'large' | 'small';
 export type StickerLine = { name: string; /** A smaller line under the name, such as where it is kept. */ line?: string | null; /** What the code opens. */ address: string };
+
+// The two fonts of the promo stickers and the website: Fraunces (soft, bold) for the name and "Life Is", Nunito (bold) for
+// the small words. Both are under the SIL Open Font License, which allows putting them in a document; the license files
+// sit beside them in ./fonts. They are cut from the variable fonts in docs/site-src at one weight each.
+const FONT_FILES = { head: 'Fraunces-SoftBold.ttf', body: 'Nunito-Bold.ttf' } as const;
+const fontBytes = (name: string) => readFileSync(new URL(`./fonts/${name}`, import.meta.url));
 
 const IN = 72;
 const C = { brown: rgb(0x5f / 255, 0x36 / 255, 0x1b / 255), ink: rgb(0x42 / 255, 0x2a / 255, 0x17 / 255), cream: rgb(0xf6 / 255, 0xea / 255, 0xd0 / 255),
@@ -54,8 +62,17 @@ export function drawCode(page: PDFPage, text: string, x: number, y: number, tile
   page.drawSvgPath(HEART_INNER, { x: cx, y: cy, scale: heart, color: C.cream });
 }
 
-/** Text the standard font can write: anything else becomes a question mark. */
-const safe = (font: PDFFont, s: string) => Array.from(s.normalize('NFC')).map((ch) => { try { font.encodeText(ch); return ch; } catch { return '?'; } }).join('');
+/** Text the font can write (accents and Spanish letters included): anything else becomes a question mark. */
+const safe = (font: PDFFont, s: string) => {
+  const has = new Set((font as unknown as { getCharacterSet(): number[] }).getCharacterSet());
+  return Array.from(s.normalize('NFC')).map((ch) => (has.has(ch.codePointAt(0)!) ? ch : '?')).join('');
+};
+
+/** The two fonts, put in a document (only the letters used are kept). */
+export async function embedFonts(pdf: PDFDocument): Promise<{ head: PDFFont; body: PDFFont }> {
+  pdf.registerFontkit(fontkit);
+  return { head: await pdf.embedFont(fontBytes(FONT_FILES.head), { subset: true }), body: await pdf.embedFont(fontBytes(FONT_FILES.body), { subset: true }) };
+}
 
 /** Words wrapped to a width, to at most `most` lines; the last line ends in "..." if there was more. */
 export function wrap(font: PDFFont, text: string, size: number, width: number, most: number): string[] {
@@ -119,8 +136,7 @@ export async function stickerSheetPdf(stickers: StickerLine[], size: StickerSize
   pdf.setTitle('Life Is stickers');
   pdf.setProducer('Life Is');
   pdf.setCreator('Life Is');
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const plain = await pdf.embedFont(StandardFonts.Helvetica);
+  const { head: bold, body: plain } = await embedFonts(pdf);
   const PW = 8.5 * IN, PH = 11 * IN;
   const gw = g.cols * g.w * IN, gh = g.rows * g.h * IN;
   const left = (PW - gw) / 2, top = (PH + gh) / 2;

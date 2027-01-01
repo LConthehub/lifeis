@@ -715,7 +715,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
   in `core/src/inventory.ts`, the same code the app's sticker page uses). Core only says what to print (`Done.stickers`,
   `callToolFull`); `server/src/connectorRoutes.ts` draws the sheet (`server/src/stickerSheet.ts`: pdf-lib and the `qrcode`
   package, level H code with the owner's heart from `server/src/stickerHeart.ts`, traced from `stickers/qr-code-cream-heart-1800px.png`),
-  keeps it in memory for an hour under a random 32-character address (`/connector-file/<code>.pdf`, public, 404 when the
+  lettered in the promo fonts (Fraunces soft bold and Nunito bold, cut from `docs/site-src` into `server/src/fonts/` with their OFL files; kept in `server/src` because the Docker image copies only that), keeps it in memory for an hour under a random 32-character address (`/connector-file/<code>.pdf`, public, 404 when the
   household switch is off) and puts the link in the answer. A connection can only return text, so a link is the way a file
   reaches the chat. Large stickers are 3.5 x 2 in, ten to a Letter page; small are 2 x 1 in, thirty. The in-app assistant is
   not offered it (`file: true`). The pages get the same PDF from `POST /api/things/stickers/pdf` (`server/src/stickerRoutes.ts`,

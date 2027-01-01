@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { HEART_INNER, HEART_OUTER, HEART_RATIO } from '../src/stickerHeart.ts';
-import { SIZES, qrModules, stickerSheetPdf, wrap } from '../src/stickerSheet.ts';
+import { SIZES, embedFonts, qrModules, stickerSheetPdf, wrap } from '../src/stickerSheet.ts';
 
 it('keeps the same heart on the server and in the pages', () => {
   const page = readFileSync(new URL('../../frontend/src/qrHeart.js', import.meta.url), 'utf8');
@@ -36,9 +36,9 @@ it('makes a PDF with each sticker its exact size, and a new page after ten large
 
 it('writes names the font cannot draw as question marks, and long names to three lines at most', async () => {
   const pdf = await PDFDocument.create();
-  const { StandardFonts } = await import('pdf-lib');
-  const font = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const { head: font } = await embedFonts(pdf);
   expect(wrap(font, 'Küche 台所', 20, 300, 3).join(' ')).toBe('Küche ??');
+  expect(wrap(font, 'Cajón de la niña ¿Dónde?', 20, 600, 3).join(' ')).toBe('Cajón de la niña ¿Dónde?');
   const long = wrap(font, 'word '.repeat(60), 20, 150, 3);
   expect(long).toHaveLength(3);
   expect(long[2]!.endsWith('...')).toBe(true);
