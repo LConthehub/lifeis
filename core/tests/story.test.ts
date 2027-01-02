@@ -24,19 +24,19 @@ beforeEach(async () => {
 
 it('tells a project from its steps, work, costs and the jottings tied to it, newest first', async () => {
   const making = projects(db, ana, clock);
-  const car = await making.createProject({ name: 'Crosstrek brakes' });
+  const car = await making.createProject({ name: 'Truck brakes' });
   await db.run("UPDATE projects SET created_at = '2046-02-01T09:00:00+00:00', started_on = '2046-02-03', finished_on = '2046-03-04' WHERE id = ?", [car.id]);
   await db.run("INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, 1, 'Pull the wheels', '2046-02-03', 'now'), (?, 2, 'Bleed the lines', NULL, 'now')", [car.id, car.id]);
   await db.run("INSERT INTO project_sessions (project_id, day, minutes, note, created_at) VALUES (?, '2046-02-10', 90, 'Rear pads were worn thin', 'now')", [car.id]);
   await db.run("INSERT INTO project_costs (project_id, label, planned_cents, actual_cents, paid_on, sort_order) VALUES (?, 'Pads', 6000, 5499, '2046-02-08', 1), (?, 'Rotors', 12000, NULL, NULL, 2)", [car.id, car.id]);
   const mine = jottings(db, ana, clock);
-  const note = await mine.add('Crosstrek brakes squeal when cold');
+  const note = await mine.add('Truck brakes squeal when cold');
   await mine.tie(note.id, 'project', car.id, true);
 
   const story = await storyOf(db, ana, 'project', car.id, clock);
-  expect(story).toMatchObject({ kind: 'project', id: car.id, title: 'Crosstrek brakes', link: `/projects/${car.id}` });
+  expect(story).toMatchObject({ kind: 'project', id: car.id, title: 'Truck brakes', link: `/projects/${car.id}` });
   expect(lines(story)).toEqual([
-    '2046-03-05 jotting Crosstrek brakes squeal when cold',
+    '2046-03-05 jotting Truck brakes squeal when cold',
     '2046-03-04 finished',
     '2046-02-10 worked',
     '2046-02-08 paid Pads',

@@ -34,14 +34,14 @@ it('reads words without capitals, accents or a plural s', () => {
 
 it('offers the thing a jotting names: the whole name first, then every telling word, then one rare long word', () => {
   const index = indexTargets([
-    ref('project', 1, 'Crosstrek oil change'), ref('thing', 2, 'Subaru Crosstrek'), ref('thing', 3, 'Drill'), ref('recipe', 4, 'Grandma Ruth stuffing'),
+    ref('project', 1, 'Truck oil change'), ref('thing', 2, 'Subaru Truck'), ref('thing', 3, 'Drill'), ref('recipe', 4, 'Grandma Ruth stuffing'),
     ref('project', 5, 'Paint the hall'), ref('thing', 6, 'Furnace'), ref('pet', 7, 'Hank'),
   ]);
   const offer = (text: string) => names(suggestTies(text, index));
   // One rare word of five letters or more is enough, for each name that holds it.
-  expect(offer('Crosstrek needs 0W-20, filter 15208AA15A')).toEqual(['project: Crosstrek oil change', 'thing: Subaru Crosstrek']);
+  expect(offer('Truck needs 0W-20, filter 15208AA15A')).toEqual(['project: Truck oil change', 'thing: Subaru Truck']);
   // A whole name beats a shared word.
-  expect(offer('subaru crosstrek tires rotated at 41k')).toEqual(['thing: Subaru Crosstrek', 'project: Crosstrek oil change']);
+  expect(offer('subaru truck tires rotated at 41k')).toEqual(['thing: Subaru Truck', 'project: Truck oil change']);
   // Every telling word, in any order.
   expect(offer('the stuffing Ruth made, like grandma did')).toEqual(['recipe: Grandma Ruth stuffing']);
   expect(offer('Call the vet about Hank')).toEqual(['pet: Hank']);
@@ -62,17 +62,17 @@ it('offers the thing a jotting names: the whole name first, then every telling w
 
 it('asks under a new jotting, ties on Yes, stops asking on No, and unties', async () => {
   const making = projects(db, ana, clock);
-  const car = await making.createProject({ name: 'Crosstrek oil change' });
+  const car = await making.createProject({ name: 'Truck oil change' });
   const mine = jottings(db, ana, clock);
-  const made = await mine.add('Crosstrek needs 0W-20');
-  expect(made.asks).toEqual([{ kind: 'project', id: car.id, title: 'Crosstrek oil change', link: `/projects/${car.id}` }]);
+  const made = await mine.add('Truck needs 0W-20');
+  expect(made.asks).toEqual([{ kind: 'project', id: car.id, title: 'Truck oil change', link: `/projects/${car.id}` }]);
   expect(made.ties).toEqual([]);
 
   const yes = await mine.tie(made.id, 'project', car.id, true);
-  expect(names(yes.ties)).toEqual(['project: Crosstrek oil change']);
+  expect(names(yes.ties)).toEqual(['project: Truck oil change']);
   expect(yes.asks).toEqual([]);
   expect((await mine.list())[0]).toMatchObject({ id: made.id, ties: [{ kind: 'project', id: car.id }], asks: [] });
-  expect(await notesTiedTo(db, ana, 'project', car.id)).toEqual([{ id: made.id, text: 'Crosstrek needs 0W-20', day: '2046-03-05', done: false }]);
+  expect(await notesTiedTo(db, ana, 'project', car.id)).toEqual([{ id: made.id, text: 'Truck needs 0W-20', day: '2046-03-05', done: false }]);
 
   // Untie: the question comes back. Then No: it is not asked again, and nothing is tied.
   expect((await mine.tie(made.id, 'project', car.id, null)).asks).toHaveLength(1);
@@ -80,7 +80,7 @@ it('asks under a new jotting, ties on Yes, stops asking on No, and unties', asyn
   expect([no.ties, no.asks]).toEqual([[], []]);
   expect(await notesTiedTo(db, ana, 'project', car.id)).toEqual([]);
   // A checked-off jotting is not asked about.
-  const other = await mine.add('Crosstrek wipers');
+  const other = await mine.add('Truck wipers');
   expect((await mine.update(other.id, { done: true })).asks).toEqual([]);
 
   await expect(mine.tie(made.id, 'spaceship', car.id, true)).rejects.toEqual(problem(400));
@@ -89,14 +89,14 @@ it('asks under a new jotting, ties on Yes, stops asking on No, and unties', asyn
 });
 
 it("keeps a tie to its writer: another person can't tie your jotting, tie to your project, or read your tied notes", async () => {
-  const car = await projects(db, ana, clock).createProject({ name: 'Crosstrek oil change' });
+  const car = await projects(db, ana, clock).createProject({ name: 'Truck oil change' });
   const mine = jottings(db, ana, clock);
-  const made = await mine.add('Crosstrek needs 0W-20');
+  const made = await mine.add('Truck needs 0W-20');
   await mine.tie(made.id, 'project', car.id, true);
   const theirs = jottings(db, ben, clock);
   await expect(theirs.tie(made.id, 'project', car.id, true)).rejects.toEqual(problem(404));
   // Projects are each person's own: Ben is offered nothing for Ana's, and cannot tie to it.
-  const his = await theirs.add('Crosstrek is loud');
+  const his = await theirs.add('Truck is loud');
   expect(his.asks).toEqual([]);
   await expect(theirs.tie(his.id, 'project', car.id, true)).rejects.toEqual(problem(404));
   expect(await notesTiedTo(db, ben, 'project', car.id)).toEqual([]);
@@ -140,18 +140,18 @@ it('never offers a gun, and a tie to something deleted hides until that thing is
 });
 
 it('keeps a tie in the full download and ties it again when brought back in', async () => {
-  const made = await projects(db, ana, clock).createProject({ name: 'Crosstrek brakes' });
+  const made = await projects(db, ana, clock).createProject({ name: 'Truck brakes' });
   const mine = jottings(db, ana, clock);
-  const note = await mine.add('bleed the Crosstrek brakes on Saturday');
+  const note = await mine.add('bleed the Truck brakes on Saturday');
   await mine.tie(note.id, 'project', made.id, true);
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
-  expect(String(files['jottings.csv'])).toContain('Project: Crosstrek brakes');
+  expect(String(files['jottings.csv'])).toContain('Project: Truck brakes');
   // Taken out and brought back: the jotting is tied to the project again, by its name.
   await db.run('DELETE FROM jottings WHERE owner_id = ?', [ana]);
   expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM jotting_ties'))?.n).toBe(0);
   await bringInDownload(db, ana, files, ['jottings'], clock);
   const [back] = await mine.list();
-  expect(names(back!.ties)).toEqual(['project: Crosstrek brakes']);
+  expect(names(back!.ties)).toEqual(['project: Truck brakes']);
   // Ben brings Ana's file in: he has no such project, so his copy is tied to nothing.
   await bringInDownload(db, ben, files, ['jottings'], clock);
   expect((await jottings(db, ben, clock).list())[0]!.ties).toEqual([]);

@@ -1,6 +1,6 @@
 /**
  * Notes that connect themselves: a jotting can be tied to a project, a thing, a recipe, a plan or a pet, and Life Is offers
- * the tie when a jotting names one ("Crosstrek needs 0W-20" offers the Crosstrek project). The person answers Yes or No.
+ * the tie when a jotting names one ("Truck needs 0W-20" offers the Truck project). The person answers Yes or No.
  * Nothing is tied without a Yes, and a No is remembered, so the same question is not asked twice.
  *
  * There are no double brackets to type and no graph to tend. A tie is one row: which jotting, what kind of thing, and its id.
@@ -82,7 +82,7 @@ export function indexTargets(targets: TieRef[]): TieIndex {
 /**
  * What a jotting might be about, best first, at most MOST_ASKS:
  * the ones whose whole name is in it, then the ones whose every telling word is, then the ones that share one word of five
- * letters or more that few of the person's names hold ("Crosstrek").
+ * letters or more that few of the person's names hold ("Truck").
  */
 export function suggestTies(text: string, index: TieIndex, skip: (ref: TieRef) => boolean = () => false): TieRef[] {
   const said = tieWords(text);

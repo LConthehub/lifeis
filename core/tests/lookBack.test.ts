@@ -24,7 +24,7 @@ async function aYearAgo() {
   await db.run("INSERT INTO plans (owner_id, name, start_day, end_day, created_at, updated_at) VALUES (?, 'Lake weekend', '2045-03-04', '2045-03-06', 'now', 'now')", [ana]);
   await db.run("INSERT INTO events (owner_id, title, day, time, note, created_at, updated_at) VALUES (?, 'Dentist', '2045-03-05', '09:30', 'Ask about the crown', 'now', 'now')", [ana]);
   await db.run("INSERT INTO events (owner_id, title, day, yearly, created_at, updated_at) VALUES (?, 'A birthday', '2040-03-05', 1, 'now', 'now')", [ana]);
-  const car = (await db.run("INSERT INTO projects (owner_id, name, status, finished_on, created_at, updated_at) VALUES (?, 'Crosstrek brakes', 'done', '2045-04-01', 'now', 'now')", [ana])).lastId;
+  const car = (await db.run("INSERT INTO projects (owner_id, name, status, finished_on, created_at, updated_at) VALUES (?, 'Truck brakes', 'done', '2045-04-01', 'now', 'now')", [ana])).lastId;
   await db.run("INSERT INTO project_sessions (project_id, day, minutes, note, created_at) VALUES (?, '2045-03-05', 90, 'Pulled the wheels', 'now')", [car]);
   await db.run("INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, 1, 'Pull the wheels', '2045-03-05', 'now')", [car]);
   const job = (await db.run("INSERT INTO upkeep_jobs (owner_id, name, every_n, every_unit, created_at, updated_at) VALUES (?, 'Change the furnace filter', 3, 'month', 'now', 'now')", [ana])).lastId;
@@ -51,7 +51,7 @@ it('gathers one past day from what is already kept, and nothing for a day still 
   const made = await aYearAgo();
   const back = await lookBack(db, ana, clock).day('2045-03-05');
   expect(said(back.lines)).toEqual([
-    'plan: Lake weekend', 'event: Dentist', 'meal: Lentil soup', 'session: Crosstrek brakes', 'step: Pull the wheels',
+    'plan: Lake weekend', 'event: Dentist', 'meal: Lentil soup', 'session: Truck brakes', 'step: Pull the wheels',
     'upkeep: Change the furnace filter', 'thing: Drill', 'jotting: the lake house code is on the fridge',
   ]);
   expect(back.lines.find((l) => l.kind === 'session')).toMatchObject({ minutes: 90, detail: 'Pulled the wheels', link: `/projects/${made.car}` });
@@ -89,15 +89,15 @@ it("finds today's date in earlier years, newest first, and only the years that h
 it('adds up a year, and says when there is nothing', async () => {
   const made = await aYearAgo();
   const mine = jottings(db, ana, () => new Date(Date.UTC(2045, 4, 1, 10, 0, 0)));
-  await db.run("UPDATE jottings SET created_at = '2045-05-01T10:00:00+00:00' WHERE id = ?", [(await mine.add('Crosstrek brakes squeal')).id]);
-  const note = (await mine.list()).find((j) => j.text === 'Crosstrek brakes squeal')!;
+  await db.run("UPDATE jottings SET created_at = '2045-05-01T10:00:00+00:00' WHERE id = ?", [(await mine.add('Truck brakes squeal')).id]);
+  const note = (await mine.list()).find((j) => j.text === 'Truck brakes squeal')!;
   await mine.tie(note.id, 'project', made.car, true);
 
   const year = await lookBack(db, ana, clock).year(2045);
   expect(year).toMatchObject({
     year: 2045, so_far: false, empty: false,
     meals: { cooked: 3, top: [{ name: 'Lentil soup', times: 3, link: `/recipes/${made.soup}` }], new_recipes: 1 },
-    projects: { finished: [{ name: 'Crosstrek brakes' }], finished_count: 1, minutes: 90, sittings: 1, steps: 1 },
+    projects: { finished: [{ name: 'Truck brakes' }], finished_count: 1, minutes: 90, sittings: 1, steps: 1 },
     upkeep: { done: 2, top: [{ name: 'Change the furnace filter', times: 2 }] },
     things: { added: 1 },
     plans: { held: [{ name: 'Lake weekend' }], count: 1 },

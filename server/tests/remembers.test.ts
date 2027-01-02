@@ -88,20 +88,20 @@ async function kidMember(admin: Someone, username: string) {
 it('a jotting is tied on a Yes, shows on the story of what it is tied to, and only for its writer', async () => {
   const admin = await owner();
   const bob = await member(admin, 'bob');
-  const car = (await admin.post('/api/projects', { name: 'Crosstrek brakes' })).json;
-  const note = (await admin.post('/api/jottings', { text: 'Crosstrek brakes squeal when cold' })).json;
-  expect(note.asks).toEqual([{ kind: 'project', id: car.id, title: 'Crosstrek brakes', link: `/projects/${car.id}` }]);
+  const car = (await admin.post('/api/projects', { name: 'Truck brakes' })).json;
+  const note = (await admin.post('/api/jottings', { text: 'Truck brakes squeal when cold' })).json;
+  expect(note.asks).toEqual([{ kind: 'project', id: car.id, title: 'Truck brakes', link: `/projects/${car.id}` }]);
 
   expect((await admin.put(`/api/jottings/${note.id}/ties`, { kind: 'project', target_id: car.id })).status).toBe(422);
   expect((await admin.put(`/api/jottings/${note.id}/ties`, { kind: 'spaceship', target_id: car.id, tied: true })).status).toBe(400);
   const tied = await admin.put(`/api/jottings/${note.id}/ties`, { kind: 'project', target_id: car.id, tied: true });
-  expect([tied.status, tied.json.ties.map((t: { title: string }) => t.title), tied.json.asks]).toEqual([200, ['Crosstrek brakes'], []]);
+  expect([tied.status, tied.json.ties.map((t: { title: string }) => t.title), tied.json.asks]).toEqual([200, ['Truck brakes'], []]);
 
   const story = await admin.get(`/api/story/project/${car.id}`);
   expect(story.status).toBe(200);
-  expect(story.json).toMatchObject({ kind: 'project', title: 'Crosstrek brakes' });
+  expect(story.json).toMatchObject({ kind: 'project', title: 'Truck brakes' });
   expect(story.json.entries.map((e: { what: string }) => e.what)).toEqual(['jotting', 'saved']);
-  expect(story.json.entries[0]).toMatchObject({ text: 'Crosstrek brakes squeal when cold', own: true });
+  expect(story.json.entries[0]).toMatchObject({ text: 'Truck brakes squeal when cold', own: true });
 
   // Bob can't tie Ana's jotting, and her project has no story for him.
   expect((await bob.put(`/api/jottings/${note.id}/ties`, { kind: 'project', target_id: car.id, tied: true })).status).toBe(404);
@@ -143,7 +143,7 @@ it('looks back at a day, at this date in earlier years, and at a year', async ()
 
 it('a kid, a key and a signed-out visitor reach none of it', async () => {
   const admin = await owner();
-  const car = (await admin.post('/api/projects', { name: 'Crosstrek brakes' })).json;
+  const car = (await admin.post('/api/projects', { name: 'Truck brakes' })).json;
   const kid = await kidMember(admin, 'charlie');
   const made = await admin.post('/api/api-keys', { name: 'A script', grants: { jottings: 'change', calendar: 'read' }, password: PASSWORD });
   expect(made.status).toBe(201);

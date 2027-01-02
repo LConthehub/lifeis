@@ -37,7 +37,7 @@ await page.locator('input[type=password]').fill(PASS);
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 // What the home already holds: a project, and a plan and a date from this day a year ago.
-const car = (await send('POST', '/api/projects', { name: 'Crosstrek brakes' })).json;
+const car = (await send('POST', '/api/projects', { name: 'Truck brakes' })).json;
 say('a project, a plan and a date are there to remember', car?.id > 0
   && (await send('POST', '/api/plans', { name: 'Lake weekend', start_day: yearAgo, end_day: yearAgo })).status === 201
   && (await send('POST', '/api/calendar/events', { title: 'Dentist', day: yearAgo, time: '09:30' })).status === 201);
@@ -45,10 +45,10 @@ say('a project, a plan and a date are there to remember', car?.id > 0
 // ---------- a jotting ties itself, on a Yes ----------
 await page.goto(base + '/'); await wait(1200);
 const line = page.locator('[data-card="jot"]');
-await page.locator('#jot-line').fill('Crosstrek brakes squeal when cold');
+await page.locator('#jot-line').fill('Truck brakes squeal when cold');
 await page.locator('#jot-line').press('Enter'); await wait(1000);
 const ask = line.locator('[data-tie-ask="project"]');
-say('Home asks "Tie this to Crosstrek brakes?" under the new jotting', await ask.isVisible() && /Tie this to Crosstrek brakes\?/.test(await ask.innerText()));
+say('Home asks "Tie this to Truck brakes?" under the new jotting', await ask.isVisible() && /Tie this to Truck brakes\?/.test(await ask.innerText()));
 const askSmall = await tooSmall([ask.locator('button')]);
 say('Yes and No are 44px tall, and nothing scrolls sideways' + (askSmall.length ? ` (too small: ${askSmall})` : ''), askSmall.length === 0 && await noSideways());
 await line.scrollIntoViewIfNeeded();
@@ -58,7 +58,7 @@ say('after Yes the question is gone', await line.locator('[data-tie-ask]').count
 
 await page.goto(base + '/jottings'); await wait(1200);
 const row = page.locator('li[data-jotting]:visible').first();
-say('the jotting says what it is tied to, with a way to untie it', /Tied to/.test(await row.innerText()) && await row.getByRole('link', { name: 'Crosstrek brakes' }).isVisible() && await row.getByRole('button', { name: /Untie/ }).isVisible());
+say('the jotting says what it is tied to, with a way to untie it', /Tied to/.test(await row.innerText()) && await row.getByRole('link', { name: 'Truck brakes' }).isVisible() && await row.getByRole('button', { name: /Untie/ }).isVisible());
 say('no double brackets anywhere', !/\[\[|\]\]/.test(await page.locator('main').innerText()));
 await row.locator('[data-tie-to]').click(); await wait(500);
 const picker = page.locator('[data-tie-picker]');
@@ -77,7 +77,7 @@ say('Untie takes one tie off and keeps the other', (await row.locator('[data-tie
 // ---------- its story ----------
 await page.goto(`${base}/projects/${car.id}`); await wait(1500);
 const story = page.locator('[data-story-card="project"]');
-say('the project has a story with the jotting in it', await story.isVisible() && /Its story/.test(await story.innerText()) && /Crosstrek brakes squeal when cold/.test(await story.innerText()));
+say('the project has a story with the jotting in it', await story.isVisible() && /Its story/.test(await story.innerText()) && /Truck brakes squeal when cold/.test(await story.innerText()));
 say('the story says the jotting is only visible to you', /Only visible to you\./.test(await story.locator('[data-story-own]').innerText()));
 say('the story is under its year', (await story.locator('[data-story-year]').first().innerText()).trim() === String(today.getFullYear()));
 const storySmall = await tooSmall([story.locator('button'), story.locator('a')]);
@@ -88,7 +88,7 @@ await shot('story');
 // ---------- ask your house ----------
 await page.goto(base + '/'); await wait(1200);
 await page.getByRole('button', { name: 'Search everything in Life Is' }).click(); await wait(400);
-await page.getByLabel('Search everything', { exact: true }).fill('crosstrek'); await wait(1400);
+await page.getByLabel('Search everything', { exact: true }).fill('truck'); await wait(1400);
 const kinds = await page.locator('[data-found-kind]').allInnerTexts();
 say('search finds the project and the jotting, each under its own heading', kinds.length >= 2 && kinds.some((k) => /Jottings/i.test(k)) && kinds.some((k) => /Projects/i.test(k)));
 await shot('search');
@@ -146,7 +146,7 @@ say('the calendar says Every week under it', (await page.locator('[data-repeats-
 await page.goto(`${base}/projects/${car.id}`); await wait(1500);
 await page.locator('[data-story-pass]').click(); await wait(1500);
 const book = page.locator('[data-book]');
-say('Pass it on opens a book with the project in it', new URL(page.url()).pathname === '/pass-it-on' && /Crosstrek brakes/.test(await book.innerText()) && /Our stories/.test(await book.innerText()));
+say('Pass it on opens a book with the project in it', new URL(page.url()).pathname === '/pass-it-on' && /Truck brakes/.test(await book.innerText()) && /Our stories/.test(await book.innerText()));
 say('your jotting stays out of the book until you check the box', !/squeal/.test(await book.innerText()));
 await page.locator('[data-book-jottings]').check(); await wait(400);
 say('checked, the jotting is in the book', /squeal/.test(await book.innerText()));
