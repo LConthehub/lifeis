@@ -99,12 +99,6 @@ for _ in 1 2 3; do
   if sees "Cook this meal" 12; then planned=1; break; fi
 done
 if [ "$planned" = 1 ]; then say "PASS it is planned for dinner today"; else fail "could not plan it for dinner"; fi
-for food in Buttermilk Collards Rice Butter Onions; do
-  adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://do/add-to-groceries?item=$food' -n $app/.MainActivity" > /dev/null
-  sees "Do it" 15 && tap "Do it" && sees "Added $food" 10 || fail "could not add $food"
-  adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/groceries' -n $app/.MainActivity" > /dev/null
-  sees "$food" 10 || fail "$food is not on the list"
-done
 # The widget, turned on and placed the way a person would.
 adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/widgets' -n $app/.MainActivity" > /dev/null
 sees "Show dinner and groceries on the widget" 20 || fail "the widget is not in Settings"
@@ -119,9 +113,21 @@ sleep 3
 adb shell input keyevent KEYCODE_HOME
 # The phone may put it on the next Home Screen page.
 sees "to buy" 12 || adb shell input swipe 430 500 50 500 200
+if sees "Skillet cornbread" 20 && sees "Nothing to buy" 5; then say "PASS the widget shows dinner with nothing to buy"; else fail "the widget is empty before anything is on the list"; fi
+sleep 2
+picture 8-widget-nothing
+layout "the widget with nothing to buy"
+for food in Buttermilk Collards Rice Butter Onions; do
+  adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://do/add-to-groceries?item=$food' -n $app/.MainActivity" > /dev/null
+  sees "Do it" 15 && tap "Do it" && sees "Added $food" 10 || fail "could not add $food"
+  adb shell "am start -W -a android.intent.action.VIEW -d 'living.lifeis.app://open/groceries' -n $app/.MainActivity" > /dev/null
+  sees "$food" 10 || fail "$food is not on the list"
+done
+adb shell input keyevent KEYCODE_HOME
+sees "5 to buy" 12 || adb shell input swipe 430 500 50 500 200
 if sees "Skillet cornbread" 20 && sees "5 to buy" 5; then say "PASS the widget shows dinner and what is to buy"; else fail "the widget is empty"; fi
 sleep 2
-picture 8-widget
+picture 8-widget-list
 layout "the widget as placed"
 adb shell cmd uimode night yes; sleep 4
 picture 9-widget-dark

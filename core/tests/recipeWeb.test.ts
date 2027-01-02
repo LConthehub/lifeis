@@ -45,8 +45,14 @@ it('fetches only the address given, and says plainly when it cannot', async () =
 
   for (const bad of ['', 'ftp://x.example/a', 'https://me:pw@x.example/a', 'javascript:alert(1)']) await expect(recipeFromWeb(fetcher, bad)).rejects.toEqual(problem(400));
   expect(asked).toHaveLength(1);
-  served = 403;
-  await expect(recipeFromWeb(fetcher, 'https://x.example/a')).rejects.toThrow(/wouldn't give the page/);
+  for (const refusal of [401, 402, 403, 406, 429, 451, 503]) {
+    served = refusal;
+    await expect(recipeFromWeb(fetcher, 'https://x.example/a')).rejects.toThrow(/wouldn't give the page.*"Paste the text"/);
+  }
+  for (const trouble of [408, 500, 502]) {
+    served = trouble;
+    await expect(recipeFromWeb(fetcher, 'https://x.example/a')).rejects.toThrow(/couldn't answer just now.*"Paste the text"/);
+  }
   served = 404;
   await expect(recipeFromWeb(fetcher, 'https://x.example/a')).rejects.toThrow(/no page at that address/);
   served = 'down';

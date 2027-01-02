@@ -135,6 +135,12 @@ function pageAddress(given: string): string {
   return url.href;
 }
 
+/**
+ * Whether an answer means the site won't give its pages to an app. Sites say it in many ways (402, 403, 406, 429 and more),
+ * and trying again gets the same answer. 408 and 425 do mean "try again"; 503 is how some sites turn an app away.
+ */
+const refused = (status: number): boolean => status === 503 || (status >= 400 && status < 500 && status !== 408 && status !== 425);
+
 /** Fetches the page at an address and reads its recipe. Nothing is saved. */
 export async function recipeFromWeb(fetcher: Fetcher | undefined, given: string): Promise<RecipeInput> {
   if (!fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside, so it can't fetch a page. Copy the recipe's text and paste it in instead.");
@@ -144,8 +150,8 @@ export async function recipeFromWeb(fetcher: Fetcher | undefined, given: string)
     // Said plainly what is asking; some sites only answer something that looks like a browser.
     const answer = await fetcher(address, { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'Accept-Language': 'en', 'User-Agent': 'Mozilla/5.0 (compatible; LifeIs recipe reader)' });
     if (answer.status === 404 || answer.status === 410) throw new Problem(400, "There's no page at that address");
-    if ([401, 403, 429, 451, 503].includes(answer.status)) throw new Problem(400, "That site wouldn't give the page to Life Is (many sites turn away anything that isn't a person's browser). Copy the recipe's text from the page and paste it in instead.");
-    if (answer.status !== 200) throw new Problem(400, "That site couldn't answer just now. Try again in a moment.");
+    if (refused(answer.status)) throw new Problem(400, "That site wouldn't give the page to Life Is (many sites turn away anything that isn't a person's browser). Copy the recipe's text from the page and use \"Paste the text\" instead.");
+    if (answer.status !== 200) throw new Problem(400, "That site couldn't answer just now. Try again in a moment, or copy the recipe's text from the page and use \"Paste the text\".");
     const bytes = await answer.bytes();
     if (bytes.length > MAX_PAGE) throw new Problem(400, 'That page is too large to read');
     html = new TextDecoder().decode(bytes);
