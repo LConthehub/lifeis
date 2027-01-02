@@ -111,3 +111,38 @@ it('the boxes that narrow one list read AND, OR, NOT and quotes too, and plain w
   expect((await things.listItems({ q: 'blue -linen' })).map((t) => t.name)).toEqual(['100% wool']); // found by its note
   expect((await things.listItems({ q: 'wool OR linen' })).map((t) => t.name).sort()).toEqual(['100% wool', 'Linen, blue']);
 });
+
+it('finds your own jottings and never another person\'s, open ones first', async () => {
+  const { jottings } = await import('../src/jottings.ts');
+  const mine = jottings(db, owner, clock);
+  const old = await mine.add('Ask about the violet paint');
+  await mine.update(old.id, { done: true });
+  const open = await mine.add('Violet paint is Behr N100');
+  const other = await person('other');
+  await jottings(db, other, clock).add('Violet is my favorite');
+  const found = await search(db, owner, 'violet');
+  expect(found.map((r) => [r.kind, r.title, r.detail, r.link])).toEqual([
+    ['jotting', 'Violet paint is Behr N100', 'Jotting · 2046-03-05', `/jottings?at=${open.id}`],
+    ['jotting', 'Ask about the violet paint', 'Jotting · 2046-03-05 · checked off', `/jottings?at=${old.id}`],
+  ]);
+  expect((await search(db, other, 'violet')).map((r) => r.title)).toEqual(['Violet is my favorite']);
+  expect((await search(db, owner, 'violet', 'jotting')).length).toBe(2);
+  expect(await search(db, owner, 'violet', 'thing')).toEqual([]);
+});
+
+it('finds a house manual entry by what it says, unless the House Manual is turned off', async () => {
+  const { manual } = await import('../src/manual.ts');
+  await manual(db, owner, clock).addEntry({ section: 'emergency', title: 'Water shut-off', body: 'Crawl space, by the red valve' });
+  expect((await search(db, owner, 'where is the red valve?')).map((r) => [r.kind, r.title, r.detail, r.link])).toEqual([['manual', 'Water shut-off', 'House manual · In an emergency', '/manual']]);
+  expect((await search(db, await person('guest'), 'red valve'))).toEqual([]);
+  await db.run(`INSERT INTO settings (key, value) VALUES ('features_off', '["manual"]') ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
+  expect(await search(db, owner, 'red valve')).toEqual([]);
+});
+
+it('finds a project by one of its steps or by a note on time spent', async () => {
+  const making = projects(db, owner, clock);
+  const deck = await making.createProject({ name: 'Back deck' }, { steps: [{ text: 'Two coats of cedar stain' }], lines: [], costs: [] });
+  await making.addSession(deck.id, { day: '2046-03-01', minutes: 90, note: 'Replaced the cracked joist' });
+  expect((await search(db, owner, 'cedar stain')).map((r) => [r.kind, r.title])).toEqual([['project', 'Back deck']]);
+  expect((await search(db, owner, 'joist')).map((r) => [r.kind, r.title])).toEqual([['project', 'Back deck']]);
+});

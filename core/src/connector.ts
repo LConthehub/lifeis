@@ -31,6 +31,11 @@
  * log the person can read, and an add (except pantry amounts) can be undone (that removes exactly the rows it
  * added, if they are still there; a meal already cooked stays, and a recipe that a meal uses is refused).
  *
+ * The trash: a connection can read what the person deleted (get_trash), only from its checked sections and never what no tool would
+ * have shown while it was there (trashSeen), and with "It may add things" bring it back whole (bring_back, through trash.ts).
+ * An event can be given a note when it is added, and words can be added under a note or a project's notes. A note on the calendar
+ * is written, never read back. get_calendar can start from a past day, to look back.
+ *
  * A project can be set up whole: its steps, what it uses (linked to the person's own things when Things is checked too) and what
  * it should cost. A cost that was paid is spending as well, so no tool marks a cost paid, or changes or removes a paid one.
  * `connectorInstructions` is the text an AI app gets when it connects: how to set up a repair, for what this connection may do.
@@ -44,7 +49,8 @@ import { atomic, type Db } from './db.ts';
 import { calendar } from './calendar.ts';
 import { goalEntryIds } from './goalFigures.ts';
 import { reachOf, seenWhere, within } from './household.ts';
-import { deleting } from './trash.ts';
+import { bringBack, CannotBringBack, deleting, TRASH_DAYS, tidy as tidyTrash } from './trash.ts';
+import { fromBook } from './bookImport.ts';
 import { jottings } from './jottings.ts';
 import { inventory, placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -53,6 +59,7 @@ import { mediaLists } from './mediaLists.ts';
 import { money } from './money.ts';
 import { Problem } from './problem.ts';
 import { MAX_STEPS, projects, type CostInput, type LineInput, type StepInput } from './projects.ts';
+import { isRepeats, REPEAT_WORDS, REPEATS } from './repeats.ts';
 import { addDays, clean, dayNumber, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
 import { matchesSearch, readSearch } from './searchQuery.ts';
@@ -70,6 +77,7 @@ export const CONNECTOR_SERVICE = {
     'With "It may change things" checked, it can change an event, a meal, a recipe, a thing, a project, a jotting or spending in the sections you check, and check off a jotting, a project or a title on a list. That box covers pantry amounts and checking off grocery lines too. ' +
     'With "It may remove things (to the trash)" checked, it can remove those, grocery lines and pantry items when you ask it to, and the person in charge sees a line on Home saying which AI app removed how many, and from where. ' +
     'What it removes stays in your trash for 30 days, where you can bring it back. It deletes nothing for good. ' +
+    'It can see what is in your trash from the sections you check. With "It may add things" checked, it can bring that back. ' +
     'Nothing is sent at any other time.',
 };
 
@@ -100,6 +108,8 @@ export const CONNECTOR_ADDS_MORE = [
   'Changing a pantry amount has its own box, "It may change pantry amounts".',
   'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
   'It can also add a thing, a place to keep things in, a project, a jotting or spending.',
+  'It can add a note to an event or a project. It never reads a note on the calendar.',
+  'It can see what is in your trash from the sections you check, and bring that back.',
   'A project can come with its steps, what it uses and what it should cost. It never marks a cost paid.',
   'Changing a meal, a recipe, an event, a thing, a project, a jotting or spending has its own box, "It may change things". That box covers pantry amounts and checking off grocery lines too.',
   'Removing has its own box too, "It may remove things (to the trash)". That box covers grocery lines and pantry items too. It removes only when you ask, everything waits in your trash for 30 days, and the person in charge sees a line on Home.',
@@ -118,6 +128,9 @@ const LOG_DAYS = 90;
 const LOG_SHOWN = 100;
 /** How much of a project's notes is read out, and the most a tool may write there: the two are the same, so changing notes that were read loses none of them. */
 const NOTES_LIMIT = 8000;
+/** The most a project's notes hold (projects.ts), and an event's note (calendar.ts). */
+const PROJECT_NOTES = 20_000;
+const EVENT_NOTE = 2000;
 /** The longest a place's name can be, as inventory.ts keeps it. A longer one is refused here, never cut short. */
 const PLACE_NAME = 80;
 const DAY_MS = 86_400_000;
@@ -185,7 +198,7 @@ type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 
  * allowed: `change` (pantry amounts), `tidy` (grocery lines) and `trash` (pantry items, with "may add"). `wish` tools need only
  * their own tick. No tool deletes for good: what a tool removes goes to the person's trash, and no tool takes a wish off.
  */
-type ToolDef = ToolInfo & { /** Hands a file back, which only a connection can carry. The in-app assistant is not offered it. */ file?: boolean; section: SectionId; add: boolean; change?: boolean; tidy?: boolean; trash?: boolean; wish?: boolean; edit?: boolean; remove?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
+type ToolDef = ToolInfo & { /** Hands a file back, which only a connection can carry. The in-app assistant is not offered it. */ file?: boolean; /** 'any': a tool for the trash, which works for whichever sections are checked and shows only what came from them. */ section: SectionId | 'any'; add: boolean; change?: boolean; tidy?: boolean; trash?: boolean; wish?: boolean; edit?: boolean; remove?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
 
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
@@ -335,6 +348,52 @@ const PART_LISTS = {
   },
 };
 
+/**
+ * What a connection may see of the person's trash: only what the person (or an AI app for them) deleted, only from the sections
+ * checked for this connection, and never what no tool would have shown while it was there: a gun or ammunition, a recipe from a
+ * book, spending made for a gift, or, for a kid, a title for grown-ups only. Anything kept another way is left out.
+ */
+const TRASH_ROOTS: Record<string, SectionId> = {
+  recipes: 'kitchen', pantry: 'kitchen', grocery: 'kitchen', meal_plan: 'kitchen', items: 'things', places: 'things',
+  projects: 'projects', project_steps: 'projects', project_costs: 'projects', project_items: 'projects',
+  events: 'calendar', jottings: 'jottings', media: 'lists', money_entries: 'money',
+};
+type TrashSeen = { id: number; what: string; from: string; removed_on: string; kept_until: string };
+async function trashSeen(db: Db, clock: Clock, live: Live): Promise<TrashSeen[]> {
+  await tidyTrash(db, clock());
+  const roots = Object.keys(TRASH_ROOTS).filter((t) => live.sections.includes(TRASH_ROOTS[t]!));
+  if (roots.length === 0) return [];
+  const rows = await db.all<{ id: number; area: string; label: string; root: string; rows: string; deleted_at: string }>(
+    `SELECT id, area, label, root, rows, deleted_at FROM trash WHERE user_id = ? AND root IN (${roots.map(() => '?').join(', ')}) ORDER BY deleted_at DESC, id DESC LIMIT 200`, [live.owner, ...roots]);
+  if (rows.length === 0) return [];
+  const never = await guarded(db, live.owner);
+  const openKinds = new Set((await db.all<{ id: number }>('SELECT id FROM kinds WHERE owner_id = ? AND guard IS NULL', [live.owner])).map((k) => k.id));
+  const gifts = new Set((await db.all<{ entry_id: number }>('SELECT entry_id FROM holiday_gifts WHERE entry_id IS NOT NULL')).map((r) => r.entry_id));
+  const kid = await asKid(db, live.owner);
+  const out: TrashSeen[] = [];
+  for (const entry of rows) {
+    let first: { r: number; row: Record<string, unknown> } | undefined;
+    let all: { t: string }[] = [];
+    try { all = JSON.parse(entry.rows) as { t: string }[]; first = (all as unknown[])[0] as typeof first; } catch { continue; }
+    const row = first?.row;
+    if (!first || !row) continue;
+    let what = entry.label;
+    if (entry.root === 'recipes' && fromBook(row.tags as string | null)) continue;
+    if (entry.root === 'items' && !(typeof row.kind_id === 'number' && openKinds.has(row.kind_id))) continue;
+    if (entry.root === 'project_items' && !mayName(never, { item_id: (row.item_id as number | null) ?? null, label: String(row.label ?? '') })) continue;
+    if (entry.root === 'money_entries' && (gifts.has(first.r) || all.some((k) => k.t === 'holiday_gifts'))) continue;
+    if (entry.root === 'media' && kid && row.grown_ups === 1) continue;
+    if (entry.root === 'meal_plan' && row.title == null) {
+      // A meal is named by its recipe only while that recipe may be named: never one from a book, or one that is gone.
+      const recipe = typeof row.recipe_id === 'number' ? await db.get<{ title: string; tags: string | null }>('SELECT title, tags FROM recipes WHERE id = ?', [row.recipe_id]) : undefined;
+      what = `${recipe && !fromBook(recipe.tags) ? recipe.title : 'A meal'} on ${String(row.day ?? '')}`.trim();
+    }
+    const day = entry.deleted_at.slice(0, 10);
+    out.push({ id: entry.id, what, from: entry.area, removed_on: day, kept_until: new Date(new Date(entry.deleted_at).getTime() + TRASH_DAYS * DAY_MS).toISOString().slice(0, 10) });
+  }
+  return out;
+}
+
 const TOOLS: ToolDef[] = [
   {
     name: 'get_grocery_list', section: 'kitchen', add: false, title: 'Read the grocery list', annotations: READ,
@@ -407,22 +466,26 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_calendar', section: 'calendar', add: false, title: 'Read the calendar', annotations: READ,
-    description: 'What is on the calendar from today: events and plans, and meals, chores and project dates when those sections are allowed too. Calendars the person follows show only as busy. Say how many days (1 to 31; 14 if left out). Events have an id, which the tools that change one or take one away need.',
-    inputSchema: object({ days: { type: 'integer', minimum: 1, maximum: 31, description: 'How many days from today' } }),
+    description: 'What is on the calendar from today: events and plans, and meals, chores and project dates when those sections are allowed too. Calendars the person follows show only as busy. Say how many days (1 to 31; 14 if left out). ' +
+      'To look back, give "from": a day in the past, like 2046-03-05, and the days are counted from there. Events have an id, which the tools that change one or take one away need. ' +
+      'An event with "repeats" is one event that comes round: it has the same id each time, and changing or removing it changes every time.',
+    inputSchema: object({ days: { type: 'integer', minimum: 1, maximum: 31, description: 'How many days from today, or from "from"' }, from: { type: 'string', description: 'The first day, like 2046-03-05. It can be in the past. Left out: today' } }),
     async run({ db, clock, live, today }, args) {
       const days = whole(args, 'days', 14, 1, 31);
+      const from = text(args, 'from', 10) ?? today;
+      dayNumber(from);
       // Chores that belong to a gun or ammunition are left out.
       const hidden = new Set((await db.all<{ id: number }>('SELECT j.id FROM upkeep_jobs j JOIN items i ON i.id = j.item_id JOIN kinds k ON k.id = i.kind_id WHERE k.guard IS NOT NULL')).map((r) => `/things/upkeep/${r.id}`));
       // What the calendar borrows from another part (meals, project dates, chores) shows only when that part is ticked too.
       const part: Record<string, SectionId> = { meal: 'kitchen', use_by: 'kitchen', session: 'projects', due: 'projects', media: 'lists', upkeep: 'things' };
       const own = ['event', 'outside', 'plan'];
-      const entries = (await calendar(db, live.owner, clock).between(today, days, null, true))
+      const entries = (await calendar(db, live.owner, clock).between(from, days, null, true))
         .filter((e) => !(e.link && hidden.has(e.link)))
         .filter((e) => own.includes(e.kind) || (part[e.kind] !== undefined && live.sections.includes(part[e.kind]!)))
         .map((e) => e.kind === 'outside'
           ? { day: e.day, ...(e.time ? { time: e.time } : {}), what: 'busy' }
-          : { ...(e.kind === 'event' && e.id !== null ? { id: e.id } : {}), day: e.day, ...(e.time ? { time: e.time } : {}), kind: e.kind, title: e.title, ...(e.kind === 'plan' || e.kind === 'meal' ? (e.detail ? { detail: e.detail } : {}) : {}) });
-      return { text: answer(today, { from: today, days, calendar: entries }), what: 'Read the calendar' };
+          : { ...(e.kind === 'event' && e.id !== null ? { id: e.id } : {}), day: e.day, ...(e.time ? { time: e.time } : {}), kind: e.kind, title: e.title, ...(e.kind === 'plan' || e.kind === 'meal' ? (e.detail ? { detail: e.detail } : {}) : {}), ...(e.repeats ? { repeats: REPEAT_WORDS[e.repeats] } : {}) });
+      return { text: answer(today, { from, days, calendar: entries }), what: from === today ? 'Read the calendar' : `Read the calendar from ${from}` };
     },
   },
   {
@@ -696,17 +759,23 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_event', section: 'calendar', add: true, title: 'Add a calendar event', annotations: ADD,
-    description: 'Put an event on the calendar. Days are written like 2046-03-05 and a time like 18:30; with no time it is for the whole day.',
+    description: 'Put an event on the calendar. Days are written like 2046-03-05 and a time like 18:30; with no time it is for the whole day. The day can be in the past, to write down something that happened. ' +
+      'A "note" is kept with the event for the person to read in Life Is. Notes on the calendar are never read back to an AI app. ' +
+      'For something that comes round, give "repeats": weekly, two_weeks or monthly. It is one event from its first day on, with "repeat_until" as the last day if it ends. Changing or removing it changes every time.',
     inputSchema: object({
-      title: { type: 'string' }, day: { type: 'string', description: 'The day, like 2046-03-05' },
+      title: { type: 'string' }, day: { type: 'string', description: 'The day, like 2046-03-05. For one that repeats, the first day' },
       end_day: { type: 'string', description: 'The last day, for an event over several days' }, time: { type: 'string', description: 'When it starts, like 18:30' },
+      note: { type: 'string', description: `A few words to keep with it, in the person's words, ${EVENT_NOTE - 200} characters at most` },
+      repeats: { type: 'string', enum: [...REPEATS], description: 'How it comes round: every week, every two weeks or every month. Left out: once' },
+      repeat_until: { type: 'string', description: 'The last day a repeating event may fall on, like 2046-06-30. Left out: it goes on' },
     }, ['title', 'day']),
     async run({ db, clock, live }, args) {
       const title = text(args, 'title', 200, true)!;
       const day = text(args, 'day', 10, true)!;
       const end_day = text(args, 'end_day', 10);
       const time = text(args, 'time', 5);
-      return addEvent(db, clock, live, { title, day, end_day, time }, 'Added to the calendar');
+      const repeats = text(args, 'repeats', 12);
+      return addEvent(db, clock, live, { title, day, end_day, time, note: eventNote(args, 'note'), ...(repeats ? { repeats, repeat_until: text(args, 'repeat_until', 10) } : {}) }, 'Added to the calendar');
     },
   },
   {
@@ -1035,10 +1104,12 @@ const TOOLS: ToolDef[] = [
   // AI app to remove only what the person asked to remove, and the destructive hint makes it ask first.
   {
     name: 'change_event', section: 'calendar', add: false, edit: true, title: 'Change a calendar event or reminder', annotations: ADD,
-    description: 'Change one event or reminder on the calendar, found by its id from get_calendar. Only what is sent changes: title, day (like 2046-03-05), end_day, time (like 18:30). Send null for end_day or time to clear it (no time: all day).',
+    description: 'Change one event or reminder on the calendar, found by its id from get_calendar. Only what is sent changes: title, day (like 2046-03-05), end_day, time (like 18:30). Send null for end_day or time to clear it (no time: all day). ' +
+      '"add_note" puts words under the note that is already there; nothing in the note is replaced or read back.',
     inputSchema: object({
       id: { type: 'integer', description: 'The event id from get_calendar' }, title: { type: 'string' }, day: { type: 'string', description: 'The day, like 2046-03-05' },
       end_day: { type: ['string', 'null'], description: 'The last day, or null for one day' }, time: { type: ['string', 'null'], description: 'When it starts, like 18:30, or null for all day' },
+      add_note: { type: 'string', description: "Words to add to the event's note, in the person's words" },
     }, ['id']),
     async run({ db, clock, live }, args) {
       const id = idOf(args, 'id', 'get_calendar');
@@ -1050,11 +1121,15 @@ const TOOLS: ToolDef[] = [
         end_day: args.end_day === undefined ? before.end_day : text(args, 'end_day', 10),
         time: args.time === undefined ? before.time : text(args, 'time', 5),
       };
-      if (args.title === undefined && args.day === undefined && args.end_day === undefined && args.time === undefined) throw new Problem(400, 'Say what to change: title, day, end_day or time');
+      const more = eventNote(args, 'add_note');
+      if (args.title === undefined && args.day === undefined && args.end_day === undefined && args.time === undefined && more === null) throw new Problem(400, 'Say what to change: title, day, end_day, time or add_note');
       dayNumber(change.day);
-      const after = await cal.updateEvent(id, { ...change, note: before.note, yearly: before.yearly, travel_minutes: before.travel_minutes });
+      // The note is never read out. New words go under what is there, and a note with no room left is refused, not cut.
+      const note = more === null ? before.note : [before.note, more].filter(Boolean).join('\n');
+      if (more !== null && note!.length > EVENT_NOTE) throw new Problem(409, "This event's note has no room for that. The person can change the note in Life Is. Nothing was changed.");
+      const after = await cal.updateEvent(id, { ...change, note, yearly: before.yearly, travel_minutes: before.travel_minutes });
       const when = `${after.day}${after.time ? ` at ${after.time}` : ''}`;
-      return { text: `Changed ${before.title}: now ${after.title}, ${when}.`, what: `Changed a calendar event: ${after.title}, ${when}` };
+      return { text: `Changed ${before.title}: now ${after.title}, ${when}.${more !== null ? ' The words were added to its note.' : ''}`, what: `Changed a calendar event: ${after.title}, ${when}${more !== null ? ' (added to its note)' : ''}` };
     },
   },
   {
@@ -1307,20 +1382,25 @@ const TOOLS: ToolDef[] = [
   {
     name: 'add_to_project', section: 'projects', add: true, title: 'Add to a project', annotations: ADD,
     description: 'Put more "steps", "uses" (tools, parts and supplies) or "costs" on a project that is already there, by its id from get_projects. New steps go at the end. Read get_project first, so nothing is put on twice. ' +
-      'Link what the person owns with its thing_id from find_things; name only what they still have to get. If one part is wrong, nothing is added.',
-    inputSchema: object({ id: { type: 'integer', description: 'The project id from get_projects' }, ...PART_LISTS }, ['id']),
+      'Link what the person owns with its thing_id from find_things; name only what they still have to get. "note" puts words under the notes that are already there, with the day; nothing in the notes is replaced. If one part is wrong, nothing is added.',
+    inputSchema: object({ id: { type: 'integer', description: 'The project id from get_projects' }, ...PART_LISTS, note: { type: 'string', description: "Words to add to the project's notes: what was done, what was learned, a part number" } }, ['id']),
     async run(ctx, args) {
       const { db, clock, live } = ctx;
       const id = idOf(args, 'id', 'get_projects');
       const making = projects(db, live.owner, clock);
       const before = await ownProject(making, id);
       const parts = await partsOf(ctx, args, marked(live.name));
-      const counts = countsOf(parts);
-      if (!counts) throw new Problem(400, 'Say what to add: steps, uses or costs');
+      const more = text(args, 'note', LONG);
+      const counts = [countsOf(parts), more !== null ? 'a note' : ''].filter(Boolean).join(', ');
+      if (!counts) throw new Problem(400, 'Say what to add: steps, uses, costs or a note');
       if (before.steps.length + parts.steps.length > MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most. Nothing was added.`);
       const twice = parts.lines.find((l) => l.item_id != null && before.lines.some((b) => b.item_id === l.item_id && !b.used_on));
       if (twice) throw new Problem(409, `The thing with the id ${twice.item_id} is already on this project. Change it with change_project_use, if it is allowed. Nothing was added.`);
-      await making.addParts(id, parts);
+      // The new words go under the notes that are there, with the day and who added them. Notes with no room left are refused, not cut.
+      const notes = more === null ? null : [before.notes, `${ctx.today}: ${more} (${marked(live.name)})`].filter(Boolean).join('\n\n');
+      if (notes !== null && notes.length > PROJECT_NOTES) throw new Problem(409, "This project's notes have no room for that. The person can tidy them in Life Is. Nothing was added.");
+      if (countsOf(parts)) await making.addParts(id, parts);
+      if (notes !== null) await making.updateProject(id, { name: before.name, status: before.status, activity: before.activity, due_on: before.due_on, notes });
       return { text: `Added to the project ${before.name} (${counts}). get_project shows it all, with the ids.`, what: `Added to a project: ${before.name} (${counts})` };
     },
   },
@@ -1561,6 +1641,39 @@ const TOOLS: ToolDef[] = [
       return { text: `Removed from spending: ${joined(names)}. ${TRASH_NOTE}`, what: `Removed spending (to the trash): ${joined(names)}`, removed: { area: 'Money', count: found.length } };
     },
   },
+
+  // ---------- the trash ----------
+  {
+    name: 'get_trash', section: 'any', add: false, title: 'Read the trash', annotations: READ,
+    description: `What the person deleted in the last ${TRASH_DAYS} days and can still bring back, newest first: what it was, which part of Life Is it came from, the day it was removed, and the day the trash keeps it until ("kept_until"). ` +
+      'Only what came from the sections this connection was allowed is listed. Each has an id, for bring_back.',
+    inputSchema: object({}),
+    async run({ db, clock, live, today }) {
+      return { text: answer(today, { trash: await trashSeen(db, clock, live) }), what: 'Read the trash' };
+    },
+  },
+  {
+    name: 'bring_back', section: 'any', add: true, title: 'Bring back from the trash', annotations: ADD,
+    description: 'Puts things from the trash back where they were, whole, by their ids from get_trash. Use it when the person asks for something deleted to come back. If one cannot come back, it says why and the rest still do.',
+    inputSchema: object({ ids: idList('The trash ids from get_trash') }, ['ids']),
+    async run({ db, clock, live }, args) {
+      const ids = idsOf(args, 'get_trash');
+      const seen = await trashSeen(db, clock, live);
+      const missing = ids.filter((id) => !seen.some((t) => t.id === id));
+      if (missing.length) throw new Problem(404, `Nothing in the trash has the id ${joined(missing.map(String))}. Nothing was brought back. Read get_trash for the ids.`);
+      const back: string[] = [];
+      const stuck: string[] = [];
+      for (const id of ids) {
+        const entry = seen.find((t) => t.id === id)!;
+        try { await bringBack(db, live.owner, id); back.push(entry.what); } catch (problem) {
+          if (!(problem instanceof CannotBringBack)) throw problem;
+          stuck.push(problem.message);
+        }
+      }
+      if (back.length === 0) throw new Problem(409, `Nothing was brought back. ${stuck.join(' ')}`);
+      return { text: `Brought back: ${joined(back)}.${stuck.length ? ` ${stuck.join(' ')}` : ''}`, what: `Brought back from the trash: ${joined(back)}` };
+    },
+  },
 ];
 
 // ---------- helpers for the tools that change and remove ----------
@@ -1621,6 +1734,11 @@ function upTo(words: string, key: string, most: number): string {
 function notesOf(args: Args): string | null {
   const notes = text(args, 'notes', LONG);
   return notes === null ? null : upTo(notes, 'notes', NOTES_LIMIT);
+}
+/** Words for an event's note: refused when too long, never cut. Room is left for the line that says who added it. */
+function eventNote(args: Args, key: string): string | null {
+  const words = text(args, key, LONG);
+  return words === null ? null : upTo(words, key, EVENT_NOTE - 200);
 }
 /** How much of something a project uses: more than 0, or null when it is only needed (a tool). */
 function amountOf(args: Args): number | null {
@@ -1747,13 +1865,14 @@ async function placeOf(db: Db, live: Live, name: string | null): Promise<number 
 }
 
 /** One event or reminder, unless the same one is already there. The note says who added it. */
-async function addEvent(db: Db, clock: Clock, live: Live, input: { title: string; day: string; end_day: string | null; time: string | null }, verb: string): Promise<Done> {
+async function addEvent(db: Db, clock: Clock, live: Live, { note = null, ...input }: { title: string; day: string; end_day: string | null; time: string | null; note?: string | null; repeats?: string | null; repeat_until?: string | null }, verb: string): Promise<Done> {
   dayNumber(input.day);
   const same = (await db.all<{ title: string; time: string | null }>(`SELECT title, time FROM events WHERE ${seenWhere('owner_id', 'just_me', live.owner, await reachOf(db, live.owner))} AND day = ?`, [input.day]))
     .some((e) => labelKey(e.title) === labelKey(input.title) && (e.time ?? '') === (input.time ?? ''));
-  const when = `${input.day}${input.time ? ` at ${input.time}` : ''}`;
+  const how = isRepeats(input.repeats) ? `, ${REPEAT_WORDS[input.repeats].toLowerCase()}${input.repeat_until ? ` until ${input.repeat_until}` : ''}` : '';
+  const when = `${input.day}${input.time ? ` at ${input.time}` : ''}${how}`;
   if (same) return { text: `${input.title} was already on the calendar for ${when}. Nothing was added.`, what: `Tried to add to the calendar: ${input.title}, ${when} (already there)` };
-  const made = await calendar(db, live.owner, clock).createEvent({ ...input, note: marked(live.name) });
+  const made = await calendar(db, live.owner, clock).createEvent({ ...input, note: [note, marked(live.name)].filter(Boolean).join('\n') });
   return { text: `${verb}: ${input.title}, ${when}.`, what: `${verb}: ${input.title}, ${when}`, added: { kind: 'event', ids: [String(made.id)] } };
 }
 
@@ -1762,7 +1881,8 @@ const asInfo = (t: ToolDef): ToolInfo => ({ name: t.name, title: t.title, descri
 type Ticks = Pick<Live, 'sections' | 'may_add' | 'may_change_pantry' | 'may_tidy_groceries' | 'may_trash_pantry' | 'may_change_wishlist' | 'may_edit' | 'may_remove'>;
 /** Why this connection may not use a tool (the words go back to the AI app), or null when it may. */
 function refused(def: ToolDef, live: Ticks): string | null {
-  if (!live.sections.includes(def.section)) return `This connection was not allowed to use ${titleOf(def.section)}. Change what it may use in Settings, under AI.`;
+  if (def.section === 'any') { if (!live.sections.some((id) => Object.values(TRASH_ROOTS).includes(id))) return 'This connection was not allowed a section that has a trash. Change what it may use in Settings, under AI.'; }
+  else if (!live.sections.includes(def.section)) return `This connection was not allowed to use ${titleOf(def.section)}. Change what it may use in Settings, under AI.`;
   const edit = live.may_edit === true;
   const remove = live.may_remove === true;
   const tick = (words: string) => `Check "${words}" for it in Settings, under AI.`;

@@ -3410,6 +3410,28 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 154,
+    name: 'a home that remembers: a jotting tied to a project, thing, recipe, plan or pet; events that come round every week or month',
+    statements: [
+      // One answer for a jotting and a thing: tied (1), or "no, don't ask again" (0). The kinds live in different tables, so
+      // target_id has no foreign key: every read joins the thing (ties.ts). A tie goes, and comes back, with its jotting.
+      `CREATE TABLE jotting_ties (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        jotting_id INTEGER NOT NULL REFERENCES jottings(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('project', 'thing', 'recipe', 'plan', 'pet')),
+        target_id INTEGER NOT NULL,
+        tied INTEGER NOT NULL DEFAULT 1 CHECK(tied IN (0, 1)),
+        created_at TEXT NOT NULL,
+        UNIQUE(jotting_id, kind, target_id)
+      )`,
+      `CREATE INDEX idx_jotting_ties_target ON jotting_ties(kind, target_id)`,
+      // An event that comes round again: every week, every two weeks, or every month on its day. repeat_until is the last day
+      // it may fall on (left empty: it keeps going). A yearly date stays as it was, in the yearly column.
+      `ALTER TABLE events ADD COLUMN repeats TEXT CHECK(repeats IS NULL OR repeats IN ('weekly', 'two_weeks', 'monthly'))`,
+      `ALTER TABLE events ADD COLUMN repeat_until TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

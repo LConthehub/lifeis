@@ -31,7 +31,7 @@ beforeEach(async () => {
 it('keeps a jotting for its person alone: newest first, reworded, checked off and removed', async () => {
   const mine = jottings(db, ana, clock);
   const first = await mine.add('  call the vet  ');
-  expect(first).toEqual({ id: expect.any(Number), text: 'call the vet', done: false, day: '2046-03-06' });
+  expect(first).toEqual({ id: expect.any(Number), text: 'call the vet', done: false, day: '2046-03-06', ties: [], asks: [] });
   time = new Date(2046, 2, 7, 9, 0, 0);
   const clockLater = Object.assign(() => time, { today: () => '2046-03-07' });
   const second = await jottings(db, ana, clockLater).add('the blue pen is in the car');
@@ -107,7 +107,7 @@ it('an AI app reads jottings only when allowed, and only the connection owner\'s
   expect(connectionTools(off).map((t) => t.name)).not.toContain('get_jottings');
   await expect(callTool(db, clock, off, 'get_jottings', {})).rejects.toEqual(problem(403));
   const on = await connection(ana, ['jottings']);
-  expect(connectionTools({ ...on, may_add: false }).map((t) => t.name)).toEqual(['get_jottings']);
+  expect(connectionTools({ ...on, may_add: false }).map((t) => t.name)).toEqual(['get_jottings', 'get_trash']);
   const said = await callTool(db, clock, on, 'get_jottings', {});
   expect(said).toContain('ZEBRAJOT for ana');
   expect(said).not.toContain('KIWIJOT');

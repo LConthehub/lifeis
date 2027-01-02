@@ -14,6 +14,7 @@ import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, S
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t, tIn, said } from '../lang.js';
+import StoryCard from '../components/Story';
 import { rich } from '../components/Rich';
 import NoteText from '../components/NoteText';
 
@@ -552,6 +553,7 @@ function SavedPlanPage() {
 
       {yearly ? (g.view && <Ending key={plan.id} year={g.view} past={g.view.when === 'past'} post={g.post} reload={load} />) : plan.when !== 'ahead' && <Story plan={plan} onSaved={setPlan} />}
       <Photos plan={plan} onChanged={setPlan} onOpen={(photo) => setModal({ photo })} />
+      <StoryCard kind="plan" id={plan.id} fresh={plan} only="jotting" />
 
       <button type="button" onClick={remove} className="min-h-[44px] text-sm text-red-600 hover:underline">{t('Remove this plan')}</button>
 

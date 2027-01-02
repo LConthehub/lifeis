@@ -78,6 +78,9 @@ const PlantPage = lazyPage(() => import('./pages/Garden').then((m) => ({ default
 const MeasuresPage = lazyPage(() => import('./pages/Measures'));
 const DayCountsPage = lazyPage(() => import('./pages/DayCounts'));
 const JottingsPage = lazyPage(() => import('./pages/Jottings'));
+const LookBackPage = lazyPage(() => import('./pages/LookBack'));
+const YearRecapPage = lazyPage(() => import('./pages/YearRecap'));
+const PassItOnPage = lazyPage(() => import('./pages/PassItOn'));
 const CheckupsPage = lazyPage(() => import('./pages/Checkups'));
 const CheckInPage = lazyPage(() => import('./pages/CheckIn'));
 const IncidentLogPage = lazyPage(() => import('./pages/IncidentLog'));
@@ -152,8 +155,8 @@ axios.interceptors.request.use((config) => {
 // The third place in a tab is the older addresses that still open it (a part that now lives inside another page).
 const SECTIONS = [
   // Everything with a date or a time to it. Measures sit inside Routines, Holidays and Trips inside Plans.
-  { word: 'making', shown: 'on track', icon: 'date', home: '/calendar', owns: (path) => ['/calendar', '/routines', '/day-counts', '/measures', '/medicines', '/care', '/checkups', '/check-in', '/incident-log', '/projects', '/plans', '/things/activities'].some((p) => path.startsWith(p)),
-    tabs: [['/calendar', 'Calendar'], ['/routines', 'Routines', ['/day-counts', '/measures', '/medicines', '/care', '/checkups', '/check-in', '/incident-log']], ['/plans', 'Plans', ['/plans/holidays', '/plans/trips']], ['/projects', 'Projects'], ['/things/activities', 'Activities']] },
+  { word: 'making', shown: 'on track', icon: 'date', home: '/calendar', owns: (path) => ['/calendar', '/look-back', '/pass-it-on', '/routines', '/day-counts', '/measures', '/medicines', '/care', '/checkups', '/check-in', '/incident-log', '/projects', '/plans', '/things/activities'].some((p) => path.startsWith(p)),
+    tabs: [['/calendar', 'Calendar', ['/look-back', '/pass-it-on']], ['/routines', 'Routines', ['/day-counts', '/measures', '/medicines', '/care', '/checkups', '/check-in', '/incident-log']], ['/plans', 'Plans', ['/plans/holidays', '/plans/trips']], ['/projects', 'Projects'], ['/things/activities', 'Activities']] },
   { word: 'eating', shown: 'cooking', icon: 'recipe', home: '/week', owns: (path) => ['/week', '/groceries', '/pantry', '/prices'].includes(path) || path.startsWith('/recipes'),
     tabs: [['/week', 'Week'], ['/groceries', 'Groceries'], ['/recipes', 'Recipes'], ['/pantry', 'Pantry'], ['/prices', 'Prices']] },
   // Home services sit inside the House Manual, and Licenses inside Things.
@@ -594,6 +597,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/measures" element={held('/measures') ? <Navigate to="/routines" replace /> : <MeasuresPage />} />
           <Route path="/day-counts" element={<DayCountsPage />} />
           <Route path="/jottings" element={<JottingsPage />} />
+          <Route path="/look-back" element={<LookBackPage />} />
+          <Route path="/look-back/year/:year" element={<YearRecapPage />} />
+          <Route path="/pass-it-on" element={<PassItOnPage />} />
           <Route path="/medicines" element={held('/medicines') ? <Navigate to="/routines" replace /> : <MedicinesPage />} />
           <Route path="/care" element={held('/care') ? <Navigate to="/routines" replace /> : <CarePage />} />
           <Route path="/care/:id" element={held('/care') ? <Navigate to="/routines" replace /> : <CareOnePage />} />

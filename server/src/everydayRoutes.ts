@@ -37,6 +37,7 @@ import { holidayRoutes } from './holidayRoutes.ts';
 import { outdoorTripRoutes } from './outdoorTripRoutes.ts';
 import { planRoutes } from './planRoutes.ts';
 import { jottingRoutes } from './jottingRoutes.ts';
+import { rememberRoutes } from './rememberRoutes.ts';
 import { noteScanRoutes } from './noteScanRoutes.ts';
 import { measureRoutes } from './measureRoutes.ts';
 import { recordRoutes } from './recordRoutes.ts';
@@ -757,6 +758,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...householdRoutes(db),
     ...measureRoutes(db),
     ...jottingRoutes(db),
+    ...rememberRoutes(db),
     ...noteScanRoutes(),
     ...renterRoutes(db),
     ...recordRoutes(db),

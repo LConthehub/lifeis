@@ -61,7 +61,7 @@ export default function Calendar() {
     setMoving(null);
     try {
       await send(e.id, e.day, to);
-      setSaid({ text: [t('Moved {title} to {day}.', { title: e.title, day: dayWords(to) }), e.yearly ? t('It comes every year, so it moved every year.') : ''].filter(Boolean).join(' '), id: e.id, from: e.day, to });
+      setSaid({ text: [t('Moved {title} to {day}.', { title: e.title, day: dayWords(to) }), e.yearly ? t('It comes every year, so it moved every year.') : '', e.repeats ? t('It repeats, so it moved every time.') : ''].filter(Boolean).join(' '), id: e.id, from: e.day, to });
     } catch (err) { setSaid({ text: errorMessage(err, t("Couldn't move it. It is still on its day.")), id: null }); }
     load();
   };
@@ -93,6 +93,7 @@ export default function Calendar() {
           </PrintMenu>
           <TagFilter kind="event" value={tag} onChange={setTag} />
           <SelectButton sel={sel} />
+          <Link to="/look-back" className={`${quietButtonClass} min-h-[44px]`} data-look-back-link>{t('Look back')}</Link>
         </MoreTools>
       </div>
       <BulkBar sel={sel} kind="event" list={[...new Set((entries || []).filter((e) => e.kind === 'event' && e.id !== null).map((e) => e.id))]} noun="dates" onDone={load} />
@@ -122,6 +123,7 @@ export default function Calendar() {
                         <Icon of={e.kind} />
                         <span className="flex-1">
                           <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{entryTitle(e)}</span>
+                          {e.repeats && <span className="block text-xs text-gray-500 dark:text-life-300" data-repeats-words>{t(REPEAT_WORDS[e.repeats])}</span>}
                           {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{entryDetail(e).replace(/\b(\d{1,2}:\d{2})\b/g, (clock) => clockWords(clock) || clock)}</span>}
                         </span>
                       </>
@@ -158,7 +160,7 @@ export default function Calendar() {
       {drag.ghost}
       {moving && (
         <MoveDayPicker title={t('Move {title}', { title: moving.title })} from={moving.day}
-          hint={[t('Now on {day}.', { day: dayWords(moving.day) }), moving.time ? t('Its time stays the same.') : '', moving.yearly ? t('It comes every year, so this moves it every year.') : ''].filter(Boolean).join(' ')}
+          hint={[t('Now on {day}.', { day: dayWords(moving.day) }), moving.time ? t('Its time stays the same.') : '', moving.yearly ? t('It comes every year, so this moves it every year.') : '', moving.repeats ? t('It repeats, so this moves it every time.') : ''].filter(Boolean).join(' ')}
           days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) }))}
           onPick={(to) => moveEntry(moving, to)} onClose={() => setMoving(null)} />
       )}
@@ -167,9 +169,13 @@ export default function Calendar() {
   );
 }
 
+/** How an event can come round, and the words for each. */
+const REPEATS = [['weekly', 'Every week'], ['two_weeks', 'Every two weeks'], ['monthly', 'Every month']];
+const REPEAT_WORDS = Object.fromEntries(REPEATS);
+
 function EventForm({ event, onDone }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ title: event.title || '', day: event.day, end_day: event.end_day || '', time: event.time || '', note: event.note || '', yearly: Boolean(event.yearly), travel: event.travel_minutes ? String(event.travel_minutes) : '', justMe: Boolean(event.just_me) });
+  const [form, setForm] = useState({ title: event.title || '', day: event.day, end_day: event.end_day || '', time: event.time || '', note: event.note || '', yearly: Boolean(event.yearly), repeats: event.repeats || '', until: event.repeat_until || '', travel: event.travel_minutes ? String(event.travel_minutes) : '', justMe: Boolean(event.just_me) });
   const [tags, setTags] = useState(event.tag_list || []);
   const [error, setError] = useState('');
   // Remove asks first, names the date, and can't be pressed twice. There is no Undo: what it was tied to (its tags, a holiday made from it) cannot be put back exactly.
@@ -179,7 +185,8 @@ function EventForm({ event, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
-    const body = { title: form.title, day: form.day, end_day: form.yearly ? null : form.end_day || null, time: form.time || null, note: form.note || null, yearly: form.yearly, travel_minutes: form.time && form.travel ? Number(form.travel) : null, ...(event.id && event.mine === false ? {} : { just_me: form.justMe }) };
+    const repeats = form.yearly ? null : form.repeats || null;
+    const body = { title: form.title, day: form.day, end_day: form.yearly || repeats ? null : form.end_day || null, time: form.time || null, note: form.note || null, yearly: form.yearly, repeats, repeat_until: repeats && form.until ? form.until : null, travel_minutes: form.time && form.travel ? Number(form.travel) : null, ...(event.id && event.mine === false ? {} : { just_me: form.justMe }) };
     try {
       const { data } = event.id ? await axios.put(`/api/calendar/events/${event.id}`, body) : await axios.post('/api/calendar/events', body);
       await saveTags('event', data.id, tags);
@@ -201,7 +208,7 @@ function EventForm({ event, onDone }) {
       <Field label={t('What *')}><input required autoFocus={!event.id} value={form.title} onChange={set('title')} placeholder={t('e.g. Dentist')} className={inputClass} /></Field>
       <div className="grid grid-cols-3 gap-3">
         <Field label={t('Day *')}><input required type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
-        <Field label={t('Until (if longer)')}><input type="date" min={form.day} value={form.yearly ? '' : form.end_day} disabled={form.yearly} onChange={set('end_day')} className={inputClass} /></Field>
+        <Field label={t('Until (if longer)')}><input type="date" min={form.day} value={form.yearly || form.repeats ? '' : form.end_day} disabled={form.yearly || Boolean(form.repeats)} onChange={set('end_day')} className={inputClass} /></Field>
         <Field label={t('Time (empty: all day)')}><input type="time" value={form.time} onChange={set('time')} className={inputClass} /></Field>
       </div>
       <Field label={t('Minutes to get there (only with a time)')}>
@@ -210,6 +217,18 @@ function EventForm({ event, onDone }) {
       </Field>
       <Field label={t('A note')}><input value={form.note} onChange={set('note')} className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />
+      {/* Every week, two weeks or month: one event from its day on. Every year is its own box below, for birthdays. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t('Repeats')}>
+          <select value={form.yearly ? '' : form.repeats} disabled={form.yearly} onChange={set('repeats')} className={inputClass} data-repeats>
+            <option value="">{t('Once')}</option>
+            {REPEATS.map(([value, words]) => <option key={value} value={value}>{t(words)}</option>)}
+          </select>
+        </Field>
+        {form.repeats && !form.yearly && (
+          <Field label={t('Last day (empty: it goes on)')}><input type="date" min={form.day} value={form.until} onChange={set('until')} className={inputClass} data-repeat-until /></Field>
+        )}
+      </div>
       <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
         <input type="checkbox" checked={form.yearly} onChange={(e) => setForm({ ...form, yearly: e.target.checked })} className="mt-0.5 accent-life-600" />
         <span>{t('Every year')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('A birthday or an anniversary. Give the day it first happened, year and all, and the calendar counts the years.')}</span></span>
@@ -227,7 +246,7 @@ function EventForm({ event, onDone }) {
       )}
       {event.id && asking && (
         <div className="space-y-2 rounded-lg bg-honey-100 p-3 text-sm text-gray-800" role="group" aria-label={t('Remove this date')} data-remove-ask>
-          <p>{[t('Remove "{title}"?', { title: event.title }), event.yearly ? t('It comes every year, so this removes it every year.') : '', tags.length ? t('Its tags are taken off it.') : '', t("This can't be undone.")].filter(Boolean).join(' ')}</p>
+          <p>{[t('Remove "{title}"?', { title: event.title }), event.yearly ? t('It comes every year, so this removes it every year.') : '', event.repeats ? t('It repeats, so this removes it every time.') : '', tags.length ? t('Its tags are taken off it.') : '', t("This can't be undone.")].filter(Boolean).join(' ')}</p>
           {event.yearly && <p>{t('If you made it a holiday, the holiday stays.')}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={removing} onClick={remove} className="min-h-[44px] rounded-xl border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">{t('Yes, remove it')}</button>

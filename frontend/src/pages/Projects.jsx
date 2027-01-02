@@ -14,6 +14,7 @@ import { t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
 import { rich } from '../components/Rich';
 import NoteText from '../components/NoteText';
+import Story from '../components/Story';
 
 const STATUSES = [['idea', t('An idea')], ['planned', t('Planned')], ['active', t('Working on it')], ['paused', t('Paused')], ['done', t('Finished')], ['dropped', t('Dropped')]];
 const statusName = (status) => (STATUSES.find(([id]) => id === status) || ['', status])[1];
@@ -312,6 +313,7 @@ export function ProjectPage() {
           <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={project.notes} /></p>
         </section>
       )}
+      <Story kind="project" id={project.id} fresh={project} />
       <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">{t('Remove this project')}</button></p>
 
       {modal === 'edit' && <Modal title={project.name} onClose={() => setModal(null)}><ProjectForm project={project} activities={activities} onDone={saved} /></Modal>}

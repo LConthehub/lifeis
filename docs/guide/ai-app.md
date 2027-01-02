@@ -64,7 +64,7 @@ The file holds only instructions, and nothing about you. It gives Claude no more
 Only the sections you check for that connection, and only what you can see yourself:
 
 - **Kitchen:** the grocery list, the week's meals, the pantry, and recipes. A recipe the household starred as a go-to says so, and the app can list just those, so it can find your staple meals. Your own personal stars are never shown.
-- **Calendar:** events and plans coming up. Meals, chores and project dates show there only when their own section is checked too.
+- **Calendar:** events and plans coming up, or any stretch of past days when you ask it to look back. Meals, chores and project dates show there only when their own section is checked too. It never reads the note on an event.
 - **Things:** what you own and where it is, and the places you keep things in.
 - **Projects:** your projects, with their steps, notes, what they use, what they cost, and the captions of their pictures. Never the pictures. If Things is checked too, it also sees where each thing a project uses is kept.
 - **Lists:** your lists of films, shows, books and music.
@@ -74,12 +74,14 @@ Only the sections you check for that connection, and only what you can see yours
 
 What it reads now carries the id Life Is gives each thing, so it can name the exact one to change or remove.
 
+It can also read **your trash**: what you deleted in the last 30 days, only from the sections you checked. It never lists a gun or ammunition, a recipe from a book, or spending for a gift.
+
 ## What it can add
 
 Only when you check **It may add things** and also check the section it belongs to:
 
 - A line on the grocery list (Kitchen).
-- A calendar event (Calendar).
+- A calendar event (Calendar), on a day to come or one that has passed. It can come with a note, such as where the lights are kept. Life Is keeps the note for you and never reads it back to your AI app. It can be one that repeats every week, every two weeks or every month.
 - A reminder (Calendar).
 - A title on a list (Lists).
 - A meal on the meal plan (Kitchen). It names the day and the meal (breakfast, lunch, dinner, a snack, any time, or one of your own meal names), and either one of your saved recipes or plain words, like "Tacos". The same meal already planned that day is left alone. Nothing is cooked, and your pantry and grocery list stay as they are.
@@ -87,11 +89,16 @@ Only when you check **It may add things** and also check the section it belongs 
 - A thing you own, with where it is (Things).
 - A place to keep things in (Things): a room, or a spot inside one, such as "Bedroom" and then "Desk". A place you already have is never added twice, whatever its capitals. A thing can only go in a place that exists, so your AI app adds a missing place first. You rename, move or remove a place yourself, in the list of places.
 - A project (Projects), with its steps, what it uses and what it should cost, or more of these on a project you already have. See **Set up a repair** below.
+- A note on a project (Projects). The words go under the notes that are already there, with the day. Nothing is replaced.
 - A jotting (Jottings).
 - Spending, with the amount, day and what it was for (Money).
 - More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It can give a use-by day and a place. A food that already has a use-by day keeps the earlier one, and one that is kept somewhere stays there.
 
 To change a planned meal or a saved recipe, see **Change and remove almost anything** below.
+
+## Bring something back
+
+Ask your AI app to bring back something you deleted, such as "bring back the recipe I deleted yesterday". With **It may add things** checked, it finds it in your trash and puts it back whole, the way **Bring back** does in Settings under **Your data**. It can only bring back what it can see in the trash. If something can't come back, it says why.
 
 Each grocery line, event, reminder, title, meal and recipe it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
 
@@ -130,7 +137,7 @@ Two more boxes, both off when you connect. You turn them on in Settings, under *
 
 **It may change things** lets your AI app:
 
-- Change a calendar event or reminder: its name, day, last day or time.
+- Change a calendar event or reminder: its name, day, last day or time. It can add words under the note, and never replaces or reads what is there.
 - Change a planned meal, or move it to another day or meal.
 - Change a recipe: its name, ingredients, steps, servings, times or tags.
 - Change a thing you own, or where it is.

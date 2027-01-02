@@ -47,7 +47,35 @@ At the top of the front page is a line called **Jot it down**. When a stray thou
 
 On the **Jottings** page, newest first, each one shows the day you jotted it. You can check one off, choose **Reword**, or choose **Remove**. Checked ones fold away under **Checked off**.
 
+When a jotting names one of your projects, things, recipes, plans or pets, Life Is asks **Tie this to ...?** Choose **Yes** and the jotting shows what it is tied to, and it shows on that one's story. Choose **No** and it does not ask about that one again. Nothing is tied unless you say yes. To tie a jotting Life Is did not ask about, choose **Tie to…** under it and look up what it is about. **Untie** takes a tie off.
+
 Only you can see your jottings. If you would rather not have the line, choose **Customize** on the front page and uncheck it. Nothing is deleted. On a Life Is you run, a personal key can also add a jotting by voice: see [Siri and Shortcuts](siri.html).
+
+## Its story
+
+A thing, a recipe, a project and a pet each have a card called **Its story**. It is one list of what has happened, newest first, under the year it happened in. Nothing is typed there. Life Is fills it in from what it already holds: when a thing was bought, moved and used and its upkeep; the days a recipe was cooked; a project's finished steps, time on it, costs paid and your own pictures; a pet's weights and care.
+
+**Pass it on** on the card opens a book with that story in it (see [Pass it on](#pass-it-on)).
+
+A jotting you tied to it shows there too, marked **Jotting**. Only you see your jottings, on a story as anywhere else. On a plan, the jottings you tied to it show in a card called **Your jottings about it**.
+
+## Look back
+
+**Look back** shows any past day as Life Is holds it. Open it from **Calendar**, under **More**, or from the **Look back** card on the front page. Pick a day, or step with **The day before**, **The day after**, **A year before** and **A year after**. A day is gathered from what is already there: plans, the calendar, meals, project work, upkeep done, what you watched, read or heard, things added, recipes saved, pictures and your own jottings. Money, medicines, checkups and check-ins are left out.
+
+The front page card shows what happened on today's date in earlier years. It is offered once Life Is holds something from an earlier year. Like any card, you can hide it with **Customize**.
+
+**Life in 2026** is the year in review, with the year in its name. It counts what Life Is holds for the year: meals cooked, recipes saved, projects finished and time on them, upkeep done, things added, plans held and more. It also lists what you cooked the most and your busiest month. Open it from **Look back**. In December and January the front page card has a button for it. You can print it with **Print**.
+
+Meals, plans and the calendar are your household's, so each adult sees those. Projects, upkeep, things and jottings are your own. Your jottings show only to you.
+
+## Pass it on
+
+**Pass it on** makes a book of stories on paper, for the people who come after you. Open it from **Look back**, or choose **Pass it on** on any story. Look up the things, recipes, projects, plans and pets that belong in it. Each one brings its story. **Up**, **Down** and **Take out** put them in order. Give the book a title if you like.
+
+Under **What to put in**, choose what the book holds. **Pictures** starts checked. **What things cost** and **My jottings** start unchecked. Your jottings are only visible to you, and checking the box lets anyone who reads the book read them.
+
+Pick a **Print style**, then **Print or save as PDF**. Life Is sends nothing. The book goes only where you print or save it. Your picks are kept on the device you made them on, so you can gather a book over a few days.
 
 ## Getting around
 
@@ -79,7 +107,7 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep and plans. Type "holiday lights" and it says which shelf or box they are in. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep, plans, projects, the calendar, the house manual and your own jottings. It reads notes too: the notes on an event, the steps and work notes of a project, and the traditions on a plan. You can ask it the way you would say it, such as "where is the drill?". When the answers are of more than one kind, each kind has its own heading. Your jottings show only to you. Type "holiday lights" and it says which shelf or box they are in. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
 
 **Settings are in there too.** Type "password", "dark mode" or "weather" and the setting is in the answers. Tap it to go straight to that part of Settings. **Settings** in the row of kinds shows only those.
 

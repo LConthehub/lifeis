@@ -79,7 +79,15 @@ function useSettings(user, query, kind) {
   return { first: [...(page ? [{ kind: 'setting', id: 'all', icon: 'settings', title: t('Settings'), detail: null, link: '/settings' }] : []), ...first.map(row)], more: more.map(row) };
 }
 
-const KINDS = [['', 'Everything'], ['recipe', 'Recipes'], ['grocery', 'Groceries'], ['thing', 'Things'], ['place', 'Places'], ['title', 'Collection'], ['list', 'Lists'], ['service', 'Home lab'], ['project', 'Projects'], ['job', 'Upkeep'], ['license', 'Licenses'], ['pet', 'Pets'], ['plan', 'Plans'], ['event', 'Calendar'], ['routine', 'Routines'], ['tag', 'Tags'], ['setting', 'Settings']];
+const KINDS = [['', 'Everything'], ['recipe', 'Recipes'], ['grocery', 'Groceries'], ['thing', 'Things'], ['place', 'Places'], ['title', 'Collection'], ['list', 'Lists'], ['service', 'Home lab'], ['project', 'Projects'], ['job', 'Upkeep'], ['license', 'Licenses'], ['pet', 'Pets'], ['plan', 'Plans'], ['event', 'Calendar'], ['routine', 'Routines'], ['manual', 'House Manual'], ['jotting', 'Jottings'], ['tag', 'Tags'], ['setting', 'Settings']];
+/** The heading over each kind of answer, when a search finds more than one kind. */
+const KIND_LABEL = { ...Object.fromEntries(KINDS), pantry: 'Pantry' };
+/** The answers with each kind kept together, in the order each kind first shows up, so the best answer is still first. */
+export function byKind(rows) {
+  const order = [];
+  for (const r of rows) if (!order.includes(r.kind)) order.push(r.kind);
+  return order.flatMap((kind) => rows.filter((r) => r.kind === kind));
+}
 
 /**
  * One search across everything in Life Is: a box in the header, or "/" from anywhere
@@ -205,9 +213,11 @@ function SearchWindow({ user, onClose }) {
   // The settings are looked through on this screen, not on the server. One named outright goes above everything else; the
   // ones found by another word go below, once the rest is in, so Enter never lands on one by surprise. A lone answer of the person's own is still the big card.
   const settings = useSettings(user, query, kind);
-  const own = kind === 'setting' ? [] : found.results;
+  const own = kind === 'setting' ? [] : byKind(found.results);
   const results = [...settings.first, ...own, ...(searching ? [] : settings.more)];
   const card = own.length === 1 && settings.first.length === 0 && !searching;
+  // Answers of more than one kind get a small heading over each kind, so a question reads as an answer sorted by what it is.
+  const grouped = !kind && new Set(results.map((r) => r.kind)).size > 1;
 
   const go = (r) => { onClose(); navigate(r.link); };
   const keys = (e) => {
@@ -295,6 +305,9 @@ function SearchWindow({ user, onClose }) {
                   </li>
                 ) : (
                   <li key={`${r.kind}-${r.id}`}>
+                    {grouped && (i === 0 || results[i - 1].kind !== r.kind) && (
+                      <p data-found-kind={r.kind} className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-life-300">{t(KIND_LABEL[r.kind] ?? 'Everything')}</p>
+                    )}
                     <button type="button" onClick={() => go(r)} onMouseEnter={() => setAt(i)}
                       {...(r.kind === 'setting' ? { 'data-setting-found': r.id } : {})}
                       className={`flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left ${i === at ? 'bg-life-50 dark:bg-life-700' : ''}`}>

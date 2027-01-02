@@ -88,6 +88,7 @@ With **Read** on **Calendar**, Home Assistant shows the events and reminders you
 - An event marked **Only me** in Life Is is left out, because a dashboard may be seen by the whole household.
 - A timed event shows as one hour long, because Life Is keeps only when it starts. Times are shown in your Home Assistant's time zone.
 - Birthdays and other yearly dates show every year.
+- A date that repeats every week, every two weeks or every month shows each time it falls.
 - Meals, chores and plans are not added to this calendar.
 
 The calendar only reads. Add, change or remove events in Life Is.

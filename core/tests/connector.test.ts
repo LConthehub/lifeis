@@ -103,15 +103,15 @@ it('says plainly what is sent, and to whom', () => {
 it('lists tools by the sections ticked, and adds only with the tick too', () => {
   const names = (sections: SectionId[], may_add: boolean) => connectionTools({ sections, may_add, may_trash_pantry: false }).map((t) => t.name);
   expect(names([], true)).toEqual([]);
-  expect(names(['kitchen'], false)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes']);
-  expect(names(['kitchen'], true)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe']);
-  expect(names(['calendar', 'lists'], true)).toEqual(['get_calendar', 'get_lists', 'add_event', 'add_reminder', 'add_to_list']);
-  expect(names(['money'], true)).toEqual(['get_spending', 'add_spending']);
-  expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects', 'get_project', 'add_place', 'add_thing', 'make_stickers', 'add_project', 'add_to_project']);
-  expect(names(ALL, true)).toHaveLength(23);
-  expect(connectionTools({ sections: ['kitchen'], may_add: true, may_trash_pantry: true }).map((t) => t.name)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe', 'remove_from_pantry']);
+  expect(names(['kitchen'], false)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'get_trash']);
+  expect(names(['kitchen'], true)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe', 'get_trash', 'bring_back']);
+  expect(names(['calendar', 'lists'], true)).toEqual(['get_calendar', 'get_lists', 'add_event', 'add_reminder', 'add_to_list', 'get_trash', 'bring_back']);
+  expect(names(['money'], true)).toEqual(['get_spending', 'add_spending', 'get_trash', 'bring_back']);
+  expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects', 'get_project', 'add_place', 'add_thing', 'make_stickers', 'add_project', 'add_to_project', 'get_trash', 'bring_back']);
+  expect(names(ALL, true)).toHaveLength(25);
+  expect(connectionTools({ sections: ['kitchen'], may_add: true, may_trash_pantry: true }).map((t) => t.name)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe', 'remove_from_pantry', 'get_trash', 'bring_back']);
   for (const t of connectionTools({ sections: ALL, may_add: true, may_change_pantry: true })) {
-    expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false, readOnlyHint: t.name.startsWith('add_') || t.name.startsWith('change_') || t.name.startsWith('make_') ? false : true });
+    expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false, readOnlyHint: t.name.startsWith('add_') || t.name.startsWith('change_') || t.name.startsWith('make_') || t.name === 'bring_back' ? false : true });
     expect(t.description + t.title).not.toMatch(/—/);
   }
 });
@@ -475,13 +475,13 @@ it('lists the pantry tools only to the connections allowed them, and has no tool
   const names = (live: Parameters<typeof connectionTools>[0]) => connectionTools(live).map((t) => t.name);
   expect(names({ sections: ['kitchen'], may_add: true })).not.toContain('change_pantry');
   expect(names({ sections: ['kitchen'], may_add: true, may_change_pantry: false })).not.toContain('change_pantry');
-  expect(names({ sections: ['kitchen'], may_add: false, may_change_pantry: true })).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'change_pantry']);
+  expect(names({ sections: ['kitchen'], may_add: false, may_change_pantry: true })).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'change_pantry', 'get_trash']);
   expect(names({ sections: ['calendar'], may_add: true, may_change_pantry: true })).not.toContain('change_pantry');
   const everything = connectionTools({ sections: [...ALL, 'jottings'], may_add: true, may_change_pantry: true });
   expect(everything.map((t) => t.name).filter((n) => /delet|remov|clear|erase|drop|discard|forget|undo/i.test(n))).toEqual([]);
   for (const t of everything) expect(t.description).not.toMatch(/\b(delete|remove) (a|an|the|any|it)\b(?! (never|cannot))/i);
   const withTidy = connectionTools({ sections: ['kitchen'], may_add: false, may_change_pantry: false, may_tidy_groceries: true });
-  expect(withTidy.map((t) => t.name)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'check_off_groceries', 'uncheck_groceries', 'remove_groceries']);
+  expect(withTidy.map((t) => t.name)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'check_off_groceries', 'uncheck_groceries', 'remove_groceries', 'get_trash']);
   expect(names({ sections: ['kitchen'], may_add: true, may_change_pantry: true })).not.toContain('remove_groceries');
   expect(names({ sections: ['calendar'], may_add: true, may_tidy_groceries: true } as never)).not.toContain('remove_groceries');
   // Only the remove tools are flagged destructive, so the AI app asks the person before they run; both say the trash.

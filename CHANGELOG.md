@@ -4,6 +4,27 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Jottings can be tied to a project, a thing, a recipe, a plan or a pet. When a jotting names one, Life Is asks
+  "Tie this to ...?" and ties it only on a Yes. **Tie to...** on the Jottings page picks one by hand.
+- **Its story** on a thing, recipe, project and pet: one list of what happened to it, by year, read from what Life Is
+  already holds. Your own tied jottings show there, only to you.
+- Search also finds your jottings, the house manual, project steps and work notes, and a plan's traditions. Answers are
+  grouped by kind.
+- **Look back** (Calendar, More): any past day, and today's date in earlier years. A Home card, "This time last
+  year", shows once there is an earlier year. A year in review, "Life in 2026", counts meals cooked, projects finished,
+  upkeep done and plans held. Money, medicines, checkups and check-ins are left out.
+- **Pass it on**: pick stories, give the book a title, and print it or save it as a PDF. Your jottings and what things
+  cost stay out unless you check the box.
+- A date on the calendar can repeat every week, every two weeks or every month, with a last day if it ends.
+- AI apps can put a note on a date and add to it, show past days on the calendar, add a note to a project, and bring
+  back what they moved to the trash. An AI app still never reads a date's note.
+
+### Changed
+
+- A thing's page shows **Its story** where it showed **Its history**. The same lines are there.
+
 ## [0.5.0] - 2027-01-01
 
 The phone apps with these changes are version 1.0.13.

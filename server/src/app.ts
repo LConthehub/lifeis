@@ -580,7 +580,7 @@ export function createApp(options: Options) {
 
   /** Who a wrong key is counted against: the visitor's address, or one shared count when every visitor looks alike (see sharedAddress). */
   const asker = async (req: IncomingMessage) => (await sharedAddress(req, proxies, db, clock)) ? auth.SHARED_ASKER : visitorIp(req, proxies);
-  const connectorAddresses = connectorPublic(db, { clock, demo: Boolean(options.demo) });
+  const connectorAddresses = connectorPublic(db, { clock, demo: Boolean(options.demo), onError: options.onError });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let url: URL;

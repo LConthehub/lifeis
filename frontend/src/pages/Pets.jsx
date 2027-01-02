@@ -13,6 +13,7 @@ import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTag
 import { plural, t, said } from '../lang.js';
 import { saidSpecies } from '../saidThings.js';
 import NoteText from '../components/NoteText';
+import Story from '../components/Story';
 
 const ICONS = { dog: 'dog', cat: 'cat', rabbit: 'rabbit', bird: 'bird', fish: 'fish' };
 const iconOf = (pet) => ICONS[pet.species] ?? 'pet';
@@ -200,6 +201,7 @@ export function PetPage() {
       <PetRoutines pet={pet} />
 
       <Weights pet={pet} onChanged={setPet} onRemoved={load} />
+      <Story kind="pet" id={pet.id} fresh={pet} />
       <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">{t('Remove {name}', { name: pet.name })}</button></p>
 
       {modal === 'edit' && <Modal title={pet.name} onClose={() => setModal(null)}><PetForm pet={pet} onDone={(p) => { setPet(p); setModal(null); }} /></Modal>}

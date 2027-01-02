@@ -252,7 +252,8 @@ export function saidTripWords(words) {
 }
 
 const FIRST_WORD = { tag: 'Tag', recipe: 'Recipe', pantry: 'In the pantry', grocery: 'Grocery list', service: 'Home lab', job: 'Upkeep', pet: 'Pet' };
-const FIRST_ES = { place: 'Lugar', list: 'Lista', project: 'Proyecto', routine: 'Rutina', license: 'Licencia', plan: 'Plan' };
+const FIRST_ES = { place: 'Lugar', list: 'Lista', project: 'Proyecto', routine: 'Rutina', license: 'Licencia', plan: 'Plan', jotting: 'Anotación', manual: 'Manual de casa' };
+const FIRST_EN = { place: 'Place', list: 'List', project: 'Project', routine: 'Routine', license: 'License', plan: 'Plan', jotting: 'Jotting', manual: 'House manual' };
 const USE_THE = { oven: 'the oven', microwave: 'the microwave', stovetop: 'the stovetop', dishwasher: 'the dishwasher', freezer: 'the freezer', broiler: 'the broiler' };
 
 /**
@@ -277,7 +278,9 @@ export function saidResultDetail(result) {
   const out = parts.map((part, i) => {
     let m;
     if (i === 0 && result.kind in FIRST_WORD && part === FIRST_WORD[result.kind]) return said(part);
-    if (i === 0 && result.kind in FIRST_ES && part === { place: 'Place', list: 'List', project: 'Project', routine: 'Routine', license: 'License', plan: 'Plan' }[result.kind]) return FIRST_ES[result.kind];
+    if (i === 0 && result.kind in FIRST_ES && part === FIRST_EN[result.kind]) return FIRST_ES[result.kind];
+    if (result.kind === 'jotting' && part === 'checked off') return 'marcada';
+    if (result.kind === 'manual' && i === 1) return said(part);
     if (result.kind === 'grocery' && part === 'Next trip') return 'Próxima compra';
     if (result.kind === 'grocery' && part === 'in the buggy') return 'en el carrito';
     if (result.kind === 'list' && part === 'shared') return 'compartida';
@@ -285,6 +288,7 @@ export function saidResultDetail(result) {
     if (result.kind === 'thing' && (m = /^piece: ([\s\S]+)$/.exec(part))) return `pieza: ${m[1]}`;
     if (result.kind === 'title' && (m = /^On a list: ([\s\S]+)$/.exec(part))) return `En una lista: ${m[1] === 'none' ? 'ninguna' : m[1]}`;
     if (result.kind === 'list' && (m = /^On the shared list ([\s\S]+)$/.exec(part))) return `En la lista compartida ${m[1]}`;
+    if (result.kind === 'event' && (m = /^Every (week|two weeks|month), from (\d{4}-\d\d-\d\d)$/.exec(part))) return `${{ week: 'Cada semana', 'two weeks': 'Cada dos semanas', month: 'Cada mes' }[m[1]]}, desde ${m[2]}`;
     if (result.kind === 'event' && (m = /^Every year, (\d\d)-(\d\d)$/.exec(part))) return `Cada año, ${new Date(Date.UTC(2024, Number(m[1]) - 1, Number(m[2]))).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
     return part;
   });

@@ -20,6 +20,7 @@ import { kitchen } from './kitchen.ts';
 import type { EquipmentShortage, PlannedMeal } from './kitchenTypes.ts';
 import { life, type Section } from './life.ts';
 import { media } from './media.ts';
+import { lookBack } from './lookBack.ts';
 import { isPaused } from './paused.ts';
 import { Problem } from './problem.ts';
 import { projects, type ProjectSummary } from './projects.ts';
@@ -30,7 +31,7 @@ import { weather, type Forecast, type WeatherPlace } from './weather.ts';
 /**
  * The cards, in the order they show, and the section each belongs to. A card with no section is for everyone.
  * The weather and email are only offered once they have been turned on (in Settings, under "Connections"),
- * and plans, coupons, routines and day counts only once there is one, so a card never sits there about something a person doesn't use.
+ * and plans, coupons, routines and day counts only once there is one (look back once there is an earlier year to look back on), so a card never sits there about something a person doesn't use.
  * The email card's messages aren't in the summary: the page asks for those apart (they come from the provider).
  */
 export const CARDS = [
@@ -51,6 +52,7 @@ export const CARDS = [
   { key: 'services', label: 'Home lab', about: 'The links you pinned.', section: 'keeping' },
   { key: 'collection', label: 'Collection', about: 'What is new, lent out, and lately watched, read or heard.', section: 'enjoying' },
   { key: 'week', label: 'This week in numbers', about: 'Events, meals, project time and what you enjoyed.', section: null },
+  { key: 'lookback', label: 'Look back', about: 'This day in earlier years.', section: null },
 ] as const satisfies readonly { key: string; label: string; about: string; section: Section | null }[];
 export type CardKey = (typeof CARDS)[number]['key'];
 /** The household switch (features.ts) that tucks a card away: a section turned off hides its cards, and turning it back on shows them. */
@@ -212,7 +214,9 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       EXISTS (SELECT 1 FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL)) AS routines,
       EXISTS (SELECT 1 FROM day_counters c WHERE ${counterSeen(owner, reach)}) AS counters`, [owner, owner, owner, owner, owner]))!;
     const hasMail = has.mail === 1 && !await isPaused(q, owner, 'mail');
-    const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? has.routines === 1 : card.key === 'counters' ? has.counters === 1 : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
+    // Look back is offered once Life Is holds something from an earlier year: before that there is nothing to look back on.
+    const hasPast = await lookBack(q, owner, clock).hasPast(reach);
+    const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? has.routines === 1 : card.key === 'counters' ? has.counters === 1 : card.key === 'lookback' ? hasPast : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
       : (card.section === null || sections.includes(card.section)) && !off.includes(CARD_FEATURE[card.key] as FeatureKey) && (card.key !== 'coupons' || has.coupons === 1) && (card.key !== 'services' || hasServices)));
     return { offered, place, skies };
   }
@@ -357,8 +361,9 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         const week: HomeSummary['week'] = { ...summary.week, start, end };
         if (sections.includes('planning') && !off.includes('calendar')) {
           const reach = await reachOf(q, owner);
-          week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
-            + (await calendar(q, owner, clock).yearly(start, 7)).length;
+          week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND repeats IS NULL AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
+            + (await calendar(q, owner, clock).yearly(start, 7)).length
+            + await calendar(q, owner, clock).repeatingCount(start, 7);
         }
         if (sections.includes('eating') && !off.includes('meals')) {
           const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(q, owner))}) AND day >= ? AND day <= ?`);

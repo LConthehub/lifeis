@@ -20,6 +20,7 @@ import { attachTags, idsWithTag, tagsOnto, unlink, type TagRef } from './tags.ts
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
 import { notFromBook } from './bookImport.ts';
+import { isRepeats, occurrences, REPEATING_WHERE, type Repeats } from './repeats.ts';
 import { addDays, clean, dayNumber, dayOrNull, inOrder, stamp, todayOf, type Clock } from './small.ts';
 
 export type EventInput = {
@@ -37,13 +38,17 @@ export type EventInput = {
   travel_minutes?: number | null;
   /** Seen only by the sign-in that made it. Left out: shared with the household (or, on a change, as it was). */
   just_me?: boolean;
+  /** Comes round every week, every two weeks or every month, from its day on (repeats.ts). Left out or null: once. */
+  repeats?: string | null;
+  /** The last day a repeating event may fall on. Left out or null: it goes on. */
+  repeat_until?: string | null;
 };
-export type Event = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; travel_minutes: number | null; just_me: boolean; /** Made by the viewer. */ mine: boolean; tag_list: TagRef[] };
+export type Event = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; travel_minutes: number | null; just_me: boolean; repeats: Repeats | null; repeat_until: string | null; /** Made by the viewer. */ mine: boolean; tag_list: TagRef[] };
 /**
  * One event or reminder in a stretch of days, said once (an event over several days is one line, not one a day). A
  * yearly date is one line for each time it comes round. For scripts and Home Assistant, through an API key.
  */
-export type EventLine = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; just_me: boolean };
+export type EventLine = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; just_me: boolean; /** For one that comes round: how. Each time is its own line. */ repeats?: Repeats };
 /** One coming round of a date that returns every year. */
 export type YearlyDate = { id: number; title: string; day: string; time: string | null; note: string | null; /** How many years since the first. */ years: number };
 
@@ -65,6 +70,8 @@ export type Entry = {
   tag_list?: TagRef[];
   /** For an event that comes every year: true. Moving it moves it every year. */
   yearly?: boolean;
+  /** For an event that comes every week, two weeks or month: how. Moving it moves every time. */
+  repeats?: Repeats;
 };
 
 const KIND_ORDER: EntryKind[] = ['plan', 'event', 'care', 'outside', 'due', 'upkeep', 'meal', 'session', 'media', 'use_by'];
@@ -97,11 +104,21 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
     const travel = input.travel_minutes ?? null;
     if (travel !== null && !(Number.isInteger(travel) && travel >= 1 && travel <= 720)) throw new Problem(400, 'The minutes to get there are a whole number from 1 to 720');
     if (travel !== null && time === null) throw new Problem(400, 'Give it a time to start before saying how long it takes to get there');
-    return [title, input.day, end === input.day ? null : end, time, clean(input.note, 2000), yearly ? 1 : 0, travel];
+    const repeats = input.repeats ?? null;
+    if (repeats !== null && !isRepeats(repeats)) throw new Problem(400, 'It can repeat every week, every two weeks or every month');
+    if (repeats !== null && yearly) throw new Problem(400, 'Something that comes every year repeats that way already');
+    if (repeats !== null && end !== null && end !== input.day) throw new Problem(400, 'Something that repeats is on one day each time');
+    const until = repeats === null ? null : dayOrNull(input.repeat_until);
+    if (until !== null && dayNumber(until) < dayNumber(input.day)) throw new Problem(400, "It can't stop repeating before it starts");
+    return [title, input.day, end === input.day ? null : end, time, clean(input.note, 2000), yearly ? 1 : 0, travel, repeats, until];
   }
 
   type Kept = Omit<Event, 'yearly' | 'tag_list' | 'just_me' | 'mine'> & { yearly: number; just_me: number; owner_id: number };
-  const COLUMNS = 'id, title, day, end_day, time, note, yearly, travel_minutes, just_me, owner_id';
+  const COLUMNS = 'id, title, day, end_day, time, note, yearly, travel_minutes, just_me, owner_id, repeats, repeat_until';
+  /** The events that come round every week, two weeks or month, with each day they fall on from `start` to `end`. */
+  const repeatingIn = async (start: string, end: string): Promise<{ e: Kept; day: string }[]> =>
+    (await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND ${REPEATING_WHERE} ORDER BY id`, [end, start]))
+      .flatMap((e) => occurrences(e.day, e.repeats!, e.repeat_until, start, end).map((day) => ({ e, day })));
   const asEvent = ({ owner_id, ...row }: Kept): Event => ({ ...row, yearly: row.yearly === 1, just_me: row.just_me === 1, mine: owner_id === owner, tag_list: [] });
 
   /** Each time a yearly date comes round from `start` to `end`, soonest first. */
@@ -134,7 +151,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       const entries: Entry[] = [];
 
       for (const e of await db.all<Kept>(
-        `SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [end, start])) {
+        `SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND repeats IS NULL AND day <= ? AND COALESCE(end_day, day) >= ?`, [end, start])) {
         // An event over several days is on each of them; its time belongs to the first.
         const last = e.end_day ?? e.day;
         for (let day = e.day < start ? start : e.day; day <= last && day <= end; day = addDays(day, 1)) {
@@ -168,6 +185,10 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
           const named = o.show === 'titles' && o.title ? o.title : o.name;
           entries.push({ kind: 'outside', day, time: day === o.day ? o.time : null, title: named, detail: [until, named !== o.name ? o.name : null].filter(Boolean).join(' · ') || null, link: null, id: null });
         }
+      }
+      // One that comes round is on each day it falls on.
+      for (const { e, day } of await repeatingIn(start, end)) {
+        entries.push({ kind: 'event', day, time: e.time, title: e.title, detail: e.note, link: null, id: e.id, repeats: e.repeats! });
       }
       for (const y of await yearlyIn(start, end)) {
         entries.push({ kind: 'event', day: y.day, time: y.time, title: y.title, detail: [y.years > 0 ? yearsText(y.years) : null, y.note].filter(Boolean).join(' · ') || null, link: null, id: y.id, yearly: true });
@@ -238,7 +259,8 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       });
       const out: EventLine[] = [];
       for (const e of await db.all<Kept>(
-        `SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [end, start])) out.push(line(e, e.day));
+        `SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND repeats IS NULL AND day <= ? AND COALESCE(end_day, day) >= ?`, [end, start])) out.push(line(e, e.day));
+      for (const { e, day } of await repeatingIn(start, end)) out.push({ ...line(e, day), repeats: e.repeats! });
       for (const e of await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 1 AND day <= ?`, [end])) {
         const first = Number(e.day.slice(0, 4));
         for (let year = Math.max(first, Number(start.slice(0, 4))); year <= Number(end.slice(0, 4)); year += 1) {
@@ -255,18 +277,25 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       return yearlyIn(start, addDays(start, days - 1));
     },
 
+    /** How many times a date that repeats (every week, two weeks or month) falls in the `days` days from `start`. One question. */
+    async repeatingCount(start: string, days = 7): Promise<number> {
+      if (!(Number.isInteger(days) && days >= 1 && days <= 366)) throw new Problem(400, '1 to 366 days');
+      return (await repeatingIn(start, addDays(start, days - 1))).length;
+    },
+
     async createEvent(input: EventInput): Promise<Event> {
-      const made = await db.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      const made = await db.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, repeats, repeat_until, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [owner, ...checked(input), input.just_me === true ? 1 : 0, now(), now()]);
       return event(made.lastId);
     },
 
     async updateEvent(id: number, input: EventInput): Promise<Event> {
-      const values = checked(input);
       const before = await event(id);
+      // How it repeats stays as it was when the change does not say (an older app, an AI app changing only the title).
+      const values = checked(input.repeats === undefined ? { ...input, repeats: before.repeats, repeat_until: before.repeat_until } : input);
       // Only the one who made it says whether it is just for them. Left out, it stays as it was.
       const justMe = before.mine && input.just_me !== undefined ? (input.just_me ? 1 : 0) : (before.just_me ? 1 : 0);
-      await db.run(`UPDATE events SET title = ?, day = ?, end_day = ?, time = ?, note = ?, yearly = ?, travel_minutes = ?, just_me = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [...values, justMe, now(), id]);
+      await db.run(`UPDATE events SET title = ?, day = ?, end_day = ?, time = ?, note = ?, yearly = ?, travel_minutes = ?, repeats = ?, repeat_until = ?, just_me = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [...values, justMe, now(), id]);
       return event(id);
     },
 
@@ -274,6 +303,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
      * Move an event to another day and change nothing else, so its time stays. `from` is the day it was shown on, `to` the day it was
      * dropped on. An event over several days shifts by the same number of days (all of it moves). A yearly date keeps its first year
      * and takes the new month and day, so it moves every year. Moving it back (from and to swapped) puts it exactly as it was.
+     * One that comes round every week, two weeks or month moves every time by the same number of days, and so does the day it stops.
      */
     async moveEvent(id: number, from: string, to: string): Promise<Event> {
       const by = dayNumber(to) - dayNumber(from);
@@ -288,7 +318,8 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
         day = addDays(before.day, by);
         end = end === null ? null : addDays(end, by);
       }
-      await db.run(`UPDATE events SET day = ?, end_day = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [day, end, now(), id]);
+      const until = before.repeats && before.repeat_until ? addDays(before.repeat_until, by) : before.repeat_until;
+      await db.run(`UPDATE events SET day = ?, end_day = ?, repeat_until = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [day, end, until, now(), id]);
       return event(id);
     },
 
