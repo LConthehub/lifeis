@@ -15,6 +15,7 @@
 		A77FE00100000000000000A2 /* SharedIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B5 /* SharedIn.swift */; };
 		A77FE00100000000000000B6 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B6 /* ShareViewController.swift */; };
 		A77FE00100000000000000B7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B7 /* PrivacyInfo.xcprivacy */; };
+		A77FE00100000000000000E1 /* SharedPage.js in Resources */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000E1 /* SharedPage.js */; };
 		A77FE00100000000000000B0 /* ShareExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A77FE00200000000000000B0 /* ShareExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
@@ -206,6 +207,7 @@
 		A77FE00200000000000000B5 /* SharedIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedIn.swift; sourceTree = "<group>"; };
 		A77FE00200000000000000B6 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		A77FE00200000000000000B7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A77FE00200000000000000E1 /* SharedPage.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = SharedPage.js; sourceTree = "<group>"; };
 		A77FE00200000000000000B8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A77FE00200000000000000B9 /* ShareExt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExt.entitlements; sourceTree = "<group>"; };
 		A77FE00200000000000000BA /* CookingNow.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CookingNow.entitlements; sourceTree = "<group>"; };
@@ -376,6 +378,7 @@
 			isa = PBXGroup;
 			children = (
 				A77FE00200000000000000B6 /* ShareViewController.swift */,
+				A77FE00200000000000000E1 /* SharedPage.js */,
 				A77FE00200000000000000B8 /* Info.plist */,
 				A77FE00200000000000000B7 /* PrivacyInfo.xcprivacy */,
 				A77FE00200000000000000B9 /* ShareExt.entitlements */,
@@ -626,6 +629,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A77FE00100000000000000B7 /* PrivacyInfo.xcprivacy in Resources */,
+				A77FE00100000000000000E1 /* SharedPage.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

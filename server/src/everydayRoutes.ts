@@ -466,7 +466,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     // A recipe read from text (typed, pasted, or read off a photo) or from a web page, given back as a draft
     // to look over. Nothing is saved by these two.
     ['POST', /^\/api\/kitchen\/recipes\/read$/, async (c) => ({ json: recipeText.readImport(read.text(c.body, 'text'))[0] })],
-    ['POST', /^\/api\/kitchen\/recipes\/from-web$/, async (c) => ({ json: await recipeFromWeb(outside, read.text(c.body, 'url')) })],
+    ['POST', /^\/api\/kitchen\/recipes\/from-web$/, async (c) => ({ json: await recipeFromWeb(outside, read.text(c.body, 'url'), read.maybeText(c.body, 'page')) })],
     ['GET', /^\/api\/kitchen\/recipes\/from-web$/, async () => ({ json: { available: Boolean(outside), service: RECIPE_WEB_SERVICE } })],
     // Recipes from another app's file (Paprika, schema.org JSON, a Life Is export), unpacked by the page and sent as
     // JSON: looked over first (nothing kept), then brought in as one change. See recipeFiles.ts.

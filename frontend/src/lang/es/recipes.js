@@ -27,6 +27,7 @@ export default {
   'From a website': 'De un sitio web',
   'From a photo or a book': 'De una foto o un libro',
   'Paste the text': 'Pegar el texto',
+  'You can also open the page in Safari, tap Share, then Life Is. It reads the recipe from the page you have open.': 'También puedes abrir la página en Safari, tocar Compartir y luego Life Is. Lee la receta de la página que tienes abierta.',
   'Many, from another app': 'Muchas, de otra app',
   'From MealBoard': 'De MealBoard',
 

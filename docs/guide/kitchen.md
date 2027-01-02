@@ -46,6 +46,8 @@ With the phone app, you can bring in a recipe from the page you are reading.
 3. On an Android phone, Life Is opens with the recipe. On an iPhone or iPad, open Life Is next. Apple does not let it open by itself.
 4. Check the recipe and tap **Save**.
 
+**If a site won't give Life Is the recipe:** some sites turn apps away. On an iPhone or iPad, open the page in Safari and share it from there. Life Is reads the recipe from the page you have open. In other browsers and on Android, copy the recipe's text and use **Paste the text**.
+
 Nothing is kept until you save. The words come in as the site wrote them. You can share several and check them one after another.
 
 ## The cooking view

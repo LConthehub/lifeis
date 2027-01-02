@@ -1,7 +1,7 @@
 /**
  * "Share, then Life Is" from a browser or another app, in the phone apps. The phone keeps what was shared until Life Is
  * asks for it (LifeIsSharedIn.java, or the share extension ios/App/ShareExt and LifeIsSharedIn.swift), then forgets it.
- * take() answers { text, left }: the oldest one, and how many more are kept. It opens as a draft on the Recipes page (recipeShared.js). Nothing is saved until the person saves it.
+ * take() answers { text, page, left }: the oldest one, the recipe Safari read from the open page (iPhone and iPad only), and how many more are kept. It opens as a draft on the Recipes page (recipeShared.js). Nothing is saved until the person saves it.
  *
  * In a browser a walk-through can hand in a stand-in for the plugin as window.lifeisTrySharedIn ({ take, addListener }).
  */
@@ -18,6 +18,7 @@ export async function followShares(goTo) {
     const got = await phone.take().catch(() => null);
     const shared = readShared(got?.text);
     if (!shared) return;
+    if (shared.url && got.page) shared.page = String(got.page);
     recipeShared.give(shared, Number(got.left) || 0);
     goTo('/recipes');
   };

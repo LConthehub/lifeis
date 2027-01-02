@@ -4,7 +4,7 @@
 // says something was shared; Recipes.jsx opens it as a draft. Nothing is saved until the person saves it.
 import { noteParts } from './noteLinks.js';
 
-const held = [];   // { url } or { text }, the oldest first
+const held = [];   // { url }, { url, page } or { text }, the oldest first
 let kept = 0;
 let ask = null;
 const listeners = new Set();
