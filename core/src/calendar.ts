@@ -277,6 +277,12 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       return yearlyIn(start, addDays(start, days - 1));
     },
 
+    /** How many times a date that repeats (every week, two weeks or month) falls in the `days` days from `start`. One question. */
+    async repeatingCount(start: string, days = 7): Promise<number> {
+      if (!(Number.isInteger(days) && days >= 1 && days <= 366)) throw new Problem(400, '1 to 366 days');
+      return (await repeatingIn(start, addDays(start, days - 1))).length;
+    },
+
     async createEvent(input: EventInput): Promise<Event> {
       const made = await db.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, repeats, repeat_until, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [owner, ...checked(input), input.just_me === true ? 1 : 0, now(), now()]);

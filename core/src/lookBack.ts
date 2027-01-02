@@ -182,8 +182,8 @@ export function lookBack(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     /** True once Life Is holds something from a year ago or more: only then is there anything to look back on. */
-    async hasPast(q: Queries = db): Promise<boolean> {
-      return (await firstYear(q, await reachOf(q, owner))) < Number(today().slice(0, 4));
+    async hasPast(reach?: number[]): Promise<boolean> {
+      return (await firstYear(db, reach ?? await reachOf(db, owner))) < Number(today().slice(0, 4));
     },
 
     /** The year in review. A year still to come, or one before anything was kept, is empty. */

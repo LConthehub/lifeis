@@ -40,6 +40,7 @@ export function jottings(db: Db, viewer: number, clock: Clock = () => new Date()
 
   /** Each jotting with what it is tied to, and for the newest open ones what it could be tied to. */
   async function tied(list: Jotting[]): Promise<Jotting[]> {
+    if (list.length === 0) return list;
     const { ties, asks } = await tiesFor(db, viewer, list.filter((j) => !j.done).slice(0, ASK_NEWEST));
     return list.map((j) => ({ ...j, ties: ties.get(j.id) ?? [], asks: (asks.get(j.id) ?? []) }));
   }

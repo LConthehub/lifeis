@@ -157,6 +157,10 @@ export const RULES: Record<string, Rule> = {
   'household': adults,
   'incidents': adults,
   'jottings': adults,
+  // The story of a thing, recipe, project, plan or pet, and looking back at a day or a year (rememberRoutes.ts). They read across
+  // the adults' pages, jottings included, so adults only.
+  'story': adults,
+  'look-back': adults,
   'keys': adults,
   'webhooks': adults,
   'api-keys': adults,

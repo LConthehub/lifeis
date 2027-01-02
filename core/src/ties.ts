@@ -33,15 +33,16 @@ export const isTieKind = (kind: unknown): kind is TieKind => (TIE_KINDS as reado
 /** Everything this person could tie a jotting to: what they can see of each kind, and nothing with a guard. */
 export async function tieTargets(q: Queries, owner: number): Promise<TieRef[]> {
   const reach = await reachOf(q, owner);
-  const rows = async (kind: TieKind, sql: string, args: number[]) =>
-    (await q.all<{ id: number; title: string }>(sql, args)).map((r) => ({ kind, id: r.id, title: r.title, link: LINK[kind](r.id) }));
-  return [
-    ...await rows('project', 'SELECT id, name AS title FROM projects WHERE owner_id = ? ORDER BY id DESC', [owner]),
-    ...await rows('thing', 'SELECT i.id, i.name AS title FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY i.id DESC', [owner]),
-    ...await rows('recipe', `SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} ORDER BY id DESC`, []),
-    ...await rows('plan', `SELECT id, name AS title FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} ORDER BY id DESC`, []),
-    ...await rows('pet', 'SELECT id, name AS title FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY id DESC', [owner]),
-  ];
+  // One question for all five kinds, so the front page stays quick: each kind newest first, in this order.
+  const rows = await q.all<{ kind: TieKind; id: number; title: string }>(
+    `SELECT kind, id, title FROM (
+       SELECT 1 AS ord, 'project' AS kind, id, name AS title FROM projects WHERE owner_id = ?
+       UNION ALL SELECT 2, 'thing', i.id, i.name FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL
+       UNION ALL SELECT 3, 'recipe', id, title FROM recipes WHERE ${within('owner_id', reach)}
+       UNION ALL SELECT 4, 'plan', id, name FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)}
+       UNION ALL SELECT 5, 'pet', id, name FROM pets WHERE (owner_id = ? OR shared = 1)
+     ) ORDER BY ord, id DESC`, [owner, owner, owner]);
+  return rows.map((r) => ({ kind: r.kind, id: r.id, title: r.title, link: LINK[r.kind](r.id) }));
 }
 
 /**

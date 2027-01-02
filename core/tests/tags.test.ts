@@ -73,6 +73,8 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE recipe_stars');
   await db.run('DROP TABLE project_steps');
 
+  await db.run('DROP TABLE jotting_ties');
+  for (const column of ['repeats', 'repeat_until']) await db.run(`ALTER TABLE events DROP COLUMN ${column}`);
   await db.run('DROP TABLE item_manuals');
   for (const table of ['meter_seen', 'meter_readings', 'meters']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE day_counters');

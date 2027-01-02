@@ -215,7 +215,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       EXISTS (SELECT 1 FROM day_counters c WHERE ${counterSeen(owner, reach)}) AS counters`, [owner, owner, owner, owner, owner]))!;
     const hasMail = has.mail === 1 && !await isPaused(q, owner, 'mail');
     // Look back is offered once Life Is holds something from an earlier year: before that there is nothing to look back on.
-    const hasPast = await lookBack(q, owner, clock).hasPast();
+    const hasPast = await lookBack(q, owner, clock).hasPast(reach);
     const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? has.routines === 1 : card.key === 'counters' ? has.counters === 1 : card.key === 'lookback' ? hasPast : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
       : (card.section === null || sections.includes(card.section)) && !off.includes(CARD_FEATURE[card.key] as FeatureKey) && (card.key !== 'coupons' || has.coupons === 1) && (card.key !== 'services' || hasServices)));
     return { offered, place, skies };
@@ -363,7 +363,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           const reach = await reachOf(q, owner);
           week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND repeats IS NULL AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
             + (await calendar(q, owner, clock).yearly(start, 7)).length
-            + (await calendar(q, owner, clock).events(start, 7)).filter((e) => e.repeats).length;
+            + await calendar(q, owner, clock).repeatingCount(start, 7);
         }
         if (sections.includes('eating') && !off.includes('meals')) {
           const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(q, owner))}) AND day >= ? AND day <= ?`);
