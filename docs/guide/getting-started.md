@@ -57,6 +57,16 @@ A thing, a recipe, a project and a pet each have a card called **Its story**. It
 
 A jotting you tied to it shows there too, marked **Jotting**. Only you see your jottings, on a story as anywhere else. On a plan, the jottings you tied to it show in a card called **Your jottings about it**.
 
+## Look back
+
+**Look back** shows any past day as Life Is holds it. Open it from **Calendar**, under **More**, or from the **Look back** card on the front page. Pick a day, or step with **The day before**, **The day after**, **A year before** and **A year after**. A day is gathered from what is already there: plans, the calendar, meals, project work, upkeep done, what you watched, read or heard, things added, recipes saved, pictures and your own jottings. Money, medicines, checkups and check-ins are left out.
+
+The front page card shows what happened on today's date in earlier years. It is offered once Life Is holds something from an earlier year. Like any card, you can hide it with **Customize**.
+
+**Life in 2026** is the year in review, with the year in its name. It counts what Life Is holds for the year: meals cooked, recipes saved, projects finished and time on them, upkeep done, things added, plans held and more. It also lists what you cooked the most and your busiest month. Open it from **Look back**. In December and January the front page card has a button for it. You can print it with **Print**.
+
+Meals, plans and the calendar are your household's, so each adult sees those. Projects, upkeep, things and jottings are your own. Your jottings show only to you.
+
 ## Getting around
 
 Life Is reads as a sentence: "Life is" and then a word. There are five words, and each is a part of the app:

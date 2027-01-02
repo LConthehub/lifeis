@@ -15,6 +15,7 @@ import GardenCard from '../components/GardenCard';
 import { HolidayRow } from '../components/HolidayCard';
 import DontForget from '../components/DontForget';
 import JotLine from '../components/JotLine';
+import LookBackCard from '../components/LookBackCard';
 import { TickerLine } from '../components/Ticker';
 import { HomeUnlockLine } from '../components/UnlockSpots';
 import { refreshTicker } from '../tickerStore';
@@ -200,6 +201,7 @@ export default function Home({ user }) {
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
     jot: shows('jot') && <JotLine className={size('jot')} />,
+    lookback: shows('lookback') && <LookBackCard day={today} className={size('lookback')} />,
     ask: <div data-home-ask className="col-span-full space-y-3.5 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
     days: shows('days') && (
         <Card title={t('The next three days')} to="/calendar" link={t('Calendar')} lead={s.first === 'days'} className={size('days')}>

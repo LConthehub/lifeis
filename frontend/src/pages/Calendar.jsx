@@ -93,6 +93,7 @@ export default function Calendar() {
           </PrintMenu>
           <TagFilter kind="event" value={tag} onChange={setTag} />
           <SelectButton sel={sel} />
+          <Link to="/look-back" className={`${quietButtonClass} min-h-[44px]`} data-look-back-link>{t('Look back')}</Link>
         </MoreTools>
       </div>
       <BulkBar sel={sel} kind="event" list={[...new Set((entries || []).filter((e) => e.kind === 'event' && e.id !== null).map((e) => e.id))]} noun="dates" onDone={load} />

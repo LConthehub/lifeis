@@ -149,6 +149,7 @@ export { jottings, MAX_JOTTINGS } from './jottings.ts';
 export type { Jottings, Jotting } from './jottings.ts';
 export { TIE_KINDS, isTieKind, notesTiedTo, setTie, suggestTies, indexTargets, tieTargets, tiesFor } from './ties.ts';
 export * from './story.ts';
+export * from './lookBack.ts';
 export type { TieKind, TieRef } from './ties.ts';
 export { checkups, checkupDue, MAX_CHECKUPS, CHECKUP_UNITS } from './checkups.ts';
 export type { Checkups, Checkup, CheckupInput, CheckupState } from './checkups.ts';
