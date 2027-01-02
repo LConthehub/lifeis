@@ -102,7 +102,7 @@ check('the home page has an upkeep box, one line until tapped, with the number o
 await page.getByRole('button', { name: 'Open Upkeep' }).click(); await page.waitForTimeout(500);
 check('the home page has an upkeep card with it', await page.getByRole('link', { name: 'Change the oil' }).first().isVisible().catch(() => false));
 await page.goto(`${base}/things/${ids.ladder}`); await page.waitForTimeout(1000);
-const hist = await page.getByRole('list', { name: 'History' }).innerText();
+const hist = await page.locator('[data-story-card="thing"]').innerText();
 check("the ladder's history says what it was used for", hist.includes('Used for Change the furnace filter'), hist.split('\n').slice(0, 2).join(' | '));
 check('the ladder lists the job that needs it', (await page.getByRole('region', { name: 'Upkeep' }).innerText()).includes('needs this'));
 await page.goto(`${base}/things/activities?name=Car`); await page.waitForTimeout(1000);

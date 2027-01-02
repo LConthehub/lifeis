@@ -35,6 +35,8 @@ export type StoryEntry = {
   link?: string | null;
   /** The address of a picture to show with the line. */
   picture?: string | null;
+  /** On a thing's use: the activity it was for ("Reading"), when it was logged with one. */
+  activity?: string | null;
   /** True for the reader's own jotting: only they see it. */
   own?: boolean;
 };
@@ -66,7 +68,7 @@ async function thing(q: Queries, owner: number, id: number): Promise<StoryEntry[
   for (const h of await q.all<Row>('SELECT what, from_place, to_place, project_id, project, job_id, job, activity, day, note FROM item_history WHERE owner_id = ? AND item_id = ? ORDER BY id', [owner, id])) {
     out.push({
       what: h.what as StoryWhat, day: day(h.day as string)!, from: h.from_place as string | null, to: h.to_place as string | null, note: h.note as string | null,
-      text: (h.project ?? h.job ?? h.activity) as string | null,
+      text: (h.project ?? h.job) as string | null, activity: h.activity as string | null,
       link: h.project_id ? `/projects/${h.project_id}` : h.job_id ? `/things/upkeep/${h.job_id}` : null,
     });
   }

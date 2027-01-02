@@ -6,6 +6,7 @@ import NoteText from './NoteText';
 import { cardClass, minutesText, quietButtonClass } from './ui';
 import { money } from './Records';
 import { dateLocale, t } from '../lang.js';
+import { saidStarter } from '../saidThings.js';
 
 /**
  * The story of one thing, recipe, project, plan or pet: everything Life Is already knows happened to it, in one list,
@@ -19,6 +20,12 @@ const monthDay = (day) => dayOf(day).toLocaleDateString(dateLocale(), { day: 'nu
 const fullDay = (day) => dayOf(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const HOW_GONE = { sold: 'Sold', given: 'Given away', thrown: 'Thrown out', stolen: 'Stolen' };
 
+/** A use of a thing, in the words its history always had: "Used for Fix the fence (Woodwork)", "Used (Reading)". */
+function usedLine(e) {
+  const what = [e.text && t('for {project}', { project: e.text }), e.activity && !e.text?.includes(e.activity) && `(${saidStarter(e.activity)})`].filter(Boolean).join(' ');
+  return what ? t('Used {what}', { what }) : t('Used');
+}
+
 /** One line of a story in words. The same words print in the book of stories. */
 export function storyLine(e, kind) {
   switch (e.what) {
@@ -30,7 +37,7 @@ export function storyLine(e, kind) {
       return e.from ? t('Moved from {from} to {to}', { from: e.from, to: e.to }) : t('Put in {place}', { place: e.to });
     case 'used':
       if (kind === 'project') return t('Used: {what}', { what: e.text });
-      return e.text ? t('Used for {project}', { project: e.text }) : t('Used');
+      return usedLine(e);
     case 'upkeep': return t('Done: {what}', { what: e.text });
     case 'gone': return [t(HOW_GONE[e.text] ?? e.text ?? 'Gone'), e.to && t('to {who}', { who: e.to })].filter(Boolean).join(' · ');
     case 'cooked': return t('Cooked');
