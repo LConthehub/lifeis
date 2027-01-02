@@ -16,10 +16,14 @@ export function parseNotes(text) {
   return Object.fromEntries(Object.entries(parts).map(([key, lines]) => [key, lines.join('\n').trim()]));
 }
 
-/** Everything wrong with a version's words, as sentences. An empty list means they can be sent. */
-export function noteProblems(parts, file) {
+/**
+ * Everything wrong with a version's words, as sentences. An empty list means they can be sent. Only the stores being sent
+ * to are looked at, so one store can go while the other's words are still a draft.
+ */
+export function noteProblems(parts, file, stores = Object.keys(LIMITS)) {
   const wrong = [];
-  for (const [store, limit] of Object.entries(LIMITS)) {
+  for (const store of stores) {
+    const limit = LIMITS[store];
     if (!parts[store]) wrong.push(`${file} has no words under "## ${store}".`);
     for (const name of [store, `${store}, Spanish`]) {
       const text = parts[name];
@@ -31,11 +35,11 @@ export function noteProblems(parts, file) {
   return wrong;
 }
 
-export function readNotes(version, root = '.') {
+export function readNotes(version, root = '.', stores = undefined) {
   const file = `docs/releases/${version}.md`;
   if (!existsSync(`${root}/${file}`)) throw new Stop(`${file} is not on main yet. It holds the "What's new" words.`);
   const parts = parseNotes(readFileSync(`${root}/${file}`, 'utf8'));
-  return { file, parts, problems: noteProblems(parts, file) };
+  return { file, parts, problems: noteProblems(parts, file, stores) };
 }
 
 /** The words for one store in one language: Spanish where the store page is Spanish and there are Spanish words. */
