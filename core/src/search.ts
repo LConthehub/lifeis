@@ -1,7 +1,9 @@
 /**
  * One search across everything a person keeps in Life Is: recipes, the pantry, the grocery list, things and the places they're
- * in, books, films and music, projects, upkeep, plans and the calendar. Each answer says what it is and
- * leads to its own page.
+ * in, books, films and music, projects (their steps and the notes on time spent too), upkeep, plans and their traditions, the
+ * calendar, the house manual, and the person's own jottings. Each answer says what it is and leads to its own page.
+ *
+ * Jottings are private: only the person who wrote one ever finds it here, and no API key reaches this search.
  *
  * Only ever the person's own, plus the upkeep jobs given to them. Every word typed has to be found
  * somewhere in an answer, in any order ("blue linen" finds "Linen, blue"). AND, OR, NOT, + and -, and "quotes"
@@ -10,6 +12,7 @@
 import type { Db, Value } from './db.ts';
 import { featuresOff, type FeatureKey } from './features.ts';
 import { servicesSeenBy } from './homeServices.ts';
+import { MANUAL_SECTIONS } from './manual.ts';
 import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
 import { SAFE_USES, allSix, readSafeQuestion, safeLine, type SafeAnswer } from './safeFor.ts';
@@ -18,7 +21,7 @@ import { foldText, matchesSearch, neverWhere, readSearch, searchWhere } from './
 import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
 import { amount } from './units.ts';
 
-export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'grocery', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
+export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'grocery', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine', 'manual', 'jotting'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** The full place path, "Kitchen › Junk drawer", for something kept in a place. */ place?: string; /** For a thing kept in a spot on a room that has a map: the room and the spot, so the map can light it. */ map?: { room: number; spot: number }; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
 
@@ -33,7 +36,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (only != null && !SEARCH_KINDS.includes(only)) throw new Problem(400, "That isn't something Life Is can search for");
   // A section the household turned off is tucked away: nothing from it is found (features.ts). Its data is untouched.
   const off = await featuresOff(db);
-  const IN: Partial<Record<SearchKind, FeatureKey>> = { recipe: 'meals', pantry: 'pantry', thing: 'things', place: 'things', service: 'manual', event: 'calendar', license: 'things' };
+  const IN: Partial<Record<SearchKind, FeatureKey>> = { recipe: 'meals', pantry: 'pantry', thing: 'things', place: 'things', service: 'manual', manual: 'manual', event: 'calendar', license: 'things' };
   const wants = (kind: SearchKind) => (!only || only === kind) && !off.includes(IN[kind] as FeatureKey);
   // The kitchen and the calendar are the household's: an adult finds what any adult added, except another's just-me events and plans.
   const reach = await reachOf(db, owner);
@@ -180,7 +183,10 @@ export async function search(db: Db, owner: number, query: string, only?: Search
     }
   }
   if (wants('project')) {
-    const w = await every(['name', 'activity', 'notes'], 'project');
+    // A project is found by its steps and by the notes on the time spent on it too, so "primer" finds the job it was a step of.
+    const w = await every(['name', 'activity', 'notes',
+      "(SELECT GROUP_CONCAT(st.text, ' ') FROM project_steps st WHERE st.project_id = projects.id)",
+      "(SELECT GROUP_CONCAT(se.note, ' ') FROM project_sessions se WHERE se.project_id = projects.id)"], 'project');
     for (const p of await db.all<{ id: number; name: string; activity: string | null; status: string }>(
       `SELECT id, name, activity, status FROM projects WHERE owner_id = ? AND ${w.sql} ORDER BY updated_at DESC LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       out.push({ kind: 'project', id: p.id, icon: '🧵', title: p.name, detail: join('Project', p.activity, p.status), link: `/projects/${p.id}` });
@@ -217,7 +223,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
     }
   }
   if (wants('plan')) {
-    const w = await every(['name', 'note', 'story'], 'plan');
+    const w = await every(['name', 'note', 'story', "(SELECT GROUP_CONCAT(tr.words, ' ') FROM plan_traditions tr WHERE tr.plan_id = plans.id)"], 'plan');
     for (const p of await db.all<{ id: number; name: string; start_day: string }>(
       `SELECT id, name, start_day FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND ${w.sql} ORDER BY start_day DESC LIMIT ${PER_KIND}`, w.args)) {
       out.push({ kind: 'plan', id: p.id, icon: '✨', title: p.name, detail: join('Plan', p.start_day), link: `/plans/${p.id}` });
@@ -228,6 +234,22 @@ export async function search(db: Db, owner: number, query: string, only?: Search
     for (const e of await db.all<{ id: number; title: string; day: string; yearly: number }>(
       `SELECT id, title, day, yearly FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND ${w.sql} ORDER BY day DESC LIMIT ${PER_KIND}`, w.args)) {
       out.push({ kind: 'event', id: e.id, icon: e.yearly ? '🎂' : '📌', title: e.title, detail: join(e.yearly ? `Every year, ${e.day.slice(5)}` : e.day), link: `/calendar?day=${e.yearly ? e.day.slice(5) : e.day}` });
+    }
+  }
+  if (wants('manual')) {
+    // The house manual: the person's own entries, by title and by what they say ("shut-off" finds where the water turns off).
+    const w = await every(['title', 'body', 'phone']);
+    for (const m of await db.all<{ id: number; title: string; section: string }>(
+      `SELECT id, title, section FROM manual_entries WHERE owner_id = ? AND ${w.sql} ORDER BY sort_order, id LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      out.push({ kind: 'manual', id: m.id, icon: '📖', title: m.title, detail: join('House manual', MANUAL_SECTIONS.find((x) => x.id === m.section)?.title), link: '/manual' });
+    }
+  }
+  if (wants('jotting')) {
+    // Only the person's own jottings, ever (jottings.ts). Open ones come before the checked ones, newest first.
+    const w = await every(['text']);
+    for (const j of await db.all<{ id: number; text: string; done: number; created_at: string }>(
+      `SELECT id, text, done, created_at FROM jottings WHERE owner_id = ? AND ${w.sql} ORDER BY done, id DESC LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      out.push({ kind: 'jotting', id: j.id, icon: '📝', title: j.text, detail: join('Jotting', j.created_at.slice(0, 10), j.done && 'checked off'), link: `/jottings?at=${j.id}` });
     }
   }
 
