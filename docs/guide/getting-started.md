@@ -55,6 +55,8 @@ Only you can see your jottings. If you would rather not have the line, choose **
 
 A thing, a recipe, a project and a pet each have a card called **Its story**. It is one list of what has happened, newest first, under the year it happened in. Nothing is typed there. Life Is fills it in from what it already holds: when a thing was bought, moved and used and its upkeep; the days a recipe was cooked; a project's finished steps, time on it, costs paid and your own pictures; a pet's weights and care.
 
+**Pass it on** on the card opens a book with that story in it (see [Pass it on](#pass-it-on)).
+
 A jotting you tied to it shows there too, marked **Jotting**. Only you see your jottings, on a story as anywhere else. On a plan, the jottings you tied to it show in a card called **Your jottings about it**.
 
 ## Look back
@@ -66,6 +68,14 @@ The front page card shows what happened on today's date in earlier years. It is 
 **Life in 2026** is the year in review, with the year in its name. It counts what Life Is holds for the year: meals cooked, recipes saved, projects finished and time on them, upkeep done, things added, plans held and more. It also lists what you cooked the most and your busiest month. Open it from **Look back**. In December and January the front page card has a button for it. You can print it with **Print**.
 
 Meals, plans and the calendar are your household's, so each adult sees those. Projects, upkeep, things and jottings are your own. Your jottings show only to you.
+
+## Pass it on
+
+**Pass it on** makes a book of stories on paper, for the people who come after you. Open it from **Look back**, or choose **Pass it on** on any story. Look up the things, recipes, projects, plans and pets that belong in it. Each one brings its story. **Up**, **Down** and **Take out** put them in order. Give the book a title if you like.
+
+Under **What to put in**, choose what the book holds. **Pictures** starts checked. **What things cost** and **My jottings** start unchecked. Your jottings are only visible to you, and checking the box lets anyone who reads the book read them.
+
+Pick a **Print style**, then **Print or save as PDF**. Life Is sends nothing. The book goes only where you print or save it. Your picks are kept on the device you made them on, so you can gather a book over a few days.
 
 ## Getting around
 

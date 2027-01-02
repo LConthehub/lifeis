@@ -107,7 +107,7 @@ export default function Story({ kind, id, fresh, only }) {
     <section className={cardClass} data-story-card={kind}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-life-800 dark:text-life-50">{only === 'jotting' ? t('Your jottings about it') : t('Its story')}</h2>
-        {whole.length > 0 && <Link to={`/story/${kind}/${id}`} className={`${quietButtonClass} min-h-[44px]`} data-story-print>{t('Print')}</Link>}
+        {!only && whole.length > 0 && <Link to={`/pass-it-on?with=${kind}:${id}`} className={`${quietButtonClass} min-h-[44px]`} data-story-pass>{t('Pass it on')}</Link>}
       </div>
       {whole.length === 0
         ? <p className="text-sm text-gray-500 dark:text-life-300">{t('Nothing yet.')}</p>

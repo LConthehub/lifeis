@@ -166,4 +166,5 @@ it('a date that repeats is saved from the page, shows each time it falls, and ke
   expect([renamed.json.title, renamed.json.repeats, renamed.json.repeat_until]).toEqual(['Piano', 'weekly', '2046-03-20']);
   const once = await admin.put(`/api/calendar/events/${made.json.id}`, { title: 'Piano', day: '2046-03-06', repeats: null });
   expect([once.json.repeats, once.json.repeat_until]).toEqual([null, null]);
+  expect((await admin.get('/api/calendar?start=2046-03-01&days=31')).json.filter((e: { title: string }) => e.title === 'Piano').map((e: { day: string }) => e.day)).toEqual(['2046-03-06']);
 });

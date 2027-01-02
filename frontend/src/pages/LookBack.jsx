@@ -43,6 +43,7 @@ export default function LookBack() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Look back')}</h1>
         <Link to={`/look-back/year/${year}`} className={control} data-recap-link>{recapName(year)}</Link>
+        <Link to="/pass-it-on" className={control} data-pass-link>{t('Pass it on')}</Link>
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100">{t('Any past day, as Life Is holds it.')}</p>
       <HowThisWorks>
