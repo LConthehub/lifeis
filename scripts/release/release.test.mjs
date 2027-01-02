@@ -60,6 +60,15 @@ test('check before a send: lists everything in the way at once', async () => {
   }
 });
 
+test('check before a send: a draft stops only the store it is for', async () => {
+  fakeStores();
+  const notes = NOTES.replace('New things.', 'DRAFT: not read yet.\n\nNew things.');
+  const words = (wrong) => wrong.filter((w) => w.includes('DRAFT'));
+  assert.deepEqual(words((await checkShip(job({ ANDROID: 'false' }, { notes }), quiet)).wrong), []);
+  assert.equal(words((await checkShip(job({ IPHONE: 'false' }, { notes }), quiet)).wrong).length, 1);
+  assert.equal(words((await checkShip(job({}, { notes }), quiet)).wrong).length, 1);
+});
+
 test('check before a send: refuses other code, and an unknown build', async () => {
   fakeStores({ files: { phone: '1.0.14', code: 15, server: '0.5.0' } });
   assert.match((await checkShip(job({ ANDROID: 'false' }), quiet)).wrong[0], /says 1\.0\.14, not 1\.0\.13/);
