@@ -783,3 +783,41 @@ it('gives the signed-in person the same sticker sheet as a PDF', async () => {
   expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], orientation: 'up' })).status).toBe(422);
   expect((await admin.post('/api/things/stickers/pdf', { ids: [thing.id], size: 'tiny' })).status).toBe(200);
 });
+
+it('keeps a note with an event, looks back, and brings a deleted event back from the trash over /mcp', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['calendar'], may_add: true });
+  const added = await call(app, access, 'add_event', { title: 'Tree up', day: '2046-03-01', note: 'Lights are in the blue bin.' });
+  expect(added.json.result.content[0].text).toBe('Added to the calendar: Tree up, 2046-03-01.');
+  const seen = (await admin.get('/api/calendar?start=2046-03-01&days=1')).json as { id: number; title: string; detail: string | null }[];
+  expect(seen.find((e) => e.title === 'Tree up')!.detail).toBe('Lights are in the blue bin.\nAdded by Claude on my iPad');
+  const back = JSON.parse((await call(app, access, 'get_calendar', { from: '2046-03-01', days: 1 })).json.result.content[0].text);
+  expect(back.calendar).toEqual([{ id: seen[0]!.id, day: '2046-03-01', kind: 'event', title: 'Tree up' }]);
+
+  // The person deletes it in Life Is; the AI app sees it in the trash and puts it back, note and all.
+  expect((await admin.delete(`/api/calendar/events/${seen[0]!.id}`)).status).toBeLessThan(300);
+  const trash = JSON.parse((await call(app, access, 'get_trash')).json.result.content[0].text).trash as { id: number; what: string; from: string }[];
+  expect(trash).toMatchObject([{ what: 'Tree up', from: 'Calendar' }]);
+  expect((await call(app, access, 'bring_back', { ids: [trash[0]!.id] })).json.result.content[0].text).toBe('Brought back: Tree up.');
+  expect(((await admin.get('/api/calendar?start=2046-03-01&days=1')).json as { title: string; detail: string | null }[])[0]).toMatchObject({ title: 'Tree up', detail: 'Lights are in the blue bin.\nAdded by Claude on my iPad' });
+  expect((await admin.get('/api/trash')).json).toEqual([]);
+  expect((await admin.get('/api/connector')).json.log[0].what).toBe('Brought back from the trash: Tree up');
+});
+
+it('answers in words when a tool fails in a way nobody planned for, never with an empty error', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'] });
+  await database.db.run('ALTER TABLE pantry RENAME TO pantry_away');
+  const failed = await call(app, access, 'get_pantry');
+  expect(failed.status).toBe(200);
+  expect(failed.json.result).toEqual({ content: [{ type: 'text', text: "Life Is couldn't finish get_pantry just now. Try again in a moment." }], isError: true });
+  await database.db.run('ALTER TABLE pantry_away RENAME TO pantry');
+  expect((await call(app, access, 'get_pantry')).json.result.isError).toBeUndefined();
+  // The cause is kept for the person who runs the server.
+  expect(errors).toHaveLength(1);
+  errors.length = 0;
+});

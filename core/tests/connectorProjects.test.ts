@@ -117,10 +117,10 @@ it('adds to a project that is there, says who added it, and does not put a thing
 
 it('keeps each new tool behind its own section and tick', async () => {
   const names = (ticks: Partial<Live>) => connectionTools({ sections: ['projects'], may_add: false, ...ticks }).map((t) => t.name);
-  expect(names({})).toEqual(['get_projects', 'get_project']);
-  expect(names({ may_add: true })).toEqual(['get_projects', 'get_project', 'add_project', 'add_to_project']);
-  expect(names({ may_edit: true })).toEqual(['get_projects', 'get_project', 'change_project', 'change_project_step', 'change_project_use', 'change_project_cost']);
-  expect(names({ may_remove: true })).toEqual(['get_projects', 'get_project', 'remove_from_project', 'remove_project']);
+  expect(names({})).toEqual(['get_projects', 'get_project', 'get_trash']);
+  expect(names({ may_add: true })).toEqual(['get_projects', 'get_project', 'add_project', 'add_to_project', 'get_trash', 'bring_back']);
+  expect(names({ may_edit: true })).toEqual(['get_projects', 'get_project', 'change_project', 'change_project_step', 'change_project_use', 'change_project_cost', 'get_trash']);
+  expect(names({ may_remove: true })).toEqual(['get_projects', 'get_project', 'remove_from_project', 'remove_project', 'get_trash']);
   expect(names({ sections: ['things'], may_add: true, may_edit: true, may_remove: true }).filter((n) => /project/.test(n))).toEqual([]);
   expect(['get_project', 'add_to_project', 'change_project_step', 'change_project_use', 'change_project_cost', 'remove_from_project'].map(toolKind)).toEqual(['read', 'add', 'change', 'change', 'change', 'remove']);
   const removing = connectionTools({ sections: ['projects'], may_add: false, may_remove: true }).find((t) => t.name === 'remove_from_project')!;

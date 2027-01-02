@@ -185,7 +185,7 @@ export type PublicAddresses = {
   answer(req: IncomingMessage, path: string, where: { ip: string; origin: string | undefined }): Promise<Reply>;
 };
 
-export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }): PublicAddresses {
+export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean; onError?: (problem: unknown) => void }): PublicAddresses {
   const { clock } = tools;
   const json = (value: unknown, status = 200): Reply => ({ status, json: value });
   /** Sticker sheets made for an AI app, under a code nobody can guess. Gone after an hour or when the server restarts. */
@@ -248,7 +248,9 @@ export function connectorPublic(db: Db, tools: { clock: Clock; demo: boolean }):
       return { content: [{ type: 'text', text: `${done.text} The sticker sheet is a PDF to print at actual size (100%, not "fit to page"): ${link} The link works for ${FILE_MINUTES} minutes. Anyone with the link can open the sheet, so share it only with the person. Each code opens the thing in their own Life Is, where only someone signed in can see it.` }] };
     } catch (problem) {
       if (problem instanceof Problem) return { content: [{ type: 'text', text: problem.message }], isError: true };
-      throw problem;
+      // Anything unexpected is said in words too. Left as a bare failure, an AI app shows the person an empty error.
+      (tools.onError ?? console.error)(problem);
+      return { content: [{ type: 'text', text: `Life Is couldn't finish ${name} just now. Try again in a moment.` }], isError: true };
     }
   }
 

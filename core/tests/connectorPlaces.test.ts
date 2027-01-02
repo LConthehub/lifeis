@@ -36,7 +36,7 @@ beforeEach(async () => {
 
 it('is offered with Things and "It may add things", and with nothing less', async () => {
   const names = (sections: SectionId[], ticks: Partial<Live>) => connectionTools({ sections, may_add: false, ...ticks }).map((t) => t.name);
-  expect(names(['things'], { may_add: true })).toEqual(['find_things', 'add_place', 'add_thing', 'make_stickers']);
+  expect(names(['things'], { may_add: true })).toEqual(['find_things', 'add_place', 'add_thing', 'make_stickers', 'get_trash', 'bring_back']);
   expect(names(['things'], { may_edit: true, may_remove: true })).not.toContain('add_place');
   expect(names(['kitchen', 'projects'], { may_add: true })).not.toContain('add_place');
   const tool = connectionTools({ sections: ['things'], may_add: true }).find((t) => t.name === 'add_place')!;
