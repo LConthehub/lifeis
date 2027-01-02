@@ -3,7 +3,7 @@
 name: lifeis
 services:
   lifeis:
-    image: ghcr.io/lconthehub/lifeis:1.0.0
+    image: ghcr.io/lconthehub/lifeis:0.4.0
     restart: unless-stopped
     ports:
       - target: 8008
@@ -73,7 +73,7 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: "1.0.0"
+  version: "0.4.0"
   website: https://lifeis.living
   repo: https://github.com/LConthehub/lifeis
   support: https://www.reddit.com/r/lifeisliving/

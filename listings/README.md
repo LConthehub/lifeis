@@ -23,13 +23,13 @@ These files let people run Life Is on their own server without building it. Each
 
 ## Launch day (only once the owner says yes)
 
-1. Pick the version, such as `1.0.0`, and make sure `CHANGELOG.md` and the version in each listing match it
+1. Pick the version, such as `0.4.0`, and make sure `CHANGELOG.md` and the version in each listing match it
    (`casaos/docker-compose.yml` has it twice, `umbrel/lifeis-app/umbrel-app.yml` and its `docker-compose.yml` once).
-2. Push the tag, such as `v1.0.0`. The release workflow builds and pushes `1.0.0`, `1.0` and `latest`.
-3. Read the new image's digest and add it to the Umbrel image line, as `ghcr.io/lconthehub/lifeis:1.0.0@sha256:...`:
+2. Push the tag, such as `v0.4.0`. The release workflow builds and pushes `0.4.0`, `0.4` and `latest`.
+3. Read the new image's digest and add it to the Umbrel image line, as `ghcr.io/lconthehub/lifeis:0.4.0@sha256:...`:
 
    ```
-   docker buildx imagetools inspect ghcr.io/lconthehub/lifeis:1.0.0
+   docker buildx imagetools inspect ghcr.io/lconthehub/lifeis:0.4.0
    ```
 
 4. Umbrel: its own app store is closed to new apps, so make a new public repository holding `umbrel-app-store.yml`
