@@ -334,6 +334,30 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Tests: `core/tests/jot.test.ts`; `server/tests/jot.test.ts`
 - Walk-throughs: `jot`
 
+### A home that remembers
+
+- Ties: a jotting can be tied to a project, thing, recipe, plan or pet. Life Is asks "Tie this to ...?" when a jotting
+  names one, and ties only on a Yes. Core: `core/src/ties.ts`. Piece: `frontend/src/components/JotTies.jsx`.
+  Route: `PUT /api/jottings/:id/ties`. Table: `jotting_ties`. Ties go out in `jottings.csv` by name.
+- Its story: one list of what happened to a thing, recipe, project, plan or pet, read from what is already kept, plus
+  the reader's own tied jottings. Core: `core/src/story.ts`. Piece: `frontend/src/components/Story.jsx` (on the thing,
+  recipe, project and pet pages; a plan shows its tied jottings). Route: `GET /api/story/:kind/:id`.
+- Look back: any past day, today's date in earlier years, and the year in review. Core: `core/src/lookBack.ts`.
+  Pages: `frontend/src/pages/LookBack.jsx` (`/look-back`), `YearRecap.jsx` (`/look-back/year/:year`). Home card:
+  `frontend/src/components/LookBackCard.jsx` (card key `lookback` in `core/src/home.ts`, offered once there is an
+  earlier year). The year in review's name is in `frontend/src/recapName.js`.
+- Pass it on: a book of stories to print or save. Page: `frontend/src/pages/PassItOn.jsx` (`/pass-it-on`). Nothing is
+  stored on the server; the picks are kept on the device.
+- Dates that repeat: `core/src/repeats.ts`, `events.repeats` and `events.repeat_until`.
+- Routes for stories and looking back: `server/src/rememberRoutes.ts`. Adults only: no kid, helper or API key reaches them.
+- Search also reads jottings (the writer's own), the house manual, project steps and work notes, and a plan's
+  traditions: `core/src/search.ts`.
+- Left out on purpose: money, medicines, checkups, check-ins, the people someone looks after, followed calendars, and
+  guns and ammunition. A note on a calendar event is never read by an AI app.
+- Tests: `core/tests/ties.test.ts`, `story.test.ts`, `lookBack.test.ts`, `repeats.test.ts`, `connectorRemembers.test.ts`;
+  `server/tests/remembers.test.ts`
+- Walk-throughs: `remembers`
+
 ### Calendar
 
 - Page: `frontend/src/pages/Calendar.jsx`. Pieces: `frontend/src/components/BusyLink.jsx`, `DragToDay.jsx` (drag a date to another
