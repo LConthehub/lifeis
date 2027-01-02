@@ -50,6 +50,7 @@ import { ensurePath, exportRows, setByPaths, tagKindOfLabel, tagsOnto, targetsBy
 import * as units from './units.ts';
 import { addInterval, dueOf, type EveryUnit } from './upkeep.ts';
 import { PLAN_PARTS } from './plans.ts';
+import { tieTargets, type TieKind, type TieRef } from './ties.ts';
 import { CANNING, METHODS, SOURCES, UNITS } from './preserving.ts';
 import { ALLERGENS, allergyRows } from './allergens.ts';
 import { exportLanguage, SPANISH, type ExportLanguage } from './exportAllEs.ts';
@@ -761,8 +762,15 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all('SELECT name, day, just_me FROM day_counters WHERE SHOWN(owner_id, just_me) ORDER BY day, id')).map((r) => [str(r.name), str(r.day), yes(r.just_me)]));
 
   // ---------- jottings: the person's own, never anyone else's ----------
-  out.csv('jottings.csv', ['Jotting', 'Day', 'Checked off'],
-    (await all('SELECT text, created_at, done FROM jottings WHERE owner_id = ? ORDER BY id')).map((j) => [str(j.text), str(String(j.created_at).slice(0, 10)), yes(j.done)]));
+  // What each jotting is tied to goes by name ("Project: Fix the gate"), so it can be tied again when brought back in.
+  const tieNames = new Map((await tieTargets(q, owner)).map((t) => [`${t.kind} ${t.id}`, `${TIE_WORDS[t.kind]}: ${t.title}`]));
+  const tiedTo = new Map<number, string[]>();
+  for (const t of await all('SELECT t.jotting_id, t.kind, t.target_id FROM jotting_ties t JOIN jottings j ON j.id = t.jotting_id WHERE j.owner_id = ? AND t.tied = 1 ORDER BY t.id')) {
+    const name = tieNames.get(`${str(t.kind)} ${t.target_id as number}`);
+    if (name) tiedTo.set(t.jotting_id as number, [...(tiedTo.get(t.jotting_id as number) ?? []), name]);
+  }
+  out.csv('jottings.csv', ['Jotting', 'Day', 'Checked off', 'Tied to'],
+    (await all('SELECT id, text, created_at, done FROM jottings WHERE owner_id = ? ORDER BY id')).map((j) => [str(j.text), str(String(j.created_at).slice(0, 10)), yes(j.done), (tiedTo.get(j.id as number) ?? []).join('; ')]));
 
   // ---------- measures: the person's own, never anyone else's ----------
   const measureRows = await all('SELECT id, name, unit, target FROM measures WHERE owner_id = ? ORDER BY sort_order, id');
@@ -1288,7 +1296,7 @@ const FILE_ABOUT: [string, string][] = [
   ['lists.csv', 'Your lists of titles (To watch, read or hear, and the ones you made): each title on each list, in order, and whether the list is shared. Titles you do not own yet are in collection.csv, marked Not owned yet.'],
   ['events.csv', 'Calendar events you wrote, with the minutes it takes to get there when you gave them.'],
   ['day-counts.csv', 'Day counts: each name, its day, and whether it is just for you.'],
-  ['jottings.csv', 'Your jottings, with the day of each and whether it is checked off. They are private to you, so only your own download holds them.'],
+  ['jottings.csv', 'Your jottings, with the day of each, whether it is checked off and what it is tied to. They are private to you, so only your own download holds them.'],
   ['projects.csv', 'Projects, and project-lines.csv, project-steps.csv, project-time.csv and project-costs.csv for what they use, their steps, the time spent and what they cost.'],
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it. plan-checks.csv has the thawing, cooking and recipe steps checked off on a plan.'],
   ['events.csv', 'Calendar events you wrote.'],
@@ -2891,17 +2899,26 @@ ${made}`;
     const seen = new Seen((await c.tx.all<{ text: string; created_at: string }>('SELECT text, created_at FROM jottings WHERE owner_id = ?', [c.owner])).map((j) => `${labelKey(j.text)}
 ${j.created_at.slice(0, 10)}`));
     let have = (await c.tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM jottings WHERE owner_id = ?', [c.owner]))?.n ?? 0;
+    // What a jotting was tied to, found again by its name. This runs after things, recipes, pets, projects and plans.
+    const targets = new Map((await tieTargets(c.tx, c.owner)).reverse().map((x) => [labelKey(`${TIE_WORDS[x.kind]}: ${x.title}`), x]));
+    const tieAgain = async (text: string, day: string, ties: TieRef[]) => {
+      if (ties.length === 0) return;
+      const j = await c.tx.get<{ id: number }>('SELECT id FROM jottings WHERE owner_id = ? AND text = ? AND substr(created_at, 1, 10) = ? ORDER BY id LIMIT 1', [c.owner, text, day]);
+      for (const x of j ? ties : []) await c.tx.run('INSERT OR IGNORE INTO jotting_ties (jotting_id, kind, target_id, tied, created_at) VALUES (?, ?, ?, 1, ?)', [j!.id, x.kind, x.id, c.at]);
+    };
     for (const [at, row] of t.rows.entries()) {
       const text = clean(cellOf(row, 'Jotting'), 500);
       if (!text) { skip(d, at, 'it has nothing written'); continue; }
       const day = dayOf(cellOf(row, 'Day')) ?? c.at.slice(0, 10);
       d.found += 1;
+      const ties = cellOf(row, 'Tied to').split(';').map((one) => targets.get(labelKey(one))).filter((x) => x !== undefined);
       if (seen.take(`${labelKey(text)}
-${day}`)) { d.already += 1; continue; }
+${day}`)) { d.already += 1; await tieAgain(text, day, ties); continue; }
       if (have >= 1000) { skip(d, at, 'Life Is keeps 1000 jottings at most'); continue; }
       have += 1;
       await c.tx.run('INSERT INTO jottings (owner_id, text, done, created_at) VALUES (?, ?, ?, ?)', [c.owner, text, yesOf(cellOf(row, 'Checked off')) ? 1 : 0, `${day}${c.at.slice(10)}`]);
       d.fresh += 1;
+      await tieAgain(text, day, ties);
     }
     return d;
   },
@@ -4096,7 +4113,9 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'daycounts', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'meters', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+/** How a jotting's tie is written in jottings.csv: the kind's word, then the name. */
+const TIE_WORDS: Record<TieKind, string> = { project: 'Project', thing: 'Thing', recipe: 'Recipe', plan: 'Plan', pet: 'Pet' };
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'daycounts', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'meters', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'jottings', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

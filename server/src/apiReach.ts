@@ -119,7 +119,7 @@ export const OPEN = new Set<string>([
   'GET routines/:id/history', 'GET routines/:id', 'PUT routines/:id', 'DELETE routines/:id',
   'GET routine-day', 'GET routine-day/times/:id', 'PUT routine-day/steps/:id', 'POST routine-day/times/:id/close', 'PUT routine-day/times/:id', 'POST routine-day/steps/:id/low',
   // jottings
-  'GET jottings', 'POST jottings', 'PUT jottings/:id', 'DELETE jottings/:id',
+  'GET jottings', 'POST jottings', 'PUT jottings/:id', 'PUT jottings/:id/ties', 'DELETE jottings/:id',
 ]);
 
 /** Each address in a part that a key may not use, and why. */

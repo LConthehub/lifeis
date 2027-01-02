@@ -147,6 +147,8 @@ export { dayCounters, howFar, MAX_DAY_COUNTERS } from './dayCounters.ts';
 export type { DayCounter, DayCounterInput, DayCounters, DayCountersView, HowFar } from './dayCounters.ts';
 export { jottings, MAX_JOTTINGS } from './jottings.ts';
 export type { Jottings, Jotting } from './jottings.ts';
+export { TIE_KINDS, isTieKind, notesTiedTo, setTie, suggestTies, indexTargets, tieTargets, tiesFor } from './ties.ts';
+export type { TieKind, TieRef } from './ties.ts';
 export { checkups, checkupDue, MAX_CHECKUPS, CHECKUP_UNITS } from './checkups.ts';
 export type { Checkups, Checkup, CheckupInput, CheckupState } from './checkups.ts';
 export { checkins, CHECKIN_DAYS } from './checkins.ts';

@@ -47,6 +47,8 @@ At the top of the front page is a line called **Jot it down**. When a stray thou
 
 On the **Jottings** page, newest first, each one shows the day you jotted it. You can check one off, choose **Reword**, or choose **Remove**. Checked ones fold away under **Checked off**.
 
+When a jotting names one of your projects, things, recipes, plans or pets, Life Is asks **Tie this to ...?** Choose **Yes** and the jotting shows what it is tied to, and it shows on that one's story. Choose **No** and it does not ask about that one again. Nothing is tied unless you say yes. To tie a jotting Life Is did not ask about, choose **Tie to…** under it and look up what it is about. **Untie** takes a tie off.
+
 Only you can see your jottings. If you would rather not have the line, choose **Customize** on the front page and uncheck it. Nothing is deleted. On a Life Is you run, a personal key can also add a jotting by voice: see [Siri and Shortcuts](siri.html).
 
 ## Getting around
@@ -79,7 +81,7 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep and plans. Type "holiday lights" and it says which shelf or box they are in. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, groceries, things, places, books, pets, upkeep, plans, projects, the calendar, the house manual and your own jottings. It reads notes too: the notes on an event, the steps and work notes of a project, and the traditions on a plan. You can ask it the way you would say it, such as "where is the drill?". When the answers are of more than one kind, each kind has its own heading. Your jottings show only to you. Type "holiday lights" and it says which shelf or box they are in. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
 
 **Settings are in there too.** Type "password", "dark mode" or "weather" and the setting is in the answers. Tap it to go straight to that part of Settings. **Settings** in the row of kinds shows only those.
 
