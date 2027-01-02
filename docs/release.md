@@ -10,7 +10,7 @@ image. All of them come from the same code, and the builds that were tried are t
 | 1. Start the version | helper | `node scripts/release/start.mjs 1.0.13` sets the number everywhere and starts `docs/releases/1.0.13.md`. Someone writes the store words there. It goes into `main` like any change. |
 | 2. Send test copies | helper, on the owner's yes | Push the tag `test-1.0.13` on that `main` commit. The iPhone app goes to TestFlight, and the Android app to Google Play's internal test. |
 | 3. Try it | owner | The short lists in `docs/releases/1.0.13.md`. |
-| 4. "Ship it" | owner | The job **Ship to the stores** checks everything, then waits for the owner to press **Approve and deploy**. Then it sends the tested builds to Apple and Google. No new build is made. |
+| 4. "Ship it" | owner | The job **Ship to the stores** checks everything, then waits for the owner to press **Approve and deploy**. Then it sends the tested builds to Apple and Google. No new build is made. One store can go alone: uncheck the other, and its words may still be a DRAFT. |
 | 5. Wait | Apple and Google | Each reviews in its own time, and each holds the version once it is approved. |
 | 6. "Go live" | owner | The job **Go live** checks that every part is approved, then waits for **Approve and deploy**. Then it publishes the Docker image and the GitHub release, and releases the iPhone app. |
 | 7. Android | owner | In Play Console, Publishing overview, press **Publish changes**. Google gives no program a way to press it. |

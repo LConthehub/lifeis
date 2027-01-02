@@ -82,7 +82,8 @@ const androidName = (version, code) => `${version} (${code})`;
 export async function checkShip(job, say) {
   if (!job.want.iphone && !job.want.android) throw new Stop('Pick iPhone, Android or both.');
   const { apple, hub, iphone, commit, code, wrong } = await tested(job);
-  const notes = readNotes(job.version, job.root);
+  const stores = [job.want.iphone && 'App Store', job.want.android && 'Google Play'].filter(Boolean);
+  const notes = readNotes(job.version, job.root, stores);
   wrong.push(...notes.problems);
   say(`**The code:** ${commit.slice(0, 7)}, phone version ${code.phone}, Docker version ${code.server}. No new build is made.`);
 
