@@ -4,6 +4,11 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- On an iPhone or iPad, a recipe shared from Safari is read from the page you have open. So it works on sites that turn apps
+  away, and Life Is does not ask the site again. Other browsers share only the address, as before.
+
 ### Changed
 
 - When there is nothing to buy, the wide Home Screen widget gives dinner its whole width, so long names fit.

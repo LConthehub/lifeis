@@ -350,6 +350,11 @@ Built and used in the Simulator by `.github/workflows/iphone-look.yml`. Not trie
 - It does not open Life Is by itself. Apple gives a Share part no supported way to open its own app. If the person
   already allowed notifications, a notice shows, and a tap on it opens the recipe.
 - Up to 20 wait, for up to a week. Each is deleted when Life Is takes it.
+- From Safari it also brings the recipe (added Jan 2, 2027, after 1.0.13). Safari runs `ShareExt/SharedPage.js` in the open page.
+  It takes only the recipe the page publishes for search engines, its title and its site name. Then the site is not asked at
+  all, so it works where a site turns apps away. Other browsers share only the address, and Life Is fetches the page.
+- The App Review notes for 1.0.13 say "The shared address waits on the device". The version with this needs: "The shared
+  address, and the recipe Safari read from the open page, wait on the device".
 
 **Signing.** TestFlight needs one new App ID, `living.lifeis.app.share`, with App Groups. `living.lifeis.app.cooking` now
 needs App Groups too. The upload job could not do either by itself: signing stopped until both were set by hand at

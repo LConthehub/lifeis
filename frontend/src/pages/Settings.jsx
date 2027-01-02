@@ -452,7 +452,7 @@ function RecipeBooksSetting() {
 
 function RecipesFromWeb() {
   return (
-    <Titled icon="recipe" title={t('Recipes from a website')} hint={t('Nothing to turn on. Only when you paste an address under Recipes → "Import one", or share a page to Life Is, Life Is fetches that one page from that site, as a browser would; nothing about you or your recipes is sent. Reading a recipe off a photo happens on your own device and reaches nowhere.')} />
+    <Titled icon="recipe" title={t('Recipes from a website')} hint={t('Nothing to turn on. Only when you paste an address under Recipes → "Import one", or share a page to Life Is, Life Is fetches that one page from that site, as a browser would; nothing about you or your recipes is sent. From Safari on an iPhone or iPad, the recipe is read from the page you have open, and the site is asked only when there is no recipe in it. Reading a recipe off a photo happens on your own device and reaches nowhere.')} />
   );
 }
 

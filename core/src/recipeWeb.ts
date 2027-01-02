@@ -8,7 +8,8 @@
  *
  * This reaches outside, but only when asked and only to the one address given: Life Is fetches that page, as
  * a browser would, and nothing about the person or their kitchen is sent with the request. What comes back is
- * a draft for the person to look over; nothing is saved here.
+ * a draft for the person to look over; nothing is saved here. A page shared from Safari on an iPhone brings its recipe
+ * along, so then nothing is fetched.
  */
 import type { Fetcher } from './connections.ts';
 import type { RecipeInput } from './kitchenTypes.ts';
@@ -18,7 +19,7 @@ import { goodTitle, NO_TITLE, readSchemaOrg, tidyDescription, tidySteps } from '
 export const RECIPE_WEB_SERVICE = {
   name: 'Recipes from a website',
   sends: 'Only when you paste an address under "Import a recipe", or share a page to Life Is from your phone: Life Is fetches that one page from that site, as a browser would. The site sees a request from where Life Is runs, ' +
-    'and nothing about you or your recipes is sent. Nothing is fetched at any other time.',
+    'and nothing about you or your recipes is sent. From Safari on an iPhone or iPad, the recipe is read from the page you have open, and the site is asked only when there is no recipe in it. Nothing is fetched at any other time.',
 };
 
 const MAX_PAGE = 5_000_000;
@@ -141,8 +142,15 @@ function pageAddress(given: string): string {
  */
 const refused = (status: number): boolean => status === 503 || (status >= 400 && status < 500 && status !== 408 && status !== 425);
 
-/** Fetches the page at an address and reads its recipe. Nothing is saved. */
-export async function recipeFromWeb(fetcher: Fetcher | undefined, given: string): Promise<RecipeInput> {
+/**
+ * Fetches the page at an address and reads its recipe. Nothing is saved. `page` is what Safari handed over from the page the
+ * person had open (ios/App/ShareExt/SharedPage.js): when its recipe is in it, the site is not asked at all.
+ */
+export async function recipeFromWeb(fetcher: Fetcher | undefined, given: string, page?: string | null): Promise<RecipeInput> {
+  if (page && page.length <= MAX_PAGE) {
+    const from = pageAddress(given);
+    try { return recipeFromPage(page, from); } catch { /* no recipe in it: the site is asked */ }
+  }
   if (!fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside, so it can't fetch a page. Copy the recipe's text and paste it in instead.");
   const address = pageAddress(given);
   let html: string;

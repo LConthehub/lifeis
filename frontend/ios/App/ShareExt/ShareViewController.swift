@@ -9,31 +9,39 @@ import UserNotifications
 /// Apple gives a share extension no supported way to open its own app, so the card says to open Life Is. If the person lets
 /// Life Is show notices, one appears too, and a tap on it opens Life Is at the draft.
 ///
-/// This piece reads nothing from the web, can't see the person's records, and sends nothing.
+/// From Safari it also gets the recipe the open page publishes (SharedPage.js), so a site that turns Life Is away still works.
+///
+/// This piece asks the web for nothing, can't see the person's records, and sends nothing.
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         Task { @MainActor in
-            let text = await shared()
-            let kept = text.map(SharedIn.add) ?? false
-            show(text == nil ? .nothing : kept ? .kept : .full)
+            let found = await shared()
+            let kept = found.map { SharedIn.add($0.text, page: $0.page) } ?? false
+            show(found == nil ? .nothing : kept ? .kept : .full)
             if kept { await notice() }
         }
     }
 
-    /// The address of the page, or the words that were shared when there is no address.
-    private func shared() async -> String? {
+    /// The address of the page, with its recipe when Safari read one, or the words that were shared when there is no address.
+    private func shared() async -> (text: String, page: String?)? {
         let all = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        for one in all where one.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
+            guard let given = try? await one.loadItem(forTypeIdentifier: UTType.propertyList.identifier) as? NSDictionary,
+                  let read = given[NSExtensionJavaScriptPreprocessingResultsKey] as? NSDictionary,
+                  let address = read["url"] as? String, let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased()) else { continue }
+            return (url.absoluteString, read["page"] as? String)
+        }
         for one in all where one.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
             if let url = try? await one.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL, ["http", "https"].contains(url.scheme?.lowercased()) {
-                return url.absoluteString
+                return (url.absoluteString, nil)
             }
         }
         for one in all where one.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
             if let words = try? await one.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String,
-               !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return words }
+               !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (words, nil) }
         }
         return nil
     }

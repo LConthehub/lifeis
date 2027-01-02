@@ -34,6 +34,8 @@ final class LookTests: XCTestCase {
         press(life, "Read it")   // an address like localhost is not read until a tap; a public one is read at once
         XCTAssert(shows(life, "Look it over, then save", wait: 20), "the draft did not come up")
         XCTAssert(shows(life, "1 more shared recipe comes up after this one", wait: 5), "it does not say another is waiting")
+        // This site turns Life Is away (scripts/iphone-look.sh), so the recipe came from the page that was open in Safari.
+        XCTAssert(shows(life, "2 cups cornmeal", wait: 5), "the recipe did not come along from Safari")
         picture("draft")
         press(life, "Save", exactly: true)
         XCTAssert(shows(life, "Import a recipe", wait: 10), "the second one did not come up")

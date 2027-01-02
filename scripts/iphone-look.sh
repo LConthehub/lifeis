@@ -50,7 +50,8 @@ xcodebuild build -project App.xcodeproj -scheme App -configuration Debug -destin
   -skipPackagePluginValidation ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO > "$out/build.log" 2>&1 || { grep -E "error:" "$out/build.log" | sort -u | head -20; tail -20 "$out/build.log"; exit 1; }
 xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
 
-# Two made-up recipe pages on this Mac, which the Simulator sees as localhost.
+# Two made-up recipe pages on this Mac, which the Simulator sees as localhost. The cornbread one turns Life Is away, as some
+# sites do, so its recipe can only come from the page that was open in Safari.
 site=$(mktemp -d)
 page() { cat > "$site/$1.html" <<PAGE
 <!doctype html><meta name="viewport" content="width=device-width"><title>$2</title><h1>$2</h1><p>A made-up recipe page.</p>
@@ -59,7 +60,16 @@ PAGE
 }
 page cornbread "Skillet cornbread" "2 cups cornmeal" "Bake 20 minutes."
 page beans "Pot of beans" "1 lb pinto beans" "Simmer until soft."
-(cd "$site" && exec python3 -m http.server 8123 > /dev/null 2>&1) &
+cat > "$site/serve.py" <<'SERVE'
+import http.server
+class Site(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if 'LifeIs' in self.headers.get('User-Agent', '') and 'cornbread' in self.path: self.send_error(402)
+        else: super().do_GET()
+    def log_message(self, *_): open('asked.txt', 'a').write(f"{self.path} {self.headers.get('User-Agent', '')[:60]}\n")
+http.server.ThreadingHTTPServer(('', 8123), Site).serve_forever()
+SERVE
+(cd "$site" && exec python3 serve.py > /dev/null 2>&1) &
 server=$!
 trap 'kill $server' EXIT
 
@@ -79,6 +89,7 @@ shutil.rmtree(raw, ignore_errors=True)
 PY
 rm -rf "$out/look.xcresult"
 "$reader" "$out"/*.png || true
+echo "What the made-up site was asked for:"; sort "$site/asked.txt" | uniq -c || true
 grep -E "error:|Test Case|In the share list|\*\* TEST" "$out/look.log" | cut -c1-600 | head -40 || true
 # What was on the screen when it stopped.
 if [ "$ok" = 1 ]; then awk '/error:/{p=1} p' "$out/look.log" | grep -E "label: '|identifier: '|value: " | sed -E 's/^ +//' | grep -v "scroll bar" | cut -c1-170 | head -300 || true; fi

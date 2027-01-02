@@ -24,7 +24,7 @@ await context.addInitScript(() => {
   const waiting = () => JSON.parse(sessionStorage.getItem('playShared') ?? '[]');
   let heard = null;
   window.lifeisTrySharedIn = {
-    take: async () => { const all = waiting(); const text = all.shift(); sessionStorage.setItem('playShared', JSON.stringify(all)); return text ? { text, left: all.length } : {}; },
+    take: async () => { const all = waiting(); const one = all.shift(); sessionStorage.setItem('playShared', JSON.stringify(all)); return one ? { ...(typeof one === 'string' ? { text: one } : one), left: all.length } : {}; },
     addListener: async (_, fn) => { heard = fn; return { remove() {} }; },
   };
   window.playShare = (texts) => { sessionStorage.setItem('playShared', JSON.stringify([...waiting(), ...texts])); return heard?.({}); };
@@ -131,6 +131,16 @@ const refused = await dialog.innerText().catch(() => '');
 check('a site that refuses Life Is says so and what to do, with the address kept', /wouldn't give the page/.test(refused) && /use "Paste the text" instead/.test(refused) && (await dialog.getByLabel("The recipe's web address").inputValue()) === 'https://recipes.example.com/refused', refused);
 await page.keyboard.press('Escape'); await wait(600);
 check('then nothing is left waiting', !(await dialog.isVisible().catch(() => false)));
+
+// ---- From Safari on an iPhone, with the recipe read from the page that was open ----
+await page.evaluate(() => { window.playAsked.length = 0; });
+await share({ text: 'https://recipes.example.com/refused', page: '<title>Peach cobbler | A Site</title><script type="application/ld+json">{"@type":"Recipe","name":"Peach cobbler","recipeIngredient":["6 peaches"],"recipeInstructions":["Bake until bubbling."]}</script>' }); await wait(2500);
+check('a recipe Safari read comes in though its site refuses Life Is', (await dialog.getByLabel('Name *').inputValue().catch(() => '')) === 'Peach cobbler' && (await dialog.getByLabel(/^Ingredients/).inputValue().catch(() => '')) === '6 peaches', await dialog.innerText().catch(() => page.url()));
+check('and the site is not asked for anything', (await page.evaluate(() => window.playAsked.length)) === 0);
+await page.keyboard.press('Escape'); await wait(600);
+await share({ text: 'https://recipes.example.com/beans', page: '<title>No recipe here</title>' }); await wait(2500);
+check('with no recipe in it, the site is asked', (await dialog.getByLabel('Name *').inputValue().catch(() => '')) === 'Pot of beans' && (await page.evaluate(() => window.playAsked.join())) === 'https://recipes.example.com/beans', await dialog.innerText().catch(() => page.url()));
+await page.keyboard.press('Escape'); await wait(600);
 
 // ---- An address at home, and words with no address ----
 await page.evaluate(() => { window.playAsked.length = 0; });

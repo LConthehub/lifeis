@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
-import { onDevice } from '../where';
+import { onApple, onDevice } from '../where';
 import CookingView from '../components/CookingView';
 import { withoutNumber } from '../cookShape';
 import Picture from '../components/Picture';
@@ -187,7 +187,7 @@ function BringIn({ shared = null, onDraft, onDone }) {
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
       </div>
-      {way === 'web' && <FromWeb shared={shared?.url} onDraft={onDraft} />}
+      {way === 'web' && <FromWeb shared={shared?.url} page={shared?.page} onDraft={onDraft} />}
       {way === 'photo' && (gate.ended ? <PaidInline feature={t('Importing from a photo or a book page')} price={gate.price} /> : <FromPhoto onDraft={onDraft} />)}
       {way === 'text' && <ImportForm shared={shared?.text} onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
@@ -197,7 +197,8 @@ function BringIn({ shared = null, onDraft, onDone }) {
   );
 }
 
-function FromWeb({ shared = '', onDraft }) {
+// `page` is the recipe Safari read from the page that was open when it was shared (iPhone and iPad), for that address only.
+function FromWeb({ shared = '', page = '', onDraft }) {
   const [url, setUrl] = useState(shared);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -205,19 +206,20 @@ function FromWeb({ shared = '', onDraft }) {
   useEffect(() => { axios.get('/api/kitchen/recipes/from-web').then(({ data }) => setAbout(data)).catch(() => {}); }, []);
   const read = async () => {
     setBusy(true); setError('');
-    try { onDraft((await axios.post('/api/kitchen/recipes/from-web', { url })).data); } catch (err) { setError(errorMessage(err, t("Couldn't read that page"))); }
+    try { onDraft((await axios.post('/api/kitchen/recipes/from-web', { url, page: url === shared && page ? page : undefined })).data); } catch (err) { setError(errorMessage(err, t("Couldn't read that page"))); }
     setBusy(false);
   };
   const submit = (e) => { e.preventDefault(); read(); };
   // A page shared to Life Is is read at once: sharing it was the asking. An address at home waits for a tap (recipeShared.js).
   const begun = useRef(false);
   useEffect(() => { if (shared && !begun.current && publicAddress(shared)) { begun.current = true; read(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (about && !about.available) return <p className="text-sm text-gray-600 dark:text-life-100">{t('This copy of Life Is isn\'t set up to reach outside, so it can\'t fetch a page. Copy the recipe\'s text from the page and use "Paste the text".')}</p>;
+  if (about && !about.available && !page) return <p className="text-sm text-gray-600 dark:text-life-100">{t('This copy of Life Is isn\'t set up to reach outside, so it can\'t fetch a page. Copy the recipe\'s text from the page and use "Paste the text".')}</p>;
   return (
     <form onSubmit={submit} className="space-y-3">
       <Field label={t("The recipe's web address")}><input required type="url" inputMode="url" autoFocus={!shared} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
       {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {said(about.service.sends)}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && onApple() && !page && <p className="text-sm text-gray-600 dark:text-life-100" data-try-safari>{t('You can also open the page in Safari, tap Share, then Life Is. It reads the recipe from the page you have open.')}</p>}
       <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? t('Reading the page…') : t('Read it')}</button></div>
     </form>
   );
