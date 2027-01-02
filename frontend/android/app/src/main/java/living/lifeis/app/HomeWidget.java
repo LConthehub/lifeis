@@ -154,8 +154,9 @@ public class HomeWidget extends AppWidgetProvider {
             String many = count == 0 ? words.optString("nothing") : words.optString("toBuy").replace("{n}", String.format(Locale.getDefault(), "%d", count));
             // A picture from an earlier day says so: someone may have shopped since.
             String from = today.equals(picture.optString("day")) ? "" : words.optString("from");
+            String said = from.isEmpty() ? many : many + " · " + from;
             view.setTextViewText(R.id.widget_buy_word, words.optString("groceries"));
-            view.setTextViewText(R.id.widget_buy_count, from.isEmpty() ? many : many + " · " + from);
+            view.setTextViewText(R.id.widget_buy_count, said);
             paint.text(view, R.id.widget_buy_word, "head");
             paint.text(view, R.id.widget_buy_count, "text");
             int room = (int) ((high - (beside ? 64 : roomForNext ? 138 : 118) * bigger) / (LINE * bigger));
@@ -168,6 +169,16 @@ public class HomeWidget extends AppWidgetProvider {
                 view.addView(R.id.widget_lines, row);
             }
             view.setViewVisibility(R.id.widget_lines, shown.isEmpty() ? View.GONE : View.VISIBLE);
+
+            // Nothing to buy takes a few words, so beside dinner they move up into its first line and dinner gets the whole width.
+            if (beside) {
+                boolean alone = count == 0 && dinners != null;
+                view.setViewVisibility(R.id.widget_buy, alone ? View.GONE : View.VISIBLE);
+                view.setViewVisibility(R.id.widget_nothing, alone ? View.VISIBLE : View.GONE);
+                view.setTextViewText(R.id.widget_nothing, said);
+                view.setOnClickPendingIntent(R.id.widget_nothing, open(context, "groceries", 3));
+                paint.text(view, R.id.widget_nothing, "text");
+            }
         }
         return view;
     }

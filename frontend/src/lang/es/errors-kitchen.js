@@ -297,8 +297,8 @@ export default {
   "Leave any name and password out of the address": 'Quita cualquier nombre y contraseña de la dirección.',
   "This copy of Life Is isn't set up to reach outside, so it can't fetch a page. Copy the recipe's text and paste it in instead.": 'Esta copia de Life Is no está configurada para conectarse con el exterior, así que no puede traer una página. Copia el texto de la receta y pégalo aquí.',
   "There's no page at that address": 'No hay ninguna página en esa dirección.',
-  "That site wouldn't give the page to Life Is (many sites turn away anything that isn't a person's browser). Copy the recipe's text from the page and paste it in instead.": 'Ese sitio no quiso darle la página a Life Is (muchos sitios rechazan todo lo que no sea el navegador de una persona). Copia el texto de la receta desde la página y pégalo aquí.',
-  "That site couldn't answer just now. Try again in a moment.": 'Ese sitio no pudo responder en este momento. Inténtalo de nuevo en un rato.',
+  "That site wouldn't give the page to Life Is (many sites turn away anything that isn't a person's browser). Copy the recipe's text from the page and use \"Paste the text\" instead.": 'Ese sitio no quiso darle la página a Life Is (muchos sitios rechazan todo lo que no sea el navegador de una persona). Copia el texto de la receta desde la página y usa "Pegar el texto".',
+  "That site couldn't answer just now. Try again in a moment, or copy the recipe's text from the page and use \"Paste the text\".": 'Ese sitio no pudo responder en este momento. Inténtalo de nuevo en un rato, o copia el texto de la receta desde la página y usa "Pegar el texto".',
   "That page is too large to read": 'Esa página es demasiado grande para leerla.',
   "Couldn't reach that address": 'No se pudo llegar a esa dirección.',
   // core/src/roomMap.ts

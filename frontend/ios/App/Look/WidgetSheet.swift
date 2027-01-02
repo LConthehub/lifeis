@@ -53,13 +53,14 @@ private struct Odd: View {
     var body: some View {
         let long = picture(theme) { $0.dinners?[0].dinner = "Slow cooked chicken with dumplings, collards and a skillet of cornbread"; $0.buy?.lines[0] = "The big bag of stone ground cornmeal from the mill" }
         let none = picture(theme) { $0.dinners?[0].dinner = ""; $0.dinners?[1].dinner = ""; $0.buy = WidgetPicture.Buy(count: 0, lines: []) }
+        let longNone = picture(theme) { $0.dinners?[0].dinner = long.dinners?[0].dinner ?? ""; $0.dinners?[1].dinner = "Chicken spaghetti with the peppers, baked in the big dish"; $0.buy = WidgetPicture.Buy(count: 0, lines: []) }
         let old = picture(theme) { $0.day = "2026-12-30"; $0.words["from"] = "From Dec 30" }
         let noList = picture(theme) { $0.buy = nil }
         let look = long.look
         let nextMonth = Date().addingTimeInterval(30 * 24 * 3600)
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 16) {
-                ForEach(Array([long, none, old, noList].enumerated()), id: \.offset) { _, one in
+                ForEach(Array([long, none, longNone, old, noList].enumerated()), id: \.offset) { _, one in
                     HStack(spacing: 16) { Tile(picture: one, theme: look, size: .small, dark: false); Tile(picture: one, theme: look, size: .medium, dark: false) }
                 }
                 HStack(spacing: 16) { Tile(picture: nil, theme: look, size: .small, dark: false); Tile(picture: nil, theme: look, size: .medium, dark: false) }

@@ -92,9 +92,20 @@ struct HomeWidgetView: View {
                 case .small:
                     VStack(alignment: .leading, spacing: 0) { dinner(picture); Spacer(minLength: 6); count(picture) }
                 case .medium:
-                    HStack(alignment: .top, spacing: 16) {
-                        Link(destination: WidgetPage.week) { column { dinner(picture) } }
-                        if picture.buy != nil { Link(destination: WidgetPage.groceries) { column { count(picture); lines(picture) } } }
+                    if picture.dinners != nil, picture.buy?.count == 0 {
+                        // Nothing to buy takes a few words, so dinner gets the whole width and long names fit.
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Link(destination: WidgetPage.week) { head(picture.word("dinner", "Dinner")).frame(maxWidth: .infinity, alignment: .leading) }
+                                Link(destination: WidgetPage.groceries) { nothing(picture) }
+                            }
+                            Link(destination: WidgetPage.week) { column { dinner(picture, headed: false) } }
+                        }
+                    } else {
+                        HStack(alignment: .top, spacing: 16) {
+                            Link(destination: WidgetPage.week) { column { dinner(picture) } }
+                            if picture.buy != nil { Link(destination: WidgetPage.groceries) { column { count(picture); lines(picture) } } }
+                        }
                     }
                 case .large:
                     VStack(alignment: .leading, spacing: 14) {
@@ -119,12 +130,12 @@ struct HomeWidgetView: View {
         VStack(alignment: .leading, spacing: 2, content: content).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    @ViewBuilder private func dinner(_ picture: WidgetPicture) -> some View {
+    @ViewBuilder private func dinner(_ picture: WidgetPicture, headed: Bool = true) -> some View {
         if picture.dinners != nil {
             let tonight = picture.dinner(on: date)
             let tomorrow = picture.dinner(on: Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date) ?? ""
             VStack(alignment: .leading, spacing: 2) {
-                head(picture.word("dinner", "Dinner"))
+                if headed { head(picture.word("dinner", "Dinner")) }
                 // Past the week in the picture there is nothing true to say about tonight.
                 Text(tonight == nil ? picture.word("old", "Open Life Is to bring this up to date.") : tonight == "" ? picture.word("noDinner", "No dinner planned") : tonight ?? "")
                     .font(size == .large ? .title3.bold() : .headline).foregroundStyle(paint.title)
@@ -140,6 +151,13 @@ struct HomeWidgetView: View {
 
     private func head(_ words: String) -> some View {
         Text(words).font(.footnote.bold()).foregroundStyle(paint.head).lineLimit(1)
+    }
+
+    /// "Nothing to buy." on one line, with the day it is from when that is not today.
+    private func nothing(_ picture: WidgetPicture) -> some View {
+        let from = picture.day == WidgetPicture.dayText(date) ? nil : picture.words["from"]
+        return Text([picture.word("nothing", "Nothing to buy."), from].compactMap { $0 }.joined(separator: " · "))
+            .font(.footnote).foregroundStyle(paint.text).lineLimit(1)
     }
 
     @ViewBuilder private func count(_ picture: WidgetPicture) -> some View {

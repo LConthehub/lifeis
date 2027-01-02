@@ -128,7 +128,7 @@ await page.goto(base + '/'); await wait(4000);
 check('one shared while it was closed opens as it starts, and says another is waiting', (await dialog.getByLabel('Name *').inputValue().catch(() => '')) === 'Pot of beans' && /1 more shared recipe comes up after this one/.test(await dialog.innerText()), await dialog.innerText().catch(() => page.url()));
 await page.keyboard.press('Escape'); await wait(2500);
 const refused = await dialog.innerText().catch(() => '');
-check('a site that refuses Life Is says so and what to do, with the address kept', /wouldn't give the page/.test(refused) && /paste it in instead/.test(refused) && (await dialog.getByLabel("The recipe's web address").inputValue()) === 'https://recipes.example.com/refused', refused);
+check('a site that refuses Life Is says so and what to do, with the address kept', /wouldn't give the page/.test(refused) && /use "Paste the text" instead/.test(refused) && (await dialog.getByLabel("The recipe's web address").inputValue()) === 'https://recipes.example.com/refused', refused);
 await page.keyboard.press('Escape'); await wait(600);
 check('then nothing is left waiting', !(await dialog.isVisible().catch(() => false)));
 

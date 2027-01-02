@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widget when it is wide and short: dinner beside the groceries. Filled in by HomeWidget.java. The words here are made up and show only in the phone's list of widgets. -->
+<!-- The widget when it is wide and short: dinner beside the groceries, or dinner alone with a short note when there is nothing to buy. Filled in by HomeWidget.java. The words here are made up and show only in the phone's list of widgets. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -24,14 +24,29 @@
             android:id="@+id/widget_dinner"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="14dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/widget_dinner_word"
-                style="@style/HomeWidgetHead"
-                android:text="@string/widget_sample_dinner_word" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_dinner_word"
+                    style="@style/HomeWidgetHead"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/widget_sample_dinner_word" />
+
+                <TextView
+                    android:id="@+id/widget_nothing"
+                    style="@style/HomeWidgetText"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/widget_dinner_name"
@@ -49,6 +64,7 @@
             android:id="@+id/widget_buy"
             android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:orientation="vertical">
 

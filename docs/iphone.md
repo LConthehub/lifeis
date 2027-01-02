@@ -352,8 +352,9 @@ Built and used in the Simulator by `.github/workflows/iphone-look.yml`. Not trie
 - Up to 20 wait, for up to a week. Each is deleted when Life Is takes it.
 
 **Signing.** TestFlight needs one new App ID, `living.lifeis.app.share`, with App Groups. `living.lifeis.app.cooking` now
-needs App Groups too. The upload job should do both by itself, as it did for the others. If it refuses, tick App Groups and
-`group.living.lifeis.app` on both by hand at developer.apple.com, under Identifiers.
+needs App Groups too. The upload job could not do either by itself: signing stopped until both were set by hand at
+developer.apple.com, under Identifiers, on Jan 1, 2027. A new part of the app needs the same: register its App ID, tick App
+Groups, and pick `group.living.lifeis.app`.
 
 **To check on a real iPhone and iPad:** Life Is shows in Safari's and Firefox's Share list; the recipe comes up after Life
 Is opens; the notice opens it; the widget shows dinner and groceries in the phone's light and dark; it covers itself while
@@ -430,7 +431,9 @@ TestFlight works.
 - Voice search on iPhone and iPad (added after 1.0.11) is heard by the device itself, through `hear` in
   `LifeIsListen.swift` and `frontend/src/device/listenHere.js`. Every request sets `requiresOnDeviceRecognition`, and
   a device that cannot do that for the app's language shows no mic. The two `Info.plist` lines (microphone, speech) say
-  so. Before the version with it goes to Apple, change the App Review notes, which say voice search is not on iPhone.
+  so. The App Review notes say where the microphone is used, and that the widget keeps a small plain copy. Both were brought
+  up to date for 1.0.13. Read them again before each send: a job can't change them (App Store Connect, the version's page,
+  App Review Information).
 - The version comes from `versionName` in `frontend/android/app/build.gradle` (1.0.13 as of Jan 1, 2027). The App
   Store's live version is 1.0.12 (12), so an upload has to carry a higher version.
 

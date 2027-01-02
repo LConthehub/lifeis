@@ -4,6 +4,15 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- When there is nothing to buy, the wide Home Screen widget gives dinner its whole width, so long names fit.
+
+### Fixed
+
+- Importing a recipe from a site that turns apps away now says so and points to **Paste the text**. Some of these sites used
+  to get "Try again in a moment", which could never work.
+
 ## [0.5.0] - 2027-01-01
 
 The phone apps with these changes are version 1.0.13.
