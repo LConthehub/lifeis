@@ -59,6 +59,7 @@ import { mediaLists } from './mediaLists.ts';
 import { money } from './money.ts';
 import { Problem } from './problem.ts';
 import { MAX_STEPS, projects, type CostInput, type LineInput, type StepInput } from './projects.ts';
+import { isRepeats, REPEAT_WORDS, REPEATS } from './repeats.ts';
 import { addDays, clean, dayNumber, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
 import { matchesSearch, readSearch } from './searchQuery.ts';
@@ -466,7 +467,8 @@ const TOOLS: ToolDef[] = [
   {
     name: 'get_calendar', section: 'calendar', add: false, title: 'Read the calendar', annotations: READ,
     description: 'What is on the calendar from today: events and plans, and meals, chores and project dates when those sections are allowed too. Calendars the person follows show only as busy. Say how many days (1 to 31; 14 if left out). ' +
-      'To look back, give "from": a day in the past, like 2046-03-05, and the days are counted from there. Events have an id, which the tools that change one or take one away need.',
+      'To look back, give "from": a day in the past, like 2046-03-05, and the days are counted from there. Events have an id, which the tools that change one or take one away need. ' +
+      'An event with "repeats" is one event that comes round: it has the same id each time, and changing or removing it changes every time.',
     inputSchema: object({ days: { type: 'integer', minimum: 1, maximum: 31, description: 'How many days from today, or from "from"' }, from: { type: 'string', description: 'The first day, like 2046-03-05. It can be in the past. Left out: today' } }),
     async run({ db, clock, live, today }, args) {
       const days = whole(args, 'days', 14, 1, 31);
@@ -482,7 +484,7 @@ const TOOLS: ToolDef[] = [
         .filter((e) => own.includes(e.kind) || (part[e.kind] !== undefined && live.sections.includes(part[e.kind]!)))
         .map((e) => e.kind === 'outside'
           ? { day: e.day, ...(e.time ? { time: e.time } : {}), what: 'busy' }
-          : { ...(e.kind === 'event' && e.id !== null ? { id: e.id } : {}), day: e.day, ...(e.time ? { time: e.time } : {}), kind: e.kind, title: e.title, ...(e.kind === 'plan' || e.kind === 'meal' ? (e.detail ? { detail: e.detail } : {}) : {}) });
+          : { ...(e.kind === 'event' && e.id !== null ? { id: e.id } : {}), day: e.day, ...(e.time ? { time: e.time } : {}), kind: e.kind, title: e.title, ...(e.kind === 'plan' || e.kind === 'meal' ? (e.detail ? { detail: e.detail } : {}) : {}), ...(e.repeats ? { repeats: REPEAT_WORDS[e.repeats] } : {}) });
       return { text: answer(today, { from, days, calendar: entries }), what: from === today ? 'Read the calendar' : `Read the calendar from ${from}` };
     },
   },
@@ -758,18 +760,22 @@ const TOOLS: ToolDef[] = [
   {
     name: 'add_event', section: 'calendar', add: true, title: 'Add a calendar event', annotations: ADD,
     description: 'Put an event on the calendar. Days are written like 2046-03-05 and a time like 18:30; with no time it is for the whole day. The day can be in the past, to write down something that happened. ' +
-      'A "note" is kept with the event for the person to read in Life Is. Notes on the calendar are never read back to an AI app.',
+      'A "note" is kept with the event for the person to read in Life Is. Notes on the calendar are never read back to an AI app. ' +
+      'For something that comes round, give "repeats": weekly, two_weeks or monthly. It is one event from its first day on, with "repeat_until" as the last day if it ends. Changing or removing it changes every time.',
     inputSchema: object({
-      title: { type: 'string' }, day: { type: 'string', description: 'The day, like 2046-03-05' },
+      title: { type: 'string' }, day: { type: 'string', description: 'The day, like 2046-03-05. For one that repeats, the first day' },
       end_day: { type: 'string', description: 'The last day, for an event over several days' }, time: { type: 'string', description: 'When it starts, like 18:30' },
       note: { type: 'string', description: `A few words to keep with it, in the person's words, ${EVENT_NOTE - 200} characters at most` },
+      repeats: { type: 'string', enum: [...REPEATS], description: 'How it comes round: every week, every two weeks or every month. Left out: once' },
+      repeat_until: { type: 'string', description: 'The last day a repeating event may fall on, like 2046-06-30. Left out: it goes on' },
     }, ['title', 'day']),
     async run({ db, clock, live }, args) {
       const title = text(args, 'title', 200, true)!;
       const day = text(args, 'day', 10, true)!;
       const end_day = text(args, 'end_day', 10);
       const time = text(args, 'time', 5);
-      return addEvent(db, clock, live, { title, day, end_day, time, note: eventNote(args, 'note') }, 'Added to the calendar');
+      const repeats = text(args, 'repeats', 12);
+      return addEvent(db, clock, live, { title, day, end_day, time, note: eventNote(args, 'note'), ...(repeats ? { repeats, repeat_until: text(args, 'repeat_until', 10) } : {}) }, 'Added to the calendar');
     },
   },
   {
@@ -1859,11 +1865,12 @@ async function placeOf(db: Db, live: Live, name: string | null): Promise<number 
 }
 
 /** One event or reminder, unless the same one is already there. The note says who added it. */
-async function addEvent(db: Db, clock: Clock, live: Live, { note = null, ...input }: { title: string; day: string; end_day: string | null; time: string | null; note?: string | null }, verb: string): Promise<Done> {
+async function addEvent(db: Db, clock: Clock, live: Live, { note = null, ...input }: { title: string; day: string; end_day: string | null; time: string | null; note?: string | null; repeats?: string | null; repeat_until?: string | null }, verb: string): Promise<Done> {
   dayNumber(input.day);
   const same = (await db.all<{ title: string; time: string | null }>(`SELECT title, time FROM events WHERE ${seenWhere('owner_id', 'just_me', live.owner, await reachOf(db, live.owner))} AND day = ?`, [input.day]))
     .some((e) => labelKey(e.title) === labelKey(input.title) && (e.time ?? '') === (input.time ?? ''));
-  const when = `${input.day}${input.time ? ` at ${input.time}` : ''}`;
+  const how = isRepeats(input.repeats) ? `, ${REPEAT_WORDS[input.repeats].toLowerCase()}${input.repeat_until ? ` until ${input.repeat_until}` : ''}` : '';
+  const when = `${input.day}${input.time ? ` at ${input.time}` : ''}${how}`;
   if (same) return { text: `${input.title} was already on the calendar for ${when}. Nothing was added.`, what: `Tried to add to the calendar: ${input.title}, ${when} (already there)` };
   const made = await calendar(db, live.owner, clock).createEvent({ ...input, note: [note, marked(live.name)].filter(Boolean).join('\n') });
   return { text: `${verb}: ${input.title}, ${when}.`, what: `${verb}: ${input.title}, ${when}`, added: { kind: 'event', ids: [String(made.id)] } };

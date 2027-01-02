@@ -50,6 +50,7 @@ import { ensurePath, exportRows, setByPaths, tagKindOfLabel, tagsOnto, targetsBy
 import * as units from './units.ts';
 import { addInterval, dueOf, type EveryUnit } from './upkeep.ts';
 import { PLAN_PARTS } from './plans.ts';
+import { isRepeats, REPEAT_WORDS, REPEATS } from './repeats.ts';
 import { tieTargets, type TieKind, type TieRef } from './ties.ts';
 import { CANNING, METHODS, SOURCES, UNITS } from './preserving.ts';
 import { ALLERGENS, allergyRows } from './allergens.ts';
@@ -931,8 +932,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('lists.csv', ['List', 'Built in', 'Shared with everyone', 'Order', 'Title', 'Type', 'Added by', 'Notes'], titleListRows);
 
   // ---------- the calendar, projects, plans ----------
-  out.csv('events.csv', ['Title', 'Day', 'Ends on', 'Time', 'Every year', 'Notes', 'Minutes to get there', 'Just me'],
-    (await all('SELECT title, day, end_day, time, yearly, note, travel_minutes, just_me FROM events WHERE SHOWN(owner_id, just_me) ORDER BY day, time, id')).map((e) => [str(e.title), str(e.day), str(e.end_day), str(e.time), yes(e.yearly), str(e.note), str(e.travel_minutes), yes(e.just_me)]));
+  // "Repeats" says how one comes round ("Every week"), in the calendar's own words, and is empty for one that is on once.
+  out.csv('events.csv', ['Title', 'Day', 'Ends on', 'Time', 'Every year', 'Notes', 'Minutes to get there', 'Just me', 'Repeats', 'Repeats until'],
+    (await all('SELECT title, day, end_day, time, yearly, note, travel_minutes, just_me, repeats, repeat_until FROM events WHERE SHOWN(owner_id, just_me) ORDER BY day, time, id'))
+      .map((e) => [str(e.title), str(e.day), str(e.end_day), str(e.time), yes(e.yearly), str(e.note), str(e.travel_minutes), yes(e.just_me), isRepeats(e.repeats) ? REPEAT_WORDS[e.repeats] : '', str(e.repeat_until)]));
   const projects = await all('SELECT * FROM projects WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id');
   const projectOf = new Map(projects.map((p) => [p.id as number, p]));
   out.csv('projects.csv', ['Project', 'Activity', 'Status', 'Due on', 'Started on', 'Finished on', 'Notes', 'For the upkeep job'],
@@ -3300,9 +3303,13 @@ ${mediaId}`);
       const end = dayOf(cellOf(row, 'Ends on'));
       const time = /^\d{1,2}:\d{2}$/.test(cellOf(row, 'Time')) ? cellOf(row, 'Time') : null;
       const away = Number(cellOf(row, 'Minutes to get there'));
-      await c.tx.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [c.owner, title, day, end && end >= day ? end : null, time, clean(row.notes, 2000), yesOf(cellOf(row, 'Every year')) ? 1 : 0,
-          time && Number.isInteger(away) && away >= 1 && away <= 720 ? away : null, yesOf(cellOf(row, 'Just me')) ? 1 : 0, c.at, c.at]);
+      const yearly = yesOf(cellOf(row, 'Every year'));
+      // How it comes round, by the calendar's words. One that comes every year, or runs over several days, does not repeat another way.
+      const repeats = yearly || (end && end > day) ? null : REPEATS.find((r) => labelKey(REPEAT_WORDS[r]) === labelKey(cellOf(row, 'Repeats'))) ?? null;
+      const until = repeats ? dayOf(cellOf(row, 'Repeats until')) : null;
+      await c.tx.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, just_me, repeats, repeat_until, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, title, day, end && end >= day ? end : null, time, clean(row.notes, 2000), yearly ? 1 : 0,
+          time && Number.isInteger(away) && away >= 1 && away <= 720 ? away : null, yesOf(cellOf(row, 'Just me')) ? 1 : 0, repeats, until && until >= day ? until : null, c.at, c.at]);
       d.fresh += 1;
     }
     return d;

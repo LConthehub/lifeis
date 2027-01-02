@@ -361,8 +361,9 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         const week: HomeSummary['week'] = { ...summary.week, start, end };
         if (sections.includes('planning') && !off.includes('calendar')) {
           const reach = await reachOf(q, owner);
-          week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
-            + (await calendar(q, owner, clock).yearly(start, 7)).length;
+          week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND repeats IS NULL AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
+            + (await calendar(q, owner, clock).yearly(start, 7)).length
+            + (await calendar(q, owner, clock).events(start, 7)).filter((e) => e.repeats).length;
         }
         if (sections.includes('eating') && !off.includes('meals')) {
           const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(q, owner))}) AND day >= ? AND day <= ?`);

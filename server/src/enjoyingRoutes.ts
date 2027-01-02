@@ -15,6 +15,8 @@ const eventFrom = (body: Body) => ({
   travel_minutes: read.maybeWhole(body, 'travel_minutes'),
   // Left out: shared with the household (a new one) or as it was (a change).
   ...(Object.hasOwn(body, 'just_me') ? { just_me: read.yesNo(body, 'just_me', false) } : {}),
+  // How it comes round (weekly, two_weeks, monthly, or null for once) and the last day it may fall on. Left out on a change: as it was.
+  ...(Object.hasOwn(body, 'repeats') ? { repeats: read.maybeText(body, 'repeats'), repeat_until: read.maybeText(body, 'repeat_until') } : {}),
 });
 
 /** A whole number that has to be there. */

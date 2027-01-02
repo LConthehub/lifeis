@@ -288,6 +288,7 @@ export function saidResultDetail(result) {
     if (result.kind === 'thing' && (m = /^piece: ([\s\S]+)$/.exec(part))) return `pieza: ${m[1]}`;
     if (result.kind === 'title' && (m = /^On a list: ([\s\S]+)$/.exec(part))) return `En una lista: ${m[1] === 'none' ? 'ninguna' : m[1]}`;
     if (result.kind === 'list' && (m = /^On the shared list ([\s\S]+)$/.exec(part))) return `En la lista compartida ${m[1]}`;
+    if (result.kind === 'event' && (m = /^Every (week|two weeks|month), from (\d{4}-\d\d-\d\d)$/.exec(part))) return `${{ week: 'Cada semana', 'two weeks': 'Cada dos semanas', month: 'Cada mes' }[m[1]]}, desde ${m[2]}`;
     if (result.kind === 'event' && (m = /^Every year, (\d\d)-(\d\d)$/.exec(part))) return `Cada año, ${new Date(Date.UTC(2024, Number(m[1]) - 1, Number(m[2]))).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
     return part;
   });

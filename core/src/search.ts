@@ -19,6 +19,7 @@ import { SAFE_USES, allSix, readSafeQuestion, safeLine, type SafeAnswer } from '
 import { Problem } from './problem.ts';
 import { foldText, matchesSearch, neverWhere, readSearch, searchWhere } from './searchQuery.ts';
 import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
+import { REPEAT_WORDS, type Repeats } from './repeats.ts';
 import { amount } from './units.ts';
 
 export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'grocery', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine', 'manual', 'jotting'] as const;
@@ -231,9 +232,9 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   }
   if (wants('event')) {
     const w = await every(['title', 'note'], 'event');
-    for (const e of await db.all<{ id: number; title: string; day: string; yearly: number }>(
-      `SELECT id, title, day, yearly FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND ${w.sql} ORDER BY day DESC LIMIT ${PER_KIND}`, w.args)) {
-      out.push({ kind: 'event', id: e.id, icon: e.yearly ? '🎂' : '📌', title: e.title, detail: join(e.yearly ? `Every year, ${e.day.slice(5)}` : e.day), link: `/calendar?day=${e.yearly ? e.day.slice(5) : e.day}` });
+    for (const e of await db.all<{ id: number; title: string; day: string; yearly: number; repeats: Repeats | null }>(
+      `SELECT id, title, day, yearly, repeats FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND ${w.sql} ORDER BY day DESC LIMIT ${PER_KIND}`, w.args)) {
+      out.push({ kind: 'event', id: e.id, icon: e.yearly ? '🎂' : '📌', title: e.title, detail: join(e.yearly ? `Every year, ${e.day.slice(5)}` : e.repeats ? `${REPEAT_WORDS[e.repeats]}, from ${e.day}` : e.day), link: `/calendar?day=${e.yearly ? e.day.slice(5) : e.day}` });
     }
   }
   if (wants('manual')) {

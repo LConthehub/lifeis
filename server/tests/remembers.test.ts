@@ -153,3 +153,17 @@ it('a kid, a key and a signed-out visitor reach none of it', async () => {
     expect((await visitor().get(address)).status, address).toBe(401);
   }
 });
+
+it('a date that repeats is saved from the page, shows each time it falls, and keeps repeating when a change does not say', async () => {
+  const admin = await owner();
+  const made = await admin.post('/api/calendar/events', { title: 'Piano lesson', day: '2046-03-06', time: '16:00', repeats: 'weekly', repeat_until: '2046-03-20' });
+  expect([made.status, made.json.repeats, made.json.repeat_until]).toEqual([201, 'weekly', '2046-03-20']);
+  expect((await admin.post('/api/calendar/events', { title: 'Yoga', day: '2046-03-06', repeats: 'daily' })).status).toBe(400);
+  const month = (await admin.get('/api/calendar?start=2046-03-01&days=31')).json.filter((e: { title: string }) => e.title === 'Piano lesson');
+  expect(month.map((e: { day: string; repeats: string }) => [e.day, e.repeats])).toEqual([['2046-03-06', 'weekly'], ['2046-03-13', 'weekly'], ['2046-03-20', 'weekly']]);
+  // An older app sends no "repeats": it stays as it was.
+  const renamed = await admin.put(`/api/calendar/events/${made.json.id}`, { title: 'Piano', day: '2046-03-06', time: '16:00' });
+  expect([renamed.json.title, renamed.json.repeats, renamed.json.repeat_until]).toEqual(['Piano', 'weekly', '2046-03-20']);
+  const once = await admin.put(`/api/calendar/events/${made.json.id}`, { title: 'Piano', day: '2046-03-06', repeats: null });
+  expect([once.json.repeats, once.json.repeat_until]).toEqual([null, null]);
+});

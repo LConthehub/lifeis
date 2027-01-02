@@ -60,7 +60,7 @@ const KINDS: Record<TagKind, { label: string; icon: string; rows: string; args: 
   food: { label: 'Food', icon: '🥫', args: (o) => [o], rows: 'SELECT id, name AS title, aisle AS detail, NULL AS extra FROM ingredients WHERE owner_id = ?', link: () => '/pantry' },
   event: {
     label: 'Calendar dates', icon: '📌', args: (o) => [o],
-    rows: "SELECT id, title, CASE WHEN yearly = 1 THEN 'Every year, ' || SUBSTR(day, 6) ELSE day END AS detail, CASE WHEN yearly = 1 THEN SUBSTR(day, 6) ELSE day END AS extra FROM events WHERE owner_id = ?",
+    rows: "SELECT id, title, CASE WHEN yearly = 1 THEN 'Every year, ' || SUBSTR(day, 6) WHEN repeats = 'weekly' THEN 'Every week, from ' || day WHEN repeats = 'two_weeks' THEN 'Every two weeks, from ' || day WHEN repeats = 'monthly' THEN 'Every month, from ' || day ELSE day END AS detail, CASE WHEN yearly = 1 THEN SUBSTR(day, 6) ELSE day END AS extra FROM events WHERE owner_id = ?",
     link: (r) => `/calendar?day=${r.extra}`,
   },
 };

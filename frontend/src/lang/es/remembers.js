@@ -89,4 +89,19 @@ export default {
   'There is no story for that': 'No hay historia para eso',
   "That isn't here anymore. It may have been deleted.": 'Eso ya no está aquí. Puede que se haya borrado.',
   "A jotting can't be tied to that": 'Una anotación no se puede unir con eso',
+
+  // Events that come round every week, two weeks or month.
+  'Repeats': 'Se repite',
+  'Once': 'Una vez',
+  'Every week': 'Cada semana',
+  'Every two weeks': 'Cada dos semanas',
+  'Every month': 'Cada mes',
+  'Last day (empty: it goes on)': 'Último día (vacío: sigue)',
+  'It repeats, so it moved every time.': 'Se repite, así que se movió cada vez.',
+  'It repeats, so this moves it every time.': 'Se repite, así que esto lo mueve cada vez.',
+  'It repeats, so this removes it every time.': 'Se repite, así que esto lo quita cada vez.',
+  'It can repeat every week, every two weeks or every month': 'Se puede repetir cada semana, cada dos semanas o cada mes',
+  'Something that comes every year repeats that way already': 'Algo que llega cada año ya se repite así',
+  'Something that repeats is on one day each time': 'Algo que se repite cae en un solo día cada vez',
+  "It can't stop repeating before it starts": 'No puede dejar de repetirse antes de empezar',
 };

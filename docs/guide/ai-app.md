@@ -81,7 +81,7 @@ It can also read **your trash**: what you deleted in the last 30 days, only from
 Only when you check **It may add things** and also check the section it belongs to:
 
 - A line on the grocery list (Kitchen).
-- A calendar event (Calendar), on a day to come or one that has passed. It can come with a note, such as where the lights are kept. Life Is keeps the note for you and never reads it back to your AI app.
+- A calendar event (Calendar), on a day to come or one that has passed. It can come with a note, such as where the lights are kept. Life Is keeps the note for you and never reads it back to your AI app. It can be one that repeats every week, every two weeks or every month.
 - A reminder (Calendar).
 - A title on a list (Lists).
 - A meal on the meal plan (Kitchen). It names the day and the meal (breakfast, lunch, dinner, a snack, any time, or one of your own meal names), and either one of your saved recipes or plain words, like "Tacos". The same meal already planned that day is left alone. Nothing is cooked, and your pantry and grocery list stay as they are.

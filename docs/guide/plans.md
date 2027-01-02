@@ -6,11 +6,17 @@ blurb: Plans for a day or a trip, with food, things and checklists, and projects
 
 Both are in the **on track** section. Its tabs are Calendar, Routines, Plans, Projects and Activities. Holidays and Trips are links under **More** on Plans. Day counts, Measures, Medicines, Caring for, Checkups, Check-in and Incident log are chips at the top of Routines.
 
+## The calendar: dates that repeat
+
+When you add or change a date, **Repeats** says how it comes round: **Once**, **Every week**, **Every two weeks** or **Every month**. It is one date from its day on, shown on each day it falls. **Last day** is the last day it may fall on. Leave it empty and it goes on.
+
+A date that comes every month keeps its day of the month. One on the 31st falls on the last day of a shorter month. Changing or removing a date that repeats changes every time. For a birthday or an anniversary, check **Every year** instead.
+
 ## The calendar: moving a date
 
 An adult can move something on the calendar to another day. Drag it onto the day you want. With a mouse, just drag. On a phone or iPad, press and hold it for a moment, then drag. A plain swipe still scrolls the page. Or choose **Move** beside it, pick a day (or **Another day**), and it moves. **Move** works with a keyboard and a screen reader.
 
-Only the day changes. The time stays. A date that runs over several days moves as a whole. A date marked **Every year** moves every year, and the note says so. A note appears after each move, with **Undo**.
+Only the day changes. The time stays. A date that runs over several days moves as a whole. A date marked **Every year** moves every year, and the note says so. A date that repeats moves every time, and the note says so. A note appears after each move, with **Undo**.
 
 Dates you made in Life Is can move. Everything else on the calendar is shown only: a phone or other calendar you follow, meals, plans, projects, use-by dates and the rest. Change those on their own pages. [The week's meals](kitchen.html#the-week) can be moved too.
 

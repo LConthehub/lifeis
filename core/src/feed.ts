@@ -15,6 +15,7 @@ import type { Db } from './db.ts';
 import { reachOf, seenWhere } from './household.ts';
 import { clockWords12 } from './reminders.ts';
 import { Problem } from './problem.ts';
+import { occurrences, type Repeats } from './repeats.ts';
 import { addDays, stamp, todayOf, type Clock } from './small.ts';
 
 /** What a link can carry, in the order it's offered. */
@@ -194,11 +195,13 @@ export async function feedFor(db: Db, token: string, clock: Clock = () => new Da
   const events: FeedEvent[] = [];
 
   if (kinds.has('event')) {
-    for (const e of await db.all<{ id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: number }>(
-      `SELECT id, title, day, end_day, time, note, yearly FROM events
-       WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day <= ? AND (yearly = 1 OR COALESCE(end_day, day) >= ?) ORDER BY day, id`, [end, start])) {
+    for (const e of await db.all<{ id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: number; repeats: Repeats | null; repeat_until: string | null }>(
+      `SELECT id, title, day, end_day, time, note, yearly, repeats, repeat_until FROM events
+       WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day <= ? AND (yearly = 1 OR repeats IS NOT NULL OR COALESCE(end_day, day) >= ?) ORDER BY day, id`, [end, start])) {
       const one = { title: e.title, time: e.time, note: e.note, url: page('/calendar') };
-      if (e.yearly !== 1) events.push({ ...one, uid: `event-${e.id}@lifeis`, day: e.day, end_day: e.end_day });
+      // One that comes round every week, two weeks or month is an event of its own each time it falls.
+      if (e.yearly !== 1 && e.repeats) for (const day of occurrences(e.day, e.repeats, e.repeat_until, start, end)) events.push({ ...one, uid: `event-${e.id}-${day}@lifeis`, day });
+      else if (e.yearly !== 1) events.push({ ...one, uid: `event-${e.id}@lifeis`, day: e.day, end_day: e.end_day });
       else if (e.day.slice(5) !== '02-29') events.push({ ...one, uid: `event-${e.id}@lifeis`, day: e.day, yearly: true });
       else {
         // The 29th of February is kept on the 28th in the years without one, as Life Is shows it.

@@ -48,6 +48,7 @@ import { money } from './money.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
+import { occurrences, REPEAT_WORDS, REPEATING_WHERE, type Repeats } from './repeats.ts';
 import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
 import { MEDIA_TYPES as MEDIA_KINDS } from './media.ts';
 import { MOST_SPINES, spineType } from './spines.ts';
@@ -611,12 +612,16 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     };
   }
   /** Events from `from` to `until`: those still going on then, and each time a yearly date comes round. */
-  async function eventList(reach: number[], from: string, until: string): Promise<{ day: string; end_day: string | null; time: string | null; title: string; every_year?: boolean }[]> {
+  async function eventList(reach: number[], from: string, until: string): Promise<{ day: string; end_day: string | null; time: string | null; title: string; every_year?: boolean; repeats?: string }[]> {
     const once = await db.all<{ day: string; end_day: string | null; time: string | null; title: string }>(
-      `SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [until, from]);
+      `SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND repeats IS NULL AND day <= ? AND COALESCE(end_day, day) >= ?`, [until, from]);
+    // Each time one comes round every week, two weeks or month.
+    const round = (await db.all<{ day: string; time: string | null; title: string; repeats: Repeats; repeat_until: string | null }>(
+      `SELECT day, time, title, repeats, repeat_until FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND ${REPEATING_WHERE}`, [until, from]))
+      .flatMap((e) => occurrences(e.day, e.repeats, e.repeat_until, from, until).map((day) => ({ day, end_day: null, time: e.time, title: e.title, repeats: REPEAT_WORDS[e.repeats] })));
     const yearly = (await calendar(db, owner, clock).yearly(from, dayNumber(until) - dayNumber(from) + 1))
       .map((y) => ({ day: y.day, end_day: null, time: y.time, title: y.title, every_year: true }));
-    return [...once, ...yearly].sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? ''));
+    return [...once, ...round, ...yearly].sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? ''));
   }
   // Other calendars: when, and nothing about what.
   const busyList = async (from: string, until: string) => (await db.all<{ day: string; time: string | null; end_time: string | null }>(
@@ -753,9 +758,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     if (areas.includes('jottings')) add('jottings', only((await jottings(db, owner, clock).list()).filter((j) => !j.done).map((j) => ({ day: j.day, jotting: j.text })), asked, (j) => [j.jotting]));
     if (areas.includes('calendar')) {
       // Coming up and the last month, and every yearly one whenever it was first entered.
-      const events = await db.all<{ day: string; time: string | null; title: string; yearly: number }>(
-        `SELECT day, time, title, yearly FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND (day >= ? OR yearly = 1) ORDER BY day, time`, [addDays(today, -30)]);
-      add('calendar_next_30_days', only(events, asked, (e) => [e.title]).map((e) => ({ day: e.day, title: e.title, ...(e.time ? { time: e.time } : {}), ...(e.yearly ? { every_year: true } : {}) })));
+      const events = await db.all<{ day: string; time: string | null; title: string; yearly: number; repeats: Repeats | null }>(
+        `SELECT day, time, title, yearly, repeats FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND (day >= ? OR yearly = 1 OR repeats IS NOT NULL) ORDER BY day, time`, [addDays(today, -30)]);
+      add('calendar_next_30_days', only(events, asked, (e) => [e.title]).map((e) => ({ day: e.day, title: e.title, ...(e.time ? { time: e.time } : {}), ...(e.yearly ? { every_year: true } : {}), ...(e.repeats ? { repeats: REPEAT_WORDS[e.repeats] } : {}) })));
     }
     if (areas.includes('media')) add('media', mediaMatches(await mediaList(), asked).items);
     return Object.keys(out).length ? out : { found: 'Nothing matched in the parts they let you read.' };

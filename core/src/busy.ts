@@ -11,6 +11,7 @@ import type { Db } from './db.ts';
 import { MONTHS, WEEKDAY_NAMES, weekdayOf } from './holidayDates.ts';
 import { reachOf, seenWhere } from './household.ts';
 import { Problem } from './problem.ts';
+import { occurrences, REPEATING_WHERE, type Repeats } from './repeats.ts';
 import { addDays, stamp, todayOf, type Clock } from './small.ts';
 
 /** How many days the page looks ahead: four weeks. */
@@ -76,8 +77,13 @@ export async function busyBlocks(db: Db, owner: number, start: string): Promise<
     }
   };
   for (const e of await db.all<{ day: string; end_day: string | null; time: string | null }>(
-    `SELECT day, end_day, time FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [last, start])) {
+    `SELECT day, end_day, time FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND repeats IS NULL AND day <= ? AND COALESCE(end_day, day) >= ?`, [last, start])) {
     spread(e.day, e.end_day ?? e.day, minutes(e.time), null);
+  }
+  // One that comes round every week, two weeks or month is busy each time it falls.
+  for (const e of await db.all<{ day: string; time: string | null; repeats: Repeats; repeat_until: string | null }>(
+    `SELECT day, time, repeats, repeat_until FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND ${REPEATING_WHERE}`, [last, start])) {
+    for (const day of occurrences(e.day, e.repeats, e.repeat_until, start, last)) spread(day, day, minutes(e.time), null);
   }
   for (const p of await db.all<{ start_day: string; end_day: string }>(`SELECT start_day, end_day FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND start_day <= ? AND end_day >= ?`, [last, start])) {
     spread(p.start_day, p.end_day, null, null);
