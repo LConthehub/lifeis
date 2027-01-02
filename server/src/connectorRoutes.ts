@@ -20,7 +20,7 @@ import { stickerLine, stickerSheetPdf } from './stickerSheet.ts';
 import { read, Refusal, type Body, type Context, type Reply, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const MAX_OAUTH_BODY = 64 * 1024;
 const MAX_MCP_BODY = 1024 * 1024;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
