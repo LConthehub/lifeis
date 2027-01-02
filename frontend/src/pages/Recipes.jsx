@@ -31,6 +31,7 @@ import { publicAddress, recipeShared } from '../recipeShared';
 import { PhotoKindLine } from '../components/PhotoChoice';
 import { FullNote, NeedUnlock, PaidInline, RecipesLeftLine, accessChanged, useFeatureGate, useRecipeRoom } from '../components/PaidGate';
 import NoteText from '../components/NoteText';
+import Story from '../components/Story';
 import { noteParts } from '../noteLinks.js';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
@@ -599,6 +600,7 @@ export function RecipePage() {
       <NutritionBox recipe={r} adult={adult} />
       {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Nutrition')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
       {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100"><NoteText of={r.notes} /></p></section>}
+      <Story kind="recipe" id={r.id} fresh={r} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">
         {r.original_text && <button type="button" onClick={() => setShowOriginal(!showOriginal)} className="underline">{showOriginal ? t('Hide the original as it came in') : t('Show the original as it came in')}</button>}
         <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">{t('Delete recipe')}</button>

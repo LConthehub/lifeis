@@ -51,6 +51,12 @@ When a jotting names one of your projects, things, recipes, plans or pets, Life 
 
 Only you can see your jottings. If you would rather not have the line, choose **Customize** on the front page and uncheck it. Nothing is deleted. On a Life Is you run, a personal key can also add a jotting by voice: see [Siri and Shortcuts](siri.html).
 
+## Its story
+
+A thing, a recipe, a project and a pet each have a card called **Its story**. It is one list of what has happened, newest first, under the year it happened in. Nothing is typed there. Life Is fills it in from what it already holds: when a thing was bought, moved and used and its upkeep; the days a recipe was cooked; a project's finished steps, time on it, costs paid and your own pictures; a pet's weights and care.
+
+A jotting you tied to it shows there too, marked **Jotting**. Only you see your jottings, on a story as anywhere else. On a plan, the jottings you tied to it show in a card called **Your jottings about it**.
+
 ## Getting around
 
 Life Is reads as a sentence: "Life is" and then a word. There are five words, and each is a part of the app:

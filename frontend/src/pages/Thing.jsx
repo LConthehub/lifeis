@@ -20,6 +20,7 @@ import { rich } from '../components/Rich';
 import { dateLocale, t } from '../lang.js';
 import { saidAmount, saidChoice, saidStarter } from '../saidThings.js';
 import NoteText from '../components/NoteText';
+import Story from '../components/Story';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -298,10 +299,7 @@ export default function Thing() {
         </section>
       )}
 
-      <section className={cardClass}>
-        <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('Its history')}</h2>
-        <HistoryList history={history} />
-      </section>
+      <Story kind="thing" id={id} fresh={history} />
 
       {modal === 'edit' && (
         <Modal title={t('Change {name}', { name: item.name })} onClose={() => setModal(null)}>
